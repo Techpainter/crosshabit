@@ -186,7 +186,7 @@ private operator fun <T> List<T>.component5() = this[4]
     val opts = listOf(
         listOf("light", t("Licht", "Light"), t("Licht", "Light"), t("Altijd beige.", "Always beige.")),
         listOf("dark", t("Donker", "Dark"), t("Donker", "Dark"), t("Altijd donker.", "Always dark.")),
-        listOf("auto", t("Auto", "Auto"), t("Automatisch", "Automatic"), t("Beige; donker zodra de zuinige stand aan staat.", "Beige; dark when battery saver is on.")))
+        listOf("auto", t("Auto", "Auto"), t("Automatisch", "Automatic"), t("Volgt Android: donker als de donkere modus of de zuinige stand aan staat, anders beige.", "Follows Android: dark when dark theme or battery saver is on, otherwise beige.")))
     val icons = mapOf("light" to SUN, "dark" to MOON, "auto" to MONITOR)
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         opts.forEach { (v, short, full, _) ->

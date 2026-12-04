@@ -1,0 +1,3 @@
+- Weergave "Auto" volgt nu de donkere modus van Android (en de zuinige stand).
+- De streepjes tussen de tabbladen hebben de kleur van het tabje en verdwijnen in het gekozen tabje.
+- Dagritmes: een boekjesicoon met een klein + of − vervangt de grote plus en min, zodat het niet lijkt alsof de habit al op je dagschema komt.

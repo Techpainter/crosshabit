@@ -227,7 +227,9 @@ class AppUiTest {
         show(); tab("Dagritmes")
         rule.onNodeWithText("Charles Darwin").performClick()
         val blok = db.habits.first { it.key == "p.darwin.1" }; assertFalse(blok.inLibrary)
+        rule.onNodeWithContentDescription("Zet Werk in blokken van 90 minuten in Inspiratie").performScrollTo(); shot("28-dagritmes-boekjes")
         rule.onNodeWithContentDescription("Zet Werk in blokken van 90 minuten in Inspiratie").performClick()
+        rule.onNodeWithContentDescription("Haal Werk in blokken van 90 minuten uit Inspiratie").assertExists()      // zelfde knop, nu boekjes met −
         assertTrue(db.habit(blok.id)!!.inLibrary); assertFalse("niet op Vandaag", db.habit(blok.id)!!.active)
         // Spotlight-zoeker: schermvullend, kop van de persoon niet zichtbaar
         rule.onNodeWithText("Habit toevoegen").performClick()
@@ -1109,5 +1111,42 @@ class AppUiTest {
         rule.onNodeWithText("Kies een icoon").assertIsDisplayed()
         rule.onNodeWithContentDescription("Sluiten").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Kies een icoon").assertDoesNotExist()
+    }
+
+    /* ---------- 4.6 ---------- */
+
+    /** Streepjes tussen de tabbladen hebben de kleur van het tabje; het gekozen tabje loopt eroverheen, dus daar zie je geen streepje. */
+    @Test fun tabbladen_streepjeInKleurVanHetTabje_losOpInGekozenTabje() {
+        show(); rule.waitForIdle()
+        val d = rule.density.density
+        fun b(n: String) = rule.onNodeWithContentDescription(n).fetchSemanticsNode().boundsInRoot
+        val t0 = b("Te doen"); val t1 = b("Inspiratie"); val t2 = b("Dagritmes"); val t3 = b("Maand")
+        val y = t1.center.y - 1.5f * d
+        val p = LightPal
+        // naast het gekozen tabblad (Te doen): streepje en de ruimte ernaast zijn tabje
+        assertEquals("streepje naast gekozen tab", p.dateBg.toArgb(), pixel(t1.left - 0.5f * d, y))
+        assertEquals("tabje loopt door tot over het streepje", p.dateBg.toArgb(), pixel(t1.left + 2f * d, y))
+        assertEquals("ook links tot aan de tekst", p.dateBg.toArgb(), pixel(t0.right - 1f * d, y))
+        // tussen twee niet-gekozen tabbladen: alleen het streepje zelf, in de tabkleur
+        assertEquals("los streepje in tabkleur", p.dateBg.toArgb(), pixel(t3.left - 0.5f * d, y))
+        assertEquals("daarnaast gewoon achtergrond", p.bg.toArgb(), pixel(t3.left + 2f * d, y))
+        assertTrue(t2.right <= t3.left)
+        shot("29-tabbladen")
+    }
+
+    /** Auto volgt de donkere modus van Android, ook zonder zuinige stand. */
+    @Test @Config(qualifiers = "night")
+    fun weergaveAuto_volgtDonkereModusVanAndroid() {
+        Ui.powerSave = false; assertEquals("auto", db.settings.theme)
+        show(); rule.waitForIdle()
+        assertTrue(Ui.systemDark); assertTrue(Ui.isDark())
+        val h = rule.activity.window.decorView.height
+        assertEquals("donkere achtergrond", DarkPal.bg.toArgb(), pixel(20f, h - 120f))
+        // Licht blijft licht, ook met donkere modus aan
+        db.settings.theme = "light"; AppStore.bump(); rule.waitForIdle(); assertFalse(Ui.isDark())
+    }
+    @Test fun weergaveAuto_zonderDonkereModus_licht() {
+        Ui.powerSave = false; show(); rule.waitForIdle(); assertFalse(Ui.systemDark); assertFalse(Ui.isDark())
+        Ui.powerSave = true; rule.waitForIdle(); assertTrue("zuinige stand blijft donker maken", Ui.isDark()); Ui.powerSave = false
     }
 }

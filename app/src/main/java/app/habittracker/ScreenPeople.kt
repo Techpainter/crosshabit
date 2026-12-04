@@ -176,15 +176,40 @@ import kotlinx.coroutines.launch
     }
 }
 
-/** Habit bij een persoon: groene + = in Inspiratie zetten (nog niet op Vandaag), rood − = uit Inspiratie halen. */
+/** Habit bij een persoon: boekjes met + = in Inspiratie (de bibliotheek) zetten, nog niet op Vandaag; boekjes met − = uit Inspiratie halen. */
 @Composable private fun PersonHabitRow(h: Habit, modifier: Modifier, dragHandle: Modifier, onEdit: () -> Unit, onRemove: () -> Unit) {
     val ctx = LocalContext.current; val db = AppStore.db; val name = h.name(db.lang)
     HabitRow(h, modifier, dragHandle, bg = LocalPal.current.bg, showPlan = false, onEdit = onEdit, onDelete = onRemove, deleteLabel = t("Haal $name weg bij deze persoon", "Remove $name from this person"),
         subline = when { h.active -> t("In Inspiratie · op Vandaag", "In Inspiration · on Today"); h.inLibrary -> t("In Inspiratie", "In Inspiration"); else -> "" }) {
-        RoundToggle(h.inLibrary, name, addLabel = t("Zet $name in Inspiratie", "Add $name to Inspiration"), removeLabel = t("Haal $name uit Inspiratie", "Remove $name from Inspiration")) {
+        LibraryToggle(h.inLibrary, addLabel = t("Zet $name in Inspiratie", "Add $name to Inspiration"), removeLabel = t("Haal $name uit Inspiratie", "Remove $name from Inspiration")) {
             val on = !h.inLibrary; db.setInLibrary(h.id, on); Ui.commit(ctx)
             Ui.fb = if (on) t("\"$name\" staat nu in Inspiratie. Daar zet je hem met de groene + op Vandaag.", "\"$name\" is now in Inspiration. Use the green + there to put it on Today.")
                     else t("\"$name\" is uit Inspiratie gehaald.", "\"$name\" was removed from Inspiration.")
+        }
+    }
+}
+
+/**
+ * Bibliotheekknop (4.6): boekjes met daaronder een klein groen + (in Inspiratie zetten) of rood − (eruit halen).
+ * Bewust geen grote + meer: die leek op "toevoegen aan je dagschema", terwijl de habit alleen in Inspiratie komt.
+ */
+@Composable fun LibraryToggle(inLibrary: Boolean, addLabel: String, removeLabel: String, onClick: () -> Unit) {
+    val p = LocalPal.current
+    Box(Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+        .semantics { contentDescription = if (inLibrary) removeLabel else addLabel }, contentAlignment = Alignment.Center) {
+        val ink = if (inLibrary) p.ink else p.muted; val badge = if (inLibrary) p.remove else p.add; val onBadge = if (inLibrary) p.onRemove else p.onAdd
+        androidx.compose.foundation.Canvas(Modifier.size(32.dp)) {
+            val u = size.minDimension / 24f; val w = 2.4f * u
+            fun bar(x0: Float, y0: Float, x1: Float, y1: Float) =
+                drawLine(ink, androidx.compose.ui.geometry.Offset(x0 * u, y0 * u), androidx.compose.ui.geometry.Offset(x1 * u, y1 * u), w, androidx.compose.ui.graphics.StrokeCap.Round)
+            // boven: drie rechtopstaande boeken en één scheve, zoals op een boekenplank
+            bar(5f, 1.8f, 5f, 13.5f); bar(9f, 4f, 9f, 13.5f); bar(13f, 2.6f, 13f, 13.5f); bar(16.2f, 3f, 19.4f, 13.5f)
+            // eronder, los van de boeken: klein rondje met + of −
+            val c = androidx.compose.ui.geometry.Offset(12f * u, 19.8f * u)
+            drawCircle(badge, 4.2f * u, c)
+            val a = 2.2f * u; val sw = 1.5f * u
+            drawLine(onBadge, androidx.compose.ui.geometry.Offset(c.x - a, c.y), androidx.compose.ui.geometry.Offset(c.x + a, c.y), sw, androidx.compose.ui.graphics.StrokeCap.Round)
+            if (!inLibrary) drawLine(onBadge, androidx.compose.ui.geometry.Offset(c.x, c.y - a), androidx.compose.ui.geometry.Offset(c.x, c.y + a), sw, androidx.compose.ui.graphics.StrokeCap.Round)
         }
     }
 }
