@@ -1,0 +1,48 @@
+package app.habittracker
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/*
+ * Gedeelde onderdelen die elk scherm hergebruikt (fase 1): de habitrij.
+ */
+
+/**
+ * Habitrij: naam, Doel (klein eronder) en planning ("08:00 · ma wo vr", tijdstip altijd op één regel). Geen categoriechip.
+ * Met onEdit/onDelete: veeg rechts = bewerken, veeg links = knop "Verwijderen". dragHandle = lang indrukken om te slepen.
+ */
+@Composable fun HabitRow(h: Habit, modifier: Modifier = Modifier, dragHandle: Modifier = Modifier, bg: Color = habitBg(h),     // kleur van de map
+                         onEdit: (() -> Unit)? = null, onDelete: (() -> Unit)? = null, showPlan: Boolean = true,
+                         subline: String? = null, deleteLabel: String? = null, trailing: @Composable () -> Unit = {}) {
+    val p = LocalPal.current; val db = AppStore.db; val name = h.name(db.lang)
+    val content = @Composable {
+        Row(Modifier.fillMaxWidth().then(dragHandle).heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).background(bg)
+            .border(1.dp, if (h.active) p.acc.copy(alpha = .5f) else p.line, RoundedCornerShape(12.dp))
+            .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Body(name, 15.sp, FontWeight.SemiBold)
+                h.goal?.takeIf { it.isNotBlank() }?.let { Text(it, color = p.muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                val line = subline ?: if (showPlan) planLabel(h, db.lang) else null
+                if (!line.isNullOrEmpty()) Text(line, color = p.muted, fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp))
+            }
+            Spacer(Modifier.width(8.dp))
+            trailing()
+        }
+    }
+    if (onEdit != null || onDelete != null) SwipeCard(onEdit = onEdit ?: {}, onDelete = onDelete ?: {}, modifier = modifier,
+        deleteLabel = deleteLabel ?: t("Verwijder $name", "Delete $name")) { content() }
+    else Box(modifier) { content() }
+}

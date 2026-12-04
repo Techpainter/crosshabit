@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Woord "habit": h, a (stam), b (stam), i, t -->
+    <path
+        android:strokeColor="#3A332B"
+        android:strokeWidth="3.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M26,38 L26,62 M26,57 C26,53.5 28,52 30,52 C32.5,52 34,53.5 34,56 L34,62 M49,52 L49,62 M54,38 L54,62 M69,52 L69,62 M69,45 L69,45.01 M77,40 L77,59 C77,61.5 78.5,62 80.5,62 M73.5,52 L81.5,52" />
+    <!-- Bolletjes van de a en de b -->
+    <path
+        android:strokeColor="#3A332B"
+        android:strokeWidth="3.6"
+        android:strokeLineCap="round"
+        android:pathData="M49,57 A5,5 0 1,0 39,57 A5,5 0 1,0 49,57 M64,57 A5,5 0 1,0 54,57 A5,5 0 1,0 64,57" />
+    <!-- Doorstreep-lijn in accentkleur -->
+    <path
+        android:strokeColor="#1F9E9A"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M23,57 L85,57" />
+</vector>

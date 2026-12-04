@@ -1,0 +1,10 @@
+<p>CrossHabit is een rustige, flexibele habit tracker. Cross out habits. Cross your limits.</p>
+<ul>
+<li><b>Te doen:</b> de habits van vandaag in de groepen "Gepland" en "Ongepland", plus losse taken. Slepen om te ordenen, tikken om af te vinken.</li>
+<li><b>Inspiratie:</b> je habitbibliotheek in mappen met pastelkleuren.</li>
+<li><b>Dagritmes:</b> dagritmes van bekende personen als inspiratie, en je eigen.</li>
+<li><b>Maand:</b> overzicht van wat je per dag gedaan hebt.</li>
+<li><b>Herinneringen</b> die ook werken als de app dicht is en na een herstart, met Gedaan, Over 1 uur en Annuleer in de melding.</li>
+<li>Quotes, donkere modus, Nederlands en Engels, inspreken en exporteren/importeren.</li>
+</ul>
+<p>Geen account, geen advertenties, geen trackers en geen internettoestemming: alle gegevens blijven op je telefoon.</p>

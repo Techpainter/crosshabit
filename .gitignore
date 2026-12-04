@@ -8,6 +8,7 @@ local.properties
 
 # Log/OS Files
 *.log
+.DS_Store
 
 # Android Studio generated files and folders
 captures/
@@ -24,9 +25,12 @@ misc.xml
 deploymentTargetDropDown.xml
 render.experimental.xml
 
-# Keystore files
+# Signing key: NEVER commit (keystore folder holds the passwords)
+keystore/
 *.jks
 *.keystore
+keystore.properties
+*.zip
 
 # Google Services (e.g. APIs or Firebase)
 google-services.json

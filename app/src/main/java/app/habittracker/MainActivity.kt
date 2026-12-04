@@ -1,0 +1,273 @@
+package app.habittracker
+
+import android.Manifest
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings as AndroidSettings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.random.Random
+
+class MainActivity : ComponentActivity() {
+    // Zuinige stand: live volgen, zodat "Automatisch" meteen wisselt tussen beige en donker
+    private val powerReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: android.content.Intent) { updatePowerSave() }
+    }
+    private fun updatePowerSave() { Ui.powerSave = getSystemService(android.os.PowerManager::class.java).isPowerSaveMode }
+    // Datum- en klokwissels terwijl de app open is (middernacht, tijdzone, zomer/wintertijd): nieuwe dag controleren
+    private val clockReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: android.content.Intent) { dayCheck(c); scheduleTick() }
+    }
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val tick = Runnable { dayCheck(this); scheduleTick() }
+    /** Volgende tik op het eerstvolgende hele uur (lokale tijd); zo worden ook middernacht en het vetgedrukte uur bijgewerkt. */
+    private fun scheduleTick() {
+        handler.removeCallbacks(tick)
+        val now = java.time.ZonedDateTime.now(Reminders.zone)
+        val next = now.truncatedTo(java.time.temporal.ChronoUnit.HOURS).plusHours(1)
+        handler.postDelayed(tick, java.time.Duration.between(now, next).toMillis() + 500)
+    }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        AppStore.init(this); Feedback.init(this)
+        updatePowerSave()
+        androidx.core.content.ContextCompat.registerReceiver(this, powerReceiver, android.content.IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        androidx.core.content.ContextCompat.registerReceiver(this, clockReceiver, android.content.IntentFilter().apply {
+            addAction(android.content.Intent.ACTION_DATE_CHANGED); addAction(android.content.Intent.ACTION_TIME_CHANGED); addAction(android.content.Intent.ACTION_TIMEZONE_CHANGED)
+        }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        enableEdgeToEdge()
+        dayCheck(this)
+        Ui.overlay = null; Ui.day = null; Ui.taskEdit = null                       // nooit een oude laag (zoeker) meenemen naar een nieuw venster
+        setContent { AppTheme { SystemBars(); HabitApp() } }
+    }
+    override fun onDestroy() { try { unregisterReceiver(powerReceiver); unregisterReceiver(clockReceiver) } catch (e: Exception) { }; super.onDestroy() }
+    // openen: nieuwe dag controleren (taken archiveren), tonen wat nu aan de beurt is (niets inhalen) en de uurtik starten
+    override fun onResume() { super.onResume(); updatePowerSave(); dayCheck(this); Reminders.deliver(this); scheduleTick() }
+    override fun onPause() { handler.removeCallbacks(tick); super.onPause() }
+
+    /** Statusbalk- en navigatiebalkiconen en vensterachtergrond volgen het gekozen thema (live). */
+    @Composable private fun SystemBars() {
+        val p = LocalPal.current
+        LaunchedEffect(p.dark) {
+            val transparent = android.graphics.Color.TRANSPARENT
+            val style = if (p.dark) androidx.activity.SystemBarStyle.dark(transparent) else androidx.activity.SystemBarStyle.light(transparent, transparent)
+            enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(p.bg.toArgb()))
+        }
+    }
+}
+
+fun today(): String = dayKey(System.currentTimeMillis(), Reminders.zone)
+
+/**
+ * Nieuwe dag? Actieve taken van eerdere dagen gaan naar het Archief (idempotent, in één keer opgeslagen).
+ * Aangeroepen bij openen, bij terugkeren in de app, elk heel uur en bij een datum-, klok- of tijdzonewissel.
+ */
+fun dayCheck(ctx: android.content.Context) {
+    AppStore.init(ctx)
+    if (AppStore.dbRaw.archiveTasks(today()) > 0) { AppStore.save(); AppStore.bump() }
+    Ui.clock++
+}
+
+@Composable fun HabitApp() {
+    val p = LocalPal.current; val ctx = LocalContext.current
+    Ui.scope = rememberCoroutineScope()
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var confetti by remember { mutableIntStateOf(0) }
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Ui.commit(ctx) }
+    LaunchedEffect(Unit) { Ui.askNotifPermission = { if (Build.VERSION.SDK_INT >= 33 && !Reminders.canPost(ctx)) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) } }
+    // Instellingen (tab 4) zit niet meer in de tabrij maar achter het tandwiel rechtsboven
+    val tabs = listOf(t("Te doen", "To do"), t("Inspiratie", "Inspiration"), t("Dagritmes", "Daily rhythms"), t("Maand", "Month"))
+    Box(Modifier.fillMaxSize().background(p.bg), contentAlignment = Alignment.TopCenter) {
+        val scroll = rememberScrollState(); Ui.scroll = scroll
+        // Eerst de randen (statusbalk, navigatiebalk én toetsenbord), dan pas scrollen: zo eindigt het zichtbare scrollgebied boven het
+        // toetsenbord en schuift een veld met focus echt boven het toetsenbord in beeld (niet erachter).
+        Column(Modifier.widthIn(max = 560.dp).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+            .onGloballyPositioned { Ui.viewport = it.boundsInRoot() }
+            .then(if (Ui.overlay != null) Modifier.clearAndSetSemantics { } else Modifier).verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 14.dp)) {
+            Header(settingsOpen = tab == 4, onSettings = { tab = 4; Ui.fb = ""; Ui.openSwipe = null }) { if (tab != 0) { tab = 0; Ui.openSwipe = null } }; Quote()
+            TabRow(tabs, tab) { tab = it; Ui.fb = ""; Ui.openSwipe = null }
+            if (Ui.fb.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(10.dp)).background(p.surface).padding(horizontal = 10.dp, vertical = 6.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite }) { Body(Ui.fb, 13.sp) }
+            when (tab) { 0 -> TodayScreen { confetti++ }; 1 -> InspoScreen(); 2 -> PeopleScreen(); 3 -> MonthScreen(); else -> SettingsScreen() }
+            Spacer(Modifier.height(if (Ui.bottomBar != null) 150.dp else 80.dp))
+        }
+        // Vaste balk onderaan (bijv. "+ Nieuwe map", of Annuleer + vinkje bij Persoon bewerken); blijft boven het toetsenbord
+        Ui.bottomBar?.let { bar ->
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(p.bg).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                .drawBehind { drawRect(p.line, size = Size(size.width, 1.dp.toPx())) }.padding(horizontal = 14.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.widthIn(max = 560.dp).fillMaxWidth()) { bar() }
+            }
+        }
+        Ui.overlay?.let { layer -> Box(Modifier.fillMaxSize()) { layer() } }
+        SnackbarHost(Ui.snack, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (Ui.bottomBar != null) 70.dp else 0.dp).padding(12.dp)) {
+            Snackbar(it, containerColor = p.ink, contentColor = p.bg, actionColor = p.acc)
+        }
+        if (confetti > 0) Confetti(confetti)
+    }
+}
+
+/** Bovenbalk: links de gekozen dag, rechts de quoteknop en het tandwiel naar Instellingen (beide 48dp). */
+@Composable private fun Header(settingsOpen: Boolean, onSettings: () -> Unit, onDateChange: () -> Unit) {
+    val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db
+    DateBar(onChange = { Ui.fb = ""; onDateChange() }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val open = db.settings.quotes
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { db.settings.quotes = !open; Ui.commit(ctx) }
+                .semantics { contentDescription = t("Quotes", "Quotes"); stateDescription = if (open) t("getoond", "shown") else t("verborgen", "hidden") },
+                contentAlignment = Alignment.Center) { QuoteIcon(if (open) p.acc else p.ink) }
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onSettings)
+                .semantics { contentDescription = t("Instellingen", "Settings"); stateDescription = if (settingsOpen) t("geopend", "open") else "" },
+                contentAlignment = Alignment.Center) { SvgPaths(GEAR, 24.dp, if (settingsOpen) p.acc else p.ink, if (settingsOpen) 2.2f else 1.8f) }
+        }
+    }
+}
+
+/** Dikke dubbele aanhalingstekens (“), getekend: twee gevulde bolletjes met een staartje omhoog. */
+@Composable private fun QuoteIcon(color: Color) {
+    Canvas(Modifier.size(24.dp)) {
+        val u = size.minDimension / 24f
+        for (x in listOf(7.2f, 16.8f)) {
+            drawCircle(color, 3.6f * u, Offset(x * u, 14.6f * u))
+            val tail = androidx.compose.ui.graphics.Path().apply {
+                moveTo((x - 3.6f) * u, 14.6f * u)
+                quadraticTo((x - 3.4f) * u, 8.2f * u, (x + 1.8f) * u, 6.2f * u)
+            }
+            drawPath(tail, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.6f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        }
+    }
+}
+
+/**
+ * Quote van de dag, alleen als hij via de quoteknop bovenaan is aangezet (klapt open met een veereffect).
+ * Een tik toont een andere quote (nooit dezelfde twee keer achter elkaar): de oude vervaagt en de nieuwe komt er meteen zacht voor in de plaats.
+ */
+@Composable private fun Quote() {
+    val p = LocalPal.current; val lang = AppStore.db.lang; val ctx = LocalContext.current
+    val all = remember { Quotes.all(ctx) }; if (all.isEmpty()) return
+    var idx by rememberSaveable { mutableIntStateOf(Quotes.ofDay(all.size, LocalDate.now(Reminders.zone).toEpochDay())) }
+    androidx.compose.animation.AnimatedVisibility(AppStore.db.settings.quotes,
+        enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 380f), expandFrom = Alignment.Top) +
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
+        exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.spring(stiffness = 600f), shrinkTowards = Alignment.Top) +
+            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150))) {
+        Box(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(topEnd = 10.dp, bottomEnd = 10.dp)).background(p.surface)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = t("Andere quote", "Another quote")) { idx = Quotes.next(all.size, idx) }
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+            .drawBehind { drawRect(p.acc, size = Size(3.dp.toPx(), size.height)) }.animateContentSize(androidx.compose.animation.core.tween(250))) {
+            androidx.compose.animation.Crossfade(idx.coerceIn(0, all.lastIndex), animationSpec = androidx.compose.animation.core.tween(250), label = "quote") { i ->
+                val q = all[i]
+                Column(Modifier.fillMaxWidth().padding(start = 15.dp, end = 12.dp, top = 8.dp, bottom = 6.dp)) {
+                    Text("\u201C" + q.text(lang) + "\u201D", color = p.ink, fontSize = 14.sp, fontStyle = FontStyle.Italic, lineHeight = 19.sp)
+                    Text("\u2014 " + q.by(lang), color = p.muted, fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Vier vaste tabbladen: schuiven nooit heen en weer. Past de tekst niet (smal scherm, grote systeemletters, Engels),
+ * dan worden eerst de tussenruimtes en daarna de letters iets kleiner, tot alles naast elkaar past.
+ */
+@Composable private fun TabRow(tabs: List<String>, sel: Int, onSel: (Int) -> Unit) {
+    val p = LocalPal.current; val measurer = rememberTextMeasurer(); val density = LocalDensity.current; val base = androidx.compose.material3.LocalTextStyle.current
+    Column(Modifier.padding(bottom = 10.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val avail = constraints.maxWidth - with(density) { (2 + tabs.size - 1).dp.roundToPx() }      // streepjes ertussen + wat speling voor afronding
+            val (fs, pad) = remember(tabs, avail, density, base) {
+                // zelfde tekststijl als de tabs zelf (incl. letterafstand van het thema)
+                fun width(sp: Float, padDp: Float) = tabs.sumOf { measurer.measure(it, base.merge(TextStyle(fontSize = sp.sp, fontWeight = FontWeight.SemiBold)), maxLines = 1, softWrap = false).size.width } +
+                    with(density) { (padDp * 2 * tabs.size).dp.roundToPx() }
+                var sp = 14f; var pd = 9f
+                while (pd > 4f && width(sp, pd) > avail) pd -= 1f
+                while (sp > 10f && width(sp, pd) > avail) sp -= 0.5f
+                sp to pd
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                tabs.forEachIndexed { i, label ->
+                    // subtiel streepje tussen twee tabbladen
+                    if (i > 0) Box(Modifier.padding(bottom = 3.dp).width(1.dp).height(16.dp).background(p.line))
+                    // het gekozen tabblad krijgt een tabje: iets donkerder (licht thema) of lichter (donker thema) dan de achtergrond
+                    Column(Modifier.width(IntrinsicSize.Max).clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
+                        .background(if (i == sel) p.dateBg else Color.Transparent).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSel(i) }.semantics { contentDescription = label; stateDescription = if (i == sel) t("geselecteerd", "selected") else "" }) {
+                        Text(label, color = if (i == sel) p.ink else p.muted, fontSize = fs.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                            modifier = Modifier.padding(horizontal = pad.dp, vertical = 8.dp))
+                        Box(Modifier.height(3.dp).fillMaxWidth().background(if (i == sel) p.acc else Color.Transparent))
+                    }
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
+    }
+}
+
+/** Kleine viering als alles van vandaag gedaan is. Niet bij "animaties uit". */
+@Composable private fun Confetti(trigger: Int) {
+    val ctx = LocalContext.current
+    if (remember { AndroidSettings.Global.getFloat(ctx.contentResolver, AndroidSettings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }) return
+    class Bit(var x: Float, var y: Float, var vx: Float, var vy: Float, val s: Float, var r: Float, val c: Color)
+    val cols = LocalPal.current.confetti
+    var frame by remember(trigger) { mutableIntStateOf(0) }
+    val bits = remember(trigger) { mutableListOf<Bit>() }
+    LaunchedEffect(trigger) { var f = 0; while (f < 110) { withFrameNanos { }; f++; frame = f } }
+    if (frame >= 110) return
+    Canvas(Modifier.fillMaxSize()) {
+        if (bits.isEmpty()) repeat(70) { i -> bits += Bit(size.width / 2, size.height * .35f, (Random.nextFloat() - .5f) * 24f, -Random.nextFloat() * 20f - 6f, 10f + Random.nextFloat() * 12f, Random.nextFloat() * 6f, cols[i % 5]) }
+        frame.let { }
+        bits.forEach { b -> b.vy += .7f; b.x += b.vx; b.y += b.vy; b.r += .2f
+            rotate(Math.toDegrees(b.r.toDouble()).toFloat(), Offset(b.x, b.y)) { drawRect(b.c, Offset(b.x - b.s / 2, b.y - b.s / 2), Size(b.s, b.s * .6f)) } }
+    }
+}

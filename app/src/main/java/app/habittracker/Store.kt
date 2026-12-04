@@ -1,0 +1,241 @@
+package app.habittracker
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.Instant
+
+/**
+ * Opslag op het toestel: één JSON-document (habit-tracker-v2) met categorieën, habits, afvinkingen,
+ * personen en instellingen, plus een kleine werkstand voor meldingen (geen logboek).
+ * Bij de eerste start van 2.0 worden de gegevens van 1.x gemigreerd.
+ */
+object AppStore {
+    private const val PREFS = "habit-tracker"
+    const val KEY_V2 = "habit-tracker-v2"
+    private const val KEY_RT = "habit-tracker-runtime"
+    const val KEY_V1_HABITS = "gewoontes-v1"
+    const val KEY_V1_NOTIF = "gewoontes-meldingen-v1"
+    private var prefs: SharedPreferences? = null
+    private val main = Handler(Looper.getMainLooper())
+
+    private var _db: Db = Db()
+    var rt: Runtime = Runtime(); private set
+    /** Compose leest dit getal (via [db]); elke wijziging tekent precies de schermdelen opnieuw die gegevens tonen. */
+    var version by mutableIntStateOf(0); private set
+    val db: Db get() { version; return _db }
+    val dbRaw: Db get() = _db
+    var migrationReport: Json.MigrationReport? = null; private set
+
+    @Synchronized fun init(ctx: Context) {
+        if (prefs != null) return
+        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE); prefs = p
+        val v2 = p.getString(KEY_V2, null)
+        _db = if (v2 != null) Json.readV2(JSONObject(v2)) ?: Db.seeded()
+        else if (p.contains(KEY_V1_HABITS) || p.contains(KEY_V1_NOTIF)) {
+            val (d, rep) = Json.migrateV1(p.getString(KEY_V1_HABITS, null), p.getString(KEY_V1_NOTIF, null))
+            migrationReport = rep
+            p.edit().remove(KEY_V1_NOTIF).apply()          // oude meldingsinstellingen + logboek: vervallen
+            d
+        } else Db.seeded()
+        _db.addMissingDefaults()
+        rt = Json.readRuntime(p.getString(KEY_RT, null))
+        save()
+    }
+    @Synchronized fun save() {
+        prefs?.edit()?.putString(KEY_V2, Json.writeV2(_db).toString())?.putString(KEY_RT, Json.writeRuntime(rt).toString())?.apply()
+    }
+    fun replaceDb(d: Db) { _db = d; _db.addMissingDefaults() }
+    fun bump() { if (Looper.myLooper() == Looper.getMainLooper()) version++ else main.post { version++ } }
+    /** Alleen voor tests. */
+    @Synchronized fun resetForTests(ctx: Context) { prefs = null; _db = Db(); rt = Runtime(); init(ctx) }
+}
+
+object Json {
+    private val KEY_RE = Regex("^\\d{4}-\\d{2}-\\d{2}$")
+    private val ID_RE = Regex("^[\\w:.-]{1,60}$")
+    private fun JSONObject.str(k: String): String? = if (has(k) && !isNull(k)) optString(k).takeIf { it.isNotEmpty() } else null
+    private fun JSONObject.long(k: String): Long? = if (has(k) && !isNull(k)) optLong(k) else null
+
+    /* ---------------- versie 2 ---------------- */
+
+    fun writeV2(d: Db): JSONObject = JSONObject().apply {
+        put("app", "habit-tracker"); put("versie", 2)
+        put("categories", JSONArray().apply { d.categories.forEach { c -> put(JSONObject().put("id", c.id).put("key", c.key ?: JSONObject.NULL).put("name", c.customName ?: JSONObject.NULL).put("emoji", c.emoji ?: JSONObject.NULL)) } })
+        put("habits", JSONArray().apply { d.habits.forEach { h -> put(JSONObject().apply {
+            put("id", h.id); put("key", h.key ?: JSONObject.NULL); put("name", h.customName ?: JSONObject.NULL)
+            put("times", JSONArray(h.times)); h.goal?.let { put("goal", it) }; h.startDate?.let { put("start", it) }; if (h.below) put("below", true); put("days", JSONArray(h.days.sorted())); put("category", h.categoryId ?: JSONObject.NULL)
+            put("active", h.active); put("source", h.source)
+            put("inLibrary", h.inLibrary); h.folderId?.let { put("folder", it) }; h.legacyIcon?.let { put("icon", it) }; h.legacyEmoji?.let { put("emoji", it) }
+        }) } })
+        put("checks", JSONArray().apply { d.checks.values.forEach { c -> put(JSONObject().put("habit", c.habitId).put("date", c.date).put("name", c.name).put("time", c.time ?: JSONObject.NULL)
+            .put("category", c.categoryId ?: JSONObject.NULL).put("categoryName", c.categoryName ?: JSONObject.NULL)) } })
+        put("persons", JSONArray().apply { d.persons.forEach { p -> put(JSONObject().apply {
+            put("id", p.id); put("key", p.key ?: JSONObject.NULL); put("name", p.customName ?: JSONObject.NULL); put("about", p.customAbout ?: JSONObject.NULL)
+            put("lines", p.customLines?.let { l -> JSONArray().apply { l.forEach { put(JSONObject().put("time", it.time).put("text", it.text)) } } } ?: JSONObject.NULL)
+            put("habits", JSONArray(p.habitIds)); p.customEmoji?.let { put("emoji", it) }
+        }) } })
+        put("folders", JSONArray().apply { d.folders.forEach { f -> put(JSONObject().put("id", f.id).put("name", f.name ?: JSONObject.NULL).put("expanded", f.expanded).put("key", f.key ?: JSONObject.NULL).put("color", f.color ?: JSONObject.NULL)) } })
+        put("settings", JSONObject().put("lang", d.settings.lang).put("paused", d.settings.paused).put("customOrder", d.settings.customOrder).put("foldersSeeded", d.settings.foldersSeeded).put("theme", d.settings.theme).put("sound", d.settings.sound).put("goalsFromHints", d.settings.goalsFromHints).put("startDates", d.settings.startDates).put("todayZones", d.settings.todayZones).put("looseExpanded", d.settings.looseExpanded)
+            .put("tasksOpen", d.settings.tasksOpen).put("archiveOpen", d.settings.archiveOpen).put("blocks", JSONArray(d.settings.blocks)).put("blocksSeeded", d.settings.blocksSeeded).put("taskSeq", d.settings.taskSeq)
+            .put("timedOpen", d.settings.timedOpen).put("untimedOpen", d.settings.untimedOpen).put("rainbow", d.settings.rainbow).put("quotes", d.settings.quotes))
+        // 4.1: tijd op één dag (de standaardtijd van de habit blijft ongewijzigd)
+        put("dayTimes", JSONObject(d.dayTimes as Map<*, *>))
+        // 4.0: taken (actief en archief) in één lijst; de volgorde is de volgorde van de actieve taken
+        put("tasks", JSONArray().apply { d.tasks.forEach { t -> put(JSONObject().put("id", t.id).put("text", t.text).put("done", t.done).put("status", t.status).put("day", t.day).put("seq", t.seq)) } })
+    }
+
+    fun readV2(o: JSONObject): Db? {
+        if (o.optInt("versie") != 2) return null
+        val d = Db()
+        o.optJSONArray("categories")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { c ->
+            val id = c.str("id") ?: return@let
+            if (d.category(id) == null) d.categories += Category(id, c.str("key"), c.str("name"), c.str("emoji"))
+        } }
+        o.optJSONArray("habits")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { h ->
+            val id = h.str("id")?.takeIf { ID_RE.matches(it) && d.habit(it) == null } ?: return@let
+            val days = h.optJSONArray("days")?.let { da -> (0 until da.length()).map { da.optInt(it) }.filter { it in 1..7 }.toSet() }?.ifEmpty { null } ?: ALL_DAYS
+            // tijdstippen: vanaf 3.1 een lijst; oudere data had één "time"
+            val times = normTimes(h.optJSONArray("times")?.let { ta -> (0 until ta.length()).map { ta.optString(it) } } ?: listOf(h.str("time")))
+            d.habits += Habit(id, h.str("key")?.takeIf { it in STD_HABIT_BY_KEY }, h.str("name"), times, days,
+                h.str("category")?.takeIf { d.category(it) != null }, h.optBoolean("active"), h.str("source") ?: "own", h.str("icon"), h.str("emoji"),
+                // 2.0 had geen "inLibrary": habits van bekende personen staan pas in Inspiratie als ze gepland zijn
+                inLibrary = if (h.has("inLibrary")) h.optBoolean("inLibrary") else !(h.str("key")?.startsWith("p.") == true && !h.optBoolean("active")),
+                goal = h.str("goal"), startDate = h.str("start")?.takeIf { KEY_RE.matches(it) }, below = h.optBoolean("below"))
+        } }
+        // mappen (vanaf v3). Oudere data heeft er geen: habits die vanuit Dagritmes zijn gemaakt en nog nergens staan, komen in de standaardmap (nu "Ongesorteerd").
+        val hasFolders = o.has("folders")
+        o.optJSONArray("folders")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { f ->
+            val id = f.str("id") ?: return@let; if (d.folder(id) == null) d.folders += Folder(id, f.str("name"), f.optBoolean("expanded", true), f.str("key")?.takeIf { k -> STD_FOLDERS.any { it.key == k } },
+                f.str("color")?.uppercase()?.takeIf { it in PASTELS })
+        } }
+        if (d.folders.none { it.system }) d.folders.add(0, Folder(NEW_FOLDER)) else { val n = d.folders.first { it.system }; d.folders.remove(n); d.folders.add(0, n) }   // "Ongesorteerd" altijd bovenaan
+        a@ for (i in 0 until (o.optJSONArray("habits")?.length() ?: 0)) {
+            val hj = o.optJSONArray("habits")!!.optJSONObject(i) ?: continue@a; val h = d.habit(hj.str("id")) ?: continue@a
+            h.folderId = if (hasFolders) hj.str("folder")?.takeIf { d.folder(it) != null }
+                         else if (h.source.startsWith("person:") && h.categoryId == null && !h.active) NEW_FOLDER else null
+        }
+        o.optJSONArray("checks")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { c ->
+            val hid = c.str("habit") ?: return@let; val date = c.str("date")?.takeIf { KEY_RE.matches(it) } ?: return@let
+            // oude afvinkingen hadden geen tijdstip: die horen bij het (eerste) tijdstip van de habit
+            val time = if (c.has("time")) c.str("time") else d.habit(hid)?.time
+            Check(hid, date, c.str("name") ?: "", c.str("category"), c.str("categoryName"), time).let { ck -> d.checks[ck.key] = ck }
+        } }
+        o.optJSONArray("persons")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { p ->
+            val id = p.str("id") ?: return@let
+            val lines = p.optJSONArray("lines")?.let { la -> (0 until la.length()).mapNotNull { la.optJSONObject(it) }.mapNotNull { l ->
+                l.str("time")?.takeIf { HM_RE.matches(it) }?.let { t -> Line(t, l.optString("text")) } } }
+            val hids = p.optJSONArray("habits")?.let { ha -> (0 until ha.length()).map { ha.optString(it) }.filter { d.habit(it) != null } } ?: emptyList()
+            d.persons += Person(id, p.str("key")?.takeIf { it in STD_PERSON_BY_KEY }, p.str("name"), p.str("about"), lines, hids.toMutableList(), if (p.has("emoji") && !p.isNull("emoji")) p.optString("emoji") else null)   // "" = bewust geen icoon
+        } }
+        o.optJSONObject("settings")?.let { s ->
+            d.settings.lang = if (s.optString("lang") == "en") "en" else "nl"; d.settings.paused = s.optBoolean("paused"); d.settings.customOrder = s.optBoolean("customOrder"); d.settings.foldersSeeded = s.optBoolean("foldersSeeded")
+            d.settings.theme = s.optString("theme", "auto").takeIf { it in setOf("auto", "light", "dark") } ?: "auto"; d.settings.sound = s.optBoolean("sound", true); d.settings.goalsFromHints = s.optBoolean("goalsFromHints"); d.settings.startDates = s.optBoolean("startDates"); d.settings.todayZones = s.optBoolean("todayZones"); d.settings.looseExpanded = s.optBoolean("looseExpanded", true)
+            // "energy" (stemming, tot en met 3.10) wordt niet meer gelezen en verdwijnt bij de volgende keer opslaan
+            d.settings.tasksOpen = s.optBoolean("tasksOpen", true); d.settings.archiveOpen = s.optBoolean("archiveOpen", false)
+            d.settings.timedOpen = s.optBoolean("timedOpen", true); d.settings.untimedOpen = s.optBoolean("untimedOpen", true); d.settings.rainbow = s.optBoolean("rainbow", false); d.settings.quotes = s.optBoolean("quotes", false)
+            d.settings.blocksSeeded = s.optBoolean("blocksSeeded"); d.settings.taskSeq = s.optLong("taskSeq")
+            s.optJSONArray("blocks")?.let { b -> d.setBlocks((0 until b.length()).map { b.optString(it) }) }
+        }
+        o.optJSONArray("tasks")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { t ->
+            val id = t.str("id")?.takeIf { ID_RE.matches(it) && d.task(it) == null } ?: return@let
+            val text = d.cleanTask(t.optString("text")).take(TASK_MAX).ifEmpty { return@let }
+            val day = t.str("day")?.takeIf { KEY_RE.matches(it) } ?: return@let
+            d.tasks += Task(id, text, t.optBoolean("done"), if (t.optString("status") == "archived") "archived" else "active", day, t.optLong("seq"))
+        } }
+        o.optJSONObject("dayTimes")?.let { m -> m.keys().forEach { k ->
+            val v = m.optString(k); val parts = k.split('|')
+            if (validHm(v) && parts.size == 3 && KEY_RE.matches(parts[0]) && HM_RE.matches(parts[2]) && d.habit(parts[1]) != null) d.dayTimes[k] = v
+        } }
+        d.settings.taskSeq = maxOf(d.settings.taskSeq, d.tasks.maxOfOrNull { it.seq } ?: 0)
+        // habits met een persoon als bron worden koppelingen (oude exports)
+        d.habits.forEach { h -> if (h.source.startsWith("person:")) d.person(h.source.removePrefix("person:"))?.let { p -> if (h.id !in p.habitIds) p.habitIds += h.id } }
+        return d
+    }
+
+    fun writeRuntime(r: Runtime) = JSONObject().apply {
+        put("cursor", r.cursor)
+        put("snoozes", JSONArray().apply { r.snoozes.forEach { put(JSONObject().put("habit", it.first).put("at", it.second)) } })
+        put("moved", JSONObject(r.moved as Map<*, *>)); put("cancelled", JSONArray(r.cancelled.toList()))
+        put("shown", JSONArray().apply { r.shown.forEach { put(JSONObject().put("habit", it.habitId).put("date", it.date).put("title", it.title).put("body", it.body).put("time", it.time ?: JSONObject.NULL)) } })
+    }
+    fun readRuntime(raw: String?): Runtime {
+        val r = Runtime(); if (raw.isNullOrBlank()) return r
+        try {
+            val o = JSONObject(raw); r.cursor = o.optLong("cursor")
+            o.optJSONArray("snoozes")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { r.snoozes += it.optString("habit") to it.optLong("at") } }
+            o.optJSONObject("moved")?.let { m -> m.keys().forEach { k -> m.optString(k).takeIf { HM_RE.matches(it) }?.let { r.moved[k] = it } } }
+            o.optJSONArray("cancelled")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { '|' in it }?.let { r.cancelled += it } }
+            o.optJSONArray("shown")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { r.shown += Shown(it.optString("habit"), it.optString("date"), it.optString("title"), it.optString("body"), it.str("time")) } }
+        } catch (e: Exception) { }
+        return r
+    }
+
+    /* ---------------- migratie van 1.x ---------------- */
+
+    class MigrationReport(val habits: Int, val checks: Int, val withTime: Int, val linkedToSuggestion: Int, val looseReminders: Int, val logDropped: Boolean)
+
+    /** Tijdstip uit de oude meldingsinstelling, zodat geen enkele melding verloren gaat. */
+    fun timeFromV1(n: JSONObject?): String? {
+        n ?: return null
+        val mode = n.optString("mode", "off")
+        return when (mode) {
+            "daily" -> n.optString("dailyTime").takeIf { HM_RE.matches(it) } ?: "10:00"
+            "window" -> n.optString("winStart").takeIf { HM_RE.matches(it) } ?: "09:00"
+            "flexible" -> when (n.optString("pref")) { "morning" -> "09:00"; "afternoon" -> "13:00"; "evening" -> "18:00"; else -> "10:00" }
+            else -> null       // "off" en het oude "manual": er kwamen ook geen automatische meldingen
+        }
+    }
+
+    /** Oude gewoontes + afvinkingen + meldingstijden naar 2.0. Logboek en oude meldingsstatus vervallen. */
+    fun migrateV1(habitsRaw: String?, notifRaw: String?): Pair<Db, MigrationReport> {
+        val d = Db.seeded()
+        var n = 0; var checks = 0; var withTime = 0; var linked = 0
+        val arr = try { habitsRaw?.trim()?.let { if (it.startsWith("[")) JSONArray(it) else JSONObject(it).optJSONArray("habits") } } catch (e: Exception) { null }
+        val newOrder = mutableListOf<Habit>()
+        if (arr != null) for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val name = o.optString("name").trim().take(40); if (name.isEmpty()) continue
+            var id = o.optString("id"); if (!ID_RE.matches(id) || d.habit(id) != null || newOrder.any { it.id == id }) id = newId()
+            val time = timeFromV1(o.optJSONObject("notif")); if (time != null) withTime++
+            // Niets samenvoegen: ook een gewoonte met de naam van een standaardsuggestie blijft een eigen habit (dubbele namen worden gemeld)
+            val h = Habit(id, customName = name, times = normTimes(listOf(time)), days = ALL_DAYS, active = true, source = "own", legacyIcon = o.str("icon"), legacyEmoji = o.str("emoji"))
+            newOrder += h; n++
+            o.optJSONObject("done")?.let { done -> done.keys().forEach { k ->
+                if (KEY_RE.matches(k) && done.opt(k).let { it != null && it != false && it != 0 }) { Check(id, k, name, h.categoryId, d.categoryName(h.categoryId), time).let { ck -> d.checks[ck.key] = ck }; checks++ }
+            } }
+        }
+        d.habits.addAll(0, newOrder)                  // eigen (actieve) gewoontes bovenaan, in de oude volgorde
+        // Oude meldingsstand: pauze of "alles uit" wordt de nieuwe pauzeschakelaar (de oude stemming vervalt)
+        var logDropped = false
+        try { notifRaw?.let { JSONObject(it) }?.let { s ->
+            logDropped = s.has("log") || s.has("sent")
+            val p = s.optJSONObject("pause")
+            val pauseOn = p != null && p.optBoolean("active") && (p.isNull("until") || !p.has("until") || p.optLong("until") > System.currentTimeMillis() || p.optString("resume") == "ask")
+            val off = s.optJSONObject("settings")?.optBoolean("enabled", true) == false
+            d.settings.paused = pauseOn || off
+        } } catch (e: Exception) { }
+        return d to MigrationReport(n, checks, withTime, linked, looseReminders = 0, logDropped = logDropped)
+    }
+
+    /* ---------------- export / import ---------------- */
+
+    fun exportText(d: Db): String = writeV2(d).put("geexporteerd", Instant.now().toString()).toString(2)
+    /** Import: 2.0-export, of een oude export (lijst of {habits}) van vóór 2.0. Logboekgegevens worden genegeerd. */
+    fun parseImport(text: String): Db? = try {
+        val t = text.trim()
+        if (t.startsWith("[")) migrateV1(t, null).first.takeIf { it.habits.any { h -> h.active } }
+        else {
+            val o = JSONObject(t)
+            if (o.optInt("versie") == 2) readV2(o)?.also { it.addMissingDefaults() }
+            else if (o.has("habits")) migrateV1(o.optJSONArray("habits")?.toString(), null).first.takeIf { it.habits.any { h -> h.active } }
+            else null
+        }
+    } catch (e: Exception) { null }
+}

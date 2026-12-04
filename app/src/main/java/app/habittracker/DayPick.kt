@@ -1,0 +1,143 @@
+package app.habittracker
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/*
+ * Datum en dagkeuze (3.7). De gekozen dag geldt voor Te doen.
+ * Links de datum op één regel, een tik opent de datumkiezer, vegen over de datumbalk wisselt van dag.
+ */
+
+object Days {
+    private fun loc(lang: String): Locale = Locale.forLanguageTag(if (lang == "en") "en-GB" else "nl-NL")
+    /** "Vandaag", "Gisteren", "Morgen", anders "wo 2 dec" (met jaartal als het niet dit jaar is). */
+    fun label(key: String, todayKey: String, lang: String): String {
+        val d = LocalDate.parse(key); val t0 = LocalDate.parse(todayKey)
+        return when (d) {
+            t0 -> if (lang == "en") "Today" else "Vandaag"
+            t0.minusDays(1) -> if (lang == "en") "Yesterday" else "Gisteren"
+            t0.plusDays(1) -> if (lang == "en") "Tomorrow" else "Morgen"
+            else -> {
+                val pat = if (lang == "en") "EEE d MMM" else "EEE d MMM"
+                val s = d.format(DateTimeFormatter.ofPattern(pat, loc(lang))).replace(".", "")
+                if (d.year != t0.year) "$s ${d.year}" else s
+            }
+        }
+    }
+    /** "30 november" (met jaartal als het niet dit jaar is), voor de hint in Vandaag. */
+    fun long(key: String, todayKey: String, lang: String): String {
+        val d = LocalDate.parse(key)
+        return d.format(DateTimeFormatter.ofPattern(if (d.year != LocalDate.parse(todayKey).year) "d MMMM yyyy" else "d MMMM", loc(lang)))
+    }
+    /** Volledige datum voor de schermlezer. */
+    fun spoken(key: String, lang: String): String = LocalDate.parse(key).format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", loc(lang)))
+    fun shift(key: String, n: Long): String = LocalDate.parse(key).plusDays(n).toString()
+}
+
+/** Kies een dag; vandaag = null (zodat "vandaag" na middernacht vanzelf meeschuift). */
+fun selectDay(key: String) { Ui.day = if (key == today()) null else key }
+
+/**
+ * Bovenbalk: datum links, chip "Vandaag" direct rechts ervan (alleen als je een andere dag bekijkt), rechts het tandwiel ([trailing]).
+ * Past het niet op één regel (smal toestel, grote letters), dan krijgt de chip een eigen smalle rij eronder.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun DateBar(onChange: () -> Unit, trailing: @Composable () -> Unit) {
+    val p = LocalPal.current; val lang = AppStore.db.lang
+    val now = today(); val sel = Ui.selDate(); val isToday = sel == now
+    var picking by remember { mutableStateOf(false) }
+    val go: (String) -> Unit = { k -> selectDay(k); onChange() }
+    var dragX by remember { mutableFloatStateOf(0f) }
+    Layout(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
+            // vegen over de datumbalk: naar links = volgende dag, naar rechts = vorige dag
+            .pointerInput(sel) {
+                detectHorizontalDragGestures(onDragStart = { dragX = 0f }, onDragEnd = {
+                    val limit = 60.dp.toPx()
+                    if (dragX <= -limit) go(Days.shift(sel, 1)) else if (dragX >= limit) go(Days.shift(sel, -1))
+                    dragX = 0f
+                }) { _, d -> dragX += d }
+            },
+        content = {
+            Text(Days.label(sel, now, lang), color = p.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(end = 6.dp).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).clip(RoundedCornerShape(12.dp))
+                    .background(p.dateBg)                    // iets donkerder (beige) of lichter (donker) dan de achtergrond, zonder rand
+                    .clickable(role = Role.Button, onClickLabel = t("Datum kiezen", "Choose date")) { picking = true }
+                    .semantics {
+                        heading(); contentDescription = Days.spoken(sel, lang) + t(", datum kiezen", ", choose date")
+                        customActions = listOf(
+                            CustomAccessibilityAction(t("Vorige dag", "Previous day")) { go(Days.shift(sel, -1)); true },
+                            CustomAccessibilityAction(t("Volgende dag", "Next day")) { go(Days.shift(sel, 1)); true })
+                    }.padding(horizontal = 12.dp, vertical = 6.dp))
+            Box { if (!isToday) TodayChip { go(now) } }
+            Box { trailing() }
+        }
+    ) { ms, c ->
+        val w = c.maxWidth
+        val sm = ms[2].measure(Constraints())
+        val chip = ms[1].measure(Constraints())
+        val dateFull = ms[0].maxIntrinsicWidth(sm.height)
+        val oneRow = dateFull + chip.width + sm.width <= w
+        val date = ms[0].measure(Constraints(maxWidth = maxOf(0, w - sm.width - if (oneRow) chip.width else 0)))
+        val rowH = maxOf(date.height, chip.height, sm.height)
+        val h = if (oneRow || chip.width == 0) rowH else rowH + chip.height
+        layout(w, h) {
+            date.place(0, (rowH - date.height) / 2)
+            sm.place(w - sm.width, (rowH - sm.height) / 2)
+            if (oneRow) chip.place(date.width, (rowH - chip.height) / 2) else chip.place(0, rowH)
+        }
+    }
+    if (picking) {
+        val st = rememberDatePickerState(initialSelectedDateMillis = LocalDate.parse(sel).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+        DatePickerDialog(onDismissRequest = { picking = false },
+            confirmButton = { TextButton(onClick = {
+                st.selectedDateMillis?.let { go(java.time.Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString()) }; picking = false
+            }) { Text(t("Kiezen", "Choose")) } },
+            dismissButton = { TextButton(onClick = { picking = false }) { Text(t("Annuleren", "Cancel")) } }) {
+            DatePicker(st, showModeToggle = true)       // jaar en maand kies je snel via de kop van de kiezer
+        }
+    }
+}
+
+/** Kleine chip "↻ Vandaag" (raakvlak 48dp): terug naar vandaag. */
+@Composable private fun TodayChip(onClick: () -> Unit) {
+    val p = LocalPal.current
+    Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = t("Terug naar vandaag", "Back to today") },
+        contentAlignment = Alignment.Center) {
+        Row(Modifier.clip(RoundedCornerShape(16.dp)).background(p.chipBg).border(1.dp, p.acc.copy(alpha = .4f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("↻ " + t("Vandaag", "Today"), color = p.chipText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        }
+    }
+}
