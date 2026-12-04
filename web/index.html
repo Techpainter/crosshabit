@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Habit tracker</title>
+<style>
+:root{--bg:#f3ede2;--surface:#fffcf6;--ink:#2a241c;--muted:#7a6f60;--line:#e2d8c6;--acc:#0f8b8d;--on:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1b1814;--surface:#25211b;--ink:#efe8dc;--muted:#a99e8d;--line:#3a3329;--acc:#3cc4c6;--on:#1b1814}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#1b1814;--surface:#25211b;--ink:#efe8dc;--muted:#a99e8d;--line:#3a3329;--acc:#3cc4c6;--on:#1b1814}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Avenir Next","Segoe UI",system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:26px;line-height:1.1;margin:0 0 2px;letter-spacing:-.02em}
+.sub{color:var(--muted);margin:0 0 10px;font-size:14px;text-transform:capitalize}
+.head{display:flex;align-items:center;gap:10px;margin:0 0 2px}
+.head h1{margin:0;flex:none}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:6px}
+.wk b{font-size:10px;font-weight:600;color:var(--muted);text-align:center}
+.wk i{height:16px;border-radius:4px;background:var(--line);font-style:normal;font-size:9px;line-height:16px;text-align:center;color:var(--muted)}
+.wk i.on{background:var(--acc);color:var(--on)}
+.wk i.fut{opacity:.35}
+.wk i.pad{background:none}
+.quote{margin:0 0 12px;padding:8px 12px;background:var(--surface);border-left:3px solid var(--acc);border-radius:0 10px 10px 0;font-size:14px;font-style:italic;line-height:1.35}
+.quote cite{display:block;margin-top:2px;font-size:12px;font-style:normal;color:var(--muted)}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-bottom:4px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.prog{font-size:13px;color:var(--muted);margin-bottom:10px}
+.habit{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:6px}
+.top{display:flex;align-items:center;gap:8px}
+.name{flex:1;font-weight:600;font-size:15px;word-break:break-word}
+.streak{font-size:12px;color:var(--muted);white-space:nowrap}
+.del{background:none;border:0;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:8px}
+.days{display:flex;gap:4px;margin-top:6px}
+.d{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;color:var(--muted);background:none;border:0;padding:0;cursor:pointer}
+.d span.c{width:100%;max-width:34px;aspect-ratio:1;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;font-size:14px;color:transparent;transition:background .15s,border-color .15s}
+.d.on span.c{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.d.today{color:var(--ink);font-weight:700}
+.d.today span.c{border-color:var(--acc)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.add{display:flex;gap:6px;margin-top:12px}
+.add input{flex:1;min-width:0;font:inherit;font-size:15px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.add #addBtn{font:inherit;font-size:15px;font-weight:600;padding:10px 14px;border:0;border-radius:12px;background:var(--acc);color:var(--on);cursor:pointer}
+.empty{color:var(--muted);padding:16px 4px}
+.emo{margin-right:6px}
+.ic{width:18px;height:18px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pick{font:inherit;font-size:20px;width:44px;flex:none;padding:0;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;display:grid;place-items:center}
+.pick .ic,.grid .ic{width:22px;height:22px;vertical-align:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:4px;margin-top:6px;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.grid[hidden]{display:none}
+.grid button{aspect-ratio:1;padding:0;border:2px solid transparent;border-radius:10px;background:none;color:var(--ink);font-size:18px;cursor:pointer;display:grid;place-items:center}
+.grid button[aria-pressed="true"]{border-color:var(--acc);background:var(--bg)}
+.grid p{grid-column:1/-1;margin:4px 2px 0;font-size:12px;color:var(--muted)}
+.tabs{display:flex;gap:2px;margin-bottom:12px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tabs button{font:inherit;font-size:14px;font-weight:600;background:none;border:0;padding:8px 10px;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--acc)}
+.mnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.mnav b{text-transform:capitalize;font-size:16px}
+.mnav button{font:inherit;font-size:18px;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);cursor:pointer}
+.mnav button:disabled{opacity:.35;cursor:default}
+.msum{font-size:13px;color:var(--muted);margin-bottom:8px}
+.cnt{font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cnt small{font-weight:400;font-size:12px;color:var(--muted);margin-left:4px}
+.cal{display:grid;gap:2px;margin-top:6px}
+.cal i{height:10px;border-radius:2px;background:var(--line)}
+.cal i.on{background:var(--acc)}
+.cal i.fut{opacity:.35}
+.data{display:flex;gap:6px;margin-top:20px}
+.data button{font:inherit;font-size:13px;font-weight:600;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.cat{font-size:14px;color:var(--muted);margin:14px 0 6px;font-weight:600}
+.ins{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:6px}
+.ins .e{font-size:22px}
+.ins div{flex:1;min-width:0}
+.ins small{display:block;color:var(--muted);font-size:13px}
+.ins button{font:inherit;font-size:14px;font-weight:600;padding:8px 12px;border-radius:10px;border:1px solid var(--acc);background:none;color:var(--acc);cursor:pointer;white-space:nowrap}
+.ins button:disabled{border-color:var(--line);color:var(--muted);cursor:default}
+.ppl{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin-bottom:12px}
+.ppl summary{display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;list-style:none}
+.ppl summary::-webkit-details-marker{display:none}
+.ppl summary::after{content:"+";margin-left:auto;font-size:22px;color:var(--muted)}
+.ppl[open] summary::after{content:"\2212"}
+.ppl .e{font-size:30px}
+.ppl summary b{display:block;font-size:18px}
+.ppl summary small{color:var(--muted);font-size:13px}
+.tl{list-style:none;margin:0;padding:0 14px 8px}
+.tl li{display:flex;gap:12px;padding:5px 0;font-size:15px}
+.tl time{width:48px;flex:none;color:var(--acc);font-weight:700;font-variant-numeric:tabular-nums}
+.hh{padding:4px 14px 14px}
+.hh h3{font-size:13px;color:var(--muted);margin:10px 0 8px}
+.hh .ins{background:var(--bg)}
+.all{font:inherit;font-size:14px;font-weight:600;margin-top:4px;padding:8px 12px;border-radius:10px;border:1px solid var(--acc);background:none;color:var(--acc);cursor:pointer}
+.all:disabled{border-color:var(--line);color:var(--muted);cursor:default}
+#cf{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
+.note{margin-top:8px;font-size:12px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* --- Herinneringen --- */
+.bell{background:none;border:0;color:var(--muted);cursor:pointer;padding:4px 6px;border-radius:8px;line-height:0}
+.bell.on{color:var(--acc)}
+.nstat{margin-top:6px;font-size:12px;color:var(--muted)}
+.npanel{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:14px}
+.npanel fieldset,.rset fieldset{border:0;margin:0 0 8px;padding:0;min-width:0}
+.npanel legend,.rset legend{font-size:13px;color:var(--muted);font-weight:600;padding:0;margin-bottom:4px}
+.opt{display:flex;gap:8px;align-items:flex-start;padding:4px 0;cursor:pointer}
+.opt input{margin-top:3px;accent-color:var(--acc);flex:none}
+.opt small{display:block;color:var(--muted);font-size:12px}
+.sub2{margin:0 0 6px 26px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:14px}
+.npanel input[type=time],.npanel select,.rset input[type=time],.rset input[type=datetime-local],.rset select{font:inherit;font-size:14px;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);max-width:100%}
+.sbtn{font:inherit;font-size:13px;font-weight:600;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.sbtn.pri{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.rcard{border-left:3px solid var(--acc)}
+.rcard b{display:block;margin-bottom:2px}
+.rcard p,.card p{margin:0 0 8px;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.nline{font-size:13px;color:var(--muted);margin:0 0 10px;display:flex;gap:6px;align-items:center}
+.fb{font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin:0 0 10px}
+.fb:empty{display:none}
+.snz{display:inline-block}
+.snz>summary{list-style:none}
+.snz>summary::-webkit-details-marker{display:none}
+.snz .mb{display:none;flex-direction:column;align-items:flex-start;gap:4px;margin-top:6px}
+.snz[open] .mb{display:flex}
+.rset h3{font-size:15px;margin:0 0 6px}
+.mut{color:var(--muted);font-size:12px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}.tbl td,.tbl th{text-align:left;padding:4px;border-bottom:1px solid var(--line);vertical-align:top}
+.tok{color:var(--acc)}.tbad{color:#b5562f}
+.ppl .inner{padding:0 14px 14px}
+</style>
+</head>
+<body>
+<canvas id="cf" aria-hidden="true"></canvas>
+<main>
+  <div class="head"><h1>Habit tracker</h1></div>
+  <p class="sub" id="date"></p>
+  <blockquote class="quote" id="quote"></blockquote>
+  <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="v" aria-selected="true">Vandaag</button><button type="button" role="tab" data-tab="m" aria-selected="false">Maand</button><button type="button" role="tab" data-tab="i" aria-selected="false">Inspiratie</button><button type="button" role="tab" data-tab="p" aria-selected="false">Dagritmes</button><button type="button" role="tab" data-tab="r" aria-selected="false">Herinneringen</button></div>
+  <p class="fb" id="fb" aria-live="polite"></p>
+  <section id="vTab">
+  <div id="nTop"></div>
+  <div class="bar"><i id="fill"></i></div>
+  <div class="prog" id="prog"></div>
+  <div id="list"></div>
+  <div class="add">
+    <button type="button" class="pick" id="pick" aria-label="Kies een icoon" aria-expanded="false" aria-controls="grid"></button>
+    <input id="new" type="text" maxlength="40" placeholder="Nieuwe gewoonte, bijv. 20 min lezen" aria-label="Nieuwe gewoonte">
+    <button id="addBtn" type="button">Toevoegen</button>
+  </div>
+  <div class="grid" id="grid" hidden></div>
+  </section>
+  <section id="mTab" hidden>
+    <div class="mnav"><button type="button" id="mPrev" aria-label="Vorige maand">‹</button><b id="mTitle"></b><button type="button" id="mNext" aria-label="Volgende maand">›</button></div>
+    <div class="msum" id="mSum"></div>
+    <div id="month"></div>
+  </section>
+  <section id="iTab" hidden><div id="inspo"></div></section>
+  <section id="rTab" hidden></section>
+  <section id="pTab" hidden><p class="sub" style="text-transform:none">Zo vulden bekende mensen hun dag. Tijden zijn bij benadering en gebaseerd op overgeleverde beschrijvingen. Voeg een gewoonte toe aan je lijst.</p><div id="people"></div></section>
+  <div class="data"><button type="button" id="exp">Exporteren</button><button type="button" id="imp">Importeren</button><input type="file" id="impF" accept="application/json,.json" hidden></div>
+  <p class="note">Je gegevens staan alleen op dit apparaat en werken ook zonder internet. Maak af en toe een export als back-up.</p>
+</main>
+<script>
+'use strict';
+/* =====================================================================
+   MELDINGEN — centrale notificatieservice
+   Gewoontes en afvinken komen uit de app (gewoontes-v1). De service
+   bewaart alleen zijn eigen staat in gewoontes-meldingen-v1.
+   Tijden worden opgeslagen als epoch-ms; dagen en wandkloktijden worden
+   in de tijdzone van het apparaat berekend (zomertijd en reizen werken).
+   ===================================================================== */
+const MIN = 60000, HOUR = 60 * MIN;
+const GRACE = 30 * MIN;    // hoe laat een gepland moment nog mag (bijv. na slaapstand)
+const SPREAD = 20 * MIN;   // minimale afstand tussen automatische herinneringen
+const NOTIF_KEY = 'gewoontes-meldingen-v1';
+const AUTO = new Set(['flexible', 'window', 'daily']);
+const NOTIF_MODES = ['flexible', 'window', 'daily', 'off'];   // 'manual' is opgegaan in 'off' + "Herinner mij vandaag"
+
+/* ---------- tijd ---------- */
+const _dtf = {};
+function dtf(tz){
+  return _dtf[tz] || (_dtf[tz] = new Intl.DateTimeFormat('en-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+}
+function partsInTz(ts, tz){
+  const p = {}; for (const x of dtf(tz).formatToParts(new Date(ts))) p[x.type] = x.value;
+  const h = (+p.hour) % 24;
+  return { y: +p.year, m: +p.month, d: +p.day, h, mi: +p.minute, s: +p.second, key: `${p.year}-${p.month}-${p.day}`, hm: `${String(h).padStart(2, '0')}:${p.minute}` };
+}
+function tzOffset(ts, tz){ const p = partsInTz(ts, tz); return Date.UTC(p.y, p.m - 1, p.d, p.h, p.mi, p.s) - Math.floor(ts / 1000) * 1000; }
+function zonedEpoch(key, hm, tz){
+  const [y, m, d] = key.split('-').map(Number), [h, mi] = hm.split(':').map(Number);
+  const guess = Date.UTC(y, m - 1, d, h, mi);
+  let ts = guess - tzOffset(guess, tz); ts = guess - tzOffset(ts, tz); return ts;
+}
+function addDaysKey(key, n){ const [y, m, d] = key.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); }
+function toMin(hm){ const [h, m] = hm.split(':').map(Number); return h * 60 + m; }
+function ceil5(ts){ return Math.ceil(ts / (5 * MIN)) * 5 * MIN; }
+function hash01(str){ let h = 2166136261; for (let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; }
+function systemTz(){ try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch(e){ return 'UTC'; } }
+
+/* ---------- teksten: rustig, vrijblijvend, geen uitroeptekens ---------- */
+const TEXTS = {
+  gentle: ['Geen haast. Als het vandaag uitkomt, is {h} er nog. Je hoeft niets in te halen.',
+    'Even een zachte herinnering aan {h}. Het mag ook gewoon een andere keer.',
+    'Als je er ruimte voor hebt, kun je {h} doen. Zo niet, dan is dat ook goed.'],
+  normal: ['Misschien is dit een fijn moment voor {h}.', 'Als je er vandaag ruimte voor hebt, kun je {h} doen.',
+    'Even een vriendelijke herinnering aan {h}.', 'Geen haast, kijk maar of {h} vandaag uitkomt.'],
+  suggest: ['Misschien is dit een fijn moment voor {h}. Als je zin hebt, kun je er rustig mee beginnen.',
+    'Je gaf aan dat je wat energie hebt. Als het past, is dit misschien een goed moment voor {h}.',
+    'Even een vriendelijke herinnering aan {h}. Misschien voelt het nu als een goed moment.'],
+  prefix: { snooze: 'Je had deze herinnering uitgesteld. ', request: 'Je vroeg zelf om deze herinnering. ', planned: '' }
+};
+const BANNED = /!|vergeten|loop[a-z]* achter|niet gehaald|je moet|moet je|streak|op rij|reeks kwijt|snel nog|nu meteen|vandaag nog doen/i;
+function calm(text){ return text.replace(/!+/g, '.').replace(/\s+\./g, '.'); }
+function composeText(kind, tone, name, seed){
+  const list = TEXTS[tone] || TEXTS.normal, tpl = list[Math.floor(hash01(seed) * list.length)];
+  return calm(TEXTS.prefix[kind] || '') + calm(tpl).replace('{h}', name);
+}
+
+/* ---------- instellingen per gewoonte (veld `notif` op de gewoonte) ---------- */
+const DAYPARTS = { morning: ['08:00', '12:00'], afternoon: ['12:00', '17:00'], evening: ['17:00', '21:00'] };
+const DAYPART_NL = { none: 'geen voorkeur', morning: 'ochtend', afternoon: 'middag', evening: 'avond' };
+const NOTIF_DEFAULT = { mode: 'off', pref: 'none', winStart: '09:00', winEnd: '13:00', dailyTime: '', delivery: 'system' };
+function normNotif(n){
+  const o = Object.assign({}, NOTIF_DEFAULT), HM = /^\d{2}:\d{2}$/;
+  if (n && typeof n === 'object'){
+    if (NOTIF_MODES.includes(n.mode)) o.mode = n.mode;
+    else if (n.mode === 'manual') o.mode = 'off';                // oude instelling: geen automatische herinneringen
+    if (DAYPART_NL[n.pref]) o.pref = n.pref;
+    if (HM.test(n.winStart)) o.winStart = n.winStart;
+    if (HM.test(n.winEnd)) o.winEnd = n.winEnd;
+    if (HM.test(n.dailyTime)) o.dailyTime = n.dailyTime;
+    if (n.delivery === 'inapp') o.delivery = 'inapp';
+    if (toMin(o.winStart) >= toMin(o.winEnd)){ o.winStart = '09:00'; o.winEnd = '13:00'; }
+  }
+  return o;
+}
+
+/* ---------- opslag ---------- */
+function notifStorage(){
+  let mem = null;
+  return { get(){ try { return localStorage.getItem(NOTIF_KEY); } catch(e){ return mem; } },
+           set(v){ try { localStorage.setItem(NOTIF_KEY, v); } catch(e){ mem = v; } } };
+}
+function memoryStorage(){ let v = null; return { get: () => v, set: x => { v = x; } }; }
+function defaultNotifState(){
+  return { version: 1,
+    settings: { enabled: true, system: true, silent: true, awakeStart: '08:00', awakeEnd: '21:00', timezone: 'auto', energyEnabled: true, lowEnergy: 'gentle' },
+    energy: {}, log: {}, sent: {}, inbox: [], pause: { active: false }, quietLog: [], offSince: null };
+}
+function migrateNotif(s){
+  if (!s || typeof s !== 'object' || s.version !== 1) return defaultNotifState();
+  const d = defaultNotifState();
+  for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
+  s.settings = Object.assign(d.settings, s.settings);
+  return s;
+}
+
+/* ---------- planning ---------- */
+function awakeBounds(s, key, tz){ return { start: zonedEpoch(key, s.settings.awakeStart, tz), end: zonedEpoch(key, s.settings.awakeEnd, tz) }; }
+function boundsFor(h, s, key, tz){
+  if (h.mode === 'off') return null;
+  if (h.mode === 'window') return { start: zonedEpoch(key, h.winStart, tz), end: zonedEpoch(key, h.winEnd, tz), strict: true };
+  const a = awakeBounds(s, key, tz);
+  if (h.mode === 'daily' && h.dailyTime){ const t = zonedEpoch(key, h.dailyTime, tz); return { start: Math.min(a.start, t), end: Math.max(a.end, t + HOUR) }; }
+  return a;
+}
+function planRange(h, s, key, tz, b){
+  const a = awakeBounds(s, key, tz);
+  if (h.mode === 'window') return [b.start, b.start + Math.max(0, Math.floor((b.end - b.start) * 0.6))];
+  if (h.mode === 'daily'){
+    if (h.dailyTime){ const t = zonedEpoch(key, h.dailyTime, tz); return [t, t]; }
+    return [a.start + 30 * MIN, a.start + Math.floor((a.end - a.start) * 0.6)];
+  }
+  let lo = a.start + 30 * MIN, hi = a.start + Math.floor((a.end - a.start) * 0.7);
+  const dp = DAYPARTS[h.pref];
+  if (dp){
+    const l2 = Math.max(a.start, zonedEpoch(key, dp[0], tz)), h2 = Math.min(a.end, zonedEpoch(key, dp[1], tz)) - 15 * MIN;
+    if (h2 - l2 >= 15 * MIN){ lo = l2; hi = h2; }
+  }
+  return [lo, hi];
+}
+function pickMoment(h, s, key, tz, now, others){
+  const b = boundsFor(h, s, key, tz); if (!b || b.end <= b.start) return null;
+  let [lo, hi] = planRange(h, s, key, tz, b);
+  if (h.mode === 'daily' && h.dailyTime) return lo >= now ? lo : null;
+  const earliest = ceil5(now + 5 * MIN);               // nooit in het verleden plannen
+  if (lo < earliest){
+    lo = earliest;
+    // Een gekozen dagdeel is een grens: is de middag voorbij, dan niet uitwijken naar de avond.
+    const keepDaypart = h.mode === 'flexible' && DAYPARTS[h.pref];
+    if (lo > hi && !keepDaypart) hi = b.end - 10 * MIN;
+    if (lo > hi) return null;
+  }
+  lo = ceil5(lo); if (lo > hi) return null;
+  const steps = Math.floor((hi - lo) / (5 * MIN));
+  let c = lo + Math.floor(hash01(h.id + '|' + key) * (steps + 1)) * 5 * MIN;
+  for (let g = 0; g < 30 && others.some(t => Math.abs(t - c) < SPREAD); g++){ if (c + 5 * MIN > hi) break; c += 5 * MIN; }
+  return c;
+}
+function planSig(h, s, tz){ return JSON.stringify([h.mode, h.pref, h.winStart, h.winEnd, h.dailyTime, s.settings.awakeStart, s.settings.awakeEnd, tz]); }
+
+/* ---------- de service ---------- */
+class NotificationService {
+  /** habitStore: { list(): [{id,name,notif,done}], isDone(id, dagKey): bool } */
+  constructor({ storage, clock, habitStore, deliver = () => {}, onChange = () => {}, autoRun = true }){
+    this.storage = storage; this.clock = clock; this.habitStore = habitStore; this.deliverFn = deliver; this.onChange = onChange;
+    this.autoRun = autoRun; this.timer = null; this.nextAt = null;
+    this.state = this.load(); this.save();
+  }
+  load(){ let s = null; try { const raw = this.storage.get(); s = raw ? JSON.parse(raw) : null; } catch(e){ s = null; } return migrateNotif(s); }
+  save(){ this.storage.set(JSON.stringify(this.state)); }
+  reload(){ this.state = this.load(); }
+  get habits(){ return (this.habitStore.list() || []).filter(h => h && h.id).map(h => Object.assign(normNotif(h.notif), { id: h.id, name: h.name })); }
+  tz(){ const t = this.state.settings.timezone; return t && t !== 'auto' ? t : systemTz(); }
+  now(){ return this.clock.now(); }
+  today(now = this.now()){ return partsInTz(now, this.tz()).key; }
+  hm(ts){ return partsInTz(ts, this.tz()).hm; }
+  habit(id){ return this.habits.find(h => h.id === id); }
+  rec(key, id){ const L = this.state.log[key] || (this.state.log[key] = {}); return L[id] || (L[id] = { status: 'new' }); }
+  peekRec(key, id){ return (this.state.log[key] || {})[id] || { status: 'new' }; }
+  isDone(id, key){ return !!this.habitStore.isDone(id, key); }
+  energy(key){ return this.state.energy[key] || 'unknown'; }
+  lowEnergyNone(key){ const s = this.state.settings; return s.energyEnabled && s.lowEnergy === 'none' && this.energy(key) === 'low'; }
+  isPaused(now = this.now()){ const p = this.state.pause; return !!(p.active && (p.until == null || now < p.until || p.resume === 'ask')); }
+  pauseAwaiting(now = this.now()){ const p = this.state.pause; return !!(p.active && p.until != null && now >= p.until && p.resume === 'ask'); }
+  /** Was dit moment "stil" (pauze of globaal uit)? Voorkomt inhaalmeldingen. */
+  wasQuiet(ts){
+    const s = this.state, p = s.pause;
+    if (s.quietLog.some(i => ts >= i.from && ts < i.to)) return true;
+    if (p.active && ts >= p.from && (p.until == null || ts < p.until || p.resume === 'ask')) return true;
+    return !s.settings.enabled && s.offSince != null && ts >= s.offSince;
+  }
+  /** Stond alles uit op dit moment? Alleen dat houdt "Herinner mij vandaag" tegen. */
+  wasOff(ts){
+    const s = this.state;
+    if (s.quietLog.some(i => i.reason === 'uit' && ts >= i.from && ts < i.to)) return true;
+    return !s.settings.enabled && s.offSince != null && ts >= s.offSince;
+  }
+  dayEnd(key){ const tz = this.tz(); return { start: zonedEpoch(key, '00:00', tz), end: zonedEpoch(addDaysKey(key, 1), '00:00', tz) - MIN }; }
+  removeInbox(habitId){ this.state.inbox = this.state.inbox.filter(n => n.habitId !== habitId); }
+
+  ensurePlans(key, now, habits){
+    const s = this.state, tz = this.tz(), L = s.log[key] || (s.log[key] = {}), taken = [];
+    for (const h of habits){ const r = L[h.id]; if (r && r.plannedAt && AUTO.has(h.mode)) taken.push([h.id, r.plannedAt]); }
+    for (const h of habits){
+      if (!AUTO.has(h.mode)) continue;
+      const r = L[h.id] || (L[h.id] = { status: 'new' }), sig = planSig(h, s, tz);
+      const needs = r.status === 'new' || ((r.status === 'planned' || r.status === 'no_slot') && r.sig !== sig);
+      if (!needs) continue;
+      const at = pickMoment(h, s, key, tz, now, taken.filter(([id]) => id !== h.id).map(x => x[1]));
+      r.sig = sig; r.plannedAt = at; r.status = at == null ? 'no_slot' : 'planned';
+      for (let i = taken.length - 1; i >= 0; i--) if (taken[i][0] === h.id) taken.splice(i, 1);
+      if (at != null) taken.push([h.id, at]);
+    }
+  }
+  decide(h, key, now){
+    const s = this.state, tz = this.tz();
+    const rec = this.rec(key, h.id), b = boundsFor(h, s, key, tz), out = { wake: [] };
+    const keepFree = () => { s.inbox = s.inbox.filter(n => n.habitId !== h.id || n.free); };
+    if (h.mode === 'off') keepFree();                              // alleen zelf gevraagde kaartjes blijven
+    if (this.isDone(h.id, key)){                                    // afgevinkt: alles vervalt
+      if (['planned', 'snoozed', 'new'].includes(rec.status)) rec.status = 'completed';
+      rec.snoozeUntil = null; rec.requestAt = null; this.removeInbox(h.id); return out;
+    }
+    if (!s.settings.enabled) return out;
+    if (b && b.strict){                                             // venster voorbij: kaartje vervalt
+      if (now >= b.end) keepFree();                                 // venster voorbij: automatisch kaartje vervalt
+      else out.wake.push(b.end);                                    // ook net na het tonen: kaartje vervalt op tijd
+    }
+    // A. "Herinner mij vandaag": gaat altijd voor de instellingen (venster, pauze, energie, gewoonte uit).
+    //    Alleen als alle herinneringen uit staan, komt er niets.
+    if (rec.requestAt){
+      if (now < rec.requestAt) out.wake.push(rec.requestAt);
+      else {
+        const at = rec.requestAt; rec.requestAt = null;
+        if (this.wasOff(at)) rec.note = 'Gevraagde herinnering viel in een periode waarin alles uit stond.';
+        else if (now - at > GRACE) rec.note = 'Gevraagde herinnering gemist (app was dicht), niet ingehaald.';
+        else { out.fire = { kind: 'request', eventKey: `req:${key}:${h.id}:${at}`, free: true }; return out; }
+      }
+    }
+    if (rec.status === 'skipped' || rec.status === 'dismissed') return out;
+    if (rec.snoozeUntil){                                           // B. uitgesteld
+      if (now < rec.snoozeUntil) out.wake.push(rec.snoozeUntil);
+      else {
+        const at = rec.snoozeUntil, free = !!rec.snoozeFree; rec.snoozeUntil = null; rec.snoozeFree = false;
+        const sb = free ? this.dayEnd(key) : b;                     // uitstel van een zelf gevraagde herinnering: tot het eind van de dag
+        if (sb && at > sb.end) rec.status = 'expired';
+        else if (free ? this.wasOff(at) : (this.isPaused(now) || this.wasQuiet(at))) rec.status = 'paused';
+        else if (sb && now > sb.end) rec.status = 'expired';
+        else if (now - at > GRACE) rec.status = 'missed';
+        else { out.fire = { kind: 'snooze', eventKey: `snz:${key}:${h.id}:${at}`, free }; return out; }
+      }
+      return out;
+    }
+    if (!AUTO.has(h.mode) || rec.status !== 'planned') return out; // C. automatisch, max één per dag
+    const at = rec.plannedAt;
+    if (now < at){ out.wake.push(at); if (b) out.wake.push(b.end + 1000); return out; }
+    if (this.isPaused(now) || this.wasQuiet(at)) rec.status = 'paused';
+    else if (this.lowEnergyNone(key)) rec.status = 'low_energy';
+    else if (b && now > b.end) rec.status = 'expired';
+    else if (now - at > GRACE) rec.status = 'missed';
+    else out.fire = { kind: 'planned', eventKey: `auto:${key}:${h.id}` };
+    return out;
+  }
+  fire(h, key, kind, eventKey, now, free = false){
+    const s = this.state;
+    if (s.sent[eventKey]) return null;                             // nooit dubbel
+    s.sent[eventKey] = now;
+    const rec = this.rec(key, h.id);
+    rec.status = 'sent'; rec.sentAt = now; rec.sends = (rec.sends || 0) + 1;
+    const lvl = s.settings.energyEnabled ? this.energy(key) : 'unknown';
+    const tone = lvl === 'low' ? 'gentle' : lvl === 'high' ? 'suggest' : 'normal';
+    const n = { id: eventKey, habitId: h.id, dateKey: key, title: h.name, body: composeText(kind, tone, h.name, eventKey), kind, tone, at: now,
+      silent: !!s.settings.silent, system: h.delivery === 'system' && s.settings.system, free: !!free };
+    this.removeInbox(h.id); s.inbox.push(n);
+    (rec.history || (rec.history = [])).push({ t: now, what: kind });
+    return n;
+  }
+  evaluate(){
+    this.reload();                                                   // verse staat, ook van andere tabbladen
+    const s = this.state, now = this.now(), tz = this.tz(), key = this.today(now), habits = this.habits;
+    const p = s.pause;
+    if (p.active && p.until != null && now >= p.until && p.resume !== 'ask'){ s.quietLog.push({ from: p.from, to: p.until, reason: 'pauze' }); s.pause = { active: false }; }
+    const ids = new Set(habits.map(h => h.id));
+    s.inbox = s.inbox.filter(n => n.dateKey === key && ids.has(n.habitId));
+    this.ensurePlans(key, now, habits);
+    const fired = [];
+    let next = zonedEpoch(addDaysKey(key, 1), '00:00', tz) + 1000;
+    if (s.pause.active && s.pause.until != null && s.pause.until > now) next = Math.min(next, s.pause.until);
+    for (const h of habits){
+      const r = this.decide(h, key, now);
+      if (r.fire){ const n = this.fire(h, key, r.fire.kind, r.fire.eventKey, now, r.fire.free); if (n) fired.push(n); }
+      for (const w of (r.wake || [])) if (w > now && w < next) next = w;
+    }
+    this.prune(key); this.save();                                   // eerst opslaan, dan pas tonen
+    for (const n of fired){ try { this.deliverFn(n, this); } catch(e){ console.warn(e); } }
+    this.nextAt = next;
+    return { fired, next };
+  }
+  prune(key){
+    const s = this.state, cutoff = addDaysKey(key, -14), tcut = this.now() - 15 * 24 * HOUR;
+    for (const k of Object.keys(s.log)) if (k < cutoff) delete s.log[k];
+    for (const k of Object.keys(s.energy)) if (k < cutoff) delete s.energy[k];
+    for (const [k, t] of Object.entries(s.sent)) if (t < tcut) delete s.sent[k];
+    s.quietLog = s.quietLog.filter(i => i.to > this.now() - 3 * 24 * HOUR);
+  }
+  /* één timer naar het eerstvolgende moment, geen polling */
+  run(){
+    const go = () => { this.evaluate(); this.reschedule(); this.onChange(); };
+    try { if (this.autoRun && navigator.locks) return navigator.locks.request('gewoontes-meldingen', go); } catch(e){}
+    go();
+  }
+  reschedule(){
+    if (!this.autoRun) return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.run(), Math.min(Math.max((this.nextAt || 0) - this.now(), 1000), 6 * HOUR));
+  }
+  start(){
+    this.run();
+    const wake = () => { if (document.visibilityState === 'visible') this.run(); };
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('focus', wake);
+    window.addEventListener('online', wake);
+    window.addEventListener('storage', e => { if (e.key === NOTIF_KEY){ this.reload(); this.reschedule(); this.onChange(); } });
+  }
+  after(){ if (this.autoRun) this.run(); else this.onChange(); }
+  mutate(fn){ this.reload(); const r = fn(this.state); this.save(); this.after(); return r; }
+
+  /* ---------- acties ---------- */
+  dismiss(habitId){
+    return this.mutate(s => { const r = this.rec(this.today(), habitId); s.inbox = s.inbox.filter(n => n.habitId !== habitId); r.status = 'dismissed'; r.snoozeUntil = null; });
+  }
+  snoozeTarget(habitId, opt, now = this.now()){
+    const h = this.habit(habitId), key = this.today(now); if (!h) return { at: null, fits: false };
+    const card = this.state.inbox.find(n => n.habitId === habitId), free = !!(card && card.free);
+    // Zelf gevraagd: uitstellen mag tot het eind van de dag. Anders: binnen venster of herinneruren.
+    const b = free ? this.dayEnd(key) : (boundsFor(h, this.state, key, this.tz()) || awakeBounds(this.state, key, this.tz()));
+    let at = null;
+    if (opt === '30') at = now + 30 * MIN;
+    else if (opt === '60') at = now + 60 * MIN;
+    else if (opt === 'later'){
+      const lo = now + 60 * MIN, hi = (b ? b.end : now + 4 * HOUR) - 15 * MIN;
+      at = hi >= lo ? ceil5(lo + (hi - lo) / 2) : now + 3 * HOUR;
+      if (b && at > b.end) at = now + 3 * HOUR;
+    }
+    if (at == null) return { at: null, fits: false };
+    return { at, free, fits: !!b && at <= b.end && this.today(at) === key };
+  }
+  snooze(habitId, opt){
+    return this.mutate(s => {
+      const r = this.rec(this.today(), habitId);
+      const t = opt === 'today' ? null : this.snoozeTarget(habitId, opt);   // vóór het weghalen: kijkt of het kaartje zelf gevraagd was
+      s.inbox = s.inbox.filter(n => n.habitId !== habitId);
+      if (opt === 'today'){ r.status = 'skipped'; r.snoozeUntil = null; return { msg: 'Prima. Vandaag komt er geen herinnering meer voor deze gewoonte.' }; }
+      if (!t.fits){ r.status = 'expired'; r.snoozeUntil = null; return { expired: true, msg: 'Dat moment valt buiten je venster, dus deze herinnering vervalt voor vandaag.' }; }
+      r.status = 'snoozed'; r.snoozeUntil = t.at; r.snoozeFree = !!t.free;
+      return { msg: `Uitgesteld tot ongeveer ${this.hm(t.at)}.` };
+    });
+  }
+  requestReminder(habitId, { minutes, time }){
+    const now = this.now(), s0 = this.load(), h = this.habit(habitId), key = this.today(now);
+    if (!s0.settings.enabled) return { ok: false, msg: 'Herinneringen staan globaal uit. Zet ze aan bij Herinneringen als je dat wilt.' };
+    if (!h) return { ok: false, msg: 'Deze gewoonte bestaat niet meer.' };
+    if (this.isDone(habitId, key)) return { ok: false, msg: 'Deze gewoonte staat vandaag al op gedaan.' };
+    const at = minutes ? now + minutes * MIN : zonedEpoch(key, time, this.tz());
+    if (at <= now) return { ok: false, msg: 'Dat tijdstip is vandaag al voorbij.' };
+    if (this.today(at) !== key) return { ok: false, msg: 'Kies een moment dat nog vandaag valt.' };
+    return this.mutate(() => { this.rec(key, habitId).requestAt = at; return { ok: true, msg: `Je krijgt rond ${this.hm(at)} een herinnering.` }; });
+  }
+  cancelRequest(habitId){ return this.mutate(() => { this.rec(this.today(), habitId).requestAt = null; }); }
+  setEnergy(level){ return this.mutate(s => { s.energy[this.today()] = level; }); }
+  setSettings(patch){
+    return this.mutate(s => {
+      const now = this.now();
+      if ('enabled' in patch && patch.enabled !== s.settings.enabled){
+        if (!patch.enabled){ s.offSince = now; s.inbox = []; }
+        else { if (s.offSince != null) s.quietLog.push({ from: s.offSince, to: now, reason: 'uit' }); s.offSince = null; }
+      }
+      Object.assign(s.settings, patch);
+    });
+  }
+  startPause({ kind, until = null, resume = 'auto' }){
+    return this.mutate(s => {
+      if (s.pause.active) s.quietLog.push({ from: s.pause.from, to: this.now(), reason: 'pauze' });
+      s.pause = { active: true, from: this.now(), until, kind, resume };
+    });
+  }
+  endPause(){
+    return this.mutate(s => { if (s.pause.active) s.quietLog.push({ from: s.pause.from, to: this.now(), reason: 'pauze' }); s.pause = { active: false }; });
+  }
+}
+
+/* =====================================================================
+   TESTS — echte service, gesimuleerde klok, tijdelijke opslag
+   ===================================================================== */
+const TZ = 'Europe/Amsterdam', D1 = '2026-12-01', D2 = '2026-12-02';
+const AT = (key, hm, tz = TZ) => zonedEpoch(key, hm, tz);
+function makeEnv(habits, settings = {}){
+  const storage = memoryStorage(), clock = { t: AT(D1, '07:00'), now(){ return this.t; } }, sent = [];
+  const list = habits.map((h, i) => ({ id: 'test' + i, name: h.name || 'Wandelen', done: {}, notif: Object.assign({}, h) }));
+  const habitStore = { list: () => list, isDone: (id, k) => { const h = list.find(x => x.id === id); return !!(h && h.done[k]); } };
+  const mk = () => new NotificationService({ storage, clock, habitStore, deliver: n => sent.push(Object.assign({ t: clock.t }, n)), autoRun: false });
+  let svc = mk();
+  Object.assign(svc.state.settings, { timezone: TZ }, settings); svc.save();
+  const env = { storage, clock, sent, list, get svc(){ return svc; },
+    set(key, hm){ clock.t = AT(key, hm); },
+    eval(key, hm){ if (key) env.set(key, hm); return svc.evaluate(); },
+    restart(){ svc = mk(); return svc; }, twin(){ return mk(); },
+    markDone(i = 0){ list[i].done[svc.today()] = 1; },
+    sim(key, from, to, step = 5){ for (let t = AT(key, from); t <= AT(key, to); t += step * MIN){ clock.t = t; svc.evaluate(); } },
+    rec(key = D1, i = 0){ return svc.peekRec(key, 'test' + i); },
+    hm(ts){ return partsInTz(ts, TZ).hm; } };
+  return env;
+}
+function assert(c, msg){ if (!c) throw new Error(msg); }
+const NOTIF_TESTS = [
+  ['Geen vast tijdstip: één rustige herinnering in het gekozen dagdeel', () => {
+    const e = makeEnv([{ mode: 'flexible', pref: 'morning' }]); e.sim(D1, '07:00', '23:55');
+    assert(e.sent.length === 1, `verwacht 1 melding, kreeg ${e.sent.length}`);
+    const hm = e.hm(e.sent[0].t); assert(hm >= '08:00' && hm < '12:00', `buiten de ochtend: ${hm}`);
+    assert(e.sent[0].silent === true, 'hoort stil te zijn');
+  }],
+  ['Tijdsvenster 09:00–13:00: hooguit één moment, nooit erbuiten', () => {
+    const e = makeEnv([{ mode: 'window', winStart: '09:00', winEnd: '13:00' }, { mode: 'window', winStart: '09:00', winEnd: '13:00', name: 'Lezen' }]);
+    e.sim(D1, '07:00', '23:55');
+    assert(e.sent.length === 2, `verwacht 2 (één per gewoonte), kreeg ${e.sent.length}`);
+    for (const n of e.sent){ const hm = e.hm(n.t); assert(hm >= '09:00' && hm <= '13:00', `buiten venster: ${hm}`); }
+    assert(Math.abs(e.sent[0].t - e.sent[1].t) >= 15 * MIN, 'twee herinneringen vlak na elkaar');
+  }],
+  ['Gewoonte al afgevinkt vóór de herinnering: niets', () => {
+    const e = makeEnv([{ mode: 'window', winStart: '09:00', winEnd: '13:00' }]);
+    e.eval(D1, '08:00'); e.markDone(0); e.sim(D1, '08:05', '23:55');
+    assert(e.sent.length === 0, 'melding na afvinken'); assert(e.rec().status === 'completed', 'status hoort completed te zijn');
+  }],
+  ['Weinig energie: zachte toon, of geen herinnering als ingesteld', () => {
+    const e = makeEnv([{ mode: 'daily' }]); e.eval(D1, '07:00'); e.svc.setEnergy('low'); e.sim(D1, '07:05', '23:55');
+    assert(e.sent.length === 1 && e.sent[0].tone === 'gentle', 'verwacht één zachte melding');
+    assert(TEXTS.gentle.some(t => e.sent[0].body === t.replace('{h}', 'Wandelen')), 'tekst niet uit de zachte set');
+    const e2 = makeEnv([{ mode: 'daily' }], { lowEnergy: 'none' }); e2.eval(D1, '07:00'); e2.svc.setEnergy('low'); e2.sim(D1, '07:05', '23:55');
+    assert(e2.sent.length === 0, 'toch een melding bij "geen herinneringen bij weinig energie"'); assert(e2.rec().status === 'low_energy', 'status hoort low_energy te zijn');
+  }],
+  ['Veel energie: suggestie in de toon, nooit extra meldingen', () => {
+    const e = makeEnv([{ mode: 'flexible' }, { mode: 'window', winStart: '10:00', winEnd: '12:00' }]);
+    e.eval(D1, '07:00'); e.svc.setEnergy('high'); e.sim(D1, '07:05', '23:55');
+    assert(e.sent.length === 2, `verwacht precies 2, kreeg ${e.sent.length}`); assert(e.sent.every(n => n.tone === 'suggest'), 'toon hoort suggestie te zijn');
+  }],
+  ['Pauzemodus: geen herinneringen en niets inhalen na de pauze', () => {
+    const e = makeEnv([{ mode: 'window', winStart: '09:00', winEnd: '13:00' }]); e.eval(D1, '07:00');
+    e.svc.startPause({ kind: 'custom', until: e.rec().plannedAt + 10 * MIN, resume: 'auto' }); e.sim(D1, '07:05', '23:55');
+    assert(e.sent.length === 0, 'melding tijdens of na de pauze'); assert(e.rec().status === 'paused', 'status hoort paused te zijn');
+    assert(!e.svc.state.pause.active, 'pauze hoort vanzelf afgelopen te zijn');
+    e.sim(D2, '00:00', '23:55'); assert(e.sent.length === 1, 'volgende dag hoort het weer normaal te werken');
+    const e2 = makeEnv([{ mode: 'daily' }]); e2.eval(D1, '07:00');
+    e2.svc.startPause({ kind: 'today', until: AT(D2, '00:00') }); e2.sim(D1, '07:05', '23:55'); assert(e2.sent.length === 0, 'pauze voor vandaag werkt niet');
+  }],
+  ['Pauze met "eerst vragen": pas weer na bevestiging, zonder inhaal', () => {
+    const e = makeEnv([{ mode: 'daily' }]); e.eval(D1, '07:00');
+    e.svc.startPause({ kind: 'tomorrow', until: AT(D2, '06:00'), resume: 'ask' }); e.sim(D1, '07:05', '23:55'); e.sim(D2, '00:00', '23:55');
+    assert(e.sent.length === 0, 'melding zonder bevestiging'); assert(e.svc.pauseAwaiting(AT(D2, '12:00')), 'hoort op bevestiging te wachten');
+    e.svc.endPause(); e.sim('2026-12-03', '00:00', '23:55'); assert(e.sent.length === 1, 'na bevestiging hoort het weer te werken');
+  }],
+  ['Notificaties globaal uit: niets, ook geen aangevraagde herinnering', () => {
+    const e = makeEnv([{ mode: 'window', winStart: '09:00', winEnd: '13:00' }, { mode: 'off' }]);
+    e.eval(D1, '07:00'); e.set(D1, '08:00');
+    const ok = e.svc.requestReminder('test1', { minutes: 30 }); e.svc.setSettings({ enabled: false });
+    const r = e.svc.requestReminder('test1', { minutes: 30 }); assert(ok.ok && !r.ok, 'aanvragen hoort geweigerd te worden');
+    e.sim(D1, '08:05', '23:55'); assert(e.sent.length === 0, 'melding terwijl alles uit staat');
+    e.svc.setSettings({ enabled: true }); e.sim(D1, '23:55', '23:55'); assert(e.sent.length === 0, 'inhaalmelding na weer aanzetten');
+  }],
+  ['Gewoonte op "uit" (ook de standaard): nooit een automatische herinnering', () => {
+    const e = makeEnv([{ mode: 'off' }, {}, { mode: 'manual' }]); e.sim(D1, '00:00', '23:55');
+    assert(e.sent.length === 0, 'melding voor uitgeschakelde gewoonte');
+    assert(normNotif({ mode: 'manual' }).mode === 'off', 'oude instelling "zelf kiezen wanneer" hoort "uit" te worden');
+  }],
+  ['Voorkeur middag: na de middag geen herinnering in de avond', () => {
+    const e = makeEnv([{ mode: 'flexible', pref: 'afternoon' }]);
+    e.sim(D1, '17:30', '23:55');
+    assert(e.sent.length === 0, `melding om ${e.sent[0] && e.hm(e.sent[0].t)} terwijl de middag voorbij was`);
+    assert(e.rec().status === 'no_slot', `status hoort no_slot te zijn, is ${e.rec().status}`);
+    e.sim(D2, '07:00', '23:55');
+    assert(e.sent.length === 1 && e.hm(e.sent[0].t) >= '12:00' && e.hm(e.sent[0].t) < '17:00', 'volgende dag hoort het in de middag te komen');
+  }],
+  ['Uitstellen 30 minuten: precies één keer opnieuw, op het gekozen moment', () => {
+    const e = makeEnv([{ mode: 'window', winStart: '09:00', winEnd: '17:00' }]); e.eval(D1, '07:00'); const p = e.rec().plannedAt;
+    e.clock.t = p; e.svc.evaluate(); assert(e.sent.length === 1, 'eerste melding ontbreekt');
+    e.svc.snooze('test0', '30'); assert(e.rec().snoozeUntil === p + 30 * MIN, 'uitstelmoment niet bewaard');
+    e.clock.t = p + 29 * MIN; e.svc.evaluate(); assert(e.sent.length === 1, 'te vroeg opnieuw');
+    e.clock.t = p + 30 * MIN; e.svc.evaluate(); assert(e.sent.length === 2 && e.sent[1].kind === 'snooze', 'uitgestelde melding kwam niet');
+    e.sim(D1, e.hm(p + 35 * MIN), '23:55'); assert(e.sent.length === 2, 'extra melding na uitstel');
+  }],
+  ['Uitstellen buiten het venster: herinnering vervalt', () => {
+    const e = makeEnv([{ mode: 'window', winStart: '12:00', winEnd: '13:00' }]); e.eval(D1, '07:00'); e.clock.t = e.rec().plannedAt; e.svc.evaluate();
+    e.clock.t = AT(D1, '12:40'); assert(e.svc.snooze('test0', '60').expired, 'hoort te vervallen');
+    e.sim(D1, '12:45', '23:55'); assert(e.sent.length === 1, 'melding na uitstel buiten venster'); assert(e.rec().status === 'expired', 'status hoort expired te zijn');
+  }],
+  ['Wegklikken of "niet meer vandaag": geen nieuwe herinnering', () => {
+    for (const how of ['dismiss', 'today']){
+      const e = makeEnv([{ mode: 'daily' }]); e.eval(D1, '07:00'); const p = e.rec().plannedAt; e.clock.t = p; e.svc.evaluate();
+      if (how === 'dismiss') e.svc.dismiss('test0'); else e.svc.snooze('test0', 'today');
+      e.sim(D1, e.hm(p + 5 * MIN), '23:55');
+      assert(e.sent.length === 1, `na ${how} toch nog een melding`); assert(e.svc.state.inbox.length === 0, 'kaartje hoort weg te zijn');
+    }
+  }],
+  ['Tijdsvenster eindigt voordat de herinnering verstuurd kan worden', () => {
+    const e = makeEnv([{ mode: 'window', winStart: '09:00', winEnd: '13:00' }]); e.eval(D1, '08:00'); e.eval(D1, '13:30');
+    assert(e.sent.length === 0, 'melding na einde venster'); assert(e.rec().status === 'expired', `status hoort expired te zijn, is ${e.rec().status}`);
+  }],
+  ['Open herinnering verdwijnt precies bij het einde van het venster', () => {
+    const e = makeEnv([{ mode: 'window', winStart: '09:00', winEnd: '13:00' }]); e.eval(D1, '07:00');
+    e.clock.t = e.rec().plannedAt; const r = e.svc.evaluate();
+    assert(e.sent.length === 1 && e.svc.state.inbox.length === 1, 'melding ontbreekt');
+    assert(r.next <= AT(D1, '13:00'), `volgende controle pas om ${e.hm(r.next)}`);
+    e.clock.t = r.next; e.svc.evaluate(); assert(e.svc.state.inbox.length === 0, 'kaartje staat er na 13:00 nog');
+  }],
+  ['App-herstart: zelfde plan, geen dubbele melding', () => {
+    const e = makeEnv([{ mode: 'window', winStart: '09:00', winEnd: '13:00' }]); e.eval(D1, '08:00'); const p1 = e.rec().plannedAt;
+    e.restart(); e.eval(D1, '08:30'); assert(e.rec().plannedAt === p1, 'plan veranderde na herstart');
+    e.clock.t = p1; e.svc.evaluate(); assert(e.sent.length === 1, 'melding ontbreekt');
+    e.restart(); e.svc.evaluate(); e.clock.t = p1 + MIN; e.svc.evaluate();
+    assert(e.sent.length === 1, 'opnieuw verstuurd na herstart'); assert(e.svc.state.inbox.length === 1, 'open herinnering hoort zichtbaar te blijven');
+  }],
+  ['Al verstuurd: dubbele evaluatie of twee tabbladen sturen niet opnieuw', () => {
+    const e = makeEnv([{ mode: 'daily' }]); e.eval(D1, '07:00'); e.clock.t = e.rec().plannedAt;
+    const other = e.twin(); e.svc.evaluate(); other.evaluate(); e.svc.evaluate();
+    assert(e.sent.length === 1, `verwacht 1, kreeg ${e.sent.length}`);
+  }],
+  ['Gemiste herinnering (app dicht) wordt niet ingehaald', () => {
+    const e = makeEnv([{ mode: 'daily' }]); e.eval(D1, '07:00'); e.clock.t = e.rec().plannedAt + 2 * HOUR; e.svc.evaluate();
+    assert(e.sent.length === 0, 'inhaalmelding'); assert(e.rec().status === 'missed', 'status hoort missed te zijn');
+  }],
+  ['Herinner mij vandaag: werkt één keer, ook bij een gewoonte op "uit"', () => {
+    const e = makeEnv([{ mode: 'off' }]); e.sim(D1, '07:00', '09:55'); assert(e.sent.length === 0, 'automatische melding');
+    e.set(D1, '10:00'); const r = e.svc.requestReminder('test0', { minutes: 30 }); assert(r.ok, r.msg);
+    e.sim(D1, '10:05', '23:55'); assert(e.sent.length === 1 && e.hm(e.sent[0].t) === '10:30', 'niet precies één keer om 10:30');
+  }],
+  ['Herinner mij vandaag gaat voor venster, pauze en weinig energie', () => {
+    const e = makeEnv([{ mode: 'window', winStart: '09:00', winEnd: '11:00' }], { lowEnergy: 'none' });
+    e.eval(D1, '07:00'); e.svc.setEnergy('low');
+    e.svc.startPause({ kind: 'indef', until: null, resume: 'ask' });
+    e.set(D1, '15:00'); const r = e.svc.requestReminder('test0', { minutes: 10 }); assert(r.ok, r.msg);
+    e.sim(D1, '15:05', '15:10');
+    assert(e.sent.length === 1 && e.hm(e.sent[0].t) === '15:10', 'gevraagde herinnering kwam niet buiten venster/tijdens pauze');
+    e.svc.snooze('test0', '30'); e.sim(D1, '15:15', '23:55');
+    assert(e.sent.length === 2 && e.hm(e.sent[1].t) === '15:40', 'uitstel van een gevraagde herinnering hoort te werken');
+  }],
+  ['Herinner mij vandaag: niets als alle herinneringen uit staan', () => {
+    const e = makeEnv([{ mode: 'daily' }]); e.set(D1, '10:00');
+    assert(e.svc.requestReminder('test0', { minutes: 10 }).ok, 'aanvragen hoort te kunnen');
+    e.svc.setSettings({ enabled: false }); e.sim(D1, '10:05', '23:55');
+    assert(e.sent.length === 0, 'melding terwijl alles uit stond');
+  }],
+  ['Eén per dag: hooguit één automatische herinnering per dag, ook zonder reactie', () => {
+    const e = makeEnv([{ mode: 'daily' }]); for (const d of [D1, D2, '2026-12-03']) e.sim(d, '00:00', '23:55');
+    assert(e.sent.length === 3, `verwacht 3 over 3 dagen, kreeg ${e.sent.length}`);
+    assert(new Set(e.sent.map(n => partsInTz(n.t, TZ).key)).size === 3, 'twee op één dag');
+  }],
+  ['Verwijderde gewoonte: kaartje en herinneringen verdwijnen', () => {
+    const e = makeEnv([{ mode: 'daily' }]); e.eval(D1, '07:00'); e.clock.t = e.rec().plannedAt; e.svc.evaluate();
+    assert(e.svc.state.inbox.length === 1, 'kaartje ontbreekt');
+    e.list.splice(0, 1); e.sim(D1, e.hm(e.clock.t + 5 * MIN), '23:55');
+    assert(e.svc.state.inbox.length === 0 && e.sent.length === 1, 'herinnering voor verwijderde gewoonte');
+  }],
+  ['Teksten: geen uitroeptekens, geen druk, schuld of reeksen', () => {
+    for (const tone of ['gentle', 'normal', 'suggest']) for (const kind of ['planned', 'snooze', 'request']) for (let i = 0; i < 40; i++){
+      const t = composeText(kind, tone, 'Wandelen', kind + tone + i); assert(!BANNED.test(t), `ongewenste tekst: ${t}`);
+    }
+  }],
+  ['Tijdzone en zomertijd: het venster volgt de lokale klok', () => {
+    assert(AT('2026-03-29', '09:00') === Date.UTC(2026, 2, 29, 7, 0), 'zomertijd fout');
+    assert(AT('2026-03-28', '09:00') === Date.UTC(2026, 2, 28, 8, 0), 'wintertijd fout');
+    const e = makeEnv([{ mode: 'window', winStart: '09:00', winEnd: '13:00' }], { timezone: 'America/New_York' });
+    e.clock.t = zonedEpoch(D1, '06:00', 'America/New_York'); e.svc.evaluate();
+    const hm = partsInTz(e.rec().plannedAt, 'America/New_York').hm; assert(hm >= '09:00' && hm <= '13:00', `plan buiten venster: ${hm}`);
+    e.svc.setSettings({ timezone: TZ }); e.clock.t = AT(D1, '07:00'); e.svc.evaluate();
+    const hm2 = partsInTz(e.rec().plannedAt, TZ).hm; assert(hm2 >= '09:00' && hm2 <= '13:00', `na tijdzonewissel niet opnieuw gepland: ${hm2}`);
+  }]
+];
+function runNotifTests(){ return NOTIF_TESTS.map(([name, fn]) => { try { fn(); return { name, ok: true }; } catch(err){ return { name, ok: false, err: err.message }; } }); }
+window.__runTests = runNotifTests;
+</script>
+<script>
+(function(){
+  var KEY="gewoontes-v1", habits=[], svc=null, openN={};
+  function hid(){return "h"+Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+  function load(){try{var r=localStorage.getItem(KEY);habits=r?JSON.parse(r):[];if(!Array.isArray(habits))habits=[]}catch(e){habits=[]}
+    var seen={},changed=false;habits.forEach(function(h){if(!h.done||typeof h.done!=="object")h.done={};if(!h.id||seen[h.id]){h.id=hid();changed=true}seen[h.id]=1});if(changed)save()}
+  function find(id){for(var i=0;i<habits.length;i++)if(habits[i].id===id)return habits[i];return null}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(habits))}catch(e){}}
+  function key(d){var m=d.getMonth()+1,x=d.getDate();return d.getFullYear()+"-"+(m<10?"0":"")+m+"-"+(x<10?"0":"")+x}
+  function daysBack(n){var a=[],t=new Date();t.setHours(12,0,0,0);for(var i=n-1;i>=0;i--){var d=new Date(t);d.setDate(t.getDate()-i);a.push(d)}return a}
+  function streak(h){var t=new Date();t.setHours(12,0,0,0);var n=0;if(!h.done[key(t)])t.setDate(t.getDate()-1);while(h.done[key(t)]){n++;t.setDate(t.getDate()-1)}return n}
+  function badge(n){return n>=100?"👑":n>=30?"🏆":n>=21?"🌳":n>=7?"🌿":n>=3?"🌱":""}
+  function esc(s){return s.replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+  var wd=["zo","ma","di","wo","do","vr","za"];
+  function P(d){return '<path d="'+d+'"/>'}
+  function C(x,y,r){return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'"/>'}
+  var ICONS={
+    check:["Vinkje",P("M5 12.5l4.5 4.5L19 7")],
+    book:["Boek",P("M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z")],
+    pen:["Schrijven",P("M4 20l1.2-4.2L16 5l3 3L8.2 18.8zM14 7l3 3")],
+    run:["Hardlopen",C(15,4.5,2)+P("M8 20l3-5 3 2v4M6 12l3-3.5h4.5l2 3.5H19M11 15l1.5-6.5")],
+    bike:["Fietsen",C(6,16,3.5)+C(18,16,3.5)+P("M6 16l4-7h5l3 7M10 9l2.5 7H6M13 6h3l-1 3")],
+    dumbbell:["Krachttraining",P("M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11")],
+    yoga:["Meditatie",C(12,5,2)+P("M12 8v5M8 10.5l4 2.5 4-2.5M4 18c2.5-1.5 5-3 8-3s5.5 1.5 8 3")],
+    wind:["Ademen",P("M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7")],
+    drop:["Water",P("M12 3c-4 5-6 8-6 11a6 6 0 0 0 12 0c0-3-2-6-6-11z")],
+    glass:["Glas",P("M6 3h12l-1.6 18H7.6zM6.5 9h11")],
+    cup:["Thee/koffie",P("M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5v2.5M12 3.5v2.5")],
+    apple:["Gezond eten",P("M12 7.5c-3-2-8-1-8 4.5 0 5 3 9 5 9 1 0 2-.6 3-.6s2 .6 3 .6c2 0 5-4 5-9 0-5.5-5-6.5-8-4.5zM12 7.5c0-2 1-4 3-4.5")],
+    pill:["Medicatie",P("M10.6 3.9a4.9 4.9 0 0 1 6.9 6.9l-6.7 6.7a4.9 4.9 0 0 1-6.9-6.9zM7.2 7.3l6.9 6.9")],
+    moon:["Slapen",P("M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z")],
+    bed:["Rust",C(7,11.5,1.5)+P("M3 19V6M3 14h18v5M21 14v-2a3 3 0 0 0-3-3h-7v5")],
+    sun:["Ochtend",C(12,12,4)+P("M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4")],
+    clock:["Op tijd",C(12,12,9)+P("M12 7v5l3 2")],
+    sprout:["Groei",P("M12 21v-9M12 12C12 8 9 6 5 6c0 4 3 6 7 6zM12 12c0-4 3-6 7-6 0 4-3 6-7 6z")],
+    leaf:["Natuur",P("M5 20c0-9 6-15 15-15 0 9-6 15-15 15zM5 20l8-8")],
+    home:["Huishouden",P("M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-6h4v6")],
+    sparkle:["Opruimen",P("M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6")],
+    heart:["Zelfzorg",P("M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z")],
+    smile:["Contact",C(12,12,9)+P("M8 14s1.5 2 4 2 4-2 4-2M9 9.5h.01M15 9.5h.01")],
+    mail:["Bericht",P("M3 6h18v12H3zM3 6l9 7 9-7")],
+    music:["Muziek",C(6,18,3)+C(18,16,3)+P("M9 18V5l12-2v13")],
+    headphones:["Luisteren",P("M4 16v-4a8 8 0 0 1 16 0v4M4 15h3v5H4zM17 15h3v5h-3z")],
+    palette:["Creatief",C(7.5,11,1)+C(10.5,7,1)+C(15.5,7.5,1)+P("M12 3a9 9 0 0 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5 1-1.5 2-1.5h2a4 4 0 0 0 4-4c0-4.5-4-8-9-8z")],
+    globe:["Taal leren",C(12,12,9)+P("M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18")],
+    star:["Doel",P("M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z")],
+    flame:["Energie",P("M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4.5 2-6.5 2 1 3 3.5 3 3.5s1-4 1-8z")],
+    nophone:["Schermvrij",P("M7 3h10v18H7zM11 18h2M3 3l18 18")],
+    nosmoke:["Niet roken",P("M3 14h13v3H3zM19 14v3M3 3l18 18")]
+  };
+  var EMOJI=["✅","📖","🏃","💧","🧘","💪","🥗","😴","✍️","🎸","🧹","🌱","💊","🚭"];
+  function svg(n){return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+ICONS[n][1]+'</svg>'}
+  function ico(h){return h.icon&&ICONS[h.icon]?svg(h.icon):esc(String(h.emoji||"✅"))}
+  var QUOTES=[
+    ["Een reis van duizend mijl begint met één stap.","Lao Tzu"],
+    ["Het zijn niet de dingen zelf die ons verontrusten, maar onze oordelen erover.","Epictetus"],
+    ["Terwijl we uitstellen, gaat het leven voorbij.","Seneca"],
+    ["Geen wind is gunstig voor wie niet weet naar welke haven hij vaart.","Seneca"],
+    ["We lijden vaker in onze verbeelding dan in werkelijkheid.","Seneca"],
+    ["Verspil geen tijd meer met praten over wat een goed mens is. Wees er een.","Marcus Aurelius"],
+    ["Je ziel neemt de kleur aan van je gedachten.","Marcus Aurelius"],
+    ["Hoe we onze dagen doorbrengen, is natuurlijk hoe we ons leven doorbrengen.","Annie Dillard"],
+    ["Wat ben jij van plan met je ene wilde, kostbare leven?","Mary Oliver"],
+    ["Moed is niet altijd luid. Soms is het de zachte stem aan het eind van de dag die zegt: morgen probeer ik het opnieuw.","Mary Anne Radmacher"],
+    ["De beste tijd om een boom te planten was twintig jaar geleden. De op één na beste tijd is nu.","Spreekwoord"],
+    ["Kleine dingen, elke dag, worden grote dingen.",""],
+    ["Je hoeft het niet perfect te doen. Je hoeft het alleen te doen.",""],
+    ["Rust is ook een vorm van vooruitgang.",""],
+    ["Vandaag is een goede dag om opnieuw te beginnen.",""],
+    ["Wees zacht voor jezelf. Je doet je best.",""],
+    ["Eén goede gewoonte is meer waard dan duizend goede voornemens.",""],
+    ["Adem in. Adem uit. Dit moment is genoeg.",""],
+    ["Waar je aandacht aan geeft, groeit.",""],
+    ["Langzaam is ook een tempo.",""],
+    ["Eén keer missen is een ongelukje. Probeer het geen twee keer te missen.","James Clear"],
+    ["Je bent niet achter. Je bent precies waar je nu bent.",""],
+    ["Zorg goed voor je lichaam. Het is de enige plek waar je altijd woont.","Jim Rohn"],
+    ["Doe vandaag iets waar je toekomstige zelf je dankbaar voor is.",""],
+    ["Niet alles hoeft vandaag.",""],
+    ["Groei gaat zelden in een rechte lijn.",""],
+    ["Begin waar je bent. Gebruik wat je hebt. Doe wat je kunt.","Arthur Ashe"],
+    ["Dankbaarheid maakt van wat je hebt genoeg.",""],
+    ["De natuur haast zich niet, en toch komt alles op zijn tijd.","Lao Tzu"],
+    ["Ook de langste nacht gaat voorbij.",""],
+    ["Je bent een mens, geen machine. Rust hoort erbij.",""],
+    ["Elke ochtend is een nieuw begin.",""],
+    ["Vergelijk jezelf niet met anderen, maar met wie je gisteren was.",""],
+    ["Kleine stappen zijn ook stappen.",""],
+    ["Stilte is soms het beste antwoord.",""],
+    ["Wat je herhaalt, word je.",""],
+    ["Vriendelijkheid begint bij hoe je tegen jezelf praat.",""]
+  ];
+  function dayNum(d){return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)}
+  function renderQuote(now){var q=QUOTES[dayNum(now)%QUOTES.length];document.getElementById("quote").innerHTML=esc(q[0])+(q[1]?'<cite>'+esc(q[1])+'</cite>':'')}
+  var mOff=0;
+  function renderMonth(){
+    var now=new Date(),first=new Date(now.getFullYear(),now.getMonth()+mOff,1,12),y=first.getFullYear(),m=first.getMonth();
+    var n=new Date(y,m+1,0).getDate(),upto=mOff===0?now.getDate():n,total=0,h="";
+    document.getElementById("mTitle").textContent=first.toLocaleDateString("nl-NL",{month:"long",year:"numeric"});
+    document.getElementById("mNext").disabled=mOff>=0;
+    habits.forEach(function(hb){
+      var cnt=0,cells="";
+      var lead=(new Date(y,m,1,12).getDay()+6)%7;   // maandag eerst
+      cells=["ma","di","wo","do","vr","za","zo"].map(function(w){return '<b>'+w+'</b>'}).join("");
+      for(var q=0;q<lead;q++)cells+='<i class="pad" aria-hidden="true"></i>';
+      for(var d=1;d<=n;d++){var on=!!hb.done[key(new Date(y,m,d,12))];if(on)cnt++;cells+='<i class="'+(on?"on":"")+(d>upto?" fut":"")+'" title="'+wd[new Date(y,m,d,12).getDay()]+' '+d+'">'+d+'</i>'}
+      total+=cnt;
+      h+='<div class="habit"><div class="top"><div class="name"><span class="emo">'+ico(hb)+'</span>'+esc(hb.name)+'</div><div class="cnt">'+cnt+'×<small>'+Math.round(cnt/upto*100)+'%</small></div></div><div class="wk" aria-label="'+cnt+' van '+upto+' dagen gedaan">'+cells+'</div></div>';
+    });
+    document.getElementById("month").innerHTML=h||'<div class="empty">Nog geen gewoontes om te tellen.</div>';
+    document.getElementById("mSum").textContent=habits.length?"In totaal "+total+" keer afgevinkt"+(mOff===0?" tot nu toe":"")+", over "+upto+" dagen.":"";
+  }
+  document.getElementById("mPrev").addEventListener("click",function(){mOff--;renderMonth()});
+  document.getElementById("mNext").addEventListener("click",function(){if(mOff<0){mOff++;renderMonth()}});
+  var cur="svg:check";
+  function renderPick(){
+    var p=document.getElementById("pick"),c=cur.slice(4);
+    p.innerHTML=cur.indexOf("svg:")===0?svg(c):c;
+    var g='<p>Zwart-wit</p>';
+    Object.keys(ICONS).forEach(function(k){g+='<button type="button" data-v="svg:'+k+'" aria-label="'+ICONS[k][0]+'" title="'+ICONS[k][0]+'" aria-pressed="'+(cur==="svg:"+k)+'">'+svg(k)+'</button>'});
+    g+='<p>Kleur</p>';
+    EMOJI.forEach(function(e){g+='<button type="button" data-v="emo:'+e+'" aria-pressed="'+(cur==="emo:"+e)+'">'+e+'</button>'});
+    document.getElementById("grid").innerHTML=g;
+  }
+  function toggleGrid(show){var g=document.getElementById("grid");g.hidden=!show;document.getElementById("pick").setAttribute("aria-expanded",show)}
+  document.getElementById("pick").addEventListener("click",function(){toggleGrid(document.getElementById("grid").hidden)});
+  document.getElementById("grid").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;cur=b.dataset.v;renderPick();toggleGrid(false);document.getElementById("new").focus()});
+  document.getElementById("exp").addEventListener("click",function(){
+    var blob=new Blob([JSON.stringify({app:"gewoontes",versie:1,geexporteerd:new Date().toISOString(),habits:habits},null,2)],{type:"application/json"});
+    var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="gewoontes-"+key(new Date())+".json";document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);
+  });
+  document.getElementById("imp").addEventListener("click",function(){document.getElementById("impF").click()});
+  document.getElementById("impF").addEventListener("change",function(){
+    var inp=this,f=inp.files[0];if(!f)return;var r=new FileReader();
+    r.onload=function(){
+      try{
+        var d=JSON.parse(r.result),arr=Array.isArray(d)?d:d&&d.habits;if(!Array.isArray(arr))throw 0;
+        arr=arr.filter(function(x){return x&&typeof x.name==="string"&&x.name.trim()}).map(function(x){
+          var o={name:x.name.trim().slice(0,40),done:{},id:typeof x.id==="string"&&/^[\w-]{1,40}$/.test(x.id)?x.id:hid()};
+          if(x.notif&&typeof x.notif==="object")o.notif=normNotif(x.notif);
+          if(typeof x.icon==="string"&&ICONS[x.icon])o.icon=x.icon;else o.emoji=typeof x.emoji==="string"?x.emoji.slice(0,8):"✅";
+          if(x.done&&typeof x.done==="object")Object.keys(x.done).forEach(function(k){if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&x.done[k])o.done[k]=1});
+          return o});
+        if(!arr.length)throw 0;
+        var ids={};arr.forEach(function(o){if(ids[o.id])o.id=hid();ids[o.id]=1});
+        if(!habits.length||confirm(arr.length+" gewoontes importeren? Dit vervangt je huidige "+habits.length+" gewoontes en hun voortgang.")){habits=arr;save();changed()}
+      }catch(e){alert("Dit bestand kan niet worden geïmporteerd. Kies een exportbestand van deze app.")}
+      inp.value="";
+    };
+    r.readAsText(f);
+  });
+  function render(){
+    var now=new Date(),tk=key(now);
+    document.getElementById("date").textContent=now.toLocaleDateString("nl-NL",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+    renderQuote(now);
+    var days=daysBack(7),html="",done=0;
+    habits.forEach(function(h,i){
+      if(h.done[tk])done++;
+      var s=streak(h);
+      html+='<div class="habit"><div class="top"><div class="name"><span class="emo">'+ico(h)+'</span>'+esc(h.name)+'</div><div class="streak">'+(s>0?badge(s)+" "+s+(s===1?" dag":" dagen")+" op rij":"")+'</div>'+bellBtn(h)+'<button class="del" data-del="'+i+'" aria-label="Verwijder '+esc(h.name)+'">×</button></div><div class="days">';
+      days.forEach(function(d){var k=key(d),on=h.done[k];
+        html+='<button class="d'+(on?" on":"")+(k===tk?" today":"")+'" data-i="'+i+'" data-k="'+k+'" aria-pressed="'+(!!on)+'" aria-label="'+esc(h.name)+', '+d.getDate()+'"><span class="c">✓</span>'+(k===tk?"vandaag":wd[d.getDay()])+'</button>'});
+      html+='</div>'+notifBlock(h)+'</div>';
+    });
+    setHTML(document.getElementById("list"),html||'<div class="empty">Nog geen gewoontes. Voeg hieronder je eerste toe en vink elke dag af wat je gedaan hebt.</div>');
+    document.getElementById("fill").style.width=habits.length?Math.round(done/habits.length*100)+"%":"0";
+    document.getElementById("prog").textContent=!habits.length?"":done===habits.length?"Alles gedaan, goed bezig 🎉":done+" van "+habits.length+" vandaag gedaan";
+    renderMonth();renderInspo();renderPeople();renderNTop();renderRem();
+  }
+  function allDone(){var t=key(new Date());return habits.length>0&&habits.every(function(h){return h.done[t]})}
+  function confetti(){
+    if(window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+    var c=document.getElementById("cf"),x=c.getContext("2d");c.width=innerWidth;c.height=innerHeight;
+    var cols=["#0f8b8d","#f2b134","#e4572e","#7bc47f","#6c8cff"],p=[];
+    for(var i=0;i<90;i++)p.push({x:innerWidth/2,y:innerHeight*.35,vx:(Math.random()-.5)*12,vy:-Math.random()*10-3,s:5+Math.random()*6,r:Math.random()*6,c:cols[i%5]});
+    var f=0;(function step(){x.clearRect(0,0,c.width,c.height);p.forEach(function(q){q.vy+=.35;q.x+=q.vx;q.y+=q.vy;q.r+=.2;x.save();x.translate(q.x,q.y);x.rotate(q.r);x.fillStyle=q.c;x.fillRect(-q.s/2,-q.s/2,q.s,q.s*.6);x.restore()});if(++f<110)requestAnimationFrame(step);else x.clearRect(0,0,c.width,c.height)})();
+  }
+  var INSPO=[["Rust",[["🧘","Doe een rustige yogasessie","Zacht en op je eigen tempo, 10 minuten telt ook."],["♨️","Lig onder je infrarooddeken","Plan het vast in je dag of avond."],["📚","Lees een boek","Een paar bladzijden op de bank is genoeg."],["🛁","Neem een warm bad","Zonder haast en zonder telefoon."],["🌬️","Adem 5 minuten rustig","Langzaam in en uit."],["😌","Neem een middagrust","Twintig minuten met je ogen dicht."],["🍵","Drink een kop thee zonder scherm","Even alleen zitten en proeven."],["🎧","Luister naar muziek of een luisterboek","Liggend, met je ogen dicht."],["🕯️","Doe een rustig avondritueel","Zachter licht, scherm uit, vaste volgorde."],["🚫","Zeg iets af dat te veel is","Ruimte houden hoort bij goed voor jezelf zorgen."]]],["Vriendelijk",[["💌","Stuur iemand een lief bericht","Een compliment of ‘ik denk aan je’."],["🤝","Doe iets aardigs voor iemand","Een klein gebaar, zonder reden."],["📞","Bel iemand die je mist","Vijf minuten is genoeg."],["🙏","Bedank iemand","Zeg waarom het je geholpen heeft."]]],["Thuis",[["🪴","Geef de planten water","Even kijken welke dorst hebben."],["🧹","Ruim één hoekje op","Klein beginnen telt ook."],["🛏️","Maak je bed op","Een rustig begin van de dag."]]],["Eten",[["🍲","Probeer een nieuw gerecht","Een nieuw recept per week of vaker."],["🥗","Eet iets groens","Bij de lunch of het avondeten."],["💧","Drink genoeg water","Een glas bij elke maaltijd."]]],["Lichaam",[["🚶","Wandel 20 minuten buiten","Zonder telefoon in je hand."],["🧘","Rek en strek 5 minuten","Nek, schouders en rug."],["😴","Ga op tijd naar bed","Kies een vaste tijd."]]],["Hoofd",[["📖","Lees 10 pagina’s","Papier of scherm, dat maakt niet uit."],["📓","Schrijf op waar je dankbaar voor bent","Drie dingen, kort."],["📵","Een uur zonder telefoon","Leg hem in een andere kamer."]]],["Plezier",[["🎬","Kijk een film of aflevering","Kies iets waar je echt zin in hebt."],["🎮","Speel een spelletje","Zonder schuldgevoel, het is er voor jou."],["✍️","Schrijf iets","Een dagboekpagina, een verhaaltje of een gedicht."],["🧩","Maak een puzzel","Een stukje per keer is ook goed."],["🎲","Speel een bordspel met iemand","Of een kaartspel, of een online potje."],["🎵","Luister een heel album","Van begin tot eind, zonder iets erbij."],["🎙️","Luister een podcast","Over iets waar je nieuwsgierig naar bent."],["🎨","Kleur of knutsel iets","Het hoeft niet mooi te zijn."]]],["Creatief",[["✏️","Schets iets kleins","Een kopje, een plant, een hand."],["🎸","Oefen 15 minuten muziek","Elke dag een beetje."],["🌍","Leer vijf nieuwe woorden","In een taal die je wilt leren."]]]];
+
+  var PEOPLE=[
+  ["📜","Benjamin Franklin","Staatsman en uitvinder, 1706–1790",
+   [["05:00","Opstaan, wassen en een intentie kiezen: welk goed ga ik vandaag doen?"],["08:00","Werken"],["12:00","Lezen, administratie bijwerken en lunchen"],["14:00","Werken"],["18:00","Alles op zijn plek leggen, eten, muziek of een gesprek"],["21:00","Terugkijken: welk goed heb ik vandaag gedaan?"],["22:00","Slapen"]],
+   [["🌅","Kies elke ochtend één goede intentie","Zet je doel voor de dag in één zin."],["📓","Kijk 's avonds terug op je dag","Wat ging goed en wat doe je morgen anders?"],["🧹","Leg 's avonds alles op zijn plek","Een opgeruimd begin van morgen."],["😴","Ga om 22:00 naar bed","Een vaste tijd houdt je ritme rustig."]]],
+  ["🐢","Charles Darwin","Natuuronderzoeker, 1809–1882",
+   [["07:45","Korte wandeling en ontbijt"],["08:00","Eerste werkblok van 90 minuten"],["09:30","Brieven lezen"],["10:30","Tweede werkblok"],["12:00","Wandelen over zijn eigen zandpad met de hond"],["13:00","Lunch en brieven schrijven"],["15:00","Rusten met een boek of voorlezen"],["16:30","Laatste werkblok van een uur"],["18:00","Avondeten, bordspel en lezen"]],
+   [["⏱️","Werk in blokken van 90 minuten","Daarna pauze, dan het volgende blok."],["🚶","Loop elke dag een vast rondje","Het liefst op dezelfde tijd."],["😌","Neem een middagrust","Even liggen met een boek."],["🎲","Speel 's avonds een spelletje","Een rustig einde van de dag."]]],
+  ["🧠","Immanuel Kant","Filosoof, 1724–1804",
+   [["05:00","Opstaan, thee drinken en nadenken"],["07:00","Les geven en schrijven"],["13:00","Warm eten met gasten en gesprek"],["15:30","Dagelijkse wandeling, zo stipt dat buren hun klok erop gelijk zetten"],["19:00","Lezen en rustig werk"],["22:00","Slapen"]],
+   [["⏰","Sta elke dag op dezelfde tijd op","Zelfde tijd, ook in het weekend."],["🍵","Begin de dag met thee","Eerst rustig, dan pas werken."],["🚶","Wandel elke dag op een vaste tijd","Ook als het weer tegenzit."]]],
+  ["🏃","Haruki Murakami","Schrijver",
+   [["04:00","Opstaan"],["04:30","Vijf tot zes uur schrijven"],["10:00","Tien kilometer hardlopen of 1500 meter zwemmen"],["12:00","Lezen en naar muziek luisteren"],["21:00","Slapen"]],
+   [["✍️","Schrijf 's ochtends als eerste","Voordat de dag je afleidt."],["🏃","Ga hardlopen of zwemmen","Elke dag, rustig tempo."],["🎧","Luister 's middags muziek","Zonder iets erbij te doen."],["😴","Ga om 21:00 naar bed","Vroeg op begint 's avonds."]]],
+  ["🎼","Ludwig van Beethoven","Componist, 1770–1827",
+   [["06:00","Opstaan en koffie zetten, naar verluidt met precies 60 bonen"],["07:00","Componeren aan zijn werktafel"],["14:00","Lunch"],["15:00","Lange wandeling met schetsboekje in zijn zak"],["19:00","Lezen of de krant, soms een kroegbezoek"],["22:00","Slapen"]],
+   [["☕","Maak je ochtendkoffie met aandacht","Eén rustig ritueel om te starten."],["🚶","Maak een lange wandeling met een notitieboekje","Schrijf ideeën meteen op."],["📓","Noteer ideeën direct","Zo raak je niets kwijt."]]],
+  ["🌻","Vincent van Gogh","Schilder, 1853–1890",
+   [["05:30","Opstaan en met het eerste licht naar buiten om te schilderen"],["12:00","Eten en schilderen in de felle zon, vaak urenlang"],["16:00","Schetsen of werk bijwerken in het atelier"],["20:00","Brieven schrijven, vooral aan zijn broer Theo"],["22:00","Lezen en slapen"]],
+   [["🎨","Schilder of schets elke dag buiten","Kijk goed en maak het niet te mooi."],["✉️","Schrijf 's avonds een echte brief","Aan iemand die je graag spreekt."],["🌅","Werk in het ochtendlicht","Het mooiste licht is vroeg."]]],
+  ["🪷","Claude Monet","Schilder, 1840–1926",
+   [["04:00","Opstaan en het ochtendlicht in de tuin bekijken"],["05:00","Ontbijt en schilderen aan één doek per lichtmoment"],["11:30","Lunch"],["13:00","Schilderen of tuinieren in Giverny"],["19:30","Avondeten en praten"],["21:00","Slapen"]],
+   [["🌿","Verzorg elke dag je tuin of planten","Een paar minuten is genoeg."],["👀","Kijk elke ochtend bewust naar het licht","Ga even naar buiten en kijk."],["🎨","Werk aan één onderwerp op verschillende momenten","Dezelfde plek, ander licht."]]],
+  ["🖋️","Leonardo da Vinci","Kunstenaar en uitvinder, 1452–1519",
+   [["06:00","Werken aan schilderijen bij daglicht"],["12:00","Wandelen en dingen bekijken, notitieboekje in de hand"],["14:00","Tekenen en onderzoeken: water, vogels, het lichaam"],["18:00","Lijstjes maken van vragen en dingen om uit te zoeken"],["21:00","Schetsen en notities uitwerken"]],
+   [["📓","Draag altijd een notitieboekje bij je","Teken en schrijf wat je opvalt."],["🔎","Bekijk tien minuten iets uit de natuur","Een blad, water, een vogel."],["📋","Maak een lijst met vragen om uit te zoeken","Elke dag één nieuwe vraag."]]],
+  ["⚛️","Albert Einstein","Natuurkundige, 1879–1955",
+   [["08:00","Ontbijt en wandelen naar zijn werk"],["10:00","Nadenken en rekenen op kantoor"],["13:00","Thuis lunchen en een middagdutje"],["15:00","Verder werken, thee en gesprekken"],["18:30","Avondeten, daarna viool spelen"],["23:00","Slapen, naar verluidt rond tien uur per nacht"]],
+   [["😴","Slaap ruim genoeg","Vroeg naar bed is ook slim."],["🎻","Maak elke dag muziek","Een kwartiertje is genoeg."],["🚶","Wandel om na te denken","Neem een vraag mee op pad."],["⛵","Neem tijd voor een hobby zonder doel","Gewoon voor het plezier."]]],
+  ["🕊️","Mahatma Gandhi","Leider, 1869–1948",
+   [["04:00","Opstaan en bidden"],["06:00","Wandeling"],["08:00","Eenvoudig ontbijt en werk in de ashram"],["11:00","Een uur spinnen aan het spinnewiel"],["14:00","Lezen, schrijven en brieven beantwoorden"],["19:00","Avondgebed"],["21:00","Slapen; één dag per week zweeg hij"]],
+   [["🙏","Begin de dag met een moment van stilte","Voor je telefoon, voor het nieuws."],["🧶","Doe elke dag iets met je handen","Spinnen, breien of iets repareren."],["🤫","Houd een uur of dag per week stilte","Zonder praten of scherm."],["🌄","Wandel elke ochtend","Een rustig begin."]]],
+  ["⚡","Nikola Tesla","Uitvinder, 1856–1943",
+   [["10:00","Opstaan en uitvindingen bedenken in zijn hoofd"],["12:00","Werken in het lab of aan tekeningen"],["17:00","Lange wandeling, vaak enkele uren"],["20:00","Avondeten in zijn hotel, naar verluidt altijd stipt op tijd"],["22:00","Terug aan het werk tot laat"]],
+   [["🧠","Bedenk eerst alles in je hoofd","Zie het voor je voor je begint."],["🕊️","Voer vogels in het park","Een kwartier buiten zijn."],["🚶","Maak een lange avondwandeling","Om je hoofd leeg te maken."]]],
+  ["🚀","Neil Armstrong","Astronaut, 1930–2012",
+   [["07:00","Ontbijt en naar het trainingscentrum"],["08:30","Oefenen in de simulator, steeds dezelfde handelingen"],["13:00","Lunch en geologie of techniek leren"],["14:00","Vliegen met een straaljager om scherp te blijven"],["18:00","Checklists en procedures doornemen"],["22:00","Slapen"]],
+   [["📋","Maak een checklist voor belangrijke taken","Zo vergeet je niets."],["🔁","Oefen het moeilijkste deel steeds opnieuw","Herhaling maakt je rustig."],["📚","Bestudeer 's avonds je vak","Een kwartier is genoeg."]]],
+  ["🍫","Roald Dahl","Schrijver, 1916–1990",
+   [["10:00","Zes potloden slijpen en schrijven in zijn schrijfhut"],["12:00","Lunch"],["13:30","Middagdutje"],["16:00","Thee, daarna weer schrijven"],["18:00","Stoppen en drankje voor het avondeten"]],
+   [["✏️","Slijp je potloden voor je begint","Een klein ritueel om te starten."],["🛖","Werk op je eigen vaste plek","Een hoek die alleen daarvoor is."],["⏱️","Schrijf twee uur 's ochtends","Stop op tijd en kom later terug."],["🛌","Doe 's middags een dutje","Even liggen na de lunch."]]]
+  ];
+  var openP={};
+  function hasH(n){return habits.some(function(x){return x.name===n})}
+  function renderPeople(){
+    var h="";
+    PEOPLE.forEach(function(p,i){
+      var left=p[4].filter(function(x){return !hasH(x[1])}).length;
+      h+='<details class="ppl" data-p="'+i+'"'+(openP[i]?" open":"")+'><summary><span class="e">'+p[0]+'</span><span><b>'+p[1]+'</b><small>'+p[2]+'</small></span></summary><ul class="tl">';
+      p[3].forEach(function(t){h+='<li><time>'+t[0]+'</time><span>'+t[1]+'</span></li>'});
+      h+='</ul><div class="hh"><h3>Gewoontes om over te nemen</h3>';
+      p[4].forEach(function(x,j){h+='<div class="ins"><span class="e">'+x[0]+'</span><div><b>'+x[1]+'</b><small>'+x[2]+'</small></div><button type="button" data-p="'+i+'" data-h="'+j+'"'+(hasH(x[1])?' disabled>Toegevoegd':'>Toevoegen')+'</button></div>'});
+      h+='<button type="button" class="all" data-p="'+i+'" data-all="1"'+(left?'>Voeg alles toe':' disabled>Alles toegevoegd')+'</button></div></details>';
+    });
+    document.getElementById("people").innerHTML=h;
+  }
+  document.getElementById("pTab").addEventListener("toggle",function(e){var d=e.target;if(!d.dataset||d.dataset.p===undefined)return;openP[d.dataset.p]=d.open;if(d.open)[].forEach.call(document.querySelectorAll("#people details[open]"),function(x){if(x!==d){x.open=false;openP[x.dataset.p]=false}})},true);
+  document.getElementById("people").addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||b.disabled)return;
+    var p=PEOPLE[+b.dataset.p];
+    p[4].forEach(function(x,j){if((b.dataset.all||+b.dataset.h===j)&&!hasH(x[1]))habits.push({id:hid(),name:x[1],emoji:x[0],done:{}})});
+    save();changed();
+  });
+  function flat(){var a=[];INSPO.forEach(function(c){c[1].forEach(function(i){a.push(i)})});return a}
+  function renderInspo(){var h="",n=0;INSPO.forEach(function(c){h+='<h2 class="cat">'+c[0]+'</h2>';c[1].forEach(function(it){var has=habits.some(function(x){return x.name===it[1]});h+='<div class="ins"><span class="e">'+it[0]+'</span><div><b>'+it[1]+'</b><small>'+it[2]+'</small></div><button type="button" data-n="'+n+'"'+(has?' disabled>Toegevoegd':'>Toevoegen')+'</button></div>';n++})});document.getElementById("inspo").innerHTML=h}
+  document.getElementById("inspo").addEventListener("click",function(e){var b=e.target.closest("button");if(!b||b.disabled)return;var it=flat()[+b.dataset.n];habits.push({id:hid(),name:it[1],emoji:it[0],done:{}});save();changed()});
+  function showTab(t){var m={v:"vTab",m:"mTab",i:"iTab",p:"pTab",r:"rTab"};Object.keys(m).forEach(function(k){document.getElementById(m[k]).hidden=k!==t});[].forEach.call(document.querySelectorAll(".tabs button"),function(x){x.setAttribute("aria-selected",x.dataset.tab===t)});fb("")}
+  document.querySelector(".tabs").addEventListener("click",function(e){var b=e.target.closest("button");if(b)showTab(b.dataset.tab)});
+  document.getElementById("list").addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b)return;
+    if(b.dataset.del!==undefined){var h=habits[+b.dataset.del];if(confirm("‘"+h.name+"’ verwijderen, inclusief alle voortgang?")){delete openN[h.id];habits.splice(+b.dataset.del,1);save();changed()}return}
+    if(b.dataset.k){var hb=habits[+b.dataset.i];var was=allDone();if(hb.done[b.dataset.k])delete hb.done[b.dataset.k];else hb.done[b.dataset.k]=1;save();changed();if(!was&&allDone())confetti();return}
+    notifClick(b);
+  });
+  function add(){var inp=document.getElementById("new"),v=inp.value.trim();if(!v)return;var o={id:hid(),name:v,done:{}};if(cur.indexOf("svg:")===0)o.icon=cur.slice(4);else o.emoji=cur.slice(4);habits.push(o);inp.value="";toggleGrid(false);save();changed()}
+  document.getElementById("addBtn").addEventListener("click",add);
+  document.getElementById("new").addEventListener("keydown",function(e){if(e.key==="Enter")add()});
+  document.addEventListener("visibilitychange",function(){if(!document.hidden)render()});
+  /* ================= Herinneringen: interface ================= */
+  var testRes=null;
+  function changed(){render();if(svc)svc.run()}
+  function fb(m){document.getElementById("fb").textContent=m||""}
+  /* opnieuw tekenen zonder open menu's of half ingevulde velden kwijt te raken */
+  function setHTML(el,html){
+    var open={},vals={};
+    [].forEach.call(el.querySelectorAll("details[data-keep]"),function(d){if(d.open)open[d.dataset.keep]=1});
+    [].forEach.call(el.querySelectorAll("[data-kv]"),function(x){vals[x.dataset.kv]=(x.type==="radio"||x.type==="checkbox")?{c:x.checked}:{v:x.value}});
+    el.innerHTML=html;
+    [].forEach.call(el.querySelectorAll("details[data-keep]"),function(d){if(open[d.dataset.keep])d.open=true});
+    [].forEach.call(el.querySelectorAll("[data-kv]"),function(x){var s=vals[x.dataset.kv];if(!s)return;if("c" in s)x.checked=s.c;else x.value=s.v});
+  }
+  function BELL(on){return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+P("M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21a2 2 0 0 0 4 0")+(on?"":P("M4 4l16 16"))+'</svg>'}
+  function nfOf(h){return normNotif(h.notif)}
+  function hasReminder(h){return nfOf(h).mode!=="off"||!!svc.peekRec(svc.today(),h.id).requestAt}
+  function bellBtn(h){var on=hasReminder(h);return '<button type="button" class="bell'+(on?" on":"")+'" data-bell="'+esc(h.id)+'" aria-expanded="'+!!openN[h.id]+'" aria-label="Herinneringen voor '+esc(h.name)+'" title="Herinneringen">'+BELL(on)+'</button>'}
+  function modeLabel(nf){
+    switch(nf.mode){
+      case "flexible":return "Geen vast tijdstip ("+DAYPART_NL[nf.pref]+")";
+      case "window":return "Binnen "+nf.winStart+"–"+nf.winEnd;
+      case "daily":return nf.dailyTime?"Eén per dag, rond "+nf.dailyTime:"Eén per dag, flexibel";
+      default:return "Geen herinneringen";
+    }
+  }
+  function fmtDT(ts){var p=partsInTz(ts,svc.tz()),t=svc.today();if(p.key===t)return "vandaag "+p.hm;if(p.key===addDaysKey(t,1))return "morgen "+p.hm;return p.d+"-"+p.m+" "+p.hm}
+  function habitStatus(h,nf){
+    var s=svc.state,now=Date.now(),k=svc.today(now),r=svc.peekRec(k,h.id),parts=[];
+    if(h.done[k])return "Gedaan vandaag, er komt geen herinnering meer.";
+    if(!s.settings.enabled)return "Herinneringen staan globaal uit.";
+    if(r.requestAt)parts.push("Je vroeg om een herinnering rond "+svc.hm(r.requestAt)+".");
+    if(svc.isPaused(now)&&!r.requestAt)return "Even geen herinneringen (pauze).";
+    if(r.snoozeUntil)parts.push("Uitgesteld tot ongeveer "+svc.hm(r.snoozeUntil)+".");
+    else switch(r.status){
+      case "planned":if(AUTO.has(nf.mode))parts.push(svc.lowEnergyNone(k)?"Vandaag geen automatische herinnering, omdat je weinig energie aangaf.":(nf.mode==="flexible"?"Een rustige herinnering, ongeveer om ":"Herinnering ongeveer om ")+svc.hm(r.plannedAt)+".");break;
+      case "no_slot":parts.push("Vandaag past er geen moment meer, dus er komt geen automatische herinnering.");break;
+      case "sent":parts.push("Herinnering getoond om "+svc.hm(r.sentAt)+".");break;
+      case "dismissed":parts.push("Weggeklikt. Er komt vandaag geen nieuwe.");break;
+      case "skipped":parts.push("Niet meer vandaag.");break;
+      case "expired":parts.push("Het moment viel buiten je venster, de herinnering is vervallen.");break;
+      case "missed":parts.push("Het geplande moment ging voorbij terwijl de app dicht was. Er wordt niets ingehaald.");break;
+      case "paused":parts.push("Overgeslagen tijdens je pauze.");break;
+      case "low_energy":parts.push("Overgeslagen, je gaf weinig energie aan.");break;
+    }
+    return parts.join(" ");
+  }
+  function notifBlock(h){
+    var nf=nfOf(h),s="";
+    if(nf.mode!=="off")s+='<div class="nstat">'+esc(modeLabel(nf)+". "+habitStatus(h,nf))+'</div>';
+    else{var rq=svc.peekRec(svc.today(),h.id).requestAt;if(rq&&!h.done[svc.today()])s+='<div class="nstat">Je vroeg om een herinnering rond '+svc.hm(rq)+'.</div>'}
+    if(openN[h.id])s+=panel(h,nf);
+    return s;
+  }
+  function panel(h,nf){
+    var id=esc(h.id),st=svc.state.settings,s;
+    function r(v,t,d){return '<label class="opt"><input type="radio" name="m-'+id+'" data-nf="mode" data-id="'+id+'" value="'+v+'"'+(nf.mode===v?" checked":"")+'><span><b>'+t+'</b><small>'+d+'</small></span></label>'}
+    var tk=svc.today(),rec=svc.peekRec(tk,h.id);
+    s='<div class="npanel">';
+    if(!st.enabled)s+='<p class="mut">Alle herinneringen staan uit. Zet ze aan bij Herinneringen als je weer iets wilt ontvangen.</p>';
+    else if(h.done[tk])s+='<p class="mut">Vandaag al gedaan, dus er komt vandaag geen herinnering meer.</p>';
+    else{
+      s+='<fieldset><legend>Herinner mij vandaag</legend><div class="row">'+
+        '<button type="button" class="sbtn" data-req="10" data-id="'+id+'">Over 10 min</button><button type="button" class="sbtn" data-req="30" data-id="'+id+'">Over 30 min</button><button type="button" class="sbtn" data-req="60" data-id="'+id+'">Over 1 uur</button></div>'+
+        '<div class="row" style="margin-top:6px"><label>Of om <input type="time" data-rt="'+id+'" value="'+(rec.requestAt?svc.hm(rec.requestAt):"")+'" aria-label="Tijdstip voor herinnering"></label></div>'+
+        (rec.requestAt?'<p class="mut" style="margin:6px 0 0">Je krijgt rond '+svc.hm(rec.requestAt)+' een herinnering. <button type="button" class="sbtn" data-reqc="1" data-id="'+id+'">Intrekken</button></p>':'')+
+        '<p class="mut" style="margin:6px 0 0">Dit gaat altijd voor de instellingen hieronder, ook tijdens een pauze.</p></fieldset>';
+    }
+    s+='<fieldset><legend>Vaste instelling</legend>';
+    s+=r("flexible","Geen vast tijdstip","Hooguit één rustige herinnering op een flexibel moment. Nooit herhaald.");
+    if(nf.mode==="flexible"){s+='<div class="sub2"><label>Voorkeur <select data-nf="pref" data-id="'+id+'">';Object.keys(DAYPART_NL).forEach(function(k){s+='<option value="'+k+'"'+(nf.pref===k?" selected":"")+'>'+DAYPART_NL[k]+'</option>'});s+='</select></label></div>'}
+    s+=r("window","Binnen een tijdsvenster","De app kiest hooguit één moment binnen jouw venster. Afgevinkt of venster voorbij: dan vervalt hij.");
+    if(nf.mode==="window")s+='<div class="sub2"><label>Van <input type="time" data-nf="winStart" data-id="'+id+'" value="'+nf.winStart+'"></label><label>tot <input type="time" data-nf="winEnd" data-id="'+id+'" value="'+nf.winEnd+'"></label></div>';
+    s+=r("daily","Eén herinnering per dag","Maximaal één per dag. Geen extra herinneringen als je niet reageert.");
+    if(nf.mode==="daily")s+='<div class="sub2"><label>Rond (optioneel) <input type="time" data-nf="dailyTime" data-id="'+id+'" value="'+nf.dailyTime+'"></label><span class="mut">Leeg is flexibel.</span></div>';
+    s+=r("off","Uit","Geen automatische herinneringen. Zelf een herinnering vragen kan altijd.");
+    s+='</fieldset>';
+    s+='<fieldset><legend>Hoe tonen</legend>'+
+      '<label class="opt"><input type="radio" name="d-'+id+'" data-nf="delivery" data-id="'+id+'" value="system"'+(nf.delivery==="system"?" checked":"")+'><span>In de app én als melding op je telefoon of computer (als je dat toestaat)</span></label>'+
+      '<label class="opt"><input type="radio" name="d-'+id+'" data-nf="delivery" data-id="'+id+'" value="inapp"'+(nf.delivery==="inapp"?" checked":"")+'><span>Alleen rustig in de app</span></label></fieldset>';
+    return s+'</div>';
+  }
+  function statusText(){
+    var s=svc.state,now=Date.now(),k=svc.today(now),best=null;
+    if(!s.settings.enabled)return "Herinneringen staan uit. Jij bepaalt wanneer ze weer aangaan.";
+    if(svc.pauseAwaiting(now))return "Je pauze is voorbij. Herinneringen starten pas weer als jij dat aangeeft.";
+    if(svc.isPaused(now))return s.pause.until==null?"Even geen herinneringen, zonder einddatum.":"Even geen herinneringen, tot "+fmtDT(s.pause.until)+".";
+    svc.habits.forEach(function(h){
+      if(svc.isDone(h.id,k))return;
+      var r=svc.peekRec(k,h.id);
+      [r.status==="planned"&&AUTO.has(h.mode)&&!svc.lowEnergyNone(k)?r.plannedAt:null,r.snoozeUntil,r.requestAt].forEach(function(t){if(t&&t>now&&(!best||t<best.t))best={t:t,h:h}});
+    });
+    return best?"Volgende herinnering ongeveer om "+svc.hm(best.t)+" ("+best.h.name+").":"Vandaag staan er geen herinneringen meer gepland.";
+  }
+  function snoozeMenu(n){
+    var id=esc(n.habitId),s='<details class="snz" data-keep="snz-'+id+'"><summary class="sbtn">Uitstellen</summary><div class="mb">';
+    [["30","Over 30 minuten"],["60","Over 1 uur"],["later","Later vandaag"],["today","Niet meer vandaag"]].forEach(function(o){
+      var extra="";if(o[0]!=="today"){var t=svc.snoozeTarget(n.habitId,o[0]);extra=t.fits?" (rond "+svc.hm(t.at)+")":" (valt buiten je venster, dan vervalt hij)"}
+      s+='<button type="button" class="sbtn" data-act="snooze" data-id="'+id+'" data-opt="'+o[0]+'">'+o[1]+esc(extra)+'</button>';
+    });
+    return s+'</div></details>';
+  }
+  function renderNTop(){
+    var el=document.getElementById("nTop"),s=svc.state,now=Date.now(),k=svc.today(now),h="";
+    var any=habits.some(hasReminder);
+    if(svc.pauseAwaiting(now))h+='<div class="card"><p>Je pauze is voorbij. Wil je weer herinneringen ontvangen? Neem gerust de tijd.</p><div class="row"><button type="button" class="sbtn pri" data-act="resume">Ja, weer beginnen</button><button type="button" class="sbtn" data-act="pause-indef">Nog even niet</button></div></div>';
+    if(any)h+='<p class="nline">'+BELL(s.settings.enabled&&!svc.isPaused(now))+'<span>'+esc(statusText())+'</span></p>';
+    s.inbox.forEach(function(n){
+      if(n.dateKey!==k)return;
+      h+='<div class="card rcard"><b>'+esc(n.title)+'</b><p>'+esc(n.body)+'</p><div class="row"><button type="button" class="sbtn pri" data-act="done" data-id="'+esc(n.habitId)+'">Gedaan</button>'+snoozeMenu(n)+'<button type="button" class="sbtn" data-act="dismiss" data-id="'+esc(n.habitId)+'">Wegklikken</button></div></div>';
+    });
+    if(any&&s.settings.enabled&&s.settings.energyEnabled){
+      var e=svc.energy(k),L=[["low","Weinig"],["medium","Gemiddeld"],["high","Veel"],["unknown","Weet ik nog niet"]];
+      var note={low:s.settings.lowEnergy==="none"?"Vandaag geen automatische herinneringen. Zelf aanvragen kan altijd.":"Herinneringen zijn vandaag extra zacht en vrijblijvend.",medium:"Herinneringen hebben een gewone, vriendelijke toon.",high:"Herinneringen kunnen een kleine suggestie bevatten. Er komen er niet meer door.",unknown:"Optioneel. Dit past alleen de toon van herinneringen aan."}[e];
+      h+='<div class="card"><p style="margin-bottom:6px"><b>Energie vandaag</b></p><div class="row" role="group" aria-label="Energieniveau">';
+      L.forEach(function(x){h+='<button type="button" class="sbtn chip" data-act="energy" data-v="'+x[0]+'" aria-pressed="'+(e===x[0])+'">'+x[1]+'</button>'});
+      h+='</div><p class="mut" style="margin:6px 0 0">'+esc(note)+'</p></div>';
+    }
+    setHTML(el,h);
+  }
+  var STATUS_NL={new:"nog niet gepland",planned:"gepland",no_slot:"geen moment meer",sent:"getoond",dismissed:"weggeklikt",skipped:"niet meer vandaag",expired:"vervallen",missed:"gemist, niet ingehaald",paused:"overgeslagen (pauze)",low_energy:"overgeslagen (weinig energie)",completed:"vervallen (gedaan)",snoozed:"uitgesteld"};
+  function notifSupport(){if(!("Notification" in window))return "unsupported";if(!window.isSecureContext)return "insecure";return Notification.permission}
+  function renderRem(){
+    var el=document.getElementById("rTab"),s=svc.state,st=s.settings,p=s.pause,now=Date.now(),perm=notifSupport(),h="";
+    var permText={granted:"Systeemmeldingen zijn toegestaan.",default:"Je browser heeft nog niet gevraagd of meldingen mogen. Zonder toestemming verschijnen herinneringen alleen in de app.",denied:"Je browser blokkeert meldingen. Je kunt dit aanpassen via het slotje naast het adres. Tot die tijd verschijnen herinneringen alleen in de app.",unsupported:"Deze browser ondersteunt geen systeemmeldingen. Herinneringen verschijnen in de app.",insecure:"Systeemmeldingen werken alleen via https of localhost. Herinneringen verschijnen nu in de app."}[perm];
+    function chk(k,t,sub){return '<label class="opt"><input type="checkbox" data-set="'+k+'"'+(st[k]?" checked":"")+'><span>'+t+(sub?'<small>'+sub+'</small>':'')+'</span></label>'}
+    h+='<div class="rset"><p class="nline">'+BELL(st.enabled&&!svc.isPaused(now))+'<span>'+esc(statusText())+'</span></p>';
+    h+='<div class="card"><h3>Alle herinneringen</h3>'+chk("enabled","Herinneringen aan","Uit betekent: helemaal niets, ook geen aangevraagde herinneringen.")+'<p class="mut" style="margin:4px 0 0">Per gewoonte stel je herinneringen in via het belletje op Vandaag. Nieuwe gewoontes hebben standaard geen automatische herinneringen.</p></div>';
+    h+='<div class="card"><h3>Even geen herinneringen</h3>';
+    if(p.active){
+      h+='<p>'+(svc.pauseAwaiting(now)?"Je pauze is voorbij. Er komen pas weer herinneringen als jij dat aangeeft.":p.until==null?"Pauze staat aan, zonder einddatum.":"Pauze staat aan tot "+esc(fmtDT(p.until))+".")+'</p><p class="mut">Gemiste herinneringen worden niet alsnog gestuurd. Daarna begint alles gewoon opnieuw volgens je instellingen.</p><button type="button" class="sbtn pri" data-act="resume">'+(svc.pauseAwaiting(now)?"Weer beginnen":"Pauze beëindigen")+'</button>';
+    }else{
+      h+='<label class="opt"><input type="radio" name="pk" value="today" data-kv="pk-today" checked><span>Pauze voor vandaag</span></label>'+
+        '<label class="opt"><input type="radio" name="pk" value="tomorrow" data-kv="pk-tomorrow"><span>Pauze tot morgen om <input type="time" id="pkT" data-kv="pkT" value="12:00" aria-label="Tijd morgen"></span></label>'+
+        '<label class="opt"><input type="radio" name="pk" value="custom" data-kv="pk-custom"><span>Pauze tot <input type="datetime-local" id="pkC" data-kv="pkC" aria-label="Einde pauze"></span></label>'+
+        '<label class="opt"><input type="radio" name="pk" value="indef" data-kv="pk-indef"><span>Pauze zonder einddatum</span></label>'+
+        '<fieldset style="margin-top:6px"><legend>Als de pauze afloopt</legend><label class="opt"><input type="radio" name="pr" value="auto" data-kv="pr-auto" checked><span>Daarna gewoon weer beginnen</span></label><label class="opt"><input type="radio" name="pr" value="ask" data-kv="pr-ask"><span>Eerst aan mij vragen, ik geef zelf aan wanneer</span></label></fieldset>'+
+        '<button type="button" class="sbtn pri" data-act="pause-start">Pauze starten</button>';
+    }
+    h+='</div>';
+    h+='<div class="card"><h3>Systeemmeldingen</h3><p class="mut">'+esc(permText)+'</p>'+(perm==="default"?'<button type="button" class="sbtn" data-act="perm">Toestemming vragen</button>':'')+
+      chk("system","Ook buiten de app tonen (als toegestaan)")+chk("silent","Zonder geluid of trilling")+(perm==="granted"?'<button type="button" class="sbtn" data-act="perm-test">Proefmelding tonen</button>':'')+'</div>';
+    h+='<div class="card"><h3>Wanneer mag de app je herinneren</h3><p class="mut">Voor gewoontes zonder eigen venster. Buiten deze uren komt er nooit een automatische herinnering.</p><div class="row"><label>Van <input type="time" data-set="awakeStart" value="'+st.awakeStart+'"></label><label>tot <input type="time" data-set="awakeEnd" value="'+st.awakeEnd+'"></label></div><p class="mut" style="margin:6px 0 0">Tijdzone: '+esc(svc.tz())+' (volgt je apparaat, ook bij zomertijd of reizen).</p></div>';
+    h+='<div class="card"><h3>Energie</h3>'+chk("energyEnabled","Dagelijks (optioneel) mijn energie kunnen aangeven","Energie verandert alleen de toon. Er komen nooit meer herinneringen omdat je veel energie hebt.")+
+      '<fieldset><legend>Bij weinig energie</legend><label class="opt"><input type="radio" name="le" data-set="lowEnergy" value="gentle"'+(st.lowEnergy==="gentle"?" checked":"")+'><span>Alleen een heel zachte, vrijblijvende herinnering</span></label><label class="opt"><input type="radio" name="le" data-set="lowEnergy" value="none"'+(st.lowEnergy==="none"?" checked":"")+'><span>Helemaal geen automatische herinneringen</span></label></fieldset></div>';
+    // logboek
+    var rows="";Object.keys(s.log).sort().reverse().slice(0,7).forEach(function(k){Object.keys(s.log[k]).forEach(function(id){
+      var hb=find(id),r=s.log[k][id];if(!hb)return;
+      var t=(r.history||[]).map(function(x){return svc.hm(x.t)+" ("+({planned:"gepland",snooze:"na uitstel",request:"aangevraagd"})[x.what]+")"}).join(", ");
+      rows+='<tr><td>'+k.slice(5)+'</td><td>'+esc(hb.name)+'</td><td>'+esc(STATUS_NL[r.status]||r.status)+(r.note?'<br><span class="mut">'+esc(r.note)+'</span>':'')+'</td><td>'+esc(t||"–")+'</td></tr>'})});
+    h+='<details class="ppl" data-keep="log"><summary><span><b>Logboek</b><small>Wat de app de afgelopen dagen deed</small></span></summary><div class="inner"><table class="tbl"><thead><tr><th>Dag</th><th>Gewoonte</th><th>Status</th><th>Getoond</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4" class="mut">Nog niets.</td></tr>')+'</tbody></table></div></details>';
+    // tests
+    h+='<details class="ppl" data-keep="tests"><summary><span><b>Tests</b><small>Controleer of het meldingssysteem werkt zoals bedoeld</small></span></summary><div class="inner"><p class="mut">De tests gebruiken een nagebootste klok en tijdelijke opslag. Je eigen gegevens worden niet aangeraakt.</p><button type="button" class="sbtn pri" data-act="run-tests">Tests uitvoeren</button>';
+    if(testRes){var ok=testRes.filter(function(r){return r.ok}).length;h+='<p style="margin-top:8px">'+ok+' van '+testRes.length+' geslaagd.</p><ul style="padding-left:18px;font-size:13px">'+testRes.map(function(r){return '<li class="'+(r.ok?"tok":"tbad")+'">'+(r.ok?"Geslaagd":"Mislukt")+': '+esc(r.name)+(r.ok?"":'<br>'+esc(r.err))+'</li>'}).join("")+'</ul>'}
+    h+='</div></details></div>';
+    setHTML(el,h);
+  }
+  function deliver(n){
+    if(!n.system||notifSupport()!=="granted")return;
+    try{var no=new Notification(n.title,{body:n.body,tag:n.id,silent:n.silent,lang:"nl"});no.onclick=function(){try{window.focus()}catch(e){}showTab("v");no.close()}}
+    catch(e){/* bijv. Chrome op Android: daar kan dit alleen via een service worker; de herinnering staat wel in de app */}
+  }
+  function markDoneToday(id){var hb=find(id);if(!hb)return;var was=allDone();hb.done[key(new Date())]=1;save();changed();fb("Fijn, gemarkeerd als gedaan.");if(!was&&allDone())confetti()}
+  /* knoppen in de gewoontelijst */
+  function notifClick(b){
+    var id=b.dataset.id;
+    if(b.dataset.bell){openN[b.dataset.bell]=!openN[b.dataset.bell];render();return}
+    if(b.dataset.req){fb(svc.requestReminder(id,{minutes:+b.dataset.req}).msg);return}
+    if(b.dataset.reqc){svc.cancelRequest(id);fb("Aanvraag ingetrokken.")}
+  }
+  document.getElementById("list").addEventListener("change",function(e){
+    var el=e.target,f=el.dataset.nf;
+    if(el.dataset.rt){if(el.value)fb(svc.requestReminder(el.dataset.rt,{time:el.value}).msg);return}   // meteen inplannen
+    if(!f)return;
+    var hb=find(el.dataset.id);if(!hb)return;
+    var nf=normNotif(hb.notif),v=el.value;
+    if(f==="winStart"||f==="winEnd"){var a=f==="winStart"?v:nf.winStart,z=f==="winEnd"?v:nf.winEnd;if(!v||toMin(a)>=toMin(z)){fb("Het venster moet beginnen vóór het eindigt, binnen één dag.");render();return}}
+    var wasOff=nf.mode==="off";nf[f]=v;hb.notif=normNotif(nf);save();changed();
+    if(f==="mode")fb(v==="off"?"Geen herinneringen meer voor "+hb.name+".":(wasOff?"Herinneringen staan aan voor "+hb.name+"."+(notifSupport()==="default"?" Wil je ze ook buiten de app zien? Dat kun je toestaan bij Herinneringen.":""):"Bewaard."));
+  });
+  document.getElementById("nTop").addEventListener("click",function(e){
+    var b=e.target.closest("button[data-act]");if(!b)return;var id=b.dataset.id,a=b.dataset.act;
+    if(a==="done")markDoneToday(id);
+    else if(a==="dismiss"){svc.dismiss(id);fb("Weggeklikt. Deze komt vandaag niet terug.")}
+    else if(a==="snooze"){var r=svc.snooze(id,b.dataset.opt);fb(r&&r.msg)}
+    else if(a==="energy")svc.setEnergy(b.dataset.v);
+    else if(a==="resume"){svc.endPause();fb("Herinneringen gaan weer verder volgens je instellingen. Er wordt niets ingehaald.")}
+    else if(a==="pause-indef"){svc.startPause({kind:"indef",until:null,resume:"ask"});fb("Prima, de pauze loopt door zonder einddatum.")}
+  });
+  document.getElementById("rTab").addEventListener("click",function(e){
+    var b=e.target.closest("button[data-act]");if(!b)return;var a=b.dataset.act;
+    if(a==="resume"){svc.endPause();fb("Herinneringen gaan weer verder volgens je instellingen. Er wordt niets ingehaald.")}
+    else if(a==="pause-start"){
+      var kind=document.querySelector("input[name=pk]:checked").value,resume=document.querySelector("input[name=pr]:checked").value;
+      var now=Date.now(),tz=svc.tz(),k=svc.today(now),until=null;
+      if(kind==="today")until=zonedEpoch(addDaysKey(k,1),"00:00",tz);
+      if(kind==="tomorrow")until=zonedEpoch(addDaysKey(k,1),document.getElementById("pkT").value||"12:00",tz);
+      if(kind==="custom"){var v=document.getElementById("pkC").value;if(!v){fb("Kies eerst tot wanneer.");return}until=zonedEpoch(v.slice(0,10),v.slice(11,16),tz);if(until<=now){fb("Dat moment is al voorbij.");return}}
+      svc.startPause({kind:kind,until:until,resume:kind==="indef"?"ask":resume});fb("Even geen herinneringen. Rust lekker.");
+    }
+    else if(a==="perm"){try{var pr=Notification.requestPermission();if(pr&&pr.then)pr.then(render)}catch(x){}}
+    else if(a==="perm-test")deliver({id:"test",title:"Habit tracker",body:"Zo ziet een herinnering eruit. Rustig en zonder haast.",silent:true,system:true});
+    else if(a==="run-tests"){testRes=runNotifTests();renderRem()}
+  });
+  document.getElementById("rTab").addEventListener("change",function(e){
+    var el=e.target,k=el.dataset.set;if(!k)return;
+    var v=el.type==="checkbox"?el.checked:el.value,st=svc.state.settings;
+    if(k==="awakeStart"||k==="awakeEnd"){var a=k==="awakeStart"?v:st.awakeStart,z=k==="awakeEnd"?v:st.awakeEnd;if(!v||toMin(a)>=toMin(z)){fb("Het begin moet vóór het einde liggen.");render();return}}
+    var patch={};patch[k]=v;svc.setSettings(patch);
+    if(k==="enabled")fb(v?"Herinneringen staan weer aan. Er wordt niets ingehaald.":"Herinneringen staan uit.");
+  });
+
+  load();renderPick();
+  svc=new NotificationService({storage:notifStorage(),clock:{now:function(){return Date.now()}},
+    habitStore:{list:function(){return habits},isDone:function(id,k){var h=find(id);return !!(h&&h.done[k])}},
+    deliver:deliver,onChange:render});
+  render();svc.start();
+  window.addEventListener("storage",function(e){if(e.key===KEY){load();changed()}});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,599 @@
+package app.habittracker
+
+import java.time.LocalDate
+import kotlin.random.Random
+
+/*
+ * Datamodel 2.0: één bron van waarheid voor habits, categorieën, afvinkingen en personen.
+ * Puur Kotlin (geen Android), zodat alle regels met unit-tests te controleren zijn.
+ */
+
+const val ALL = ""                 // filterwaarde "Alles"
+val ALL_DAYS: Set<Int> = (1..7).toSet()   // 1 = maandag … 7 = zondag
+
+fun newId(prefix: String = "h"): String = prefix + System.currentTimeMillis().toString(36) + Random.nextInt(0, 1_679_615).toString(36)
+
+class Category(val id: String, val key: String?, var customName: String? = null, var emoji: String? = null) {
+    /** Standaardcategorieën wisselen mee met de taal; een zelf gekozen naam blijft in beide talen. */
+    fun name(lang: String): String = customName ?: STD_CATEGORIES.firstOrNull { it.first == key }?.second?.of(lang) ?: "?"
+}
+
+class Habit(
+    val id: String,
+    var key: String? = null,            // standaardsuggestie (vertaald) of null
+    var customName: String? = null,     // eigen naam: wordt niet vertaald
+    var times: List<String> = emptyList(),   // tijdstippen "HH:mm" (gesorteerd); leeg = geen melding. Elk tijdstip = eigen melding en eigen afvinkregel.
+    var days: Set<Int> = ALL_DAYS,
+    var categoryId: String? = null,
+    var active: Boolean = false,        // actief in de planning (verschijnt in Vandaag)
+    var source: String = "own",         // "standard" | "own" | "person:<id>"
+    var legacyIcon: String? = null,     // icoon uit 1.x: niet meer getoond, wel bewaard
+    var legacyEmoji: String? = null,
+    var inLibrary: Boolean = true,      // staat in Inspiratie (habits van bekende personen pas na + in Dagritmes)
+    var folderId: String? = null,       // map in Inspiratie (alleen overzicht; los van categorieën)
+    var goal: String? = null,           // Doel (optioneel), klein onder de naam
+    var startDate: String? = null,      // eerste dag in Vandaag ("yyyy-MM-dd"); null = onbekend (oude data), dan geen grens
+    var below: Boolean = false,         // zonder tijdstip: onder het kader met tijden (anders erboven); geldt voor alle dagen
+) {
+    /** Eerste tijdstip (handig voor plekken met één tijd); zetten vervangt alle tijden door deze ene. */
+    var time: String?
+        get() = times.firstOrNull()
+        set(v) { times = listOfNotNull(v) }
+    fun name(lang: String): String = customName ?: STD_HABIT_BY_KEY[key]?.name?.of(lang) ?: ""
+    fun hint(lang: String): String? = if (customName == null) STD_HABIT_BY_KEY[key]?.hint?.of(lang) else null
+    fun copy() = Habit(id, key, customName, times.toList(), days.toSet(), categoryId, active, source, legacyIcon, legacyEmoji, inLibrary, folderId, goal, startDate, below)
+}
+
+/** Afvinking: per datum, met momentopname van naam en categorie (blijft ook als de habit later verandert). */
+class Check(val habitId: String, val date: String, val name: String, val categoryId: String?, val categoryName: String?, val time: String? = null) {
+    val key get() = checkKey(date, habitId, time)
+}
+fun checkKey(date: String, habitId: String, time: String?) = "$date|$habitId|${time ?: ""}"
+/** Eén regel in Vandaag: een habit op één tijdstip (of zonder tijdstip). */
+class Slot(val habit: Habit, val time: String?) { val id get() = "${habit.id}|${time ?: ""}" }
+fun normTimes(t: Collection<String?>) = t.filterNotNull().filter { HM_RE.matches(it) }.distinct().sorted()
+
+class Line(val time: String, val text: String)
+
+class Person(
+    val id: String,
+    var key: String? = null,                    // bekende persoon (vertaalde inhoud) of null
+    var customName: String? = null,
+    var customAbout: String? = null,
+    var customLines: List<Line>? = null,
+    val habitIds: MutableList<String> = mutableListOf(),
+    var customEmoji: String? = null,
+) {
+    private val std get() = key?.let { STD_PERSON_BY_KEY[it] }
+    fun name(lang: String) = customName ?: std?.name ?: ""
+    fun about(lang: String) = customAbout ?: std?.about?.of(lang) ?: ""
+    fun emoji() = customEmoji ?: std?.emoji ?: ""      // leeg = smiley met plus (nog geen icoon gekozen)
+    /** Dagschema, altijd gesorteerd op tijd. Alleen weergave: maakt nooit meldingen. */
+    fun lines(lang: String): List<Line> =
+        (customLines ?: std?.lines?.map { Line(it.first, it.second.of(lang)) } ?: emptyList()).sortedBy { it.time }
+}
+
+class Settings(var lang: String = "nl", var paused: Boolean = false,
+               /** false = Vandaag staat op tijdstip; true = na de eerste keer slepen in Vandaag geldt de eigen volgorde. */
+               var customOrder: Boolean = false,
+               /** Startmappen voor de standaardsuggesties zijn eenmalig aangemaakt (komen na verwijderen niet terug). */
+               var foldersSeeded: Boolean = false,
+               /** Weergave: "auto" (beige; donker als de zuinige stand aan staat), "light" (beige) of "dark". */
+               var theme: String = "auto",
+               /** Niet meer gebruikt sinds 3.4 (er is geen losse lijst meer); blijft voor oude exports. */
+               var looseExpanded: Boolean = true,
+               /** Geluid bij afvinken (standaard aan). */
+               var sound: Boolean = true,
+               /** 3.7: de korte tekst bij standaardhabits is eenmalig het Doel geworden. */
+               var goalsFromHints: Boolean = false,
+               /** 3.7: actieve habits hebben eenmalig een startdatum gekregen. */
+               var startDates: Boolean = false,
+               /** 3.8: habits zonder tijdstip hebben eenmalig een plek boven of onder het kader gekregen. */
+               var todayZones: Boolean = false,
+               /** 4.0: Taken opengeklapt (standaard open) en Archief opengeklapt (standaard dicht). */
+               var tasksOpen: Boolean = true, var archiveOpen: Boolean = false,
+               /** 4.0: volgorde van de drie blokken in Te doen: "timed" (met tijd), "untimed" (zonder tijd), "tasks" (Taken). */
+               val blocks: MutableList<String> = BLOCKS.toMutableList(),
+               /** 4.0: de blokvolgorde is eenmalig afgeleid van waar habits zonder tijd stonden (boven of onder het kader). */
+               var blocksSeeded: Boolean = false,
+               /** Teller voor de archiefvolgorde (nieuwste bovenaan). */
+               var taskSeq: Long = 0,
+               /** 4.3: groepen in Te doen opengeklapt (habits met tijd = "Gepland", zonder tijd = "Ongepland"). */
+               var timedOpen: Boolean = true, var untimedOpen: Boolean = true,
+               /** 4.3: verstopt extraatje: regenboogkleurige voortgangsbalk (3 seconden indrukken = aan/uit). */
+               var rainbow: Boolean = false,
+               var quotes: Boolean = false)          // 4.5: quote-blok alleen na tik op de aanhalingstekens bovenaan
+
+val BLOCKS = listOf("timed", "untimed", "tasks")
+/** 4.3: pastelkleuren voor mappen (hex, zonder #). */
+val PASTELS = listOf("F6D6DC", "F8D0C8", "FADCC6", "F3E3C3", "F7EBB5", "E6F0B8", "E3E7CC", "D3ECD9",
+                     "C9ECE6", "CFE4F4", "CDD6F4", "D8D2F4", "E0D6F2", "F2D9EC", "E4E1DC")
+const val TASK_MAX = 100
+
+/**
+ * Taak (4.0): eenmalig, alleen in Te doen. Eén record dat van "active" naar "archived" gaat en terug (nooit gekopieerd).
+ * [day] = de dag waarop hij actief is; [seq] = archiefvolgorde (hoger = later gearchiveerd = bovenaan).
+ * De volgorde van de actieve taken is de volgorde in [Db.tasks].
+ */
+class Task(val id: String, var text: String, var done: Boolean = false, var status: String = "active", var day: String, var seq: Long = 0) {
+    val active get() = status == "active"
+}
+
+/**
+ * Map in Inspiratie: alleen om overzicht te houden. Geen koppeling met categorieën,
+ * geen invloed op Vandaag, Maand of meldingen. "Ongesorteerd" is de vaste standaardmap: altijd bovenaan, niet te verwijderen.
+ */
+const val NEW_FOLDER = "folder:new"
+class Folder(val id: String, var name: String? = null, var expanded: Boolean = true, val key: String? = null,
+             /** 4.3: pastelkleur van de map (hex "RRGGBB", zie [PASTELS]) of null = geen kleur. Kleurt de map en haar habits, ook in Te doen. */
+             var color: String? = null) {
+    val system get() = id == NEW_FOLDER
+    /** Startmappen vertalen mee; een zelf gekozen of hernoemde naam niet. */
+    fun name(lang: String) = if (system) (if (lang == "en") "Unsorted" else "Ongesorteerd") else name ?: STD_FOLDERS.firstOrNull { it.key == key }?.name?.of(lang) ?: ""
+}
+/** Startmappen voor de standaardsuggesties (de groepen uit de oorspronkelijke app). Bewust andere namen dan de categorieën. */
+class StdFolder(val key: String, val name: Tr, val habitKeys: List<String>)
+private fun keys(prefix: String, from: Int, to: Int) = (from..to).map { "$prefix%02d".format(it) }
+val STD_FOLDERS = listOf(
+    StdFolder("rest", Tr("Rust", "Rest"), keys("s", 1, 10)), StdFolder("kind", Tr("Vriendelijk", "Kindness"), keys("s", 11, 14)),
+    StdFolder("home", Tr("Thuis", "Home"), keys("s", 15, 17)), StdFolder("food", Tr("Eten", "Food"), keys("s", 18, 20)),
+    StdFolder("body", Tr("Lichaam", "Body"), keys("s", 21, 23)), StdFolder("mind", Tr("Hoofd", "Mind"), keys("s", 24, 26)),
+    StdFolder("fun", Tr("Plezier", "Fun"), keys("s", 27, 34)), StdFolder("creative", Tr("Creatief", "Creative"), keys("s", 35, 37)),
+    StdFolder("workideas", Tr("Werkideeën", "Work ideas"), keys("w", 1, 6)), StdFolder("holidayideas", Tr("Vakantie-ideeën", "Holiday ideas"), keys("v", 1, 6)))
+
+class Db(
+    val categories: MutableList<Category> = mutableListOf(),
+    val habits: MutableList<Habit> = mutableListOf(),
+    val checks: MutableMap<String, Check> = linkedMapOf(),     // sleutel "datum|habitId"
+    val persons: MutableList<Person> = mutableListOf(),
+    val settings: Settings = Settings(),
+    val folders: MutableList<Folder> = mutableListOf(),         // [0] is altijd "Ongesorteerd"
+    val tasks: MutableList<Task> = mutableListOf(),
+    /**
+     * Tijd op één dag (scheduled time), gezet vanuit Te doen: "datum|habitId|standaardtijd" -> "HH:mm".
+     * De standaardtijd van de habit (Inspiratie) verandert nooit; een andere dag gebruikt weer de standaardtijd.
+     */
+    val dayTimes: MutableMap<String, String> = linkedMapOf(),
+) {
+    fun folder(id: String?) = folders.firstOrNull { it.id == id }
+    val lang get() = settings.lang
+    fun habit(id: String?) = habits.firstOrNull { it.id == id }
+    fun category(id: String?) = categories.firstOrNull { it.id == id }
+    fun person(id: String?) = persons.firstOrNull { it.id == id }
+    fun categoryName(id: String?) = category(id)?.name(lang)
+
+    /* ---------------- standaardinhoud ---------------- */
+
+    companion object {
+        fun stdHabitId(key: String) = "std:$key"
+        fun stdCategoryId(key: String) = "cat:$key"
+        fun stdPersonId(key: String) = "person:$key"
+
+        /** Nieuwe, lege database met standaardcategorieën, -suggesties (inactief) en bekende personen. */
+        fun seeded(): Db = Db().apply { addMissingDefaults() }
+    }
+    fun addMissingDefaults() {
+        if (folders.none { it.system }) folders.add(0, Folder(NEW_FOLDER))
+        habits.forEach { h -> if (h.folderId != null && folder(h.folderId) == null) h.folderId = null }
+        for ((key, _) in STD_CATEGORIES) if (categories.none { it.key == key }) categories += Category(stdCategoryId(key), key)
+        for (s in STD_HABITS) if (habits.none { it.key == s.key }) habits += Habit(stdHabitId(s.key), key = s.key,
+            categoryId = categories.firstOrNull { it.key == s.categoryKey }?.id, source = "standard", inLibrary = !s.key.startsWith("p."), goal = s.hint.of(lang))
+        if (!settings.goalsFromHints) {          // 3.7: de kleine tekst bij standaardhabits wordt een echt Doel (zichtbaar en te bewerken)
+            settings.goalsFromHints = true
+            habits.forEach { h -> if (h.goal == null && h.customName == null) h.goal = STD_HABIT_BY_KEY[h.key]?.hint?.of(lang) }
+        }
+        if (!settings.todayZones) {              // 3.8: zonder tijdstip boven of onder het kader, zoals ze eerder ongeveer stonden
+            settings.todayZones = true; var timedSeen = false
+            habits.forEach { h -> if (h.active) { if (h.times.isNotEmpty()) timedSeen = true else h.below = timedSeen } }
+        }
+        if (!settings.startDates) {              // 3.7: bestaande actieve habits beginnen op de eerste dag dat er iets is afgevinkt
+            settings.startDates = true
+            val first = checks.values.minOfOrNull { it.date }
+            habits.forEach { h -> if (h.active && h.startDate == null) h.startDate = first }
+        }
+        if (!settings.blocksSeeded) {            // 4.0: één blok zonder tijd; staat waar de meeste habits zonder tijd stonden
+            settings.blocksSeeded = true
+            val loose = habits.filter { it.active && it.times.isEmpty() }
+            if (loose.isNotEmpty() && loose.count { !it.below } >= loose.count { it.below }) setBlocks(listOf("untimed", "timed", "tasks"))
+        }
+        settings.blocks.retainAll(BLOCKS); BLOCKS.forEach { if (it !in settings.blocks) settings.blocks += it }
+        settings.blocks.distinct().let { if (it.size != settings.blocks.size) { settings.blocks.clear(); settings.blocks.addAll(it) } }
+        for (p in STD_PEOPLE) if (persons.none { it.key == p.key }) persons += Person(stdPersonId(p.key), key = p.key,
+            habitIds = p.habitKeys.mapNotNull { k -> habits.firstOrNull { it.key == k }?.id }.toMutableList())
+        if (!settings.foldersSeeded) {          // eenmalig: standaardsuggesties ingeklapt in startmappen, eigen habits blijven erbuiten
+            settings.foldersSeeded = true
+            for (sf in STD_FOLDERS) if (folders.none { it.key == sf.key }) {
+                val f = Folder("folder:${sf.key}", expanded = false, key = sf.key); folders += f
+                habits.filter { it.key in sf.habitKeys && it.folderId == null && it.customName == null }.forEach { it.folderId = f.id }
+            }
+        }
+        // 3.4: geen losse lijst meer. Alles wat nog in geen map staat (ook oude "Overige habits") gaat naar "Ongesorteerd", die altijd bovenaan staat.
+        habits.forEach { if (it.folderId == null) it.folderId = NEW_FOLDER }
+        folders.firstOrNull { it.system }?.let { if (folders.indexOf(it) != 0) { folders.remove(it); folders.add(0, it) } }
+    }
+
+    /* ---------------- Vandaag ---------------- */
+
+    /** Afgevinkt op deze dag en dit tijdstip (zonder tijdstip: het eerste tijdstip van de habit, of geen). */
+    fun isChecked(habitId: String, date: String, time: String? = habit(habitId)?.time) = checks.containsKey(checkKey(date, habitId, time))
+    /**
+     * Regels van Te doen (één per tijdstip) in twee habitblokken: met tijd (altijd op tijd) en zonder tijd (eigen volgorde).
+     * Welk blok bovenaan staat, bepaalt [Settings.blocks].
+     */
+    class TodayParts(val untimed: List<Slot>, val timed: List<Slot>) { val all get() = untimed + timed }
+    fun todayParts(date: String, filter: String = ALL): TodayParts {
+        val base = planned(date, filter).flatMap { h ->
+            val scheduled = h.active && weekday(date) in h.days && (h.startDate == null || date >= h.startDate!!)
+            val ts = if (scheduled) h.times.ifEmpty { listOf(null) }
+                     else checks.values.filter { it.habitId == h.id && it.date == date }.map { it.time }.distinct().sortedBy { it ?: "" }
+            ts.map { Slot(h, it) }
+        }
+        return TodayParts(base.filter { it.time == null }, base.filter { it.time != null }.sortedBy { it.time })
+    }
+    fun todaySlots(date: String, filter: String = ALL): List<Slot> = todayParts(date, filter).all
+    /** Geplande habits op deze dag in de eigen volgorde. */
+    private fun planned(date: String, filter: String): List<Habit> {
+        val wd = weekday(date)
+        return habits.filter { (filter == ALL || it.categoryId == filter) &&
+            (it.active && wd in it.days && (it.startDate == null || date >= it.startDate!!) || hasCheckOn(it.id, date)) }
+    }
+    /** Ook een habit die nu niet (meer) gepland is, blijft zichtbaar op een dag waarop hij is afgevinkt. */
+    private fun hasCheckOn(habitId: String, date: String) = checks.values.any { it.habitId == habitId && it.date == date }
+    fun weekday(date: String) = LocalDate.parse(date).dayOfWeek.value
+
+    /**
+     * Actieve habits op deze dag (weekdag). Zolang je in Vandaag nog niets hebt versleept: op tijdstip,
+     * zonder tijdstip daaronder. Daarna: de eigen volgorde (prioriteit), dezelfde als in Inspiratie.
+     */
+    fun todayHabits(date: String, filter: String = ALL): List<Habit> = todaySlots(date, filter).map { it.habit }.distinctBy { it.id }
+    /**
+     * Slepen in Te doen (alleen zonder tijdstip): binnen het blok zonder tijd, vóór [beforeId] of na [afterId].
+     * De plek geldt voor alle dagen. Verandert verder niets aan de habit.
+     */
+    fun placeToday(id: String, beforeId: String?, afterId: String?) {
+        val h = habit(id) ?: return
+        val at = habits.indexOf(h); habits.removeAt(at)
+        val i = when {
+            beforeId != null && habit(beforeId) != null -> habits.indexOfFirst { it.id == beforeId }
+            afterId != null && habit(afterId) != null -> habits.indexOfFirst { it.id == afterId } + 1
+            else -> at.coerceAtMost(habits.size)
+        }
+        habits.add(i, h)
+    }
+    /** Blokvolgorde vastleggen (alleen bekende blokken, elk één keer). */
+    fun setBlocks(order: List<String>) {
+        val clean = order.filter { it in BLOCKS }.distinct(); settings.blocks.clear(); settings.blocks.addAll(clean + BLOCKS.filter { it !in clean })
+    }
+    /**
+     * Blokken slepen: [visible] = de blokken die nu op het scherm staan, in hun nieuwe volgorde.
+     * Blokken die nu niet zichtbaar zijn (bijv. leeg) houden hun plek.
+     */
+    fun moveBlocks(visible: List<String>) {
+        val v = visible.filter { it in BLOCKS }.distinct(); val it = v.iterator()
+        setBlocks(settings.blocks.map { b -> if (b in v && it.hasNext()) it.next() else b })
+    }
+
+    /* ---------------- Taken (4.0) ---------------- */
+
+    fun activeTasks(): List<Task> = tasks.filter { it.active }
+    /** Archief: één lijst, nieuwste bovenaan. */
+    fun archivedTasks(): List<Task> = tasks.filter { !it.active }.sortedByDescending { it.seq }
+    fun task(id: String?) = tasks.firstOrNull { it.id == id }
+    /** Nette tekst: geen regeleinden of stuurtekens, enkele spaties, getrimd. */
+    fun cleanTask(text: String): String = text.replace(Regex("[\\p{Cntrl}\\s]+"), " ").trim()
+    /** null = goed; anders "empty", "long" of "dup" (al een actieve taak met dezelfde tekst, niet hoofdlettergevoelig). */
+    fun taskProblem(text: String, exceptId: String? = null): String? {
+        val t = cleanTask(text)
+        return when {
+            t.isEmpty() -> "empty"
+            t.length > TASK_MAX -> "long"
+            activeTasks().any { it.id != exceptId && it.text.equals(t, ignoreCase = true) } -> "dup"
+            else -> null
+        }
+    }
+    /** Nieuwe taak onderaan de actieve lijst van [today]. */
+    fun addTask(text: String, today: String): Task? {
+        if (taskProblem(text) != null) return null
+        return Task(newId("t"), cleanTask(text), day = today).also { tasks += it }
+    }
+    fun editTask(id: String, text: String): Boolean {
+        val t = task(id) ?: return false; if (taskProblem(text, id) != null) return false
+        t.text = cleanTask(text); return true
+    }
+    class RemovedTask(val index: Int, val task: Task)
+    fun deleteTask(id: String): RemovedTask? { val i = tasks.indexOfFirst { it.id == id }; return if (i < 0) null else RemovedTask(i, tasks.removeAt(i)) }
+    fun undoDeleteTask(r: RemovedTask) { if (task(r.task.id) == null) tasks.add(r.index.coerceAtMost(tasks.size), r.task) }
+    /** Afvinken of terugdraaien (alleen actieve taken). Geeft de nieuwe stand terug. */
+    fun toggleTask(id: String): Boolean { val t = task(id)?.takeIf { it.active } ?: return false; t.done = !t.done; return t.done }
+    /** Actieve taak naar plek [to] (index binnen de actieve taken). */
+    fun moveTask(id: String, to: Int) {
+        val t = task(id)?.takeIf { it.active } ?: return
+        val act = activeTasks().filter { it.id != id }; tasks.remove(t)
+        val target = to.coerceIn(0, act.size)
+        val idx = when { act.isEmpty() -> tasks.size; target >= act.size -> tasks.indexOf(act.last()) + 1; else -> tasks.indexOf(act[target]) }
+        tasks.add(idx, t)
+    }
+    /**
+     * Nieuwe dag: alle actieve taken van eerdere dagen (gedaan of niet) gaan naar het Archief, met hun tekst en status.
+     * Idempotent: wat al gearchiveerd is, blijft ongemoeid. De dag van vandaag gebruikt de lokale datum.
+     * Binnen één keer archiveren blijft de volgorde van de dag behouden (bovenste taak ook bovenaan in het Archief).
+     */
+    fun archiveTasks(today: String): Int {
+        val old = activeTasks().filter { it.day < today }; if (old.isEmpty()) return 0
+        old.asReversed().forEach { it.status = "archived"; it.seq = ++settings.taskSeq }
+        return old.size
+    }
+    /** Terugzetten: hetzelfde record wordt weer actief, onderaan de lijst van vandaag, niet gedaan. */
+    fun reactivateTask(id: String, today: String) {
+        val t = task(id)?.takeIf { !it.active } ?: return
+        t.status = "active"; t.done = false; t.day = today; t.seq = 0
+        tasks.remove(t); tasks.add(t)
+    }
+
+    /** Geplande tijd op [date] voor het tijdstip [time] (standaardtijd) van deze habit: de dagtijd als die er is, anders de standaardtijd. */
+    fun dayTime(date: String, habitId: String, time: String?): String? = time?.let { dayTimes[checkKey(date, habitId, it)] ?: it }
+    /** Tijd alleen voor deze dag aanpassen (tik op de tijd in Te doen). Terug naar de standaardtijd = de aanpassing vervalt. */
+    fun setDayTime(date: String, habitId: String, time: String, newTime: String) {
+        if (!validHm(newTime) || habit(habitId) == null) return
+        val k = checkKey(date, habitId, time)
+        if (newTime == time) dayTimes.remove(k) else dayTimes[k] = newTime
+    }
+
+    /** Tijdstip toevoegen vanuit Vandaag (klokje met plus). */
+    fun addTime(id: String, time: String) { habit(id)?.let { it.times = normTimes(it.times + time) } }
+    fun progress(date: String, filter: String = ALL): Pair<Int, Int> {
+        val l = todaySlots(date, filter); return l.count { isChecked(it.habit.id, date, it.time) } to l.size
+    }
+    /** Afvinken of terugdraaien, per tijdstip. Wijzigt nooit de habit zelf. */
+    fun toggleCheck(habitId: String, date: String, time: String? = habit(habitId)?.time): Boolean {
+        val k = checkKey(date, habitId, time)
+        if (checks.remove(k) != null) return false
+        val h = habit(habitId) ?: return false
+        checks[k] = Check(habitId, date, h.name(lang), h.categoryId, categoryName(h.categoryId), time)
+        return true
+    }
+
+    /* ---------------- categorieën (alleen via Instellingen) ---------------- */
+
+    /** Geen dubbele namen, niet hoofdlettergevoelig; ook niet gelijk aan een standaardnaam in een van beide talen. */
+    fun nameTaken(name: String, exceptId: String? = null): Boolean {
+        val n = name.trim().lowercase()
+        return categories.any { c -> c.id != exceptId && (c.name("nl").lowercase() == n || c.name("en").lowercase() == n) }
+    }
+    fun addCategory(name: String): Category? {
+        val n = name.trim(); if (n.isEmpty() || nameTaken(n)) return null
+        return Category(newId("c"), null, n).also { categories += it }
+    }
+    fun renameCategory(id: String, name: String): Boolean {
+        val c = category(id) ?: return false; val n = name.trim()
+        if (n.isEmpty() || nameTaken(n, id)) return false
+        c.customName = if (c.key != null && STD_CATEGORIES.any { it.first == c.key && (it.second.nl == n || it.second.en == n) }) null else n
+        return true
+    }
+    fun categoryUsage(id: String) = habits.count { it.categoryId == id }
+    /** Verwijderen: habits naar een andere categorie of alleen de koppeling weg. Momentopnamen blijven ongewijzigd. */
+    fun deleteCategory(id: String, moveTo: String?): RemovedCategory? {
+        val i = categories.indexOfFirst { it.id == id }; if (i < 0) return null
+        val users = habits.filter { it.categoryId == id }.map { it.id }
+        habits.filter { it.categoryId == id }.forEach { it.categoryId = moveTo?.takeIf { m -> m != id && category(m) != null } }
+        return RemovedCategory(i, categories.removeAt(i), users)
+    }
+    class RemovedCategory(val index: Int, val category: Category, val habitIds: List<String>)
+    /** Ongedaan maken: categorie terug op zijn plek, en de habits die hem hadden krijgen hem weer. */
+    fun undoDeleteCategory(r: RemovedCategory) {
+        categories.add(r.index.coerceAtMost(categories.size), r.category)
+        r.habitIds.forEach { habit(it)?.categoryId = r.category.id }
+    }
+
+    /* ---------------- habits (alleen via Inspiratie) ---------------- */
+
+    fun createHabit(name: String, time: String?, days: Set<Int>, categoryId: String?, source: String = "own"): Habit {
+        val h = Habit(newId(), customName = name.trim(), times = normTimes(listOf(time)), days = days.ifEmpty { ALL_DAYS }, categoryId = categoryId, active = false, source = source, inLibrary = true,
+            folderId = NEW_FOLDER)                    // elke nieuwe habit komt in "Ongesorteerd"
+        habits.add(h); return h                    // een nieuwe habit komt onderaan
+    }
+    /** Bewerken met alle tijden en het Doel (fase 4). */
+    fun editHabit(id: String, name: String, times: List<String>, days: Set<Int>, categoryId: String?, goal: String?) {
+        editHabit(id, name, null, days, categoryId)
+        habit(id)?.let { it.times = normTimes(times); it.goal = goal?.trim()?.takeIf { g -> g.isNotEmpty() } }
+    }
+    fun editHabit(id: String, name: String, time: String?, days: Set<Int>, categoryId: String?) {
+        val h = habit(id) ?: return; val n = name.trim()
+        val std = STD_HABIT_BY_KEY[h.key]
+        h.customName = if (std != null && (std.name.nl == n || std.name.en == n)) null else n
+        // één tijd uit het formulier: vervangt het eerste tijdstip, extra tijdstippen blijven staan
+        h.times = normTimes(listOf(time) + h.times.drop(1)).let { if (time == null) h.times.drop(1) else it }
+        h.days = days.ifEmpty { ALL_DAYS }
+        h.categoryId = categoryId?.takeIf { category(it) != null }     // categorie wijzigen verandert niets aan volgorde of map
+    }
+    /** Aan/uit in de planning. [from] = de dag van aanzetten: de habit verschijnt in Vandaag vanaf die dag. */
+    fun setActive(id: String, on: Boolean, from: String? = null) { habit(id)?.let {
+        if (on && !it.active && from != null) it.startDate = from
+        it.active = on; if (on) it.inLibrary = true } }
+    /** Taal wisselen: een Doel dat nog de standaardtekst is, gaat mee naar de nieuwe taal. */
+    fun setLang(newLang: String) {
+        val old = lang; if (old == newLang) return
+        habits.forEach { h -> STD_HABIT_BY_KEY[h.key]?.hint?.let { hint -> if (h.goal == hint.of(old)) h.goal = hint.of(newLang) } }
+        settings.lang = newLang
+    }
+
+    /* ---------------- bibliotheek (Inspiratie), sorteren en categoriseren ---------------- */
+
+    fun library() = habits.filter { it.inLibrary }
+    /** Habits van één sectie in Inspiratie, in hun eigen (prioriteits)volgorde. null = zonder categorie. */
+    fun section(categoryId: String?) = library().filter { it.categoryId == categoryId }
+    /** In Dagritmes: + zet een habit in Inspiratie (niet in Vandaag), − haalt hem eruit (en uit de planning). */
+    fun setInLibrary(id: String, on: Boolean) { habit(id)?.let {
+        if (on && !it.inLibrary) { it.inLibrary = true; toTopOfUnsorted(it) }      // net als een nieuwe habit: bovenaan "Ongesorteerd"
+        else if (!on) { it.inLibrary = false; it.active = false } } }
+    /** Sorteren: volgorde binnen een deelverzameling (sectie of Vandaag) aanpassen; de rest blijft op zijn plek. */
+    fun moveWithin(subset: List<String>, from: Int, to: Int) {
+        if (from !in subset.indices || to !in subset.indices || from == to) return
+        moveWithin(subset.toMutableList().apply { add(to, removeAt(from)) }, ids = true)
+    }
+    /** Zet deze habits in deze volgorde op hun eigen plekken in de lijst (de rest blijft staan). */
+    private fun moveWithin(order: List<String>, ids: Boolean) {
+        val slots = order.map { id -> habits.indexOfFirst { it.id == id } }.filter { it >= 0 }.sorted()
+        if (slots.size != order.size) return
+        val byId = habits.associateBy { it.id }
+        slots.forEachIndexed { k, slot -> habits[slot] = byId[order[k]]!! }
+    }
+    /** Categoriseren: habit naar een andere categorie (komt onderaan die categorie). */
+    fun setHabitCategory(id: String, categoryId: String?) {
+        val h = habit(id) ?: return
+        if (h.categoryId == categoryId) return
+        h.categoryId = categoryId?.takeIf { category(it) != null }
+        val last = habits.indexOfLast { it.id != id && it.inLibrary && it.categoryId == h.categoryId }
+        if (last >= 0) { habits.remove(h); habits.add(habits.indexOfLast { it.id != id && it.inLibrary && it.categoryId == h.categoryId } + 1, h) }
+    }
+    fun moveCategory(from: Int, to: Int) { if (from in categories.indices && to in categories.indices) categories.add(to, categories.removeAt(from)) }
+    /** Dubbele namen bestaan? (niet hoofdlettergevoelig) */
+    fun findByName(name: String, exceptId: String? = null) = habits.firstOrNull { it.id != exceptId && it.name(lang).trim().equals(name.trim(), ignoreCase = true) }
+    /** Groepen habits met dezelfde naam (niet samengevoegd, alleen gemeld). */
+    fun duplicateNames(): List<String> = habits.groupBy { it.name(lang).trim().lowercase() }.filter { it.value.size > 1 }.map { it.value.first().name(lang) }
+
+    /* ---------------- mappen (alleen overzicht in Inspiratie) ---------------- */
+
+    fun userFolders() = folders.filter { !it.system }
+    /** Habits in een map (null = gewone lijst), met het categoriefilter; volgorde = prioriteit. */
+    fun folderHabits(folderId: String?, filter: String = ALL): List<Habit> {
+        val id = folderId ?: NEW_FOLDER                  // geen map = "Ongesorteerd"
+        return library().filter { (it.folderId ?: NEW_FOLDER) == id && (filter == ALL || it.categoryId == filter) }
+    }
+    fun folderNameTaken(name: String, exceptId: String? = null): Boolean {
+        val n = name.trim().lowercase()
+        return n == "nieuw toegevoegd" || n == "newly added" || folders.any { !it.system && it.id != exceptId && (it.name("nl").trim().lowercase() == n || it.name("en").trim().lowercase() == n) }
+    }
+    fun addFolder(name: String): Folder? {
+        if (name.isBlank() || folderNameTaken(name)) return null
+        return Folder(newId("f"), name.trim()).also { folders += it }
+    }
+    fun renameFolder(id: String, name: String): Boolean {
+        val f = folder(id) ?: return false; if (f.system || name.isBlank() || folderNameTaken(name, id)) return false
+        f.name = name.trim(); return true
+    }
+    /** Pastelkleur van een map (null = geen). Alleen kleuren uit [PASTELS]; "Ongesorteerd" krijgt geen kleur. */
+    fun setFolderColor(id: String, color: String?) {
+        val f = folder(id) ?: return; if (f.system) return
+        f.color = color?.uppercase()?.takeIf { it in PASTELS }
+    }
+    /** Kleur van een habit = kleur van zijn map. */
+    fun habitColor(h: Habit): String? = folder(h.folderId)?.color
+    /** Map verwijderen: de habits gaan terug naar de gewone lijst. Habits worden nooit verwijderd. */
+    fun deleteFolder(id: String) {
+        val f = folder(id) ?: return; if (f.system) return
+        habits.filter { it.folderId == id }.forEach { it.folderId = NEW_FOLDER }; folders.remove(f)     // habits terug naar "Ongesorteerd"
+    }
+    /** Mappen herordenen ("Ongesorteerd" blijft bovenaan). Indices binnen userFolders(). */
+    fun moveFolder(from: Int, to: Int) {
+        val u = userFolders(); if (from !in u.indices || to !in u.indices) return
+        val f = u[from]; folders.remove(f); val target = u[to]
+        val ti = folders.indexOf(target); folders.add(if (to > from) ti + 1 else ti, f)
+    }
+    /** Nieuwe habit vanuit Inspiratie: bovenaan in "Ongesorteerd" (nieuwste bovenaan). */
+    fun createInInspiration(name: String, time: String?, days: Set<Int>, categoryId: String?): Habit =
+        createHabit(name, time, days, categoryId).also { toTopOfUnsorted(it) }
+    private fun toTopOfUnsorted(h: Habit) {
+        h.folderId = NEW_FOLDER; habits.remove(h)
+        val top = habits.indexOfFirst { it.inLibrary && (it.folderId ?: NEW_FOLDER) == NEW_FOLDER }
+        habits.add(if (top < 0) habits.size else top, h)
+        folder(NEW_FOLDER)?.expanded = true
+    }
+    /** Indelen: in welke map een habit staat. Verandert nooit categorie of volgorde. */
+    fun setHabitFolder(id: String, folderId: String?) { habit(id)?.folderId = folderId?.takeIf { folder(it) != null } ?: NEW_FOLDER }   // eruit halen = "Ongesorteerd"
+
+    class Removed(val index: Int, val habit: Habit, val links: List<Pair<String, Int>>)
+    fun deleteHabit(id: String): Removed? {
+        val i = habits.indexOfFirst { it.id == id }; if (i < 0) return null
+        val h = habits.removeAt(i)
+        val links = persons.mapNotNull { p -> p.habitIds.indexOf(id).takeIf { it >= 0 }?.let { p.id to it } }
+        persons.forEach { it.habitIds.remove(id) }
+        return Removed(i, h, links)          // afvinkgeschiedenis blijft staan
+    }
+    fun undoDelete(r: Removed) {
+        habits.add(r.index.coerceAtMost(habits.size), r.habit)
+        r.links.forEach { (pid, idx) -> person(pid)?.habitIds?.let { if (r.habit.id !in it) it.add(idx.coerceAtMost(it.size), r.habit.id) } }
+    }
+
+    /* ---------------- Dagritmes ---------------- */
+
+    fun addPerson(name: String, lines: List<Line>): Person =
+        Person(newId("p"), customName = name.trim(), customLines = lines.filter { it.text.isNotBlank() }.sortedBy { it.time }).also { persons.add(0, it) }
+    /** Dagschema van een persoon aanpassen (bijv. één regel via vegen). Alleen weergave: raakt meldingen en Vandaag niet. */
+    /** Alleen naam en rol (inline bewerken). Standaardteksten van een bekende persoon blijven vertaalbaar. */
+    fun setPersonNameAndRole(id: String, name: String, about: String) {
+        val p = person(id) ?: return; if (name.isBlank()) return
+        editPerson(id, name, p.lines(lang))
+        val std = STD_PERSON_BY_KEY[p.key]?.about
+        p.customAbout = about.trim().takeIf { it.isNotEmpty() && !(std != null && (std.nl == it.trim() || std.en == it.trim())) }
+    }
+    /** Icoon van een persoon; null = "Geen icoon" (dan toont de knop de smiley met plusje). */
+    fun setPersonEmoji(id: String, emoji: String?) { person(id)?.let { p -> p.customEmoji = when { emoji == null -> ""; emoji == STD_PERSON_BY_KEY[p.key]?.emoji -> null; else -> emoji } } }
+    fun setPersonLines(id: String, lines: List<Line>) { person(id)?.let { editPerson(id, it.name(lang), lines) } }
+    fun editPerson(id: String, name: String, lines: List<Line>) {
+        val p = person(id) ?: return
+        val std = p.key?.let { STD_PERSON_BY_KEY[it] }
+        p.customName = if (std != null && std.name == name.trim()) null else name.trim()
+        val clean = lines.filter { it.text.isNotBlank() }.sortedBy { it.time }
+        val stdLines = std?.lines?.map { it.first to it.second }
+        val unchanged = stdLines != null && clean.size == stdLines.size && clean.zip(stdLines.sortedBy { it.first }).all { (a, b) -> a.time == b.first && (a.text == b.second.nl || a.text == b.second.en) }
+        p.customLines = if (unchanged) null else clean
+    }
+    class RemovedPerson(val index: Int, val person: Person)
+    fun deletePerson(id: String): RemovedPerson? {
+        val i = persons.indexOfFirst { it.id == id }; if (i < 0) return null
+        return RemovedPerson(i, persons.removeAt(i))      // habits blijven in de bibliotheek
+    }
+    fun undoDeletePerson(r: RemovedPerson) { persons.add(r.index.coerceAtMost(persons.size), r.person) }
+    fun movePerson(from: Int, to: Int) { if (from in persons.indices && to in persons.indices) persons.add(to, persons.removeAt(from)) }
+    fun movePersonHabit(personId: String, from: Int, to: Int) {
+        val l = person(personId)?.habitIds ?: return
+        if (from in l.indices && to in l.indices) l.add(to, l.removeAt(from))
+    }
+    /** Nieuwe habit vanuit Dagritmes: direct in de bibliotheek, inactief, elke dag, geen tijdstip, bij de persoon vermeld. */
+    /** Bestaande habit aan een persoon koppelen: dezelfde habit, geen tweede exemplaar. */
+    fun linkHabit(personId: String, habitId: String): Boolean {
+        val p = person(personId) ?: return false; if (habit(habitId) == null || habitId in p.habitIds) return false
+        p.habitIds += habitId; return true
+    }
+    fun unlinkHabit(personId: String, habitId: String) { person(personId)?.habitIds?.remove(habitId) }
+    /** Persoon opslaan (nieuw of bewerkt): naam, icoon, dagschema, gekoppelde habits en nieuwe habits. */
+    fun savePerson(id: String?, name: String, emoji: String?, lines: List<Line>, linked: List<String>, newHabits: List<String>, about: String? = null,
+                   newHabitCategories: Map<String, String?> = emptyMap()): Person {
+        val p = if (id == null) addPerson(name, lines) else person(id)!!.also { editPerson(it.id, name, lines) }
+        p.customEmoji = emoji?.takeIf { it != STD_PERSON_BY_KEY[p.key]?.emoji }
+        if (about != null) {        // rol, bijv. "Componist". Standaardtekst van een bekende persoon blijft vertaalbaar.
+            val std = STD_PERSON_BY_KEY[p.key]?.about
+            p.customAbout = about.trim().takeIf { it.isNotEmpty() && !(std != null && (std.nl == it || std.en == it)) }
+        }
+        p.habitIds.clear(); linked.distinct().filter { habit(it) != null }.forEach { p.habitIds += it }
+        newHabits.map { it.trim() }.filter { it.isNotEmpty() }.forEach { n -> if (findByName(n) == null) addHabitForPerson(p.id, n, newHabitCategories[n]) else findByName(n)?.let { linkHabit(p.id, it.id) } }
+        return p
+    }
+    fun addHabitForPerson(personId: String, name: String, categoryId: String?): Habit? {
+        val p = person(personId) ?: return null
+        if (name.isBlank()) return null
+        val h = createHabit(name, null, ALL_DAYS, categoryId, source = "person:$personId")
+        toTopOfUnsorted(h)                         // via Dagritmes: ook bovenaan "Ongesorteerd"
+        p.habitIds += h.id; return h
+    }
+
+    /* ---------------- Maand ---------------- */
+
+    /** days = helemaal gedaan (alle tijdstippen), partial = een deel van de tijdstippen afgevinkt. */
+    class MonthRow(val habitId: String, val name: String, val days: Set<Int>, val partial: Set<Int> = emptySet())
+    /** Per habit de afgevinkte dagen in deze maand. Gebaseerd op de afvinkingen (historie), dus ook voor verwijderde habits. */
+    fun month(first: LocalDate, filter: String = ALL): List<MonthRow> {
+        val prefix = first.toString().substring(0, 8)          // "2026-12-"
+        val inMonth = checks.values.filter { it.date.startsWith(prefix) && (filter == ALL || it.categoryId == filter) }
+        val ids = LinkedHashSet<String>()
+        habits.filter { it.active && (filter == ALL || it.categoryId == filter) }.forEach { ids += it.id }
+        inMonth.forEach { ids += it.habitId }
+        return ids.map { id ->
+            val mine = inMonth.filter { it.habitId == id }
+            val need = maxOf(1, habit(id)?.times?.size ?: 1)
+            val perDay = mine.groupBy { it.date.substring(8).toInt() }.mapValues { it.value.size }
+            MonthRow(id, habit(id)?.name(lang) ?: mine.maxByOrNull { it.date }?.name ?: "", perDay.filter { it.value >= need }.keys, perDay.filter { it.value < need }.keys)
+        }
+    }
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- De appnaam is in elke taal hetzelfde. -->
+    <string name="app_name" translatable="false">CrossHabit</string>
+    <string name="tasks_title">To-do\'s</string>
+    <string name="tasks_archive">Archive</string>
+</resources>

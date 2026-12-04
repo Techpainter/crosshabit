@@ -1,0 +1,10 @@
+<p>CrossHabit is a calm, flexible habit tracker. Cross out habits. Cross your limits.</p>
+<ul>
+<li><b>To do:</b> today's habits in "Scheduled" and "Unscheduled" groups plus one-off to-do's. Drag to reorder, tap to tick off.</li>
+<li><b>Inspiration:</b> your habit library in folders with pastel colours.</li>
+<li><b>Daily rhythms:</b> daily routines of well-known people as inspiration, and your own.</li>
+<li><b>Month:</b> overview of what you did per day.</li>
+<li><b>Reminders</b> that work when the app is closed and after a reboot, with Done, In 1 hour and Cancel in the notification.</li>
+<li>Quotes, dark mode, Dutch and English, voice input and export/import.</li>
+</ul>
+<p>No account, no ads, no trackers and no internet permission: all data stays on your device.</p>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:colorAccent">@color/acc</item>
+    </style>
+    <color name="bg">#F3EDE2</color>
+    <color name="acc">#0F8B8D</color>
+
+    <!-- Emoji-kiezer: volgt het thema van de app, niet dat van het systeem. Koppen en categorie-iconen zwart (beige) of wit (donker). -->
+    <style name="EmojiPicker.Light" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:textColorPrimary">#FF000000</item>
+        <item name="android:colorControlNormal">#FF000000</item>
+        <item name="android:colorAccent">#FF0B7A7C</item>
+        <item name="android:colorBackground">#FFF3EDE2</item>
+    </style>
+    <style name="EmojiPicker.Dark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:textColorPrimary">#FFFFFFFF</item>
+        <item name="android:colorControlNormal">#FFFFFFFF</item>
+        <item name="android:colorAccent">#FF3CC4C6</item>
+        <item name="android:colorBackground">#FF1B1814</item>
+    </style>
+</resources>

@@ -1,0 +1,138 @@
+# Wijzigingen / Changelog
+
+Versiegeschiedenis van CrossHabit (in het Nederlands).
+
+## Versie 4.5 (schoonheidsfoutjes en quoteknop)
+- Te doen: groepskoppen (Gepland, Ongepland, Taken, Archief) en tabbladen klappen of wisselen zonder tikanimatie.
+- Habits die je in Dagritmes met + in Inspiratie zet, komen bovenaan in "Ongesorteerd", net als nieuwe habits.
+- Slepen in Ongepland en Taken: het neerzetlijntje staat bij de vinger, ook als regels half buiten beeld vallen (eerder werden afgeknipte schermvakken gebruikt).
+- Subtiel streepje tussen de tabbladnamen.
+- De voortgangsbalk staat tussen de filtertrechter en de cijfers, op één regel.
+- Nieuwe quoteknop (dikke aanhalingstekens) links van het tandwiel: klapt het quoteblok open met een veereffect, nog eens tikken klapt het dicht. Standaard dicht; de stand wordt bewaard.
+- Tik op de quote: de oude vervaagt en de nieuwe komt er in 250 ms zacht voor in de plaats.
+
+## Versie 4.4 (laatste puntjes)
+- Habit bewerken: Doel is altijd meteen een invulveld (geen "+ Doel" meer). Het venster is nu een laag in de app zelf (geen apart
+  Android-venster): met het toetsenbord open staat het bovenaan, het actieve veld schuift omhoog en Opslaan blijft zichtbaar.
+- Het plusje bij Taken staat precies boven/onder de vinkrondjes.
+- Nieuwe personen hebben standaard het icoon "smiley met plus" (tik = icoon kiezen).
+- Mapkleuren: 15 pasteltinten; in donker dezelfde tint, duidelijk zichtbaar en met genoeg contrast voor de tekst.
+- De mapkeuze in Habit bewerken toont elke map in zijn eigen kleur.
+
+## Versie 4.3 (puntjes op de i)
+- Te doen: de groepen Gepland (met tijd) en Ongepland (zonder tijd) zijn inklapbaar zoals Taken, met voortgang ("1/3") rechts van de naam.
+  Lang indrukken op een kop versleept de hele groep. Taken toont nu ook "gedaan/totaal".
+- Voortgang als kleine cijfers rechtsboven de voortgangsbalk (in plaats van "5 van 8 vandaag gedaan").
+- Extraatje: 3 seconden de voortgangsbalk ingedrukt houden zet de regenboogmodus aan (blijft aan); nog eens 3 seconden zet hem uit.
+- Tabbladen: het gekozen tabblad heeft een tabje (iets donkerder in licht, iets lichter in donker).
+- Weergave: Licht / Donker / Auto als drie knoppen met icoon, met "Geselecteerd: …" eronder.
+- Habit bewerken: "+ Doel" zet de cursor meteen in het veld; het venster krimpt boven het toetsenbord zodat Opslaan zichtbaar blijft.
+- Inspiratie: het zoekveld schuift bij aantikken naar boven; "Nieuwe habits"; map bewerken heeft een pastelkleurkeuze
+  (kleurt de map en haar habits, ook in Te doen; ook in export/import).
+- Dagritmes: zoekbalk voor personen (naam en omschrijving) onder "Persoon toevoegen".
+
+## Versie 4.2 (afwerking)
+- Nieuwe map: het veld heet "Map naam".
+- Inspreken: een punt aan het eind van de herkende tekst valt weg.
+- Taken: het plusje staat rechts naast de kop "Taken"; Opslaan blijft bij een nieuwe taak boven het toetsenbord
+  (opnieuw in beeld gebracht bij elke stap van het opschuivende toetsenbord).
+- Archief: icoon (archiefdoos) in plaats van het woord; terugzetten met een klein archiefdoosje met pijl omhoog.
+- De vier tabbladen staan vast (niet meer horizontaal scrollbaar); past het niet, dan worden tussenruimte en tekst iets kleiner.
+
+## Versie 4.1 (verbeteringen en bugfixes)
+- Te doen: tik op de tijd van een habit om hem voor die dag te wijzigen (vandaag of later). De standaardtijd in Inspiratie blijft gelijk;
+  de volgende dag geldt weer de standaardtijd. Meldingen volgen de tijd van die dag. Bewaard als `dayTimes` (ook in export/import).
+- Meldingen tonen alleen de naam van de habit (geen extra zin meer).
+- Toetsenbord: het scrollgebied eindigt nu boven het toetsenbord en elk invoerveld (met de knoppen eronder) schuift volledig in beeld.
+- Taken: het plusje is alleen een icoon en verdwijnt als Taken is ingeklapt. Taken hebben dezelfde achtergrond als habits.
+- Slepen: de lijst scrolt rustig mee bij de boven- en onderrand (habits zonder tijd, taken, hele blokken). Het lijntje en de
+  neerzetplek komen uit één berekening en kloppen ook tijdens meescrollen.
+- App-ID `app.crosshabit` (zie Installeren voor het overzetten van gegevens); exportbestand heet nu `crosshabit-….json`.
+
+## Versie 4.0 (CrossHabit: Taken, spraak, afwerking)
+- Appnaam CrossHabit overal (launcher, meldingen), nieuw app-icoon (adaptief, met monochroom icoon voor themed icons).
+- Taken / To-do's in Te doen: eenmalige taken, toevoegen op de plek onder de laatste taak, tik op tekst = bewerken
+  (met prullenbak in het veld), tik op rondje = afvinken, lang indrukken = slepen. In- en uitklapbaar, met Archief.
+  Elke nieuwe dag gaan de taken van eerdere dagen naar het Archief; terugzetten kan per taak.
+- Te doen bestaat uit drie blokken (met tijd, zonder tijd, Taken) die je als geheel versleept.
+- Bovenbalk: stemmingssmileys en hun meldingen weg; tandwiel rechtsboven opent Instellingen.
+- Geen meldingskaartjes meer in de app; Over 1 uur in plaats van 30 min; Annuleer geldt voor de rest van de dag.
+- Habits in het huidige uur staan vetgedrukt (alleen vandaag, niet als ze gedaan zijn).
+- Emoji-kiezer volgt het thema van de app (koppen en iconen wit in donker, zwart in beige).
+- Microfoon in alle tekstvelden (Android-spraakherkenning, Nederlands of Engels); de tekst komt erachter en wordt niet vanzelf opgeslagen.
+- Opslaan bij Habit bewerken blijft in beeld, ook bij grote letters (Annuleren schuift dan naar een eigen regel).
+
+## Versie 3.10 (bugfixes)
+- Icoonkiezer: schermvullend venster in plaats van een uitschuifblad, zodat de lijst zelf scrolt en ook de onderste emoji's te kiezen zijn. Sluiten met ✕ of de terugknop.
+- Habit bewerken: het venster krimpt boven het toetsenbord; alleen de velden scrollen, Opslaan en Annuleren blijven altijd zichtbaar.
+
+## Versie 3.9 (laatste puntjes)
+- Het tabblad "Vandaag" heet nu "Te doen".
+- "Over 30 min": in Te doen staat de regel die dag tijdelijk op de nieuwe tijd (en schuift in het kader mee). De melding komt ook echt: exacte wekker via USE_EXACT_ALARM (Android 13+), en anders een wekker die ook in diepe slaap afgaat.
+- Icoonkiezer (Instellingen en Dagritmes): blad met vaste hoogte, ruimte voor de navigatiebalk en scrollen in de kiezer gaat voor slepen van het blad, zodat ook de onderste emoji's helemaal te zien zijn.
+- Dagritmes: "Geen icoon" kiezen kan nu ook; dan toont de knop de smiley met plusje.
+- De datum bovenaan heeft een achtergrondje (iets donkerder in beige, iets lichter in donker), afgeronde hoeken en geen rand.
+
+## Versie 3.8 (Vandaag: kader met tijden)
+- Habits met een tijdstip staan samen in één kader (hoeken 16dp, lijn 1,5dp in de accentkleur op 40% dekking, dun lijntje tussen de rijen), op tijd gesorteerd. Niet versleepbaar; lang indrukken doet niets. Het kader verschijnt alleen als er habits met tijd zijn.
+- Habits zonder tijdstip staan boven of onder het kader (20dp ruimte). Lang indrukken tilt de rij op; slepen kan naar boven of onder het kader, nooit ertussen. Een lijntje toont de neerzetplek, bij neerzetten volgt een lichte trilling. Plek (boven/onder) en volgorde gelden voor alle dagen. Bestaande habits zonder tijdstip komen onder het kader als er in de lijst een habit met tijd vóór stond, anders erboven.
+- Op de plek van het tijdstip staat bij habits zonder tijdstip een klokje met een plusje (20dp, raakvlak 48dp, "Tijd toevoegen"); een tik opent de tijdkiezer.
+
+## Versie 3.7 (datum en dagkeuze)
+- Bovenbalk: links de gekozen dag op één regel ("Vandaag", "Gisteren", "Morgen", anders "wo 2 dec", met jaartal buiten dit jaar). Tik = datumkiezer (snel naar maand of jaar), vegen over de balk = vorige of volgende dag.
+- Chip "↻ Vandaag" (Terug naar vandaag) direct rechts van de datum, alleen als je een andere dag bekijkt; op een smal scherm of met grote letters op een eigen rij.
+- Vandaag volgt de gekozen dag. Afvinken per habit, per tijdstip en per datum (bestaande afvinkingen blijven). Een habit verschijnt vanaf de dag dat hij op Vandaag is gezet; bestaande habits vanaf de eerste afvinking. Wat op een dag is afgevinkt, blijft op die dag zichtbaar.
+- Verleden: afvinken mag, met de hint "Je bewerkt 30 november". Toekomst: alleen kijken, afvinken is uitgeschakeld. De stemming hoort bij de gekozen dag.
+- Vandaag toont alleen de handgeschreven namen, geen Doel meer.
+- Standaardhabits: de korte tekst onder de naam is nu een echt Doel, te zien en te bewerken in het bewerkscherm. Bij taalwissel gaat een ongewijzigd Doel mee.
+
+## Versie 3.6 (fase 5: afwerking)
+- Bovenbalk zonder titel: de datum en de stemmingsknoppen (48dp) staan bovenaan.
+- Stemmingsmelding na het kiezen van een stemming: 😔 begint met 🥰 (extra liefdevol), 😐 met 🧘 (rustig), 😊 met 🔥 (enthousiast). Minstens tien varianten per stemming, nooit dezelfde twee keer achter elkaar.
+- Geluid bij "Gedaan": kort, zacht doorstreepgeluid (290 ms), volgt volume en stille modus. Uit te zetten in Instellingen › Meldingen (standaard aan). De doorstreepanimatie duurt ook 300 ms.
+- Quote van de dag: 115 quotes met bekende auteur in `app/src/main/assets/quotes.json`, tussen aanhalingstekens, auteur rechtsonder. Een tik toont meteen een andere quote, nooit dezelfde twee keer achter elkaar.
+- Knop Opslaan: tekstkleur uit het thema, contrast minstens 4,5:1 in beide thema's, ook uitgeschakeld en ingedrukt (nu ook getest). Afvinkrondje 48dp.
+
+## Versie 3.5 (fase 4, aanpassingen)
+- Emoji-kiezer: alleen kiezen door te tikken, geen zoekveld en geen toetsenbord meer.
+- Instellingen › Categorieën: een leeg icoon toont een smiley met een plusje rechtsonder.
+- Eén standaardmap "Ongesorteerd" vervangt "Overige habits" en "Nieuw toegevoegd". Nieuwe habits (uit Dagritmes en Inspiratie) komen er bovenaan in; een habit uit een map halen zet hem terug in Ongesorteerd. De map staat altijd bovenaan en is niet te verwijderen. Bestaande habits zonder map worden automatisch verplaatst.
+- Vandaag en Maand: de categoriekeuze is een filtericoon (trechter) op dezelfde plek, met een chip om het filter te wissen.
+
+## Versie 3.4 (fase 4: personen, dagritmes en bewerken)
+- Habit bewerken (compact): tijden als chips (tik = wijzigen, ✕ = weg), "+ Tijd" voor meer meldingen per dag, "+ Doel" opent pas een veld als je het nodig hebt.
+- Elke tijd = eigen melding en eigen regel in Vandaag, apart af te vinken. Doel klein onder de naam.
+- Vandaag: tijden altijd chronologisch; habits zonder tijdstip sleep je naar elke plek en ze houden die plek. Tijdstip rechts, vinkje helemaal rechts.
+- Dagritmes: veeg rechts op naam + rol = alleen naam en rol inline bewerken (✓ Bevestigen / Annuleren). Persoon toevoegen met dezelfde compacte rij; activiteiten ("+ Activiteit") en habits (Spotlight-zoeker) in de kaart zelf. Dun lijntje onder de kop.
+- Iconen: één gedeelde emoji-kiezer van Android (`Emoji.kt`, EmojiPickerView in een bottom sheet) voor personen en categorieën; precies één emoji; zoeken via het emojipaneel van het toetsenbord.
+- Nieuwe habit in Inspiratie: schermvullend toevoegscherm zoals de Spotlight-zoeker, zonder zoeken; komt in "Nieuw toegevoegd".
+
+## Versie 3.3 (fase 3: mappen en habitlijst)
+- Bovenaan Inspiratie één vaste rij: zoekbalk (volle breedte, filter-icoon aan het eind) en rechts het icoon "Nieuwe map".
+- Categoriefilter als chip met ✕ onder de balk, alleen zolang er een filter actief is.
+- Zoeken: mappen met een treffer bovenaan en open, de rest ingeklapt; mapnaam bij elke treffer. Volgorde bevroren tijdens slepen. Na wissen staat alles weer zoals het was.
+- "Nieuw toegevoegd" is sleepbaar en een doel; nieuwe habits uit Inspiratie komen daarin. "Overige habits" is inklapbaar en een doel (eruit halen).
+- Drop-feedback: tint, rand en lichte vergroting, ook bij ingeklapte en lege mappen.
+- Habit bewerken: mapkeuze onderaan.
+- Dagritmes: habits bij een persoon met vegen (→ bewerken, ← weghalen bij de persoon, met Ongedaan maken).
+
+## Versie 3.2 (fase 2: Spotlight-zoeker)
+- Habit toevoegen aan een persoon (ook bij een nieuwe persoon) opent een schermvullende zoeker (`Spotlight.kt`).
+- Zoekveld en ✓ onderaan boven het toetsenbord; beste treffer vlak boven het veld, onderste rij = nieuwe habit.
+- Woord voor woord, hoofdletter- en accentongevoelig; begin van de naam > begin van een woord > ergens. Treffers in de accentkleur.
+- Zonder invoer: de hele bibliotheek van Inspiratie (ook habits in mappen). Na toevoegen blijft het scherm open.
+- Een nieuwe habit vanuit Dagritmes komt bovenaan "Overige habits".
+
+## Versie 3.1 (fase 1: fundament)
+- Habit heeft een optioneel Doel en kan meerdere tijden per dag hebben; elk tijdstip wordt apart afgevinkt en krijgt een eigen melding.
+- Oude data blijft werken: het oude tijdstip wordt de eerste tijd, oude afvinkingen horen bij die tijd.
+- Maand: een dag is vol als alle tijden zijn afgevinkt, deels afgevinkt is lichter.
+- Instellingen › Weergave: Automatisch (beige, donker in de zuinige stand, wisselt direct), Licht of Donker.
+- Instellingen begint met Categorieën: veeg rechts = hernoemen, veeg links = verwijderen (habits krijgen Geen categorie, met Ongedaan maken).
+- Gedeelde habitrij (`Components.kt`) met Doel, zonder categoriechip; alle kleuren komen uit het thema (contrast ≥ 4,5:1).
+
+## Versie 2.0
+- Habits beheer je in Inspiratie (tijdstip, weekdagen, categorie); Vandaag is een afvinklijst in handschrift.
+- Meldingen volgen uit de planning: actief + tijdstip, op de weekdagen. Eén functie: `Reminders.herplanMeldingen()`.
+- Categorieën, taal, pauze, test geluid en export/import staan in Instellingen.
+- Lettertype Caveat (SIL Open Font License, zie `app/src/main/assets/caveat-OFL.txt`); potloodgeluid is zelf gemaakt.

@@ -1,0 +1,5 @@
+- Quoteknop naast het tandwiel: toont of verbergt de quote; tik op de quote voor een nieuwe.
+- De voortgangsbalk staat tussen het filtericoon en de cijfers.
+- De sleepstreep in "Ongepland" staat altijd bij je vinger.
+- Habits die je vanuit Dagritmes toevoegt, komen bovenaan in "Ongesorteerd".
+- Subtiel streepje tussen de tabbladen; geen tikanimatie bij tabbladen en groepskoppen.

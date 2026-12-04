@@ -1,0 +1,5 @@
+- Quote button next to the settings icon: shows or hides the quote; tap the quote for the next one.
+- Progress bar now sits between the filter icon and the numbers.
+- Drag line in "Unscheduled" always stays near your finger.
+- Habits added from Daily rhythms go to the top of "Unsorted".
+- Subtle divider between tabs; no tap animation on tabs and group headers.
