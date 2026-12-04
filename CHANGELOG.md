@@ -2,6 +2,13 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 4.6 (thema, tabbladen, bibliotheekknop)
+- Weergave "Auto" volgt nu de donkere modus van Android (en blijft donker bij de zuinige stand); eerder alleen de zuinige stand.
+- De streepjes tussen de tabbladen hebben de kleur van het tabje; het gekozen tabje is iets breder en loopt eroverheen, zodat ze erin oplossen.
+- Dagritmes: de grote +/− bij habits van personen is vervangen door een boekjesicoon met daaronder een klein + of −
+  (in Inspiratie zetten of eruit halen), zodat het niet lijkt alsof de habit al op je dagschema komt.
+- De oude webversie (`web/`) is verwijderd.
+
 ## Versie 4.5 (schoonheidsfoutjes en quoteknop)
 - Te doen: groepskoppen (Gepland, Ongepland, Taken, Archief) en tabbladen klappen of wisselen zonder tikanimatie.
 - Habits die je in Dagritmes met + in Inspiratie zet, komen bovenaan in "Ongesorteerd", net als nieuwe habits.

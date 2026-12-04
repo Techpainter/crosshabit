@@ -97,7 +97,9 @@ val LocalPal = staticCompositionLocalOf { LightPal }
 val HandFont = FontFamily(Font(R.font.caveat))
 
 @Composable fun AppTheme(content: @Composable () -> Unit) {
-    val dark = Ui.isDark(); val p = if (dark) DarkPal else LightPal
+    val sys = androidx.compose.foundation.isSystemInDarkTheme()      // donkere modus van Android (ook als de zuinige stand die aanzet)
+    SideEffect { Ui.systemDark = sys }                                // voor plekken buiten Compose (bijv. de tijdkiezer)
+    val dark = when (AppStore.db.settings.theme) { "dark" -> true; "light" -> false; else -> sys || Ui.powerSave }; val p = if (dark) DarkPal else LightPal
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
         primary = p.acc, onPrimary = p.on, secondary = p.acc, onSecondary = p.on, background = p.bg, onBackground = p.ink,
         surface = p.surface, onSurface = p.ink, surfaceVariant = p.surface, onSurfaceVariant = p.muted, outline = p.line,
@@ -123,8 +125,10 @@ object Ui {
     var fb by mutableStateOf("")
     /** Zuinige stand van de telefoon (live bijgewerkt via ACTION_POWER_SAVE_MODE_CHANGED). */
     var powerSave by mutableStateOf(false)
-    /** Weergave: Automatisch = beige, donker zodra de zuinige stand aan staat; Licht = beige; Donker = donker. */
-    fun isDark(): Boolean = when (AppStore.db.settings.theme) { "dark" -> true; "light" -> false; else -> powerSave }
+    /** Donkere modus van Android zelf (Instellingen > Display > Donker thema), bijgewerkt door AppTheme. */
+    var systemDark by mutableStateOf(false)
+    /** Weergave: Automatisch = volgt Android (donkere modus of zuinige stand = donker); Licht = beige; Donker = donker. */
+    fun isDark(): Boolean = when (AppStore.db.settings.theme) { "dark" -> true; "light" -> false; else -> systemDark || powerSave }
     var askNotifPermission: () -> Unit = {}
     val snack = SnackbarHostState()
     /** Scope van het hoofdscherm (voor de snackbar met "Ongedaan maken" vanuit gewone functies). */

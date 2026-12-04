@@ -236,16 +236,26 @@ fun dayCheck(ctx: android.content.Context) {
                 while (sp > 10f && width(sp, pd) > avail) sp -= 0.5f
                 sp to pd
             }
+            val ext = minOf(pad, 6f) + 1f          // tabje loopt over het streepje (1dp) en een stukje van de ruimte ernaast
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 tabs.forEachIndexed { i, label ->
-                    // subtiel streepje tussen twee tabbladen
-                    if (i > 0) Box(Modifier.padding(bottom = 3.dp).width(1.dp).height(16.dp).background(p.line))
-                    // het gekozen tabblad krijgt een tabje: iets donkerder (licht thema) of lichter (donker thema) dan de achtergrond
-                    Column(Modifier.width(IntrinsicSize.Max).clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
-                        .background(if (i == sel) p.dateBg else Color.Transparent).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSel(i) }.semantics { contentDescription = label; stateDescription = if (i == sel) t("geselecteerd", "selected") else "" }) {
-                        Text(label, color = if (i == sel) p.ink else p.muted, fontSize = fs.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                    // subtiel streepje tussen twee tabbladen, in de kleur van het tabje: naast het gekozen tabblad lost het erin op
+                    if (i > 0) Box(Modifier.padding(bottom = 3.dp).width(1.dp).height(16.dp).background(p.dateBg))
+                    // het gekozen tabblad krijgt een tabje (iets donkerder of lichter dan de achtergrond), iets breder dan de tekst:
+                    // het loopt over de streepjes ernaast heen (niet buiten de rij aan het begin of eind)
+                    val chosen = i == sel; val extL = if (i > 0) ext else 0f; val extR = if (i < tabs.lastIndex) ext else 0f
+                    Column(Modifier.width(IntrinsicSize.Max)
+                        .drawBehind {
+                            if (!chosen) return@drawBehind
+                            val l = -extL.dp.toPx(); val r = size.width + extR.dp.toPx(); val rad = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx())
+                            drawPath(androidx.compose.ui.graphics.Path().apply {
+                                addRoundRect(androidx.compose.ui.geometry.RoundRect(l, 0f, r, size.height, topLeftCornerRadius = rad, topRightCornerRadius = rad)) }, p.dateBg)
+                            drawRect(p.acc, Offset(l, size.height - 3.dp.toPx()), Size(r - l, 3.dp.toPx()))
+                        }
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSel(i) }.semantics { contentDescription = label; stateDescription = if (chosen) t("geselecteerd", "selected") else "" }) {
+                        Text(label, color = if (chosen) p.ink else p.muted, fontSize = fs.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
                             modifier = Modifier.padding(horizontal = pad.dp, vertical = 8.dp))
-                        Box(Modifier.height(3.dp).fillMaxWidth().background(if (i == sel) p.acc else Color.Transparent))
+                        Spacer(Modifier.height(3.dp))
                     }
                 }
             }

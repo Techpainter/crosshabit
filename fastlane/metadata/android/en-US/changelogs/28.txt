@@ -1,0 +1,3 @@
+- "Auto" theme now follows Android's dark theme (and battery saver).
+- Tab dividers use the tab colour and disappear inside the selected tab.
+- Daily rhythms: a books icon with a small + or − replaces the big plus/minus button, so it no longer looks like the habit is added to your day.

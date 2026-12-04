@@ -78,7 +78,7 @@ class Settings(var lang: String = "nl", var paused: Boolean = false,
                var customOrder: Boolean = false,
                /** Startmappen voor de standaardsuggesties zijn eenmalig aangemaakt (komen na verwijderen niet terug). */
                var foldersSeeded: Boolean = false,
-               /** Weergave: "auto" (beige; donker als de zuinige stand aan staat), "light" (beige) of "dark". */
+               /** Weergave: "auto" (volgt Android: donkere modus of zuinige stand = donker), "light" (beige) of "dark". */
                var theme: String = "auto",
                /** Niet meer gebruikt sinds 3.4 (er is geen losse lijst meer); blijft voor oude exports. */
                var looseExpanded: Boolean = true,
