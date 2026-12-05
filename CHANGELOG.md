@@ -2,6 +2,17 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 4.7 (365 quotes, vast quotevak, tabbladstreepjes)
+- 365 quotes in vier categorieën: Motivatie & inspiratie (105), Gewoontes & consistentie (90), Discipline & doorzetten (75)
+  en Vooruitgang & persoonlijke groei (95). Alle bestaande quotes zijn behouden; Riks eigen verzameling is erin opgenomen.
+  Nieuwe quotes alleen met controleerbare bron (veld `source`); twijfelachtige toeschrijvingen zijn weggelaten of verbeterd.
+- Het quotevak heeft een vaste maat: altijd zo hoog als de langste quote (met auteur) op deze schermbreedte, in deze taal en
+  lettergrootte. Wisselen van quote laat niets meer verspringen.
+- Tabbladen: het gekozen tabje is weer precies zo breed als zijn tabblad. Het streepje zit in de bestaande ruimte van 1dp tussen
+  de tabbladen, midden tussen de teksten en verticaal op de tekstregel, in de kleur van het tabje; naast het gekozen tabje
+  wordt het niet getekend. Maten en tussenruimtes zijn ongewijzigd.
+- Dagritmes: het boekjesicoon (+/−) is groter (40dp binnen hetzelfde aanraakvlak van 48dp).
+
 ## Versie 4.6 (thema, tabbladen, bibliotheekknop)
 - Weergave "Auto" volgt nu de donkere modus van Android (en blijft donker bij de zuinige stand); eerder alleen de zuinige stand.
 - De streepjes tussen de tabbladen hebben de kleur van het tabje; het gekozen tabje is iets breder en loopt eroverheen, zodat ze erin oplossen.

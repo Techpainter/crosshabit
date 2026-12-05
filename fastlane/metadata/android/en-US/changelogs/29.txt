@@ -1,0 +1,4 @@
+• 365 quotes in four categories, each new quote checked against its original source
+• The quote box keeps a fixed size, so nothing shifts when you switch quotes
+• Tab dividers sit neatly between the tabs; the selected tab keeps its own width
+• Larger library icon for habits from people

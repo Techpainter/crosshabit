@@ -198,7 +198,7 @@ import kotlinx.coroutines.launch
     Box(Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
         .semantics { contentDescription = if (inLibrary) removeLabel else addLabel }, contentAlignment = Alignment.Center) {
         val ink = if (inLibrary) p.ink else p.muted; val badge = if (inLibrary) p.remove else p.add; val onBadge = if (inLibrary) p.onRemove else p.onAdd
-        androidx.compose.foundation.Canvas(Modifier.size(32.dp)) {
+        androidx.compose.foundation.Canvas(Modifier.size(40.dp)) {
             val u = size.minDimension / 24f; val w = 2.4f * u
             fun bar(x0: Float, y0: Float, x1: Float, y1: Float) =
                 drawLine(ink, androidx.compose.ui.geometry.Offset(x0 * u, y0 * u), androidx.compose.ui.geometry.Offset(x1 * u, y1 * u), w, androidx.compose.ui.graphics.StrokeCap.Round)

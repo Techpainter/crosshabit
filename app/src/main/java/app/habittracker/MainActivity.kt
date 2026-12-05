@@ -203,15 +203,29 @@ fun dayCheck(ctx: android.content.Context) {
             androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
         exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.spring(stiffness = 600f), shrinkTowards = Alignment.Top) +
             androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150))) {
-        Box(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(topEnd = 10.dp, bottomEnd = 10.dp)).background(p.surface)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = t("Andere quote", "Another quote")) { idx = Quotes.next(all.size, idx) }
-            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
-            .drawBehind { drawRect(p.acc, size = Size(3.dp.toPx(), size.height)) }.animateContentSize(androidx.compose.animation.core.tween(250))) {
-            androidx.compose.animation.Crossfade(idx.coerceIn(0, all.lastIndex), animationSpec = androidx.compose.animation.core.tween(250), label = "quote") { i ->
-                val q = all[i]
-                Column(Modifier.fillMaxWidth().padding(start = 15.dp, end = 12.dp, top = 8.dp, bottom = 6.dp)) {
-                    Text("\u201C" + q.text(lang) + "\u201D", color = p.ink, fontSize = 14.sp, fontStyle = FontStyle.Italic, lineHeight = 19.sp)
-                    Text("\u2014 " + q.by(lang), color = p.muted, fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
+        // Vaste maat: het vak is altijd precies zo hoog als de langste quote (met auteur) op deze breedte, in deze taal en
+        // lettergrootte nodig heeft. Wisselen van quote laat het vak en alles eronder dus nooit verspringen.
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+            val density = LocalDensity.current; val measurer = rememberTextMeasurer(); val base = androidx.compose.material3.LocalTextStyle.current
+            val quoteStyle = base.merge(TextStyle(fontSize = 14.sp, fontStyle = FontStyle.Italic, lineHeight = 19.sp))
+            val byStyle = base.merge(TextStyle(fontSize = 12.sp, textAlign = TextAlign.End))
+            val textW = constraints.maxWidth - with(density) { (15 + 12).dp.roundToPx() }
+            val boxH = remember(all, lang, textW, density, base) {
+                val cs = androidx.compose.ui.unit.Constraints(maxWidth = textW.coerceAtLeast(1))
+                val most = all.maxOf { q -> measurer.measure("\u201C" + q.text(lang) + "\u201D", quoteStyle, constraints = cs).size.height +
+                    measurer.measure("\u2014 " + q.by(lang), byStyle, constraints = cs).size.height }
+                with(density) { most.toDp() + (8 + 2 + 6).dp }
+            }
+            Box(Modifier.fillMaxWidth().height(boxH).clip(RoundedCornerShape(topEnd = 10.dp, bottomEnd = 10.dp)).background(p.surface)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = t("Andere quote", "Another quote")) { idx = Quotes.next(all.size, idx) }
+                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+                .drawBehind { drawRect(p.acc, size = Size(3.dp.toPx(), size.height)) }) {
+                androidx.compose.animation.Crossfade(idx.coerceIn(0, all.lastIndex), animationSpec = androidx.compose.animation.core.tween(250), label = "quote") { i ->
+                    val q = all[i]
+                    Column(Modifier.fillMaxSize().padding(start = 15.dp, end = 12.dp, top = 8.dp, bottom = 6.dp), verticalArrangement = Arrangement.Center) {
+                        Text("\u201C" + q.text(lang) + "\u201D", style = quoteStyle, color = p.ink)
+                        Text("\u2014 " + q.by(lang), style = byStyle, color = p.muted, modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
+                    }
                 }
             }
         }
@@ -236,21 +250,25 @@ fun dayCheck(ctx: android.content.Context) {
                 while (sp > 10f && width(sp, pd) > avail) sp -= 0.5f
                 sp to pd
             }
-            val ext = minOf(pad, 6f) + 1f          // tabje loopt over het streepje (1dp) en een stukje van de ruimte ernaast
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.Top) {
                 tabs.forEachIndexed { i, label ->
-                    // subtiel streepje tussen twee tabbladen, in de kleur van het tabje: naast het gekozen tabblad lost het erin op
-                    if (i > 0) Box(Modifier.padding(bottom = 3.dp).width(1.dp).height(16.dp).background(p.dateBg))
-                    // het gekozen tabblad krijgt een tabje (iets donkerder of lichter dan de achtergrond), iets breder dan de tekst:
-                    // het loopt over de streepjes ernaast heen (niet buiten de rij aan het begin of eind)
-                    val chosen = i == sel; val extL = if (i > 0) ext else 0f; val extR = if (i < tabs.lastIndex) ext else 0f
+                    val chosen = i == sel
+                    // Subtiel streepje in de bestaande sleuf van 1dp tussen twee tabbladen (neemt geen extra ruimte in):
+                    // precies in het midden tussen de twee teksten, verticaal gecentreerd op de tekstregel en nooit hoger of lager
+                    // dan het tabje zelf. Kleur van het tabje; naast het gekozen tabje lost het erin op (dan niet getekend).
+                    if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().drawBehind {
+                        if (chosen || i - 1 == sel) return@drawBehind
+                        val textH = size.height - 3.dp.toPx(); val lineH = minOf(16.dp.toPx(), textH * 0.5f)
+                        drawRect(p.dateBg, Offset(0f, (textH - lineH) / 2f), Size(size.width, lineH))
+                    })
+                    // het gekozen tabblad krijgt een tabje (iets donkerder of lichter dan de achtergrond), precies zo breed als het tabblad zelf
                     Column(Modifier.width(IntrinsicSize.Max)
                         .drawBehind {
                             if (!chosen) return@drawBehind
-                            val l = -extL.dp.toPx(); val r = size.width + extR.dp.toPx(); val rad = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx())
+                            val rad = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx())
                             drawPath(androidx.compose.ui.graphics.Path().apply {
-                                addRoundRect(androidx.compose.ui.geometry.RoundRect(l, 0f, r, size.height, topLeftCornerRadius = rad, topRightCornerRadius = rad)) }, p.dateBg)
-                            drawRect(p.acc, Offset(l, size.height - 3.dp.toPx()), Size(r - l, 3.dp.toPx()))
+                                addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, topLeftCornerRadius = rad, topRightCornerRadius = rad)) }, p.dateBg)
+                            drawRect(p.acc, Offset(0f, size.height - 3.dp.toPx()), Size(size.width, 3.dp.toPx()))
                         }
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSel(i) }.semantics { contentDescription = label; stateDescription = if (chosen) t("geselecteerd", "selected") else "" }) {
                         Text(label, color = if (chosen) p.ink else p.muted, fontSize = fs.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
