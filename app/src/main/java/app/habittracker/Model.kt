@@ -493,6 +493,25 @@ class Db(
     /** Nieuwe habit vanuit Inspiratie: bovenaan in "Ongesorteerd" (nieuwste bovenaan). */
     fun createInInspiration(name: String, time: String?, days: Set<Int>, categoryId: String?): Habit =
         createHabit(name, time, days, categoryId).also { toTopOfUnsorted(it) }
+    /** Uit Inspiratie halen zonder te verwijderen (de habit hoort bij een persoon): blijft daar staan met boekjes + (4.8). */
+    class LibRemoved(val index: Int, val before: Habit)
+    fun removeFromLibrary(id: String): LibRemoved? {
+        val i = habits.indexOfFirst { it.id == id }; if (i < 0) return null
+        val h = habits[i]; val before = h.copy(); h.inLibrary = false; h.active = false
+        return LibRemoved(i, before)
+    }
+    fun undoRemoveFromLibrary(r: LibRemoved) {
+        val h = habit(r.before.id) ?: return
+        h.inLibrary = r.before.inLibrary; h.active = r.before.active; h.folderId = r.before.folderId; h.startDate = r.before.startDate
+        habits.remove(h); habits.add(r.index.coerceAtMost(habits.size), h)
+    }
+    /** Hoort deze habit bij een of meer personen in Dagritmes? */
+    fun linkedPersons(habitId: String) = persons.filter { habitId in it.habitIds }
+    /** Habit vanuit een persoon kiezen ("Habit toevoegen"): koppelen én bovenaan "Ongesorteerd" in Inspiratie zetten. */
+    fun linkHabitToTop(personId: String, habitId: String): Boolean {
+        if (!linkHabit(personId, habitId)) return false
+        habit(habitId)?.let { it.inLibrary = true; toTopOfUnsorted(it) }; return true
+    }
     private fun toTopOfUnsorted(h: Habit) {
         h.folderId = NEW_FOLDER; habits.remove(h)
         val top = habits.indexOfFirst { it.inLibrary && (it.folderId ?: NEW_FOLDER) == NEW_FOLDER }

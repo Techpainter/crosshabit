@@ -2,6 +2,16 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 4.8 (Dagritmes, spraak, Dalí en Kafka)
+- Dagritmes: een habit die je bij een persoon kiest via "Habit toevoegen" (de + in de lijst) komt bovenaan "Ongesorteerd" in Inspiratie.
+- Dagritmes: een opengeklapte persoon blijft open als je naar een ander tabblad gaat en terugkomt.
+- Inspiratie: verwijder je een habit die bij een persoon hoort, dan gaat hij alleen uit Inspiratie (en uit de planning). Bij de persoon
+  blijft hij staan, weer met het boekjesicoon met +. Ongedaan maken kan. Habits zonder persoon worden zoals altijd echt verwijderd.
+- Spraak: opnieuw op de microfoon drukken laat het vorige ingesproken resultaat verdwijnen; zelf getypte tekst blijft staan.
+- "Neem een middagrust" heet nu "Doe een powernap" ("Take a power nap").
+- Nieuwe bekende personen: Salvador Dalí en Franz Kafka, met dagschema (met bron) en drie habits elk.
+- Engels: "put it on Today" is "put it in your schedule" geworden, en "on Today" is "in your schedule".
+
 ## Versie 4.7 (365 quotes, vast quotevak, tabbladstreepjes)
 - 365 quotes in vier categorieën: Motivatie & inspiratie (105), Gewoontes & consistentie (90), Discipline & doorzetten (75)
   en Vooruitgang & persoonlijke groei (95). Alle bestaande quotes zijn behouden; Riks eigen verzameling is erin opgenomen.

@@ -272,6 +272,41 @@ class LogicTest {
         assertEquals(listOf(h2.id, h.id), d.folderHabits(NEW_FOLDER).take(2).map { it.id })
         d.setActive(h.id, true); d.setInLibrary(h.id, false); assertFalse("uit Inspiratie = ook uit de planning", h.active)
     }
+    @Test fun habitKiezenVanuitPersoon_bovenaanOngesorteerd() {
+        val d = db(); val darwin = d.persons.first { it.key == "darwin" }
+        val inMap = d.library().first { it.folderId != NEW_FOLDER }; val buiten = d.habits.first { it.key == "p.kafka.1" }
+        assertTrue(d.linkHabitToTop(darwin.id, inMap.id)); assertEquals(inMap.id, d.folderHabits(NEW_FOLDER).first().id)
+        assertTrue(d.linkHabitToTop(darwin.id, buiten.id)); assertTrue(buiten.inLibrary)
+        assertEquals(listOf(buiten.id, inMap.id), d.folderHabits(NEW_FOLDER).take(2).map { it.id })
+        assertFalse("al gekoppeld: niets", d.linkHabitToTop(darwin.id, buiten.id))
+    }
+    @Test fun uitInspiratieHalen_blijftBijPersoon_ongedaanMaken() {
+        val d = db(); val darwin = d.persons.first { it.key == "darwin" }; val h = d.createHabit("Lezen", null, ALL_DAYS, null)
+        d.setActive(h.id, true, "2026-12-01"); d.linkHabit(darwin.id, h.id); val i = d.habits.indexOf(h)
+        assertEquals(listOf(darwin.id), d.linkedPersons(h.id).map { it.id })
+        val r = d.removeFromLibrary(h.id)!!
+        assertNotNull(d.habit(h.id)); assertTrue(h.id in darwin.habitIds); assertFalse(h.inLibrary); assertFalse(h.active)
+        assertTrue(d.library().none { it.id == h.id })
+        d.undoRemoveFromLibrary(r); assertTrue(h.inLibrary); assertTrue(h.active); assertEquals(i, d.habits.indexOf(h)); assertEquals("2026-12-01", h.startDate)
+    }
+    @Test fun opnieuwInspreken_vorigResultaatVerdwijnt() {
+        assertEquals("", Speech.beforeRedictate("Wandelen", "", "Wandelen"))
+        assertEquals("Elke dag", Speech.beforeRedictate("Elke dag wandelen", "Elke dag", "Elke dag wandelen"))
+        assertEquals("zelf aangepast: blijft", "Wandelen in het bos", Speech.beforeRedictate("Wandelen in het bos", "", "Wandelen"))
+        assertEquals("nog niets ingesproken", "Lezen", Speech.beforeRedictate("Lezen", null, null))
+    }
+    @Test fun daliEnKafka_metDagschemaEnHabits_powernap() {
+        val d = db()
+        for (k in listOf("dali", "kafka")) {
+            val pr = d.persons.first { it.key == k }; assertEquals(3, pr.habitIds.size)
+            assertTrue(pr.lines("nl").size >= 5); assertTrue(pr.habitIds.all { d.habit(it)?.inLibrary == false })
+        }
+        assertEquals("Salvador Dalí", d.persons.first { it.key == "dali" }.name("nl"))
+        assertEquals("Doe een powernap", d.habits.first { it.key == "s06" }.name("nl"))
+        // bestaande gebruikers krijgen ze er ook bij
+        val oud = db(); oud.persons.removeAll { it.key in setOf("dali", "kafka") }; oud.addMissingDefaults()
+        assertEquals(2, oud.persons.count { it.key in setOf("dali", "kafka") })
+    }
     @Test fun bestaandeHabitKoppelen_geenTweedeExemplaar() {
         val d = db(); val h = d.createHabit("Wandelen", null, ALL_DAYS, null); val n = d.habits.size
         val a = d.persons[0]; val b = d.persons[1]

@@ -135,6 +135,8 @@ object Ui {
     var scope: kotlinx.coroutines.CoroutineScope? = null
     /** Categoriefilter per tabblad (ALL = "Alles"). */
     val filters = mutableStateMapOf("today" to ALL, "insp" to ALL, "month" to ALL)
+    /** Welke persoon in Dagritmes opengeklapt is (blijft bewaard bij wisselen van tabblad). */
+    val openPerson = mutableStateOf<String?>(null)
     /** Welke categorieën in Inspiratie opengeklapt zijn. */
     val open = mutableStateMapOf<String, Boolean>()
     /** Scrollpositie van het hoofdscherm (om bij een bewerkpagina bovenaan te beginnen). */
