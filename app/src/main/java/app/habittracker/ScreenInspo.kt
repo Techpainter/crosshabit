@@ -258,6 +258,18 @@ object InspoDrag {
 
 fun deleteWithUndo(ctx: android.content.Context, scope: CoroutineScope, id: String) {
     val db = AppStore.dbRaw; val name = db.habit(id)?.name(db.lang) ?: ""
+    // Hoort de habit bij een persoon? Dan alleen uit Inspiratie halen: bij die persoon blijft hij staan (boekjes met +).
+    db.linkedPersons(id).firstOrNull()?.let { person ->
+        val r = db.removeFromLibrary(id) ?: return
+        Ui.commit(ctx)
+        scope.launch {
+            Ui.snack.currentSnackbarData?.dismiss()
+            val res = Ui.snack.showSnackbar(t("\"$name\" uit Inspiratie gehaald; blijft bij ${person.name(db.lang)}", "\"$name\" removed from Inspiration; still with ${person.name(db.lang)}"),
+                actionLabel = t("Ongedaan maken", "Undo"), duration = SnackbarDuration.Long)
+            if (res == SnackbarResult.ActionPerformed) { db.undoRemoveFromLibrary(r); Ui.commit(ctx) }
+        }
+        return
+    }
     val removed = db.deleteHabit(id) ?: return
     Ui.commit(ctx)
     scope.launch {

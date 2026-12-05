@@ -33,7 +33,7 @@ import kotlinx.coroutines.launch
 @Composable fun PeopleScreen() {
     val ctx = LocalContext.current; val db = AppStore.db; val scope = rememberCoroutineScope()
     var adding by remember { mutableStateOf(false) }
-    var open by rememberSaveable { mutableStateOf<String?>(null) }        // één persoon tegelijk open
+    var open by Ui.openPerson                                               // één persoon tegelijk open; blijft open bij wisselen van tabblad
     var editing by remember { mutableStateOf<String?>(null) }             // inline: alleen naam en rol
     // Persoon toevoegen: dezelfde compacte rij als bewerken; daarna dagschema en habits in de kaart zelf
     BigAddBox(t("Persoon toevoegen", "Add a person"), adding, { adding = true }) {
@@ -152,7 +152,7 @@ import kotlinx.coroutines.launch
                     }
                 }
                 editHabit?.let { id -> db.habit(id)?.let { eh -> EditHabitDialog(eh) { editHabit = null } } }
-                AddHabitButton { openSpotlight({ it in person.habitIds }, onPick = { h -> db.linkHabit(person.id, h.id); Ui.commit(ctx) },
+                AddHabitButton { openSpotlight({ it in person.habitIds }, onPick = { h -> db.linkHabitToTop(person.id, h.id); Ui.commit(ctx) },
                     onCreate = { name -> db.addHabitForPerson(person.id, name, null); Ui.commit(ctx) }) }
             }
         }
@@ -180,10 +180,10 @@ import kotlinx.coroutines.launch
 @Composable private fun PersonHabitRow(h: Habit, modifier: Modifier, dragHandle: Modifier, onEdit: () -> Unit, onRemove: () -> Unit) {
     val ctx = LocalContext.current; val db = AppStore.db; val name = h.name(db.lang)
     HabitRow(h, modifier, dragHandle, bg = LocalPal.current.bg, showPlan = false, onEdit = onEdit, onDelete = onRemove, deleteLabel = t("Haal $name weg bij deze persoon", "Remove $name from this person"),
-        subline = when { h.active -> t("In Inspiratie · op Vandaag", "In Inspiration · on Today"); h.inLibrary -> t("In Inspiratie", "In Inspiration"); else -> "" }) {
+        subline = when { h.active -> t("In Inspiratie · op Vandaag", "In Inspiration · in your schedule"); h.inLibrary -> t("In Inspiratie", "In Inspiration"); else -> "" }) {
         LibraryToggle(h.inLibrary, addLabel = t("Zet $name in Inspiratie", "Add $name to Inspiration"), removeLabel = t("Haal $name uit Inspiratie", "Remove $name from Inspiration")) {
             val on = !h.inLibrary; db.setInLibrary(h.id, on); Ui.commit(ctx)
-            Ui.fb = if (on) t("\"$name\" staat nu in Inspiratie. Daar zet je hem met de groene + op Vandaag.", "\"$name\" is now in Inspiration. Use the green + there to put it on Today.")
+            Ui.fb = if (on) t("\"$name\" staat nu in Inspiratie. Daar zet je hem met de groene + op Vandaag.", "\"$name\" is now in Inspiration. Use the green + there to put it in your schedule.")
                     else t("\"$name\" is uit Inspiratie gehaald.", "\"$name\" was removed from Inspiration.")
         }
     }

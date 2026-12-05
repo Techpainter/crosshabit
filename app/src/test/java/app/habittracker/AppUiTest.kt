@@ -44,7 +44,7 @@ class AppUiTest {
     private val wd get() = LocalDate.now(Reminders.zone).dayOfWeek.value
 
     @Before fun setUp() {
-        Ui.open.clear(); Ui.overlay = null; Ui.day = null; Ui.taskEdit = null
+        Ui.open.clear(); Ui.openPerson.value = null; Ui.overlay = null; Ui.day = null; Ui.taskEdit = null
         app.getSharedPreferences("habit-tracker", 0).edit().clear().commit()
         AppStore.resetForTests(app); Feedback.init(app)
         Ui.filters.keys.toList().forEach { Ui.filters[it] = ALL }; Ui.fb = ""
@@ -221,6 +221,45 @@ class AppUiTest {
         assertFalse(water.id in darwin.habitIds); assertNotNull("habit zelf blijft", db.habit(water.id))
         rule.onNodeWithText("Ongedaan maken").performClick(); rule.waitForIdle()
         assertTrue(water.id in darwin.habitIds)
+    }
+
+    @Test fun dagritmes_persoonBlijftOpenNaWisselenVanTabblad() {
+        show(); tab("Dagritmes"); rule.onNodeWithText("Franz Kafka").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Tien minuten oefeningen bij het open raam").assertExists()
+        tab("Te doen"); rule.waitForIdle(); tab("Inspiratie"); rule.waitForIdle(); tab("Dagritmes"); rule.waitForIdle()
+        rule.onNodeWithText("Tien minuten oefeningen bij het open raam").assertExists()
+    }
+
+    /** Verwijderen in Inspiratie van een habit die bij een persoon hoort: alleen uit Inspiratie, bij de persoon weer boekjes met +. */
+    @Test fun inspiratie_verwijderenVanHabitVanPersoon_blijftBijPersoonMetBoekjesPlus() {
+        val darwin = db.persons.first { it.key == "darwin" }; val wandelen = db.habits.first { it.customName == "Wandelen" }
+        db.linkHabit(darwin.id, wandelen.id); AppStore.save()
+        show(); tab("Inspiratie")
+        rule.onNodeWithText("Wandelen").performScrollTo().performTouchInput { swipeLeft(startX = centerX, endX = centerX - 700f) }; rule.waitForIdle()
+        rule.onNodeWithContentDescription("Verwijder Wandelen").performClick(); rule.waitForIdle()
+        assertNotNull(db.habit(wandelen.id)); assertFalse(wandelen.inLibrary); assertTrue(wandelen.id in darwin.habitIds)
+        rule.onNodeWithText("uit Inspiratie gehaald", substring = true).assertExists()
+        tab("Dagritmes"); rule.onNodeWithText("Charles Darwin").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Zet Wandelen in Inspiratie").performScrollTo().assertExists()
+    }
+
+    /** Habit toevoegen vanuit een persoon: kiezen in de lijst zet hem bovenaan Ongesorteerd. */
+    @Test fun dagritmes_habitKiezenInLijst_bovenaanOngesorteerd() {
+        val mediteren = db.library().first { it.folderId != NEW_FOLDER }
+        show(); tab("Dagritmes"); rule.onNodeWithText("Charles Darwin").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Habit toevoegen").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onAllNodesWithText(mediteren.name("nl")).onFirst().performScrollTo().performClick(); rule.waitForIdle()
+        assertTrue(mediteren.id in db.persons.first { it.key == "darwin" }.habitIds)
+        assertEquals(mediteren.id, db.folderHabits(NEW_FOLDER).first().id)
+    }
+
+    @Test fun engels_groenePlus_zetInSchema() {
+        db.setLang("en"); AppStore.save()
+        show(); tab("Daily rhythms"); rule.onNodeWithText("Charles Darwin").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Add Work in blocks of 90 minutes to Inspiration").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Use the green + there to put it in your schedule.", substring = true).assertExists()
+        assertTrue(rule.onAllNodesWithText("In Inspiration", substring = true).fetchSemanticsNodes().isNotEmpty())
+        rule.onAllNodesWithText("on Today", substring = true).assertCountEquals(0)
     }
 
     @Test fun dagritmes_plusZetInInspiratie_nieuweEnBestaandeHabit_bewerken() {
@@ -1020,12 +1059,18 @@ class AppUiTest {
         rule.waitForIdle()
         rule.onNode(hasSetTextAction() and hasText("Brood en melk")).assertExists()
         assertTrue("niet automatisch opgeslagen", db.activeTasks().isEmpty())
-        // niets verstaan: melding, tekst blijft staan
+        // 4.8: opnieuw op de microfoon = het vorige ingesproken resultaat verdwijnt; zelf getypt ("Brood") blijft
         rule.onNodeWithContentDescription("Inspreken: Nieuwe taak").performClick(); rule.waitForIdle()
+        rule.onNode(hasSetTextAction() and hasText("Brood")).assertExists(); rule.onNode(hasSetTextAction() and hasText("Brood en melk")).assertDoesNotExist()
         val again = shadowOf(act).nextStartedActivityForResult
-        shadowOf(act).receiveResult(again.intent, android.speech.RecognizerIntent.RESULT_NO_MATCH, null); rule.waitForIdle()
+        shadowOf(act).receiveResult(again.intent, android.app.Activity.RESULT_OK,
+            android.content.Intent().putStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS, arrayListOf("en kaas")))
+        rule.waitForIdle(); rule.onNode(hasSetTextAction() and hasText("Brood en kaas")).assertExists()
+        // niets verstaan: melding
+        rule.onNodeWithContentDescription("Inspreken: Nieuwe taak").performClick(); rule.waitForIdle()
+        val third = shadowOf(act).nextStartedActivityForResult
+        shadowOf(act).receiveResult(third.intent, android.speech.RecognizerIntent.RESULT_NO_MATCH, null); rule.waitForIdle()
         assertEquals("Geen tekst herkend. Probeer het nog eens of typ de tekst.", org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
-        rule.onNode(hasSetTextAction() and hasText("Brood en melk")).assertExists()
         // geen spraakapp op het toestel
         shadowOf(app).checkActivities(true)
         rule.onNodeWithContentDescription("Inspreken: Nieuwe taak").performClick(); rule.waitForIdle()

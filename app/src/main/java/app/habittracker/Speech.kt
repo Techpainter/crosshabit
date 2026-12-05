@@ -13,6 +13,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +78,13 @@ object Speech {
         return (if (base.isEmpty()) h.replaceFirstChar { it.uppercaseChar() } else "$base $h").take(max)
     }
 
+    /**
+     * Opnieuw op de microfoon: staat het vorige ingesproken resultaat nog ongewijzigd in het veld, dan verdwijnt het
+     * (terug naar de tekst van daarvoor). Heb je het intussen zelf aangepast, dan blijft het veld zoals het is.
+     */
+    fun beforeRedictate(value: String, base: String?, produced: String?): String =
+        if (produced != null && value == produced) base ?: "" else value
+
     /** Korte uitleg bij een fout (null = niets melden). */
     fun message(o: Outcome, lang: String): String? {
         fun l(nl: String, en: String) = if (lang == "en") en else nl
@@ -98,13 +109,17 @@ object Speech {
  */
 @Composable fun SpeechMic(value: String, max: Int, label: String, onValue: (String) -> Unit) {
     val ctx = LocalContext.current; val p = LocalPal.current; val lang = AppStore.db.lang
+    // Opnieuw inspreken vervangt het vorige ingesproken resultaat (4.8); wat je zelf had getypt blijft staan.
+    var base by remember { mutableStateOf<String?>(null) }          // tekst vóór het inspreken
+    var produced by remember { mutableStateOf<String?>(null) }      // wat het vorige inspreken opleverde
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         when (val o = Speech.outcome(r.resultCode, r.data)) {
-            is Speech.Outcome.Heard -> onValue(Speech.append(value, o.text, max))
+            is Speech.Outcome.Heard -> { val v = Speech.append(base ?: value, o.text, max); produced = v; onValue(v) }
             else -> Speech.message(o, lang)?.let { Speech.tell(ctx, it) }
         }
     }
     Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) {
+            val b = Speech.beforeRedictate(value, base, produced); if (b != value) onValue(b); base = b; produced = null
             try { launcher.launch(Speech.intent(lang, label)) }
             catch (e: ActivityNotFoundException) { Speech.tell(ctx, Speech.unavailable(lang)) }      // geen spraakapp op het toestel
             catch (e: SecurityException) { Speech.tell(ctx, Speech.unavailable(lang)) }

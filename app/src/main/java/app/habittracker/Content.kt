@@ -26,7 +26,7 @@ val STD_HABITS: List<StdHabit> = listOf(
     StdHabit("s03", "📚", Tr("Lees een boek", "Read a book"), Tr("Een paar bladzijden op de bank is genoeg.", "A few pages on the sofa is enough."), "leisure"),
     StdHabit("s04", "🛁", Tr("Neem een warm bad", "Take a warm bath"), Tr("Zonder haast en zonder telefoon.", "No hurry and no phone."), "leisure"),
     StdHabit("s05", "🌬️", Tr("Adem 5 minuten rustig", "Breathe calmly for 5 minutes"), Tr("Langzaam in en uit.", "Slowly in and out."), "leisure"),
-    StdHabit("s06", "😌", Tr("Neem een middagrust", "Take an afternoon rest"), Tr("Twintig minuten met je ogen dicht.", "Twenty minutes with your eyes closed."), "leisure"),
+    StdHabit("s06", "😌", Tr("Doe een powernap", "Take a power nap"), Tr("Twintig minuten met je ogen dicht.", "Twenty minutes with your eyes closed."), "leisure"),
     StdHabit("s07", "🍵", Tr("Drink een kop thee zonder scherm", "Drink a cup of tea without a screen"), Tr("Even alleen zitten en proeven.", "Just sit and taste for a moment."), "leisure"),
     StdHabit("s08", "🎧", Tr("Luister naar muziek of een luisterboek", "Listen to music or an audiobook"), Tr("Liggend, met je ogen dicht.", "Lying down, with your eyes closed."), "leisure"),
     StdHabit("s09", "🕯️", Tr("Doe een rustig avondritueel", "Do a calm evening ritual"), Tr("Zachter licht, scherm uit, vaste volgorde.", "Softer light, screens off, the same order."), "leisure"),
@@ -101,7 +101,13 @@ val STD_HABITS: List<StdHabit> = listOf(
     StdHabit("p.dahl.1", "✏️", Tr("Slijp je potloden voor je begint", "Sharpen your pencils before you start"), Tr("Een klein ritueel om te starten.", "A small ritual to begin."), "work"),
     StdHabit("p.dahl.2", "🛖", Tr("Werk op je eigen vaste plek", "Work in your own fixed spot"), Tr("Een hoek die alleen daarvoor is.", "A corner that's just for that."), "work"),
     StdHabit("p.dahl.3", "⏱️", Tr("Schrijf twee uur 's ochtends", "Write for two hours in the morning"), Tr("Stop op tijd en kom later terug.", "Stop in time and come back later."), "work"),
-    StdHabit("p.dahl.4", "🛌", Tr("Doe 's middags een dutje", "Take an afternoon nap"), Tr("Even liggen na de lunch.", "Lie down for a bit after lunch."), "leisure")
+    StdHabit("p.dahl.4", "🛌", Tr("Doe 's middags een dutje", "Take an afternoon nap"), Tr("Even liggen na de lunch.", "Lie down for a bit after lunch."), "leisure"),
+    StdHabit("p.dali.1", "🔑", Tr("Doe een kort dutje met een sleutel in je hand", "Take a short nap with a key in your hand"), Tr("Valt de sleutel, dan word je wakker: precies lang genoeg.", "When the key drops, you wake up: just long enough."), "leisure"),
+    StdHabit("p.dali.2", "☀️", Tr("Werk bij het beste daglicht", "Work in the best daylight"), Tr("Zet je tafel of ezel bij het raam.", "Put your table or easel by the window."), "work"),
+    StdHabit("p.dali.3", "😊", Tr("Begin de dag met plezier in wie je bent", "Start the day enjoying who you are"), Tr("Noem bij het opstaan één ding dat je goed vindt aan jezelf.", "When you get up, name one thing you like about yourself."), "leisure"),
+    StdHabit("p.kafka.1", "🤸", Tr("Doe tien minuten oefeningen bij het open raam", "Do ten minutes of exercises at the open window"), Tr("Frisse lucht en even bewegen.", "Fresh air and a bit of movement."), "leisure"),
+    StdHabit("p.kafka.2", "🚶", Tr("Maak een avondwandeling met een vriend", "Take an evening walk with a friend"), Tr("Een uur, of alleen als dat beter uitkomt.", "An hour, or on your own if that suits you better."), "leisure"),
+    StdHabit("p.kafka.3", "✍️", Tr("Schrijf 's avonds als het stil is", "Write in the evening when it's quiet"), Tr("Ook na een gewone werkdag.", "Even after an ordinary working day."), "leisure")
 )
 val STD_HABIT_BY_KEY: Map<String, StdHabit> = STD_HABITS.associateBy { it.key }
 
@@ -144,6 +150,25 @@ val STD_PEOPLE: List<StdPerson> = listOf(
         listOf("p.armstrong.1", "p.armstrong.2", "p.armstrong.3")),
     StdPerson("dahl", "🍫", "Roald Dahl", Tr("Schrijver, 1916–1990", "Writer, 1916–1990"),
         listOf("10:00" to Tr("Zes potloden slijpen en schrijven in zijn schrijfhut", "Sharpen six pencils and write in his writing hut"), "12:00" to Tr("Lunch", "Lunch"), "13:30" to Tr("Middagdutje", "Afternoon nap"), "16:00" to Tr("Thee, daarna weer schrijven", "Tea, then more writing"), "18:00" to Tr("Stoppen en drankje voor het avondeten", "Stop and have a drink before dinner")),
-        listOf("p.dahl.1", "p.dahl.2", "p.dahl.3", "p.dahl.4"))
+        listOf("p.dahl.1", "p.dahl.2", "p.dahl.3", "p.dahl.4")),
+    // Bron: Ian Gibson, The Shameful Life of Salvador Dalí (1997): de hele dag werken, één uur voor lunch en siësta; "slaap met een sleutel":
+    // Dalí, 50 Secrets of Magic Craftsmanship (1948); "elke ochtend bij het ontwaken…": Dalí, Dagboek van een genie (1964). Tijden bij benadering.
+    StdPerson("dali", "🕰️", "Salvador Dalí", Tr("Schilder, 1904–1989", "Painter, 1904–1989"),
+        listOf("07:00" to Tr("Opstaan; \"elke ochtend bij het ontwaken\" het genoegen Salvador Dalí te zijn", "Get up; \"every morning upon awakening\" the pleasure of being Salvador Dalí"),
+            "08:00" to Tr("Schilderen in zijn atelier in Portlligat, op het noorderlicht", "Paint in his studio in Portlligat, by the north light"),
+            "13:00" to Tr("Eén uur voor de lunch en een siësta", "One hour for lunch and a siesta"),
+            "14:00" to Tr("Verder schilderen; soms een kort dutje met een sleutel in de hand", "Paint on; sometimes a short nap with a key in his hand"),
+            "20:00" to Tr("Stoppen als het daglicht verdwijnt", "Stop when the daylight fades")),
+        listOf("p.dali.1", "p.dali.2", "p.dali.3")),
+    // Bron: Kafka, brief aan Felice Bauer, 1 november 1912 (Briefe an Felice / Letters to Felice).
+    StdPerson("kafka", "🪲", "Franz Kafka", Tr("Schrijver, 1883–1924", "Writer, 1883–1924"),
+        listOf("08:00" to Tr("Werken op kantoor bij de verzekeringsmaatschappij, tot twee of half drie", "Work at the insurance office until two or half past two"),
+            "14:30" to Tr("Lunch", "Lunch"),
+            "15:30" to Tr("Slapen tot half acht", "Sleep until half past seven"),
+            "19:30" to Tr("Tien minuten oefeningen bij het open raam", "Ten minutes of exercises at the open window"),
+            "19:45" to Tr("Een uur wandelen, alleen of met zijn vriend Max Brod", "An hour's walk, alone or with his friend Max Brod"),
+            "21:00" to Tr("Avondeten met zijn familie", "Dinner with his family"),
+            "22:30" to Tr("Schrijven, tot één, twee of drie uur 's nachts", "Write, until one, two or three at night")),
+        listOf("p.kafka.1", "p.kafka.2", "p.kafka.3"))
 )
 val STD_PERSON_BY_KEY: Map<String, StdPerson> = STD_PEOPLE.associateBy { it.key }
