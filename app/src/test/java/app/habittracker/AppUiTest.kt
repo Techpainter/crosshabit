@@ -393,9 +393,11 @@ class AppUiTest {
 
     /* ---------- fase 5 ---------- */
 
-    @Test fun quotes_minstens100_metAuteur_uniek_volgendeNooitDezelfde() {
+    @Test fun quotes_365_inVierCategorieen_metAuteur_uniek_volgendeNooitDezelfde() {
         val ctx = app
-        val q = Quotes.all(ctx); assertTrue("${q.size}", q.size >= 100)
+        val q = Quotes.all(ctx); assertEquals(365, q.size)
+        assertEquals(mapOf("M" to 105, "H" to 90, "D" to 75, "P" to 95), q.groupingBy { it.cat }.eachCount())
+        assertEquals(q.size, q.map { it.en.lowercase() }.toSet().size)
         assertTrue(q.all { it.author.isNotBlank() && it.nl.isNotBlank() && it.en.isNotBlank() })
         assertEquals(q.size, q.map { it.nl }.toSet().size)
         val rnd = kotlin.random.Random(3); var i = Quotes.ofDay(q.size, 20_000)
@@ -1116,22 +1118,48 @@ class AppUiTest {
     /* ---------- 4.6 ---------- */
 
     /** Streepjes tussen de tabbladen hebben de kleur van het tabje; het gekozen tabje loopt eroverheen, dus daar zie je geen streepje. */
-    @Test fun tabbladen_streepjeInKleurVanHetTabje_losOpInGekozenTabje() {
+    @Test fun tabbladen_streepjeGecentreerdBinnenDeTabrij_tabjeNietBreder() {
         show(); rule.waitForIdle()
         val d = rule.density.density
         fun b(n: String) = rule.onNodeWithContentDescription(n).fetchSemanticsNode().boundsInRoot
         val t0 = b("Te doen"); val t1 = b("Inspiratie"); val t2 = b("Dagritmes"); val t3 = b("Maand")
-        val y = t1.center.y - 1.5f * d
         val p = LightPal
-        // naast het gekozen tabblad (Te doen): streepje en de ruimte ernaast zijn tabje
-        assertEquals("streepje naast gekozen tab", p.dateBg.toArgb(), pixel(t1.left - 0.5f * d, y))
-        assertEquals("tabje loopt door tot over het streepje", p.dateBg.toArgb(), pixel(t1.left + 2f * d, y))
-        assertEquals("ook links tot aan de tekst", p.dateBg.toArgb(), pixel(t0.right - 1f * d, y))
-        // tussen twee niet-gekozen tabbladen: alleen het streepje zelf, in de tabkleur
-        assertEquals("los streepje in tabkleur", p.dateBg.toArgb(), pixel(t3.left - 0.5f * d, y))
-        assertEquals("daarnaast gewoon achtergrond", p.bg.toArgb(), pixel(t3.left + 2f * d, y))
-        assertTrue(t2.right <= t3.left)
+        // breedtes en tussenruimte ongewijzigd: tussen twee tabbladen precies de sleuf van 1dp voor het streepje
+        listOf(t0 to t1, t1 to t2, t2 to t3).forEach { (l, r) -> assertEquals("sleuf 1dp", 1f, (r.left - l.right) / d, 0.6f) }
+        val textMid = t2.top + (t2.height - 3f * d) / 2f
+        // tussen twee niet-gekozen tabbladen: streepje in de tabkleur, midden tussen de teksten, verticaal op de tekstregel
+        val x = (t2.right + t3.left) / 2f
+        assertEquals("streepje in tabkleur", p.dateBg.toArgb(), pixel(x, textMid))
+        assertEquals("niet tot boven aan het tabblad", p.bg.toArgb(), pixel(x, t2.top + 2f * d))
+        assertEquals("niet tot onderaan het tabblad", p.bg.toArgb(), pixel(x, t2.bottom - 5f * d))
+        assertEquals("ernaast gewoon achtergrond", p.bg.toArgb(), pixel(x + 2f * d, textMid))
+        // het gekozen tabje (Te doen) is niet breder dan zijn tabblad: rechts ervan begint meteen de achtergrond
+        assertEquals("tabje binnen het tabblad", p.dateBg.toArgb(), pixel(t0.right - 1f * d, textMid))
+        assertEquals("geen streepje naast het gekozen tabje", p.bg.toArgb(), pixel((t0.right + t1.left) / 2f, textMid))
+        assertEquals("tabje loopt niet over het volgende tabblad", p.bg.toArgb(), pixel(t1.left + 2f * d, textMid))
         shot("29-tabbladen")
+        // ander tabblad gekozen: ook dan exact dezelfde maten
+        rule.onNodeWithContentDescription("Dagritmes").performClick(); rule.waitForIdle()
+        assertEquals(t2, b("Dagritmes")); assertEquals(t0, b("Te doen"))
+        assertEquals("streepje tussen Te doen en Inspiratie nu wel", p.dateBg.toArgb(), pixel((t0.right + t1.left) / 2f, textMid))
+    }
+
+    /** Het quotevak heeft een vaste maat (de langste quote past erin): wisselen laat de tabbladen eronder niet verspringen. */
+    @Test fun quotevak_vasteMaat_langsteQuotePast() = quotevakVast()
+    @Test @Config(qualifiers = "w320dp-h640dp", fontScale = 1.3f)
+    fun quotevak_vasteMaat_smalScherm_groteLetters() = quotevakVast()
+    private fun quotevakVast() {
+        show(); rule.onNodeWithContentDescription("Quotes").performClick(); rule.waitForIdle()
+        val q = Quotes.all(app)
+        fun tabTop() = rule.onNodeWithContentDescription("Te doen").fetchSemanticsNode().boundsInRoot.top
+        val top0 = tabTop(); val tops = mutableSetOf(top0)
+        repeat(25) {
+            val cur = q.first { rule.onAllNodesWithText("\u201C" + it.nl + "\u201D").fetchSemanticsNodes().isNotEmpty() }
+            val by = rule.onNodeWithText("\u2014 " + cur.authorNl).fetchSemanticsNode().boundsInRoot
+            assertTrue("auteur past binnen het vak (${by.bottom} < $top0)", by.bottom < top0)
+            rule.onNodeWithText("\u201C" + cur.nl + "\u201D").performClick(); rule.waitForIdle(); tops += tabTop()
+        }
+        assertEquals("tabbladen verspringen niet", setOf(top0), tops)
     }
 
     /** Auto volgt de donkere modus van Android, ook zonder zuinige stand. */
