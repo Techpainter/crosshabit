@@ -1,0 +1,7 @@
+• Nieuw uiterlijk tabbladen: onderstreept met meeschuivend balkje
+• Dag: datumknop als pil, dunne pijltjes ‹ en ›
+• Reparatie: habit van een persoon opslaan meldt geen dubbele naam meer
+• Habit bewerken: compact mapmenu met vinkje
+• Geen drukanimatie meer op de plusknop bij taken
+• Habits slepen zonder schaduw of beige vlak
+• Omschrijvingen van personen in beide talen nagelopen

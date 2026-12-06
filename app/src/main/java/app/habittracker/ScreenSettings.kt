@@ -68,8 +68,8 @@ private operator fun <T> List<T>.component5() = this[4]
             "A short, soft strike-through sound on \"Done\". Follows your phone's volume and silent mode."), db.settings.sound) { on ->
             db.settings.sound = on; Ui.commit(ctx)
         }
-        Muted(t("Een habit krijgt een melding als hij gepland is (groene +) en een tijdstip heeft, op zijn weekdagen. Dat stel je in bij Inspiratie.",
-            "A habit gets a reminder when it is planned (green +) and has a time, on its weekdays. You set that in Inspiration."), 12.sp, Modifier.padding(top = 4.dp, bottom = 6.dp))
+        Muted(t("Een habit krijgt een melding als hij gepland is (groene +) en een tijdstip heeft, op zijn weekdagen. Dat stel je in bij Habits.",
+            "A habit gets a reminder when it is planned (green +) and has a time, on its weekdays. You set that in Habits."), 12.sp, Modifier.padding(top = 4.dp, bottom = 6.dp))
         val can = Reminders.canPost(ctx)
         Btn(t("Test geluid", "Test sound")) {
             if (can) Reminders.testNotice(ctx) else { Ui.askNotifPermission(); Ui.fb = t("Sta eerst meldingen toe.", "Allow notifications first.") }
@@ -165,10 +165,6 @@ private operator fun <T> List<T>.component5() = this[4]
             Btn(t("Importeren", "Import")) { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
         }
         Muted(t("Je gegevens staan alleen op dit apparaat en werken ook zonder internet.", "Your data stays on this device and works offline."), 12.sp, Modifier.padding(top = 8.dp))
-        // v3: habits met dezelfde naam worden nooit automatisch samengevoegd, alleen gemeld
-        db.duplicateNames().takeIf { it.isNotEmpty() }?.let { d ->
-            Muted(t("Habits met dezelfde naam (niet samengevoegd): ", "Habits with the same name (not merged): ") + d.joinToString(", "), 12.sp, Modifier.padding(top = 6.dp))
-        }
     }
     pending?.let { d ->
         AlertDialog(onDismissRequest = { pending = null },

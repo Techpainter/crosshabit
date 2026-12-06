@@ -2,6 +2,88 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 5.3 (Handmatig blijft bewaard, gelijke keuzemenu's, nieuwe Maand)
+- Handmatig sorteren: je eigen volgorde blijft bewaard, ook als je tussendoor op een andere manier sorteert. Kies je weer "Handmatig", dan staat je laatste eigen volgorde terug.
+- Keuzemenu's: categorie (Habit bewerken) en filter (trechter) gebruiken hetzelfde menu als de mapkeuze.
+  - De categorie staat altijd boven de map, nooit ernaast.
+  - Een map met een kleur heeft die kleur in het menu, ook als hij niet gekozen is.
+  - De gekozen keuze is lichtgrijs (of in de mapkleur) met een iets groter vinkje. Geen klikanimatie op de knoppen.
+- Bestaande habit via "Habit toevoegen" bij een persoon: staat niet meteen als "in Habits". Pas als je op de boekjesknop tikt, wordt hij aan de bestaande habit in Habits gekoppeld (zonder tweede exemplaar).
+- Habits: een habit die in je planning (Dag) staat, heeft een dikkere groene rand.
+- Maand:
+  - alleen habits waar deze maand iets is afgevinkt;
+  - gegroepeerd op mapkleur;
+  - elke habit is een gekleurde balk die je uitklapt voor de kalender;
+  - de kalender is alleen gekleurd op afgevinkte dagen;
+  - een zoekbalk zoals bij Personen: het zoekveld schuift omhoog, maand en jaar blijven zichtbaar, en alleen passende kalenders blijven staan.
+
+## Versie 5.2 (reparaties habits van personen, Handmatig sorteren, kleurbalk in Maand)
+- Habit bewerken: Opslaan werkt altijd als je alleen dagen, tijden, Doel, categorie of map aanpast. De controle op een dubbele naam
+  geldt alleen als je de naam verandert, en die melding staat nu in het venster zelf.
+- Geen dubbele habits meer in Habits via de boekjesknop:
+  - kies je bij een persoon een habit die al in Habits staat, dan hoort die habit in Habits bij de kopie van de persoon (de knop toont "uit Habits halen");
+  - staat er al een habit met dezelfde naam in Habits, dan maakt de boekjesknop geen tweede exemplaar;
+  - Ongedaan maken zet nooit een tweede exemplaar terug.
+  Bewerken past altijd de bestaande habit aan (zelfde id); de habit bij de persoon en die in Habits blijven onafhankelijk.
+- Sorteren: nieuwe keuze "Handmatig" in Habits en Inspiratie. De volgorde die je zag blijft staan; daarna versleep je zelf
+  (habits binnen hun map, personen in de lijst).
+- Maand: een balk in de kleur van de map achter de naam van de habit, over de hele breedte. De dagen zelf krijgen die kleur alleen als ze afgevinkt zijn.
+
+## Versie 5.1 (compacte menu's en kopregels)
+- Habit bewerken, mapkeuze: een klein menu direct onder de knop "Map:" in plaats van een bijna schermvullende lijst.
+  - Geen gekleurde balken en geen rondjes meer; de gekozen map heeft een lichte groene tint en een vinkje, de tekst blijft normaal.
+  - "Ongesorteerd" staat altijd bovenaan, in lichtere tekst, met een dun lijntje eronder, en blijft staan als je door de mappen scrolt.
+  - Hoogstens 6,5 rij hoog; meer mappen scrollen binnen het menu. Is er onder de knop te weinig ruimte, dan opent het menu naar boven of wordt het kleiner.
+  - Meer dan 10 mappen: een klein zoekveld "Zoek map" bovenaan. Een heel lange mapnaam wordt afgekapt met "…".
+- Habits: sorteren is een icoon tussen de zoekbalk en "Nieuwe map". De aparte rij met "Nieuwste" is weg.
+  Een groen stipje op het icoon laat zien dat er niet op "Nieuwste" gesorteerd wordt.
+- Inspiratie: zoekbalk, sorteericoon en een ronde groene plusknop in één kopregel. De grote kaart "Persoon toevoegen" en de rij "Nieuwste" zijn weg.
+  Zonder personen staat er alleen: "Nog geen personen. Tik op de plus om er een toe te voegen."
+- De uitleg onder de kopregel (in Habits en in Inspiratie) verschijnt alleen de eerste 5 keer dat je het scherm opent. De tellers staan op het toestel, niet in je habitgegevens.
+
+## Versie 5.0 (nieuw uiterlijk tabbladen en datumbalk, reparaties)
+- Tabbladen: onderstreepte stijl zonder vlak. Onder het gekozen tabblad staat een groen balkje (28×3 dp) dat bij wisselen meeschuift.
+  Onder de hele rij loopt een dunne lijn; tussen de tabbladen staan korte streepjes. Inspiratie is iets breder (1,3×). Volgorde, namen en werking zijn ongewijzigd.
+- Mijn dag: de datumknop is een pil (zoals de mapetiketten) met de vertrouwde beige kleur. De pijltjes zijn de dunne tekens ‹ en ›, zonder tikanimatie.
+- Habit bewerken: opslaan van een habit bij een persoon gaf ten onrechte "Er bestaat al een habit met die naam". Opslaan werkt nu, met en zonder
+  wijzigingen, en maakt geen kopie. De controle op dubbele namen kijkt alleen binnen dezelfde lijst (Habits of de habits van die persoon).
+- Habit bewerken: het mapmenu is compact, zonder rondjes; de gekozen map heeft een vinkje.
+- Taken: geen drukanimatie meer op de plusknop.
+- Slepen in Dag, Habits en Inspiratie: geen schaduw en geen beige vlak meer, de habit schuift gewoon mee.
+- Teksten van de personen in beide talen nagelopen: de omschrijving bij Murakami en Gandhi is verduidelijkt.
+
+## Versie 4.9.1 (aanvullingen op 4.9)
+- Inspiratie: bij een habit die in Habits staat en ingepland is, staat nu "Op je planning" ("On your schedule").
+- Tabbladen: Dag, Habits, Inspiratie en Maand zijn even breed en vullen samen de hele breedte. Het gekozen tabje loopt over het hele tabblad.
+  Op een smal scherm met grote letters worden tussenruimte en letters iets kleiner, zodat de namen volledig leesbaar blijven.
+- Mijn dag: de datumnavigatie gebruikt nu de teksttekens < en > (geen pijlen).
+- Taken: verwijderen (vegen of prullenbak) gaat direct, zonder melding of Ongedaan maken.
+- Instellingen: de testregel "Habits met dezelfde naam (niet samengevoegd)" is weg.
+- Sorteren: in Habits én Inspiratie een compacte knop helemaal rechts boven de lijst (zonder label "Sorteren op"), met
+  Naam (A–Z), Naam (Z–A), Nieuwste en Oudste. In Inspiratie zet Nieuwste (standaard) je eigen personen bovenaan, daarna de
+  bekende personen in de vaste volgorde; die keuze wordt apart onthouden. Personen slepen om te ordenen is daardoor vervallen.
+- Ongesorteerd: de kop en het mapicoon zijn half doorzichtig (de map is niet te bewerken of te verslepen); naam, aantal en habits blijven normaal.
+- Nieuwe bekende persoon: Charles Babbage, met drie habits en aanbevolen dagen en tijden.
+
+## Versie 4.9 (nieuwe tabnamen, sorteren, zelfstandige kopieën)
+- Tabbladen: "Te doen" heet nu "Dag" ("Day"), "Inspiratie" heet nu "Habits" en "Dagritmes" heet nu "Inspiratie" ("Inspiration").
+- Dag: datumnavigatie ← [Vandaag] →. De datumknop opent de datumkiezer, de pijltjes gaan een dag terug of vooruit; vegen blijft werken.
+  De knop terug naar vandaag is compact: alleen ↻ (de schermlezer zegt "Terug naar vandaag").
+- Dag: taken (to-do's) bewerk en verwijder je nu ook door te vegen: → bewerken, ← verwijderen (met Ongedaan maken).
+- Habits: "Sorteren op" met een compacte keuzeknop: Naam (A–Z), Naam (Z–A), Nieuwste en Oudste. De keuze geldt meteen en wordt
+  onthouden. "Handmatig" is vervallen; lang indrukken en slepen dient alleen nog om een habit in een andere map te zetten.
+- Habits: de map "Ongesorteerd" heeft geen rand meer.
+- Maand: de vakjes hebben de kleur van de map van de habit, en er is meer ruimte tussen de naam en de telling.
+- Inspiratie (bekende personen): onder naam en rol staan alleen nog de habits, niet meer het dagschema met tijden (dat blijft wel bewaard).
+  De habits hebben aanbevolen dagen en tijden, zodat ze na toevoegen meteen klaar zijn om in te plannen.
+- Inspiratie: met het boekjesicoon met + zet je een zelfstandige kopie in Habits. Wijzigen of verwijderen van de kopie raakt de habit
+  bij de persoon niet, en andersom. Een habit uit Habits kiezen bij een persoon geeft die persoon ook een eigen kopie.
+  Bestaande gedeelde habits worden bij de eerste start eenmalig gesplitst; planning en afvinkgeschiedenis blijven bij de habit in Habits.
+- Inspiratie: habits bij een persoon bewerk en verwijder je door te vegen (→ bewerken, ← verwijderen, met Ongedaan maken).
+- Inspiratie: de zoekbalk schuift bij het zoeken naar boven en blijft daar staan, ook als er weinig treffers zijn.
+- Geen tikanimaties meer op de quoteknop, het tandwiel en in de tabbladen Habits en Inspiratie.
+- Het quotevak is iets minder hoog, en onderaan het scherm staat geen vaste beige strook meer: de inhoud loopt door tot onder de navigatiebalk.
+
 ## Versie 4.8 (Dagritmes, spraak, Dalí en Kafka)
 - Dagritmes: een habit die je bij een persoon kiest via "Habit toevoegen" (de + in de lijst) komt bovenaan "Ongesorteerd" in Inspiratie.
 - Dagritmes: een opengeklapte persoon blijft open als je naar een ander tabblad gaat en terugkomt.

@@ -24,6 +24,7 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -129,20 +130,22 @@ fun dayCheck(ctx: android.content.Context) {
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Ui.commit(ctx) }
     LaunchedEffect(Unit) { Ui.askNotifPermission = { if (Build.VERSION.SDK_INT >= 33 && !Reminders.canPost(ctx)) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) } }
     // Instellingen (tab 4) zit niet meer in de tabrij maar achter het tandwiel rechtsboven
-    val tabs = listOf(t("Te doen", "To do"), t("Inspiratie", "Inspiration"), t("Dagritmes", "Daily rhythms"), t("Maand", "Month"))
+    val tabs = listOf(t("Dag", "Day"), t("Habits", "Habits"), t("Inspiratie", "Inspiration"), t("Maand", "Month"))      // 4.9: nieuwe namen
     Box(Modifier.fillMaxSize().background(p.bg), contentAlignment = Alignment.TopCenter) {
         val scroll = rememberScrollState(); Ui.scroll = scroll
         // Eerst de randen (statusbalk, navigatiebalk én toetsenbord), dan pas scrollen: zo eindigt het zichtbare scrollgebied boven het
         // toetsenbord en schuift een veld met focus echt boven het toetsenbord in beeld (niet erachter).
-        Column(Modifier.widthIn(max = 560.dp).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+        // 4.9: onderaan geen vaste beige strook meer: de inhoud loopt door achter de navigatiebalk (de ruimte daarvoor zit onderaan ín de lijst)
+        Column(Modifier.widthIn(max = 560.dp).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .windowInsetsPadding(WindowInsets.ime)
             .onGloballyPositioned { Ui.viewport = it.boundsInRoot() }
             .then(if (Ui.overlay != null) Modifier.clearAndSetSemantics { } else Modifier).verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 14.dp)) {
             Header(settingsOpen = tab == 4, onSettings = { tab = 4; Ui.fb = ""; Ui.openSwipe = null }) { if (tab != 0) { tab = 0; Ui.openSwipe = null } }; Quote()
             TabRow(tabs, tab) { tab = it; Ui.fb = ""; Ui.openSwipe = null }
             if (Ui.fb.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(10.dp)).background(p.surface).padding(horizontal = 10.dp, vertical = 6.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite }) { Body(Ui.fb, 13.sp) }
-            when (tab) { 0 -> TodayScreen { confetti++ }; 1 -> InspoScreen(); 2 -> PeopleScreen(); 3 -> MonthScreen(); else -> SettingsScreen() }
-            Spacer(Modifier.height(if (Ui.bottomBar != null) 150.dp else 80.dp))
+            when (tab) { 0 -> TodayScreen { confetti++ }; 1 -> NoTapAnimation { InspoScreen() }; 2 -> NoTapAnimation { PeopleScreen() }; 3 -> MonthScreen(); else -> SettingsScreen() }
+            Spacer(Modifier.height(if (Ui.bottomBar != null) 150.dp else 80.dp)); Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
         // Vaste balk onderaan (bijv. "+ Nieuwe map", of Annuleer + vinkje bij Persoon bewerken); blijft boven het toetsenbord
         Ui.bottomBar?.let { bar ->
@@ -165,10 +168,10 @@ fun dayCheck(ctx: android.content.Context) {
     DateBar(onChange = { Ui.fb = ""; onDateChange() }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val open = db.settings.quotes
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { db.settings.quotes = !open; Ui.commit(ctx) }
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { db.settings.quotes = !open; Ui.commit(ctx) }
                 .semantics { contentDescription = t("Quotes", "Quotes"); stateDescription = if (open) t("getoond", "shown") else t("verborgen", "hidden") },
                 contentAlignment = Alignment.Center) { QuoteIcon(if (open) p.acc else p.ink) }
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onSettings)
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onSettings)
                 .semantics { contentDescription = t("Instellingen", "Settings"); stateDescription = if (settingsOpen) t("geopend", "open") else "" },
                 contentAlignment = Alignment.Center) { SvgPaths(GEAR, 24.dp, if (settingsOpen) p.acc else p.ink, if (settingsOpen) 2.2f else 1.8f) }
         }
@@ -207,14 +210,14 @@ fun dayCheck(ctx: android.content.Context) {
         // lettergrootte nodig heeft. Wisselen van quote laat het vak en alles eronder dus nooit verspringen.
         BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
             val density = LocalDensity.current; val measurer = rememberTextMeasurer(); val base = androidx.compose.material3.LocalTextStyle.current
-            val quoteStyle = base.merge(TextStyle(fontSize = 14.sp, fontStyle = FontStyle.Italic, lineHeight = 19.sp))
+            val quoteStyle = base.merge(TextStyle(fontSize = 14.sp, fontStyle = FontStyle.Italic, lineHeight = 17.sp))
             val byStyle = base.merge(TextStyle(fontSize = 12.sp, textAlign = TextAlign.End))
             val textW = constraints.maxWidth - with(density) { (15 + 12).dp.roundToPx() }
             val boxH = remember(all, lang, textW, density, base) {
                 val cs = androidx.compose.ui.unit.Constraints(maxWidth = textW.coerceAtLeast(1))
                 val most = all.maxOf { q -> measurer.measure("\u201C" + q.text(lang) + "\u201D", quoteStyle, constraints = cs).size.height +
                     measurer.measure("\u2014 " + q.by(lang), byStyle, constraints = cs).size.height }
-                with(density) { most.toDp() + (8 + 2 + 6).dp }
+                with(density) { most.toDp() + (5 + 1 + 4).dp }          // 4.9: iets minder hoog
             }
             Box(Modifier.fillMaxWidth().height(boxH).clip(RoundedCornerShape(topEnd = 10.dp, bottomEnd = 10.dp)).background(p.surface)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = t("Andere quote", "Another quote")) { idx = Quotes.next(all.size, idx) }
@@ -222,9 +225,9 @@ fun dayCheck(ctx: android.content.Context) {
                 .drawBehind { drawRect(p.acc, size = Size(3.dp.toPx(), size.height)) }) {
                 androidx.compose.animation.Crossfade(idx.coerceIn(0, all.lastIndex), animationSpec = androidx.compose.animation.core.tween(250), label = "quote") { i ->
                     val q = all[i]
-                    Column(Modifier.fillMaxSize().padding(start = 15.dp, end = 12.dp, top = 8.dp, bottom = 6.dp), verticalArrangement = Arrangement.Center) {
+                    Column(Modifier.fillMaxSize().padding(start = 15.dp, end = 12.dp, top = 5.dp, bottom = 4.dp), verticalArrangement = Arrangement.Center) {
                         Text("\u201C" + q.text(lang) + "\u201D", style = quoteStyle, color = p.ink)
-                        Text("\u2014 " + q.by(lang), style = byStyle, color = p.muted, modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
+                        Text("\u2014 " + q.by(lang), style = byStyle, color = p.muted, modifier = Modifier.fillMaxWidth().padding(top = 1.dp))
                     }
                 }
             }
@@ -233,52 +236,63 @@ fun dayCheck(ctx: android.content.Context) {
 }
 
 /**
- * Vier vaste tabbladen: schuiven nooit heen en weer. Past de tekst niet (smal scherm, grote systeemletters, Engels),
- * dan worden eerst de tussenruimtes en daarna de letters iets kleiner, tot alles naast elkaar past.
+ * 5.0: tabbladen in onderstreepstijl. Alle labels in dezelfde warme kleur ([Pal.tabText]); het actieve tabblad heeft alleen
+ * een kort groenblauw balkje onder het label (schuift mee, 200 ms) en een iets zwaarder gewicht. Over de hele breedte een dunne
+ * lijn, tussen elk paar tabbladen een kort streepje. "Inspiratie" is iets breder (1,3×). Past het niet (smal scherm, grote
+ * systeemletters), dan worden eerst de tussenruimtes en daarna de letters iets kleiner, tot alles volledig leesbaar naast elkaar past.
  */
 @Composable private fun TabRow(tabs: List<String>, sel: Int, onSel: (Int) -> Unit) {
     val p = LocalPal.current; val measurer = rememberTextMeasurer(); val density = LocalDensity.current; val base = androidx.compose.material3.LocalTextStyle.current
+    val weights = tabs.indices.map { if (it == 2) 1.3f else 1f }; val sum = weights.sum()
     Column(Modifier.padding(bottom = 10.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val avail = constraints.maxWidth - with(density) { (2 + tabs.size - 1).dp.roundToPx() }      // streepjes ertussen + wat speling voor afronding
+            val avail = constraints.maxWidth - with(density) { 2.dp.roundToPx() }      // wat speling voor afronding
             val (fs, pad) = remember(tabs, avail, density, base) {
-                // zelfde tekststijl als de tabs zelf (incl. letterafstand van het thema)
-                fun width(sp: Float, padDp: Float) = tabs.sumOf { measurer.measure(it, base.merge(TextStyle(fontSize = sp.sp, fontWeight = FontWeight.SemiBold)), maxLines = 1, softWrap = false).size.width } +
-                    with(density) { (padDp * 2 * tabs.size).dp.roundToPx() }
-                var sp = 14f; var pd = 9f
-                while (pd > 4f && width(sp, pd) > avail) pd -= 1f
-                while (sp > 10f && width(sp, pd) > avail) sp -= 0.5f
+                // gemeten met het zwaarste gewicht (actief), zodat geen enkel tabblad afgekapt wordt
+                fun fits(sp: Float, padDp: Float) = tabs.indices.all { i ->
+                    measurer.measure(tabs[i], base.merge(TextStyle(fontSize = sp.sp, fontWeight = FontWeight.Medium)), maxLines = 1, softWrap = false).size.width +
+                        with(density) { (padDp * 2).dp.roundToPx() } <= avail * weights[i] / sum
+                }
+                var sp = 14f; var pd = 8f
+                while (pd > 2f && !fits(sp, pd)) pd -= 1f
+                while (sp > 9f && !fits(sp, pd)) sp -= 0.5f
                 sp to pd
             }
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.Top) {
+            val centers = remember { mutableStateMapOf<Int, Float>() }
+            // balkje schuift naar het nieuwe tabblad (ease-out, 200 ms); de eerste keer staat het meteen goed
+            val bar = remember { androidx.compose.animation.core.Animatable(-1f) }
+            LaunchedEffect(sel, centers[sel]) {
+                val target = centers[sel] ?: return@LaunchedEffect
+                if (bar.value < 0f) bar.snapTo(target) else bar.animateTo(target, androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+            }
+            val barX = bar.value
+            Row(Modifier.fillMaxWidth().drawBehind {
+                // dunne lijn over de hele breedte, met daarop het balkje (afgeronde bovenhoeken, vlakke onderkant)
+                drawRect(p.line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx()))
+                if (barX >= 0f) {
+                    val w = 28.dp.toPx(); val h = 3.dp.toPx(); val r = 1.5f.dp.toPx()
+                    drawPath(androidx.compose.ui.graphics.Path().apply {
+                        addRoundRect(androidx.compose.ui.geometry.RoundRect(barX - w / 2, size.height - h, barX + w / 2, size.height,
+                            topLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(r), topRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(r)))
+                    }, p.acc)
+                }
+            }, verticalAlignment = Alignment.Top) {
                 tabs.forEachIndexed { i, label ->
                     val chosen = i == sel
-                    // Subtiel streepje in de bestaande sleuf van 1dp tussen twee tabbladen (neemt geen extra ruimte in):
-                    // precies in het midden tussen de twee teksten, verticaal gecentreerd op de tekstregel en nooit hoger of lager
-                    // dan het tabje zelf. Kleur van het tabje; naast het gekozen tabje lost het erin op (dan niet getekend).
-                    if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().drawBehind {
-                        if (chosen || i - 1 == sel) return@drawBehind
-                        val textH = size.height - 3.dp.toPx(); val lineH = minOf(16.dp.toPx(), textH * 0.5f)
-                        drawRect(p.dateBg, Offset(0f, (textH - lineH) / 2f), Size(size.width, lineH))
-                    })
-                    // het gekozen tabblad krijgt een tabje (iets donkerder of lichter dan de achtergrond), precies zo breed als het tabblad zelf
-                    Column(Modifier.width(IntrinsicSize.Max)
-                        .drawBehind {
-                            if (!chosen) return@drawBehind
-                            val rad = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx())
-                            drawPath(androidx.compose.ui.graphics.Path().apply {
-                                addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, topLeftCornerRadius = rad, topRightCornerRadius = rad)) }, p.dateBg)
-                            drawRect(p.acc, Offset(0f, size.height - 3.dp.toPx()), Size(size.width, 3.dp.toPx()))
-                        }
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSel(i) }.semantics { contentDescription = label; stateDescription = if (chosen) t("geselecteerd", "selected") else "" }) {
-                        Text(label, color = if (chosen) p.ink else p.muted, fontSize = fs.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
-                            modifier = Modifier.padding(horizontal = pad.dp, vertical = 8.dp))
-                        Spacer(Modifier.height(3.dp))
+                    Box(Modifier.weight(weights[i]).heightIn(min = 44.dp)
+                        .onGloballyPositioned { centers[i] = it.positionInParent().x + it.size.width / 2f }
+                        // kort streepje links (tussen elk paar tabbladen), verticaal midden op het label
+                        .drawBehind { if (i > 0) { val lh = 16.dp.toPx(); val mid = (size.height - 4.dp.toPx()) / 2f
+                            drawRect(p.tabDivider, Offset(0f, mid - lh / 2f), Size(1.dp.toPx(), lh)) } }
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSel(i) }
+                        .semantics { contentDescription = label; stateDescription = if (chosen) t("geselecteerd", "selected") else "" }
+                        .padding(top = 10.dp, bottom = 14.dp), contentAlignment = Alignment.Center) {
+                        Text(label, color = p.tabText, fontSize = fs.sp, fontWeight = if (chosen) FontWeight.Medium else FontWeight.Normal, maxLines = 1, softWrap = false,
+                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = pad.dp))
                     }
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
     }
 }
 

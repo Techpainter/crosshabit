@@ -1,0 +1,7 @@
+• New look for the tabs: underlined, with a sliding bar
+• Day: date button as a pill, slim ‹ and › arrows
+• Fix: saving a person's habit no longer reports a duplicate name
+• Edit habit: compact folder menu with a checkmark
+• No more press animation on the to-do plus button
+• Dragging habits without shadow or beige background
+• Person descriptions checked in both languages

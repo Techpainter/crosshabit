@@ -42,6 +42,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -99,7 +100,9 @@ object InspoDrag {
     if (addingFolder) NewFolderRow { addingFolder = false }
     val query = InspoDrag.query.trim()
     LaunchedEffect(query.isEmpty()) { if (query.isEmpty()) InspoDrag.searchOpen.clear() }
-    if (query.isEmpty()) Muted(t("Lang indrukken en slepen: volgorde, of naar een map. Veeg → bewerken, ← verwijderen.", "Press, hold and drag: order, or onto a folder. Swipe → edit, ← delete."),
+    // 5.1: sorteren zit als icoon in de kopregel; de uitleg verschijnt alleen de eerste 5 keer dat je dit scherm opent
+    val showHint = remember { DeviceHints.firstOpenings(ctx, "hint-habits") }
+    if (query.isEmpty() && showHint) Muted(t("Lang indrukken en slepen naar een map. Veeg → bewerken, ← verwijderen.", "Press, hold and drag onto a folder. Swipe → edit, ← delete."),
         11.sp, Modifier.padding(start = 4.dp, bottom = 8.dp))
 
     // indelen: waar laat je de habit los?
@@ -121,15 +124,15 @@ object InspoDrag {
     if (query.isEmpty()) {
         // "Ongesorteerd" staat altijd bovenaan; de eigen mappen daaronder herorden je door lang indrukken op de naam
         val unsorted = db.folders.first { it.system }
-        FolderSection(unsorted, db.folderHabits(NEW_FOLDER, filter), unsorted.expanded, { unsorted.expanded = !unsorted.expanded; Ui.commit(ctx) }, null, filter, dragAt, dropAt, scope, null,
+        FolderSection(unsorted, db.sortHabits(db.folderHabits(NEW_FOLDER, filter)), unsorted.expanded, { unsorted.expanded = !unsorted.expanded; Ui.commit(ctx) }, null, filter, dragAt, dropAt, scope, null,
             false, {}, onEdit)
         ReorderColumn(db.userFolders(), { it.id }, { from, to -> db.moveFolder(from, to); Ui.commit(ctx) }) { f, _, handle ->
-            FolderSection(f, db.folderHabits(f.id, filter), f.expanded, { f.expanded = !f.expanded; Ui.commit(ctx) }, null, filter, dragAt, dropAt, scope, handle,
+            FolderSection(f, db.sortHabits(db.folderHabits(f.id, filter)), f.expanded, { f.expanded = !f.expanded; Ui.commit(ctx) }, null, filter, dragAt, dropAt, scope, handle,
                 renaming == f.id, { renaming = if (it) f.id else null }, onEdit)
         }
     } else {
         // zoeken: mappen met een treffer bovenaan en open, de rest ingeklapt; volgorde bevroren tijdens slepen
-        fun hits(folderId: String) = db.folderHabits(folderId, filter).filter { SpotSearch.match(it.id, it.name(db.lang), query) != null }
+        fun hits(folderId: String) = db.sortHabits(db.folderHabits(folderId, filter)).filter { SpotSearch.match(it.id, it.name(db.lang), query) != null }
         val keys = db.folders.map { it.id }
         val withHits = keys.filter { k -> hits(k).isNotEmpty() }
         val order = InspoDrag.frozen ?: (withHits + keys.filter { it !in withHits })
@@ -146,7 +149,7 @@ object InspoDrag {
     editing?.let { id -> db.habit(id)?.let { h -> EditHabitDialog(h) { editing = null } } }
 }
 
-/** Vaste rij: zoekbalk over de volle breedte met filter-icoon aan het eind, rechts ernaast "Nieuwe map". Eronder een chip zolang er een filter actief is. */
+/** Vaste rij: zoekbalk (filter links), sorteericoon en "Nieuwe map". Eronder een chip zolang er een filter actief is. */
 @Composable private fun InspoToolbar(filter: String, onNewFolder: () -> Unit) {
     val p = LocalPal.current; val db = AppStore.db; val keyboard = LocalSoftwareKeyboardController.current
     Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -165,7 +168,9 @@ object InspoDrag {
             keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }), shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedContainerColor = p.surface, unfocusedContainerColor = p.surface,
                 focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc, focusedPlaceholderColor = p.muted, unfocusedPlaceholderColor = p.muted))
-        Box(Modifier.padding(start = 4.dp).size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onNewFolder)
+        // 5.1: sorteericoon tussen zoekbalk en "Nieuwe map" (zelfde lijnstijl, grootte en kleur)
+        SortIcon(db.settings.sort, 26.dp) { db.setHabitSort(it) }
+        Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onNewFolder)
             .semantics { contentDescription = t("Nieuwe map", "New folder") }, contentAlignment = Alignment.Center) { SvgPaths(FOLDER_PLUS, 26.dp, p.ink) }
     }
     FilterChip("insp")
@@ -191,17 +196,20 @@ object InspoDrag {
 
 /** Kop van een map: tint, rand en lichte vergroting zolang er een habit boven hangt. */
 @Composable private fun SectionHeader(title: String, count: Int, expanded: Boolean, highlighted: Boolean, folderIcon: Boolean, handle: Modifier?,
-                                      description: String, color: String? = null, onToggle: () -> Unit) {
+                                      description: String, color: String? = null, fixed: Boolean = false, onToggle: () -> Unit) {
     val p = LocalPal.current
     val scale by animateFloatAsState(if (highlighted) 1.03f else 1f, label = "drop")
     Row(Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }.then(handle ?: Modifier)
-        .clip(RoundedCornerShape(12.dp)).background(if (highlighted) p.acc.copy(alpha = .22f) else pastel(color, p) ?: p.surface)
-        .border(if (highlighted) 2.dp else 1.dp, if (highlighted) p.acc else p.line, RoundedCornerShape(12.dp))
+        .clip(RoundedCornerShape(12.dp)).background(if (highlighted) p.acc.copy(alpha = .22f) else (pastel(color, p) ?: p.surface).let { if (fixed) it.copy(alpha = .5f) else it })
+        // 4.9: "Ongesorteerd" (vast, niet te verslepen of te vegen) zonder randje; alleen als sleepdoel wel een rand
+        .then(if (fixed && !highlighted) Modifier else Modifier.border(if (highlighted) 2.dp else 1.dp, if (highlighted) p.acc else p.line, RoundedCornerShape(12.dp)))
         .clickable(role = Role.Button, onClick = onToggle)
         .semantics { contentDescription = description; stateDescription = if (expanded) t("uitgeklapt", "expanded") else t("ingeklapt", "collapsed") }
         .padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(if (expanded) "▾" else "▸", color = if (highlighted) p.acc else p.muted, fontSize = 14.sp, modifier = Modifier.width(18.dp))
-        if (folderIcon) SvgPaths(FOLDER, 20.dp, if (highlighted) p.acc else p.muted)
+        // 4.9.1: bij "Ongesorteerd" (vast, niet te bewerken of te verslepen) zijn kop en mapicoon half doorzichtig; naam, aantal en habits niet
+        val dim = if (fixed && !highlighted) .5f else 1f
+        Text(if (expanded) "▾" else "▸", color = if (highlighted) p.acc else p.muted, fontSize = 14.sp, modifier = Modifier.width(18.dp).alpha(dim))
+        if (folderIcon) Box(Modifier.alpha(dim)) { SvgPaths(FOLDER, 20.dp, if (highlighted) p.acc else p.muted) }
         Text(title, color = if (highlighted) p.acc else p.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(start = if (folderIcon) 8.dp else 0.dp).alpha(if (count == 0) .5f else 1f))
         Muted("$count", 13.sp, Modifier.alpha(if (count == 0) .6f else 1f))       // gedimd met 0, maar je kunt erin slepen
@@ -233,7 +241,7 @@ object InspoDrag {
                 Btn(t("Annuleren", "Cancel"), modifier = Modifier.padding(start = 6.dp)) { setRenaming(false) }
             }
         } else {
-            val header = @Composable { SectionHeader(f.name(db.lang), habits.size, expanded, highlighted, true, handle, t("Map ${f.name(db.lang)}", "Folder ${f.name(db.lang)}"), f.color, onToggle) }
+            val header = @Composable { SectionHeader(f.name(db.lang), habits.size, expanded, highlighted, true, handle, t("Map ${f.name(db.lang)}", "Folder ${f.name(db.lang)}"), f.color, f.system, onToggle) }
             if (f.system) header()
             else SwipeCard(onEdit = { setRenaming(true) }, onDelete = {
                 val name = f.name(db.lang); db.deleteFolder(f.id); Ui.commit(ctx)
@@ -250,7 +258,11 @@ object InspoDrag {
 /** Habits sorteren (prioriteit) door lang indrukken en slepen; slepen naar een andere map deelt in. Bij zoeken staat de mapnaam bij elke habit. */
 @Composable private fun HabitList(habits: List<Habit>, searchLabel: String?, dragAt: (String, Float) -> Unit, dropAt: (String, Float) -> Boolean, scope: CoroutineScope, onEdit: (String) -> Unit) {
     val ctx = LocalContext.current; val db = AppStore.db
-    ReorderColumn(habits, { it.id }, { from, to -> db.moveWithin(habits.map { it.id }, from, to); Ui.commit(ctx) }, dragAt, dropAt) { h, _, dragHandle ->
+    // de volgorde komt uit het sorteermenu; slepen zet een habit in een andere map.
+    // 5.2: bij "Handmatig" (en niet tijdens zoeken) verschuif je met slepen ook de volgorde binnen de map.
+    val manual = db.settings.sort == "manual" && searchLabel == null
+    val ids = habits.map { it.id }
+    ReorderColumn(habits, { it.id }, { from, to -> if (manual) { db.moveWithin(ids, from, to); Ui.commit(ctx) } }, dragAt, dropAt) { h, _, dragHandle ->
         HabitRow(h, Modifier.padding(bottom = 6.dp), dragHandle, onEdit = { onEdit(h.id) }, onDelete = { deleteWithUndo(ctx, scope, h.id) },
             subline = searchLabel?.let { "📁 $it · " + planLabel(h, db.lang) }) { PlanToggle(h) }
     }
@@ -258,24 +270,13 @@ object InspoDrag {
 
 fun deleteWithUndo(ctx: android.content.Context, scope: CoroutineScope, id: String) {
     val db = AppStore.dbRaw; val name = db.habit(id)?.name(db.lang) ?: ""
-    // Hoort de habit bij een persoon? Dan alleen uit Inspiratie halen: bij die persoon blijft hij staan (boekjes met +).
-    db.linkedPersons(id).firstOrNull()?.let { person ->
-        val r = db.removeFromLibrary(id) ?: return
-        Ui.commit(ctx)
-        scope.launch {
-            Ui.snack.currentSnackbarData?.dismiss()
-            val res = Ui.snack.showSnackbar(t("\"$name\" uit Inspiratie gehaald; blijft bij ${person.name(db.lang)}", "\"$name\" removed from Inspiration; still with ${person.name(db.lang)}"),
-                actionLabel = t("Ongedaan maken", "Undo"), duration = SnackbarDuration.Long)
-            if (res == SnackbarResult.ActionPerformed) { db.undoRemoveFromLibrary(r); Ui.commit(ctx) }
-        }
-        return
-    }
+    // 4.9: een kopie van een habit van een persoon is zelfstandig: verwijderen raakt de habit bij de persoon niet
     val removed = db.deleteHabit(id) ?: return
     Ui.commit(ctx)
     scope.launch {
         Ui.snack.currentSnackbarData?.dismiss()
         val r = Ui.snack.showSnackbar(t("\"$name\" verwijderd", "\"$name\" deleted"), actionLabel = t("Ongedaan maken", "Undo"), duration = SnackbarDuration.Long)
-        if (r == SnackbarResult.ActionPerformed) { db.undoDelete(removed); Ui.commit(ctx) }     // herstelt ook koppelingen en meldingen
+        if (r == SnackbarResult.ActionPerformed && db.canUndoDelete(removed)) { db.undoDelete(removed); Ui.commit(ctx) }     // herstelt ook koppelingen; nooit een tweede exemplaar
     }
 }
 
@@ -313,35 +314,18 @@ fun deleteWithUndo(ctx: android.content.Context, scope: CoroutineScope, id: Stri
             .padding(16.dp)) {
             Body(t("Habit bewerken", "Edit habit"), 17.sp, FontWeight.Bold, Modifier.padding(bottom = 10.dp))
             var folder by remember { mutableStateOf(h.folderId) }
+            var error by remember { mutableStateOf<String?>(null) }
             HabitForm(h.name(db.lang), h.times, h.days, h.categoryId, h.goal, onCancel = onClose,
                 extra = { FolderDropdown(folder) { folder = it } }, modifier = Modifier.weight(1f, fill = false)) { name, times, days, cat, goal ->
-                if (db.findByName(name, h.id) != null) { Ui.fb = t("Er bestaat al een habit met die naam.", "A habit with that name already exists."); return@HabitForm }
+                // 5.2: alleen een nieuwe naam wordt gecontroleerd. Dagen, tijden, Doel, categorie of map aanpassen lukt altijd,
+                // ook als er (uit een eerdere versie) al een tweede habit met dezelfde naam bestaat. Het bijwerken gebeurt altijd op het id van deze habit.
+                val renamed = !name.trim().equals(h.name(db.lang).trim(), ignoreCase = true)
+                if (renamed && db.nameTakenFor(h, name)) { error = t("Er bestaat al een habit met die naam.", "A habit with that name already exists."); return@HabitForm }
                 db.editHabit(h.id, name, times, days, cat, goal); db.setHabitFolder(h.id, folder); Ui.commit(ctx); onClose()
                 if (h.active && times.isNotEmpty()) Ui.askNotifPermission()
             }
-        }
-    }
-}
-
-/** Mapkeuze in het bewerkscherm; "Ongesorteerd" = eruit halen. */
-@Composable fun FolderDropdown(value: String?, onChange: (String?) -> Unit) {
-    val db = AppStore.db; val p = LocalPal.current; var open by remember { mutableStateOf(false) }
-    val current = (db.folder(value) ?: db.folders.first { it.system }).name(db.lang)
-    Box {
-        Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).background(pastel(db.folder(value)?.color, p) ?: p.surface).border(1.dp, p.line, RoundedCornerShape(10.dp))
-            .clickable(role = Role.DropdownList) { open = true }.semantics { contentDescription = t("Map: $current", "Folder: $current") }
-            .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Muted(t("Map: ", "Folder: "), 14.sp); SvgPaths(FOLDER, 16.dp, p.muted)
-            Text(" $current", color = p.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold); Text("  ▾", color = p.muted, fontSize = 12.sp)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            // elke map in zijn eigen kleur, zoals in de rest van de app
-            db.folders.forEach { f ->
-                val c = pastel(f.color, p)
-                DropdownMenuItem(text = { Text(f.name(db.lang), color = p.ink) }, onClick = { open = false; onChange(f.id) },
-                    leadingIcon = { Box(Modifier.size(18.dp).clip(CircleShape).background(c ?: p.surface).border(1.dp, p.line, CircleShape)) },
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).clip(RoundedCornerShape(8.dp)).then(if (c != null) Modifier.background(c) else Modifier))
-            }
+            // de melding staat in het venster zelf (niet onder de donkere laag), zodat je ziet waarom er niet is opgeslagen
+            error?.let { Text(it, color = p.remove, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) }
         }
     }
 }

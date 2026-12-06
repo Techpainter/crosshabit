@@ -107,7 +107,10 @@ val STD_HABITS: List<StdHabit> = listOf(
     StdHabit("p.dali.3", "😊", Tr("Begin de dag met plezier in wie je bent", "Start the day enjoying who you are"), Tr("Noem bij het opstaan één ding dat je goed vindt aan jezelf.", "When you get up, name one thing you like about yourself."), "leisure"),
     StdHabit("p.kafka.1", "🤸", Tr("Doe tien minuten oefeningen bij het open raam", "Do ten minutes of exercises at the open window"), Tr("Frisse lucht en even bewegen.", "Fresh air and a bit of movement."), "leisure"),
     StdHabit("p.kafka.2", "🚶", Tr("Maak een avondwandeling met een vriend", "Take an evening walk with a friend"), Tr("Een uur, of alleen als dat beter uitkomt.", "An hour, or on your own if that suits you better."), "leisure"),
-    StdHabit("p.kafka.3", "✍️", Tr("Schrijf 's avonds als het stil is", "Write in the evening when it's quiet"), Tr("Ook na een gewone werkdag.", "Even after an ordinary working day."), "leisure")
+    StdHabit("p.kafka.3", "✍️", Tr("Schrijf 's avonds als het stil is", "Write in the evening when it's quiet"), Tr("Ook na een gewone werkdag.", "Even after an ordinary working day."), "leisure"),
+    StdHabit("p.babbage.1", "🔢", Tr("Tel en noteer iets wat je opvalt", "Count and note down something you notice"), Tr("Een paar cijfers per dag zeggen veel.", "A few numbers a day say a lot."), "leisure"),
+    StdHabit("p.babbage.2", "⚙️", Tr("Werk een uur aan je eigen uitvinding", "Spend an hour on your own invention"), Tr("Een stap verder, hoe klein ook.", "One step further, however small."), "work"),
+    StdHabit("p.babbage.3", "🥂", Tr("Nodig mensen uit voor een avond met goede gesprekken", "Invite people for an evening of good conversation"), Tr("Eén keer per week, op zaterdag.", "Once a week, on Saturday."), "leisure")
 )
 val STD_HABIT_BY_KEY: Map<String, StdHabit> = STD_HABITS.associateBy { it.key }
 
@@ -121,7 +124,7 @@ val STD_PEOPLE: List<StdPerson> = listOf(
     StdPerson("kant", "🧠", "Immanuel Kant", Tr("Filosoof, 1724–1804", "Philosopher, 1724–1804"),
         listOf("05:00" to Tr("Opstaan, thee drinken en nadenken", "Get up, drink tea and think"), "07:00" to Tr("Les geven en schrijven", "Teach and write"), "13:00" to Tr("Warm eten met gasten en gesprek", "Hot meal with guests and conversation"), "15:30" to Tr("Dagelijkse wandeling, zo stipt dat buren hun klok erop gelijk zetten", "Daily walk, so punctual that neighbours set their clocks by it"), "19:00" to Tr("Lezen en rustig werk", "Reading and quiet work"), "22:00" to Tr("Slapen", "Sleep")),
         listOf("p.kant.1", "p.kant.2", "p.kant.3")),
-    StdPerson("murakami", "🏃", "Haruki Murakami", Tr("Schrijver", "Writer"),
+    StdPerson("murakami", "🏃", "Haruki Murakami", Tr("Schrijver, geboren 1949", "Writer, born 1949"),
         listOf("04:00" to Tr("Opstaan", "Get up"), "04:30" to Tr("Vijf tot zes uur schrijven", "Write for five to six hours"), "10:00" to Tr("Tien kilometer hardlopen of 1500 meter zwemmen", "Run ten kilometres or swim 1500 metres"), "12:00" to Tr("Lezen en naar muziek luisteren", "Read and listen to music"), "21:00" to Tr("Slapen", "Sleep")),
         listOf("p.murakami.1", "p.murakami.2", "p.murakami.3", "p.murakami.4")),
     StdPerson("beethoven", "🎼", "Ludwig van Beethoven", Tr("Componist, 1770–1827", "Composer, 1770–1827"),
@@ -139,7 +142,7 @@ val STD_PEOPLE: List<StdPerson> = listOf(
     StdPerson("einstein", "⚛️", "Albert Einstein", Tr("Natuurkundige, 1879–1955", "Physicist, 1879–1955"),
         listOf("08:00" to Tr("Ontbijt en wandelen naar zijn werk", "Breakfast and walk to work"), "10:00" to Tr("Nadenken en rekenen op kantoor", "Think and calculate at the office"), "13:00" to Tr("Thuis lunchen en een middagdutje", "Lunch at home and an afternoon nap"), "15:00" to Tr("Verder werken, thee en gesprekken", "More work, tea and conversations"), "18:30" to Tr("Avondeten, daarna viool spelen", "Dinner, then play the violin"), "23:00" to Tr("Slapen, naar verluidt rond tien uur per nacht", "Sleep, reportedly about ten hours a night")),
         listOf("p.einstein.1", "p.einstein.2", "p.einstein.3", "p.einstein.4")),
-    StdPerson("gandhi", "🕊️", "Mahatma Gandhi", Tr("Leider, 1869–1948", "Leader, 1869–1948"),
+    StdPerson("gandhi", "🕊️", "Mahatma Gandhi", Tr("Vrijheidsstrijder, 1869–1948", "Independence leader, 1869–1948"),
         listOf("04:00" to Tr("Opstaan en bidden", "Get up and pray"), "06:00" to Tr("Wandeling", "Walk"), "08:00" to Tr("Eenvoudig ontbijt en werk in de ashram", "Simple breakfast and work in the ashram"), "11:00" to Tr("Een uur spinnen aan het spinnewiel", "An hour of spinning at the spinning wheel"), "14:00" to Tr("Lezen, schrijven en brieven beantwoorden", "Read, write and answer letters"), "19:00" to Tr("Avondgebed", "Evening prayer"), "21:00" to Tr("Slapen; één dag per week zweeg hij", "Sleep; one day a week he kept silent")),
         listOf("p.gandhi.1", "p.gandhi.2", "p.gandhi.3", "p.gandhi.4")),
     StdPerson("tesla", "⚡", "Nikola Tesla", Tr("Uitvinder, 1856–1943", "Inventor, 1856–1943"),
@@ -169,6 +172,35 @@ val STD_PEOPLE: List<StdPerson> = listOf(
             "19:45" to Tr("Een uur wandelen, alleen of met zijn vriend Max Brod", "An hour's walk, alone or with his friend Max Brod"),
             "21:00" to Tr("Avondeten met zijn familie", "Dinner with his family"),
             "22:30" to Tr("Schrijven, tot één, twee of drie uur 's nachts", "Write, until one, two or three at night")),
-        listOf("p.kafka.1", "p.kafka.2", "p.kafka.3"))
+        listOf("p.kafka.1", "p.kafka.2", "p.kafka.3")),
+    // 4.9.1. Bronnen: Babbage, Passages from the Life of a Philosopher (1864): zijn tabellen met tellingen (o.a. oorzaken van gebroken ruiten),
+    // de Difference en Analytical Engine; zijn zaterdagavondsalons in Dorset Street (o.a. beschreven in de biografie door Anthony Hyman, 1982).
+    // Een dagschema met tijden is niet betrouwbaar overgeleverd; daarom geen regels (ze worden sinds 4.9 ook niet meer getoond).
+    StdPerson("babbage", "🧮", "Charles Babbage", Tr("Wiskundige en uitvinder, 1791–1871", "Mathematician and inventor, 1791–1871"),
+        emptyList(), listOf("p.babbage.1", "p.babbage.2", "p.babbage.3"))
 )
 val STD_PERSON_BY_KEY: Map<String, StdPerson> = STD_PEOPLE.associateBy { it.key }
+
+/**
+ * 4.9: aanbevolen tijden en dagen voor de habits van bekende personen (1 = maandag … 7 = zondag).
+ * Een kopie in Habits neemt ze over, zodat je hem meteen kunt inplannen. Sleutel "habit@persoon" voor een gedeelde standaardhabit.
+ */
+private val WEEKDAYS = setOf(1, 2, 3, 4, 5)
+val PERSON_REC: Map<String, Pair<List<String>, Set<Int>>> = mapOf(
+    "p.franklin.1" to (listOf("06:00") to ALL_DAYS), "p.franklin.2" to (listOf("21:00") to ALL_DAYS), "p.franklin.3" to (listOf("20:00") to ALL_DAYS), "p.franklin.4" to (listOf("22:00") to ALL_DAYS),
+    "p.darwin.1" to (listOf("08:00") to WEEKDAYS), "p.darwin.2" to (listOf("12:00") to ALL_DAYS), "s06@darwin" to (listOf("15:00") to ALL_DAYS), "p.darwin.4" to (listOf("20:00") to ALL_DAYS),
+    "p.kant.1" to (listOf("05:00") to ALL_DAYS), "p.kant.2" to (listOf("05:15") to ALL_DAYS), "p.kant.3" to (listOf("15:30") to ALL_DAYS),
+    "p.murakami.1" to (listOf("05:00") to ALL_DAYS), "p.murakami.2" to (listOf("16:00") to ALL_DAYS), "p.murakami.3" to (listOf("17:00") to ALL_DAYS), "p.murakami.4" to (listOf("21:00") to ALL_DAYS),
+    "p.beethoven.1" to (listOf("06:00") to ALL_DAYS), "p.beethoven.2" to (listOf("15:00") to ALL_DAYS),
+    "p.vangogh.1" to (listOf("09:00") to ALL_DAYS), "p.vangogh.2" to (listOf("20:00") to setOf(7)), "p.vangogh.3" to (listOf("07:00") to ALL_DAYS),
+    "p.monet.1" to (listOf("08:00") to ALL_DAYS), "p.monet.2" to (listOf("07:00") to ALL_DAYS), "p.monet.3" to (listOf("10:00", "16:00") to setOf(6)),
+    "p.davinci.2" to (listOf("12:30") to ALL_DAYS), "p.davinci.3" to (listOf("18:00") to ALL_DAYS),
+    "p.einstein.1" to (listOf("22:00") to ALL_DAYS), "p.einstein.2" to (listOf("19:30") to ALL_DAYS), "p.einstein.3" to (listOf("16:00") to ALL_DAYS), "p.einstein.4" to (listOf("14:00") to setOf(6)),
+    "p.gandhi.1" to (listOf("06:00") to ALL_DAYS), "p.gandhi.2" to (listOf("11:00") to ALL_DAYS), "p.gandhi.3" to (listOf("09:00") to setOf(1)), "p.gandhi.4" to (listOf("07:00") to ALL_DAYS),
+    "p.tesla.1" to (emptyList<String>() to WEEKDAYS), "p.tesla.2" to (listOf("12:00") to ALL_DAYS), "p.tesla.3" to (listOf("19:00") to ALL_DAYS),
+    "p.armstrong.1" to (listOf("08:00") to WEEKDAYS), "p.armstrong.2" to (listOf("10:00") to WEEKDAYS), "p.armstrong.3" to (listOf("20:00") to WEEKDAYS),
+    "p.dahl.1" to (listOf("10:00") to WEEKDAYS), "p.dahl.2" to (emptyList<String>() to WEEKDAYS), "p.dahl.3" to (listOf("10:00") to WEEKDAYS), "p.dahl.4" to (listOf("13:30") to ALL_DAYS),
+    "p.dali.1" to (listOf("14:00") to ALL_DAYS), "p.dali.2" to (listOf("09:00") to ALL_DAYS), "p.dali.3" to (listOf("07:00") to ALL_DAYS),
+    "p.kafka.1" to (listOf("19:30") to ALL_DAYS), "p.kafka.2" to (listOf("19:45") to ALL_DAYS), "p.kafka.3" to (listOf("22:00") to ALL_DAYS),
+    "p.babbage.1" to (listOf("08:00") to ALL_DAYS), "p.babbage.2" to (listOf("10:00") to WEEKDAYS), "p.babbage.3" to (listOf("20:00") to setOf(6)),
+)

@@ -1,0 +1,7 @@
+• Nieuwe tabnamen: Dag, Habits, Inspiratie
+• Dag: datumnavigatie ← Vandaag →; taken vegen om te bewerken of te verwijderen
+• Habits: sorteren op naam (A–Z, Z–A), nieuwste of oudste
+• Maand: vakjes in de kleur van de map van de habit
+• Bekende personen: alleen hun habits, met aanbevolen dagen en tijden
+• Een habit van een persoon in Habits zetten maakt een zelfstandige kopie
+• Rustiger: geen tikanimaties, lager quotevak, geen balk onderin

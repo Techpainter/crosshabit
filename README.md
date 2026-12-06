@@ -9,14 +9,14 @@ all on your phone, without an account, ads, trackers or internet access.
 <p>
   <img src="docs/screenshots/today-light.png" width="200" alt="Today">
   <img src="docs/screenshots/inspiration.png" width="200" alt="Inspiration">
-  <img src="docs/screenshots/people.png" width="200" alt="Daily rhythms">
+  <img src="docs/screenshots/people.png" width="200" alt="Inspiration">
   <img src="docs/screenshots/month-overview.png" width="200" alt="Month">
 </p>
 
 ## Features
-- **To do:** today's habits in "Scheduled" and "Unscheduled" groups plus one-off to-do's; drag to reorder, tap to tick off.
-- **Inspiration:** your habit library, organised in folders with pastel colours.
-- **Daily rhythms:** daily routines of well-known people as inspiration, and your own.
+- **Day:** today's habits in "Scheduled" and "Unscheduled" groups plus one-off to-do's; drag to reorder, tap to tick off.
+- **Habits:** your habit library, organised in folders with pastel colours and sorted by name, newest or oldest.
+- **Inspiration:** habits of well-known people (with recommended days and times) and your own people, sorted by name, newest or oldest.
 - **Month:** overview of what you did per day.
 - **Reminders:** work when the app is closed and after a reboot; "Done", "In 1 hour" and "Cancel" right in the notification.
 - Quotes, dark mode, Dutch and English, voice input, export/import (JSON).

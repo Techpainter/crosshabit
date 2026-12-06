@@ -1,0 +1,5 @@
+• Handmatig sorteren: je eigen volgorde blijft bewaard als je tussendoor anders sorteert
+• Categorie- en filterkeuze werken zoals de mapkeuze, met mapkleuren en een grijze keuze
+• Bestaande habit bij een persoon staat pas in Habits als je op de boekjesknop tikt
+• Habits in je planning hebben een dikkere rand
+• Maand: alleen afgevinkte habits, op kleur, uitklapbaar en met zoeken

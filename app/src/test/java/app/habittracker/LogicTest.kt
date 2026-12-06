@@ -94,19 +94,19 @@ class LogicTest {
 
     @Test fun verwijderenMetUndo_herstelt_ookPersoonskoppeling() {
         val d = db(); val p = d.persons.first(); val hid = p.habitIds.first(); val idx = d.habits.indexOfFirst { it.id == hid }
-        d.setActive(hid, true); d.toggleCheck(hid, DI)
+        d.setActive(hid, true); d.toggleCheck(hid, DI); val tm = d.habit(hid)!!.time
         val r = d.deleteHabit(hid)!!
-        assertNull(d.habit(hid)); assertFalse(hid in p.habitIds); assertTrue(d.isChecked(hid, DI))   // historie blijft
+        assertNull(d.habit(hid)); assertFalse(hid in p.habitIds); assertTrue(d.isChecked(hid, DI, tm))   // historie blijft
         d.undoDelete(r); assertEquals(idx, d.habits.indexOfFirst { it.id == hid }); assertEquals(hid, p.habitIds.first()); assertTrue(d.habit(hid)!!.active)
     }
-    @Test fun habitBijPersoon_inBibliotheekInactiefElkeDagGeenTijd() {
+    @Test fun habitBijPersoon_alleenBijPersoon_inactiefElkeDagGeenTijd() {
         val d = db(); val p = d.persons[2]; val werk = d.categories.first { it.key == "work" }.id
         val h = d.addHabitForPerson(p.id, "Brieven schrijven", werk)!!
         assertFalse("mag niet automatisch actief worden", h.active)
-        assertTrue("staat direct in Inspiratie", h.inLibrary); assertTrue(d.section(werk).any { it.id == h.id })   // met categorie: meteen in die categorie
+        assertFalse("4.9: alleen bij de persoon, niet in Habits", h.inLibrary); assertTrue(d.section(werk).none { it.id == h.id })
         assertEquals(ALL_DAYS, h.days); assertNull(h.time); assertEquals(werk, h.categoryId)
         assertTrue(d.habits.any { it.id == h.id }); assertEquals(h.id, p.habitIds.last()); assertTrue(d.todayHabits(DI).none { it.id == h.id })
-        assertTrue(d.addHabitForPerson(p.id, "Zonder categorie", null)!!.let { x -> d.section(null).any { it.id == x.id } })   // zonder categorie
+        assertTrue(d.addHabitForPerson(p.id, "Zonder categorie", null)!!.let { x -> x.id in p.habitIds && !x.inLibrary })
     }
     @Test fun dagschemaAanpassen_raaktMeldingenEnVandaagNiet() {
         val d = db(); val h = d.createHabit("Lezen", "20:00", ALL_DAYS, null); d.setActive(h.id, true)
@@ -262,32 +262,61 @@ class LogicTest {
 
     /* ---------- 2.1: bibliotheek, sorteren vs. categoriseren, personen ---------- */
 
-    @Test fun dagritmesPlus_zetInInspiratie_nietOpVandaag() {
+    @Test fun boekjesPlus_maaktZelfstandigeKopieInHabits_metAanbevolenTijden() {
         val d = db(); val darwin = d.persons.first { it.key == "darwin" }; val h = d.habit(darwin.habitIds.first())!!
-        assertFalse("habits van bekende personen staan nog niet in Inspiratie", h.inLibrary); assertTrue(d.library().none { it.id == h.id })
-        d.setInLibrary(h.id, true)
-        assertTrue(h.inLibrary); assertFalse("niet op Vandaag", h.active); assertTrue(d.todayHabits(DI).none { it.id == h.id })
-        assertEquals("4.5: bovenaan Ongesorteerd, net als een nieuwe habit", h.id, d.folderHabits(NEW_FOLDER).first().id)
-        val h2 = d.habit(darwin.habitIds[1])!!; d.setInLibrary(h2.id, true)
-        assertEquals(listOf(h2.id, h.id), d.folderHabits(NEW_FOLDER).take(2).map { it.id })
-        d.setActive(h.id, true); d.setInLibrary(h.id, false); assertFalse("uit Inspiratie = ook uit de planning", h.active)
+        assertFalse("habits van bekende personen staan niet in Habits", h.inLibrary); assertTrue(d.library().none { it.id == h.id })
+        assertEquals("aanbevolen", listOf("08:00"), h.times); assertEquals(setOf(1, 2, 3, 4, 5), h.days)
+        val c = d.copyToLibrary(h.id)!!
+        assertNotEquals(h.id, c.id); assertTrue(c.inLibrary); assertFalse(h.inLibrary); assertFalse("niet in de planning", c.active)
+        assertEquals("neemt dagen en tijden over", h.times, c.times); assertEquals(h.days, c.days); assertEquals(h.name("nl"), c.name("nl"))
+        assertEquals("bovenaan Ongesorteerd", c.id, d.folderHabits(NEW_FOLDER).first().id); assertEquals(c.id, d.libraryCopyOf(h.id)?.id)
+        assertEquals("tweede keer: geen tweede kopie", c.id, d.copyToLibrary(h.id)!!.id)
+        // wijzigen van de een raakt de ander niet
+        d.editHabit(c.id, "Diep werk", listOf("09:30"), setOf(1), null, null)
+        assertEquals(listOf("08:00"), h.times); assertEquals(h.name("nl"), STD_HABIT_BY_KEY[h.key]!!.name.nl)
+        d.editHabit(h.id, "Blokken", listOf("07:00"), ALL_DAYS, null, null); assertEquals("Diep werk", c.name("nl")); assertEquals(listOf("09:30"), c.times)
+        // verwijderen bij de persoon: de kopie blijft; verwijderen van de kopie: de persoon houdt zijn habit
+        val r = d.deleteHabit(h.id)!!; assertNotNull(d.habit(c.id)); assertTrue(c.inLibrary); assertFalse(h.id in darwin.habitIds)
+        d.undoDelete(r); assertTrue(h.id in darwin.habitIds)
+        d.deleteHabit(c.id); assertNotNull(d.habit(h.id)); assertTrue(h.id in darwin.habitIds); assertNull(d.libraryCopyOf(h.id))
     }
-    @Test fun habitKiezenVanuitPersoon_bovenaanOngesorteerd() {
+    @Test fun habitKiezenVanuitPersoon_eigenKopie_HabitsOnveranderd() {
         val d = db(); val darwin = d.persons.first { it.key == "darwin" }
-        val inMap = d.library().first { it.folderId != NEW_FOLDER }; val buiten = d.habits.first { it.key == "p.kafka.1" }
-        assertTrue(d.linkHabitToTop(darwin.id, inMap.id)); assertEquals(inMap.id, d.folderHabits(NEW_FOLDER).first().id)
-        assertTrue(d.linkHabitToTop(darwin.id, buiten.id)); assertTrue(buiten.inLibrary)
-        assertEquals(listOf(buiten.id, inMap.id), d.folderHabits(NEW_FOLDER).take(2).map { it.id })
-        assertFalse("al gekoppeld: niets", d.linkHabitToTop(darwin.id, buiten.id))
+        val inMap = d.library().first { it.folderId != NEW_FOLDER }; val lib = d.library().map { it.id }; val folder = inMap.folderId
+        val k = d.addPersonCopy(darwin.id, inMap.id)!!
+        assertNotEquals(inMap.id, k.id); assertFalse(k.inLibrary); assertEquals(k.id, darwin.habitIds.last()); assertEquals(inMap.name("nl"), k.name("nl"))
+        assertEquals("Habits verandert niet", lib, d.library().map { it.id }); assertEquals(folder, inMap.folderId)
+        assertTrue(d.personHasName(darwin.id, inMap.name("nl")))
+        d.deleteHabit(k.id); assertNotNull(d.habit(inMap.id))
     }
-    @Test fun uitInspiratieHalen_blijftBijPersoon_ongedaanMaken() {
-        val d = db(); val darwin = d.persons.first { it.key == "darwin" }; val h = d.createHabit("Lezen", null, ALL_DAYS, null)
-        d.setActive(h.id, true, "2026-12-01"); d.linkHabit(darwin.id, h.id); val i = d.habits.indexOf(h)
-        assertEquals(listOf(darwin.id), d.linkedPersons(h.id).map { it.id })
-        val r = d.removeFromLibrary(h.id)!!
-        assertNotNull(d.habit(h.id)); assertTrue(h.id in darwin.habitIds); assertFalse(h.inLibrary); assertFalse(h.active)
-        assertTrue(d.library().none { it.id == h.id })
-        d.undoRemoveFromLibrary(r); assertTrue(h.inLibrary); assertTrue(h.active); assertEquals(i, d.habits.indexOf(h)); assertEquals("2026-12-01", h.startDate)
+    @Test fun migratie49_gedeeldeHabitWordtTweeZelfstandigeHabits() {
+        // 4.8: dezelfde habit bij een persoon én in Inspiratie (gedeeld object), in de planning en afgevinkt
+        val d = db(); val darwin = d.persons.first { it.key == "darwin" }; val h = d.habit(darwin.habitIds.first())!!
+        h.inLibrary = true; h.active = true; h.source = "person:${darwin.id}"; d.toggleCheck(h.id, DI)
+        val eigen = d.addPersonCopy(darwin.id, d.library().first().id)!!.also { it.inLibrary = true }      // ook een eigen habit gedeeld
+        d.settings.personCopies = false; d.addMissingDefaults()
+        assertTrue(d.settings.personCopies)
+        assertTrue("Habits houdt de habit met planning en historie", h.inLibrary && h.active && d.isChecked(h.id, DI)); assertEquals("own", h.source)
+        val pc = d.habit(darwin.habitIds.first())!!
+        assertNotEquals(h.id, pc.id); assertFalse(pc.inLibrary); assertFalse(pc.active); assertEquals(pc.id, h.origin); assertEquals(h.name("nl"), pc.name("nl"))
+        assertFalse(eigen.id in darwin.habitIds); assertEquals(2, darwin.habitIds.count { d.habit(it)?.inLibrary == false && d.habit(it)?.name("nl") in listOf(h.name("nl"), eigen.name("nl")) })
+        // na opslaan en laden geen nieuwe koppeling met de persoon
+        val back = Json.parseImport(Json.exportText(d))!!; val bd = back.persons.first { it.key == "darwin" }
+        assertFalse(h.id in bd.habitIds); assertTrue(pc.id in bd.habitIds); assertTrue(back.settings.personCopies)
+        // eenmalig: nog een keer laden splitst niets meer
+        val n = back.habits.size; back.addMissingDefaults(); assertEquals(n, back.habits.size)
+    }
+    @Test fun aanbevolenTijden_bijBekendePersonen() {
+        val d = db()
+        fun of(person: String, key: String) = d.persons.first { it.key == person }.habitIds.map { d.habit(it)!! }.first { it.key == key }
+        assertEquals(listOf("06:00"), of("beethoven", "p.beethoven.1").times); assertTrue(of("beethoven", "p.beethoven.3").times.isEmpty())
+        assertEquals(setOf(7), of("vangogh", "p.vangogh.2").days); assertEquals(listOf("10:00", "16:00"), of("monet", "p.monet.3").times)
+        assertEquals("powernap bij Darwin", listOf("15:00"), of("darwin", "s06").times)
+        assertTrue("de powernap in Habits blijft zonder tijd", d.library().first { it.key == "s06" }.times.isEmpty())
+        assertTrue(d.persons.filter { it.key != null }.all { p -> p.habitIds.all { d.habit(it)?.inLibrary == false } })
+        // een al aangepaste habit krijgt bij de eenmalige stap geen aanbevolen tijden
+        val oud = db(); val h = oud.habit(oud.persons.first { it.key == "kant" }.habitIds.first())!!; h.times = listOf("06:30"); oud.settings.personCopies = false; oud.addMissingDefaults()
+        assertEquals(listOf("06:30"), h.times)
     }
     @Test fun opnieuwInspreken_vorigResultaatVerdwijnt() {
         assertEquals("", Speech.beforeRedictate("Wandelen", "", "Wandelen"))
@@ -307,12 +336,12 @@ class LogicTest {
         val oud = db(); oud.persons.removeAll { it.key in setOf("dali", "kafka") }; oud.addMissingDefaults()
         assertEquals(2, oud.persons.count { it.key in setOf("dali", "kafka") })
     }
-    @Test fun bestaandeHabitKoppelen_geenTweedeExemplaar() {
+    @Test fun bestaandeHabitKoppelen_wordtEigenKopie() {
         val d = db(); val h = d.createHabit("Wandelen", null, ALL_DAYS, null); val n = d.habits.size
         val a = d.persons[0]; val b = d.persons[1]
-        assertTrue(d.linkHabit(a.id, h.id)); assertTrue(d.linkHabit(b.id, h.id)); assertFalse("niet twee keer bij dezelfde persoon", d.linkHabit(a.id, h.id))
-        assertEquals(n, d.habits.size); assertEquals(1, a.habitIds.count { it == h.id })
-        d.editHabit(h.id, "Wandelen", "07:00", ALL_DAYS, null); assertEquals("07:00", d.habit(b.habitIds.last())!!.time)   // dezelfde habit
+        assertTrue(d.linkHabit(a.id, h.id)); assertTrue(d.linkHabit(b.id, h.id))
+        assertEquals("twee kopieën", n + 2, d.habits.size); assertFalse(h.id in a.habitIds)
+        d.editHabit(h.id, "Wandelen", "07:00", ALL_DAYS, null); assertNull("niet gedeeld", d.habit(b.habitIds.last())!!.time)
     }
     @Test fun sorteren_binnenCategorie_raaktRestNiet() {
         val d = db(); val werk = d.categories.first { it.key == "work" }.id
@@ -340,8 +369,8 @@ class LogicTest {
         val d = db(); val bestaand = d.createHabit("Water drinken", null, ALL_DAYS, null); val n = d.habits.size
         val p = d.savePerson(null, "Oma", "🌻", listOf(Line("10:00", "Koffie"), Line("08:00", "Opstaan")), listOf(bestaand.id), listOf("Breien"))
         assertEquals("🌻", p.emoji()); assertEquals(listOf("08:00", "10:00"), p.lines("nl").map { it.time })
-        assertEquals(n + 1, d.habits.size); assertEquals(bestaand.id, p.habitIds[0])
-        val breien = d.habit(p.habitIds[1])!!; assertTrue(breien.inLibrary); assertFalse(breien.active); assertNull(breien.categoryId)
+        assertEquals("kopie + nieuwe habit", n + 2, d.habits.size); assertEquals("Water drinken", d.habit(p.habitIds[0])!!.name("nl")); assertNotEquals(bestaand.id, p.habitIds[0])
+        val breien = d.habit(p.habitIds[1])!!; assertFalse(breien.inLibrary); assertFalse(breien.active); assertNull(breien.categoryId)
         d.savePerson(p.id, "Oma Jo", "🌻", listOf(Line("09:00", "Thee")), listOf(breien.id), emptyList())
         assertEquals("Oma Jo", p.name("nl")); assertEquals(listOf(breien.id), p.habitIds); assertNotNull(d.habit(bestaand.id))   // ontkoppelen verwijdert niets
     }
@@ -420,22 +449,24 @@ class LogicTest {
         assertEquals(listOf(null, "08:00", "09:00", "13:00", "20:00"), slots.map { it.time })
         assertEquals(listOf("08:00", "09:00", "13:00", "20:00"), d.todayParts(DI).timed.map { it.time })
     }
-    @Test fun dagritmes_nieuweHabitInOverigeHabits_koppelenNiet() {
+    @Test fun dagritmes_nieuweHabitBijPersoon_koppelenMaaktKopie() {
         val d = db(); val p = d.persons[0]; val bestaand = d.createHabit("Lezen", null, ALL_DAYS, null)
         val nieuw = d.addHabitForPerson(p.id, "Brief schrijven", null)!!
         assertEquals(NEW_FOLDER, nieuw.folderId); assertFalse(nieuw.active)                          // bovenaan Ongesorteerd
         val voor = bestaand.folderId; d.linkHabit(p.id, bestaand.id); assertEquals("koppelen verplaatst hem niet", voor, bestaand.folderId); assertFalse(bestaand.active)
-        // een getypte naam die al bestaat maakt geen dubbele habit
+        assertFalse("4.9: de persoon krijgt een eigen kopie", bestaand.id in p.habitIds)
+        // een getypte naam die al bij de persoon staat maakt geen dubbele habit
         val n = d.habits.size; d.savePerson(p.id, p.name("nl"), null, p.lines("nl"), p.habitIds.toList(), listOf("lezen")); assertEquals(n, d.habits.size)
-        assertEquals(1, p.habitIds.count { it == bestaand.id })
-        assertNotNull(d.findByName("LEZEN")); assertNull(d.findByName("Lezen", bestaand.id))
+        assertEquals(1, p.habitIds.count { d.habit(it)?.name("nl") == "Lezen" })
+        assertNotNull(d.findByName("LEZEN"))
     }
-    @Test fun habitVerwijderen_haaltHemBijAllePersonenWeg_undoHerstelt() {
+    @Test fun habitVerwijderen_inHabitsOfBijPersoon_raaktDeAnderNiet_undoHerstelt() {
         val d = db(); val h = d.createHabit("Wandelen", null, ALL_DAYS, null); val a = d.persons[0]; val b = d.persons[1]
-        d.linkHabit(a.id, h.id); d.linkHabit(b.id, h.id)
-        val r = d.deleteHabit(h.id)!!; assertFalse(h.id in a.habitIds || h.id in b.habitIds)
-        d.undoDelete(r); assertTrue(h.id in a.habitIds && h.id in b.habitIds)
-        d.deletePerson(a.id); assertNotNull(d.habit(h.id))                                              // persoon weg: habit blijft
+        d.linkHabit(a.id, h.id); d.linkHabit(b.id, h.id); val ka = a.habitIds.last(); val kb = b.habitIds.last()
+        d.deleteHabit(h.id)!!; assertNotNull(d.habit(ka)); assertNotNull(d.habit(kb))                // 4.9: kopieën blijven
+        val r = d.deleteHabit(ka)!!; assertFalse(ka in a.habitIds); assertTrue(kb in b.habitIds)
+        d.undoDelete(r); assertTrue(ka in a.habitIds)
+        d.deletePerson(a.id); assertNotNull(d.habit(kb))                                                  // persoon weg: rest blijft
     }
     @Test fun data22_zonderMappen_persoonsHabitsNaarNieuwToegevoegd_bronWordtKoppeling() {
         val d = db(); val p = d.persons[0]
@@ -520,11 +551,12 @@ class LogicTest {
         assertFalse(SpotSearch.match("x", "Ontkeukenen", "keuken")!!.clear)
         assertEquals(30, SpotSearch.rank((1..50).map { "$it" to "Habit $it" }, "habit").size)
     }
-    @Test fun dagritmes_nieuweHabit_bovenaanOngesorteerd() {
+    @Test fun dagritmes_nieuweHabit_alleenBijPersoon_kopieBovenaanOngesorteerd() {
         val d = db(); val p = d.addPerson("Oma", emptyList())
         val eigen = d.createHabit("Eigen", null, ALL_DAYS, null); assertEquals(NEW_FOLDER, eigen.folderId)
         val h = d.addHabitForPerson(p.id, "Breien", null)!!
-        assertEquals(NEW_FOLDER, h.folderId); assertEquals(h.id, d.folderHabits(NEW_FOLDER).first().id); assertTrue(h.id in p.habitIds); assertFalse(h.active)
+        assertTrue(h.id in p.habitIds); assertFalse(h.active); assertTrue("4.9: niet in Habits", d.folderHabits(NEW_FOLDER).none { it.id == h.id })
+        val c = d.copyToLibrary(h.id)!!; assertEquals("kopie bovenaan Ongesorteerd", c.id, d.folderHabits(NEW_FOLDER).first().id)
     }
 
     /* ---------- 3.3 fase 3: mappen en habitlijst ---------- */

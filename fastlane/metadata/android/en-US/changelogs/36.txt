@@ -1,0 +1,5 @@
+• Manual sort: your own order is kept when you sort differently in between
+• Category and filter pickers work like the folder picker, with folder colours and a grey selection
+• An existing habit added to a person only goes into Habits when you tap the book button
+• Habits in your plan have a thicker border
+• Month: only checked habits, grouped by colour, collapsible and searchable

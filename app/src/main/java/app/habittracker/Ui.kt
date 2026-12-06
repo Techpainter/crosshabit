@@ -83,6 +83,10 @@ data class Pal(
     val chipBg: Color, val chipText: Color,
     val dateBg: Color,                                     // achtergrondje van de datumkiezer bovenaan
     val confetti: List<Color>, val dark: Boolean,
+    /** 5.0: tabbladen en datumpijltjes: één warme bruingrijze tekstkleur (actief en niet-actief gelijk) en de streepjes ertussen. */
+    val tabText: Color = Color(0xFF5E5347), val tabDivider: Color = Color(0xFFD3C6B1),
+    /** 5.1: compacte uitklapmenu's (mapkeuze, sorteren): achtergrond, dunne rand en scheidingslijn, tint van de gekozen rij, lichte tekst voor "Ongesorteerd". */
+    val menuBg: Color = Color(0xFFFAF7F1), val menuLine: Color = Color(0x1F2B2118), val selTint: Color = Color(0xFFECE9E4), val softText: Color = Color(0xFF8C8174),
 )
 val LightPal = Pal(Color(0xFFF3EDE2), Color(0xFFFFFCF6), Color(0xFF2A241C), Color(0xFF6B6152), Color(0xFFE2D8C6),
     Color(0xFF0B7A7C), Color(0xFFFFFFFF), Color(0xFF2F7D47), Color(0xFFFFFFFF), Color(0xFFB03F37), Color(0xFFFFFFFF),
@@ -91,7 +95,9 @@ val LightPal = Pal(Color(0xFFF3EDE2), Color(0xFFFFFCF6), Color(0xFF2A241C), Colo
 val DarkPal = Pal(Color(0xFF1B1814), Color(0xFF25211B), Color(0xFFEFE8DC), Color(0xFFA99E8D), Color(0xFF3A3329),
     Color(0xFF3CC4C6), Color(0xFF1B1814), Color(0xFF5FC07C), Color(0xFF1B1814), Color(0xFFE07A70), Color(0xFF1B1814),
     Color(0xFF2FA8AA), Color(0xFF3A3329), Color(0xFFC9BFAE), Color(0x263CC4C6), Color(0xFF3CC4C6), Color(0xFF2C2721),
-    listOf(Color(0xFF3CC4C6), Color(0xFFF2B134), Color(0xFFE4572E), Color(0xFF7BC47F), Color(0xFF8CA4FF)), dark = true)
+    listOf(Color(0xFF3CC4C6), Color(0xFFF2B134), Color(0xFFE4572E), Color(0xFF7BC47F), Color(0xFF8CA4FF)), dark = true,
+    tabText = Color(0xFFD2C8B7), tabDivider = Color(0xFF4A4237),
+    menuBg = Color(0xFF2A251F), menuLine = Color(0x1FEFE8DC), selTint = Color(0xFF3A352E), softText = Color(0xFF948A7C))
 val LocalPal = staticCompositionLocalOf { LightPal }
 /** Handgeschreven lettertype (Caveat, OFL), meegeleverd: alleen voor habitnamen in Vandaag. */
 val HandFont = FontFamily(Font(R.font.caveat))
@@ -188,11 +194,11 @@ fun Modifier.aboveKeyboard(below: Dp = 88.dp): Modifier = composed {
  * Zoekveld: bij aantikken schuift het veld naar de bovenkant van het scherm, zodat eronder ruimte is voor de resultaten
  * (ook als het toetsenbord opengaat).
  */
-fun Modifier.scrollToTopOnFocus(margin: Dp = 8.dp): Modifier = composed {
+fun Modifier.scrollToTopOnFocus(margin: Dp = 8.dp, key: Any? = null): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     val box = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val density = LocalDensity.current; val ime = WindowInsets.ime.getBottom(density); val m = with(density) { margin.toPx() }
-    LaunchedEffect(focused, ime) {
+    LaunchedEffect(focused, ime, key) {
         if (!focused) return@LaunchedEffect
         kotlinx.coroutines.delay(60)
         val c = box[0]?.takeIf { it.isAttached } ?: return@LaunchedEffect
@@ -309,6 +315,9 @@ val CLOCK_PLUS = listOf("M18 11A8 8 0 1 0 11 19", "M10 6.5V10.5l2.8 1.8", "M18.5
 val FOLDER = listOf("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z")
 /** Map met plusje: "Nieuwe map". */
 val FOLDER_PLUS = FOLDER + listOf("M12 10.5v5M9.5 13h5")
+/** 4.9: sorteericoon (drie streepjes, steeds korter) en chevron omlaag. */
+val SORT = listOf("M4 7h16", "M4 12h11", "M4 17h6")
+val CHEVRON_DOWN = listOf("M6 9l6 6l6-6")
 /** Trechter: categoriefilter. */
 val FILTER = listOf("M4 5h16l-6 7.5V18l-4 2v-7.5z")
 val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
@@ -398,25 +407,6 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
 }
 
 /** Categorieselector: overal dezelfde. ALL = "Alles", null = geen categorie. */
-@Composable fun CategoryDropdown(value: String?, includeAll: Boolean, includeNone: Boolean = false, label: String? = null, onChange: (String?) -> Unit) {
-    val db = AppStore.db; val p = LocalPal.current
-    var open by remember { mutableStateOf(false) }
-    val current = when { value == ALL && includeAll -> t("Alles", "All"); value == null -> t("Geen categorie", "No category"); else -> db.categoryName(value) ?: t("Alles", "All") }
-    Box {
-        Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(10.dp))
-            .clickable(role = Role.DropdownList) { open = true }.semantics { contentDescription = (label ?: t("Categorie", "Category")) + ": " + current }
-            .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (label != null) Muted("$label ", 14.sp)
-            Text(current, color = p.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold); Text("  ▾", color = p.muted, fontSize = 12.sp)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (includeAll) DropdownMenuItem(text = { Text(t("Alles", "All")) }, onClick = { open = false; onChange(ALL) })
-            db.categories.forEach { c -> DropdownMenuItem(text = { Text(c.name(db.lang)) }, onClick = { open = false; onChange(c.id) }) }
-            if (includeNone) DropdownMenuItem(text = { Text(t("Geen categorie", "No category")) }, onClick = { open = false; onChange(null) })
-        }
-    }
-}
-
 /** Weekdagen Ma t/m Zo aan te tikken. */
 @Composable fun WeekdayPicker(days: Set<Int>, onChange: (Set<Int>) -> Unit) {
     val p = LocalPal.current; val letters = dayLetters(AppStore.db.lang)
@@ -478,6 +468,9 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
         Legend(t("Weekdagen", "Weekdays")); WeekdayPicker(days) { days = it }
         FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             CategoryDropdown(cat, includeAll = false, includeNone = true, label = t("Categorie:", "Category:")) { cat = it }
+        }
+        // 5.3: de mapkeuze staat altijd onder de categorie, nooit ernaast
+        Column(Modifier.padding(top = 6.dp)) {
             extra()
         }
       }
@@ -625,7 +618,8 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
                             })
                     }
                     Box(Modifier.graphicsLayer {
-                        if (dragging) { translationY = acc - ((tops[k] ?: topAtStart) - topAtStart); scaleX = 1.02f; scaleY = 1.02f; shadowElevation = 8f }
+                        // 5.0: tijdens slepen alleen verschuiven: geen schaduw, geen vergroting, geen achtergrond eromheen
+                        if (dragging) translationY = acc - ((tops[k] ?: topAtStart) - topAtStart)
                     }) { item(it, dragging, handle) }
                 }
             }
@@ -646,7 +640,7 @@ const val DEFAULT_PERSON_ICON = "🌱"
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line))
     if (q.isNotBlank()) {
         val matches = db.library().filter { it.id !in exclude && it.name(db.lang).contains(q.trim(), ignoreCase = true) }.take(6)
-        if (matches.isEmpty()) Muted(t("Niets gevonden in Inspiratie.", "Nothing found in Inspiration."), 12.sp, Modifier.padding(top = 4.dp))
+        if (matches.isEmpty()) Muted(t("Niets gevonden in Habits.", "Nothing found in Habits."), 12.sp, Modifier.padding(top = 4.dp))
         matches.forEach { h ->
             Row(Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(10.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(10.dp))
                 .clickable(role = Role.Button) { onPick(h); q = "" }.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -657,19 +651,6 @@ const val DEFAULT_PERSON_ICON = "🌱"
 }
 
 /** Categorie-selector als trechter (48dp): neutraal zonder filter, accentkleur met filter. key = tabblad ("today", "insp", "month"). */
-@Composable fun FilterButton(key: String) {
-    val p = LocalPal.current; val db = AppStore.db; var open by remember { mutableStateOf(false) }
-    val filter = Ui.filters[key] ?: ALL
-    Box {
-        Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.DropdownList) { open = true }
-            .semantics { contentDescription = t("Filter", "Filter"); stateDescription = db.categoryName(filter.takeIf { it != ALL }) ?: t("Alles", "All") },
-            contentAlignment = Alignment.Center) { SvgPaths(FILTER, 22.dp, if (filter != ALL) p.acc else p.muted, if (filter != ALL) 2.4f else 1.8f) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text(t("Alles", "All")) }, onClick = { open = false; Ui.filters[key] = ALL })
-            db.categories.forEach { c -> DropdownMenuItem(text = { Text((c.emoji?.let { "$it  " } ?: "") + c.name(db.lang)) }, onClick = { open = false; Ui.filters[key] = c.id }) }
-        }
-    }
-}
 /** Gekozen categorie als chip met ✕ (wist het filter). Alleen zichtbaar zolang er een filter actief is. */
 @Composable fun FilterChip(key: String, modifier: Modifier = Modifier.padding(bottom = 8.dp)) {
     val p = LocalPal.current; val db = AppStore.db
@@ -682,4 +663,14 @@ const val DEFAULT_PERSON_ICON = "🌱"
             Text("  ✕", color = p.chipText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
     }
+}
+
+/** 4.9: geen tikanimatie (ripple) in Habits en Inspiratie; vegen, slepen en tikken werken gewoon. */
+private object NoIndication : androidx.compose.foundation.IndicationNodeFactory {
+    override fun create(interactionSource: androidx.compose.foundation.interaction.InteractionSource): androidx.compose.ui.node.DelegatableNode = object : Modifier.Node() {}
+    override fun equals(other: Any?) = other === this
+    override fun hashCode() = 7
+}
+@Composable fun NoTapAnimation(content: @Composable () -> Unit) {
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.LocalIndication provides NoIndication, content = content)
 }

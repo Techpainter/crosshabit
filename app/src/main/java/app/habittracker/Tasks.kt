@@ -96,7 +96,9 @@ fun taskProblemText(problem: String?): String? = when (problem) {
     if (open) tasks.forEachIndexed { i, task ->
         key(task.id) {
             if (Ui.taskEdit == task.id) TaskEditor(task)
-            else Box(rowOuter(task)) { CheckCard(task.text, task.done, canCheck = true, style = CardStyle.Task,
+            // 4.9: veeg → bewerken, ← verwijderen (zoals bij habits); tik op de tekst blijft ook bewerken
+            else Box(rowOuter(task)) { SwipeCard(onEdit = { Ui.taskEdit = task.id }, onDelete = { deleteTask(ctx, task) },
+                deleteLabel = t("Verwijder taak ${task.text}", "Delete to-do ${task.text}")) { CheckCard(task.text, task.done, canCheck = true, style = CardStyle.Task,
                 modifier = rowInner(task).semantics {
                     customActions = buildList {
                         if (i > 0) add(CustomAccessibilityAction(t("Omhoog verplaatsen", "Move up")) { db.moveTask(task.id, i - 1); Ui.commit(ctx); true })
@@ -104,7 +106,7 @@ fun taskProblemText(problem: String?): String? = when (problem) {
                     }
                 },
                 onNameClick = { Ui.taskEdit = task.id }, nameLabel = t("Bewerken", "Edit"),
-                onToggle = { db.toggleTask(task.id) }, onToggled = { Ui.commit(ctx) }) }
+                onToggle = { db.toggleTask(task.id) }, onToggled = { Ui.commit(ctx) }) } }
         }
     }
     // nieuwe taak: het invoerveld komt onder de laatste taak
@@ -122,7 +124,8 @@ fun taskProblemText(problem: String?): String? = when (problem) {
 /** Alleen een plusje (48dp tikvlak); de schermlezer zegt "Taak toevoegen". */
 @Composable private fun AddTaskButton(onClick: () -> Unit) {
     val p = LocalPal.current
-    Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
+    // 5.0: geen tikanimatie (geen ripple, schaal of kleurwisseling); raakvlak blijft 48dp
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = t("Taak toevoegen", "Add to-do") }, contentAlignment = Alignment.Center) {
         Box(Modifier.size(30.dp).clip(CircleShape).border(2.dp, p.acc, CircleShape), contentAlignment = Alignment.Center) {
             Text("+", color = p.chipText, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp)
@@ -187,16 +190,10 @@ fun taskProblemText(problem: String?): String? = when (problem) {
     }
 }
 
-/** Prullenbak in het bewerkveld: taak weg, met "Ongedaan maken". */
+/** Prullenbak in het bewerkveld of vegen naar links: taak direct weg (4.9: zonder melding of Ongedaan maken). */
 private fun deleteTask(ctx: android.content.Context, task: Task) {
-    val db = AppStore.dbRaw; val removed = db.deleteTask(task.id) ?: return
+    AppStore.dbRaw.deleteTask(task.id) ?: return
     Ui.taskEdit = null; Ui.commit(ctx)
-    Ui.scope?.launch {
-        Ui.snack.currentSnackbarData?.dismiss()
-        if (Ui.snack.showSnackbar(t("Taak \"${task.text}\" verwijderd.", "To-do \"${task.text}\" deleted."), t("Ongedaan maken", "Undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
-            db.undoDeleteTask(removed); Ui.commit(ctx)
-        }
-    }
 }
 
 /** Prullenbak (24-raster). */

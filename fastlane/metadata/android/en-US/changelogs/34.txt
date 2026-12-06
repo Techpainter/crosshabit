@@ -1,0 +1,5 @@
+• Edit habit: small folder menu right under the button, with search when you have many folders
+• "Unsorted" always on top, lighter, so it's clearly "no folder"
+• Habits: sorting is now an icon next to "New folder"
+• Inspiration: search, sort and a round plus button in one row
+• Hints only show the first 5 times

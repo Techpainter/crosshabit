@@ -140,7 +140,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
         val d = Days.long(date, now, db.lang)
         Body(if (past) t("Je bewerkt $d.", "You are editing $d.") else t("Je kijkt vooruit naar $d. Afvinken kan op de dag zelf.", "You are looking ahead to $d. You can tick off on the day itself."), 13.sp)
     }
-    if (list.isEmpty()) Muted(if (db.habits.none { it.active }) t("Nog geen habits gepland. Kies habits in Inspiratie met de groene +.", "No habits planned yet. Pick habits in Inspiration with the green +.")
+    if (list.isEmpty()) Muted(if (db.habits.none { it.active }) t("Nog geen habits gepland. Kies habits in Habits met de groene +.", "No habits planned yet. Pick habits in Habits with the green +.")
         else if (date == now) t("Vandaag staan er geen habits gepland.", "No habits planned for today.") else t("Op deze dag staan er geen habits gepland.", "No habits planned for this day."), 15.sp, Modifier.padding(vertical = 12.dp, horizontal = 4.dp))
     val toggled: (Slot, Boolean) -> Unit = { sl, nowDone ->
         if (nowDone && date == now) Planner.dismiss(rt, sl.habit.id, sl.time)
@@ -252,7 +252,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     }
     /** Binnenste laag van een item: schuift mee met de vinger (zichtbare plek = vinger – grijppunt). */
     fun Modifier.lifted(id: String, rect: () -> Rect?) = graphicsLayer {
-        if (dragId == id) { val r = rect(); translationY = if (r == null) 0f else fingerY - grab - r.top; scaleX = 1.02f; scaleY = 1.02f; shadowElevation = 10f }
+        if (dragId == id) { val r = rect(); translationY = if (r == null) 0f else fingerY - grab - r.top }      // 5.0: geen schaduw of vergroting
     }
 
     // meescrollen: zolang de vinger bij de boven- of onderrand van het zichtbare deel is, schuift de lijst rustig mee
