@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
     var searchFocused by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         PeopleSearch(query, { searchFocused = it }, Modifier.weight(1f)) { query = it }
-        SortIcon(db.settings.personSort) { db.settings.personSort = it }
+        SortIcon(db.settings.personSort) { db.setPersonSort(it) }
         RoundAddButton(t("Persoon toevoegen", "Add a person")) { adding = true }
     }
     // nieuwe persoon: dezelfde compacte rij als bewerken, direct onder de kopregel; daarna habits in de kaart zelf
@@ -60,7 +60,8 @@ import kotlinx.coroutines.launch
     val q = query.trim()
     val shown = db.sortedPersons(if (q.isEmpty()) db.persons.toList() else db.persons.filter { personMatches(it, q, db.lang) })
     if (q.isNotEmpty() && shown.isEmpty()) Muted(t("Geen personen gevonden voor \"$q\".", "No people found for \"$q\"."), 14.sp, Modifier.padding(vertical = 8.dp, horizontal = 4.dp))
-    val reorder: (Int, Int) -> Unit = { _, _ -> }                         // 4.9: de volgorde komt uit "Sorteren op"
+    // de volgorde komt uit het sorteermenu; 5.2: bij "Handmatig" (en niet tijdens zoeken) versleep je personen zelf
+    val reorder: (Int, Int) -> Unit = { from, to -> if (db.settings.personSort == "manual" && q.isEmpty()) { db.movePerson(from, to); Ui.commit(ctx) } }
     ReorderColumn(shown, { it.id }, reorder) { person, _, handle ->
         PersonCard(person, open == person.id, editing == person.id, if (q.isEmpty()) handle else Modifier, onToggle = { open = if (open == person.id) null else person.id },
             onEdit = { editing = person.id }, onEditDone = { editing = null }, onDelete = {
@@ -138,7 +139,7 @@ import kotlinx.coroutines.launch
                         scope.launch {
                             Ui.snack.currentSnackbarData?.dismiss()
                             if (Ui.snack.showSnackbar(t("\"${h.name(db.lang)}\" verwijderd bij ${person.name(db.lang)}", "\"${h.name(db.lang)}\" deleted from ${person.name(db.lang)}"),
-                                    t("Ongedaan maken", "Undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed && db.habit(h.id) == null) {
+                                    t("Ongedaan maken", "Undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed && db.canUndoDelete(removed)) {
                                 db.undoDelete(removed); Ui.commit(ctx)
                             }
                         }
@@ -172,7 +173,7 @@ import kotlinx.coroutines.launch
                 scope.launch {
                     Ui.snack.currentSnackbarData?.dismiss()
                     if (Ui.snack.showSnackbar(t("\"$name\" uit Habits gehaald", "\"$name\" removed from Habits"), t("Ongedaan maken", "Undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed
-                        && db.habit(copy.id) == null) { db.undoDelete(removed); Ui.commit(ctx) }
+                        && db.canUndoDelete(removed)) { db.undoDelete(removed); Ui.commit(ctx) }
                 }
             }
         }

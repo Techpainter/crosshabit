@@ -1,0 +1,4 @@
+• Fix: saving an edited habit always works when you only change days, times or settings
+• Fix: no more duplicate habits in Habits when adding a person's habit
+• New sort option "Manual": drag habits and people into your own order
+• Month: a bar in the folder colour behind each habit

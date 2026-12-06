@@ -205,7 +205,7 @@ fun Modifier.trackAnchor(onRect: (Rect) -> Unit): Modifier = this.onGloballyPosi
     }
 }
 
-fun sortLabel(k: String) = when (k) { "az" -> t("Naam (A–Z)", "Name (A–Z)"); "za" -> t("Naam (Z–A)", "Name (Z–A)"); "old" -> t("Oudste", "Oldest"); else -> t("Nieuwste", "Newest") }
+fun sortLabel(k: String) = when (k) { "az" -> t("Naam (A–Z)", "Name (A–Z)"); "za" -> t("Naam (Z–A)", "Name (Z–A)"); "old" -> t("Oudste", "Oldest"); "manual" -> t("Handmatig", "Manual"); else -> t("Nieuwste", "Newest") }
 
 /**
  * 5.1: sorteren als icoon (lijntjes van aflopende lengte, geen pijltjes) met een onzichtbaar aanraakvlak van 44dp.

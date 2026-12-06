@@ -42,6 +42,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -168,7 +169,7 @@ object InspoDrag {
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedContainerColor = p.surface, unfocusedContainerColor = p.surface,
                 focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc, focusedPlaceholderColor = p.muted, unfocusedPlaceholderColor = p.muted))
         // 5.1: sorteericoon tussen zoekbalk en "Nieuwe map" (zelfde lijnstijl, grootte en kleur)
-        SortIcon(db.settings.sort, 26.dp) { db.settings.sort = it }
+        SortIcon(db.settings.sort, 26.dp) { db.setHabitSort(it) }
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onNewFolder)
             .semantics { contentDescription = t("Nieuwe map", "New folder") }, contentAlignment = Alignment.Center) { SvgPaths(FOLDER_PLUS, 26.dp, p.ink) }
     }
@@ -257,8 +258,11 @@ object InspoDrag {
 /** Habits sorteren (prioriteit) door lang indrukken en slepen; slepen naar een andere map deelt in. Bij zoeken staat de mapnaam bij elke habit. */
 @Composable private fun HabitList(habits: List<Habit>, searchLabel: String?, dragAt: (String, Float) -> Unit, dropAt: (String, Float) -> Boolean, scope: CoroutineScope, onEdit: (String) -> Unit) {
     val ctx = LocalContext.current; val db = AppStore.db
-    // 4.9: de volgorde komt uit "Sorteren op"; slepen dient alleen nog om in een andere map te zetten
-    ReorderColumn(habits, { it.id }, { _, _ -> }, dragAt, dropAt) { h, _, dragHandle ->
+    // de volgorde komt uit het sorteermenu; slepen zet een habit in een andere map.
+    // 5.2: bij "Handmatig" (en niet tijdens zoeken) verschuif je met slepen ook de volgorde binnen de map.
+    val manual = db.settings.sort == "manual" && searchLabel == null
+    val ids = habits.map { it.id }
+    ReorderColumn(habits, { it.id }, { from, to -> if (manual) { db.moveWithin(ids, from, to); Ui.commit(ctx) } }, dragAt, dropAt) { h, _, dragHandle ->
         HabitRow(h, Modifier.padding(bottom = 6.dp), dragHandle, onEdit = { onEdit(h.id) }, onDelete = { deleteWithUndo(ctx, scope, h.id) },
             subline = searchLabel?.let { "📁 $it · " + planLabel(h, db.lang) }) { PlanToggle(h) }
     }
@@ -272,7 +276,7 @@ fun deleteWithUndo(ctx: android.content.Context, scope: CoroutineScope, id: Stri
     scope.launch {
         Ui.snack.currentSnackbarData?.dismiss()
         val r = Ui.snack.showSnackbar(t("\"$name\" verwijderd", "\"$name\" deleted"), actionLabel = t("Ongedaan maken", "Undo"), duration = SnackbarDuration.Long)
-        if (r == SnackbarResult.ActionPerformed) { db.undoDelete(removed); Ui.commit(ctx) }     // herstelt ook koppelingen en meldingen
+        if (r == SnackbarResult.ActionPerformed && db.canUndoDelete(removed)) { db.undoDelete(removed); Ui.commit(ctx) }     // herstelt ook koppelingen; nooit een tweede exemplaar
     }
 }
 
@@ -310,12 +314,18 @@ fun deleteWithUndo(ctx: android.content.Context, scope: CoroutineScope, id: Stri
             .padding(16.dp)) {
             Body(t("Habit bewerken", "Edit habit"), 17.sp, FontWeight.Bold, Modifier.padding(bottom = 10.dp))
             var folder by remember { mutableStateOf(h.folderId) }
+            var error by remember { mutableStateOf<String?>(null) }
             HabitForm(h.name(db.lang), h.times, h.days, h.categoryId, h.goal, onCancel = onClose,
                 extra = { FolderDropdown(folder) { folder = it } }, modifier = Modifier.weight(1f, fill = false)) { name, times, days, cat, goal ->
-                if (db.nameTakenFor(h, name)) { Ui.fb = t("Er bestaat al een habit met die naam.", "A habit with that name already exists."); return@HabitForm }
+                // 5.2: alleen een nieuwe naam wordt gecontroleerd. Dagen, tijden, Doel, categorie of map aanpassen lukt altijd,
+                // ook als er (uit een eerdere versie) al een tweede habit met dezelfde naam bestaat. Het bijwerken gebeurt altijd op het id van deze habit.
+                val renamed = !name.trim().equals(h.name(db.lang).trim(), ignoreCase = true)
+                if (renamed && db.nameTakenFor(h, name)) { error = t("Er bestaat al een habit met die naam.", "A habit with that name already exists."); return@HabitForm }
                 db.editHabit(h.id, name, times, days, cat, goal); db.setHabitFolder(h.id, folder); Ui.commit(ctx); onClose()
                 if (h.active && times.isNotEmpty()) Ui.askNotifPermission()
             }
+            // de melding staat in het venster zelf (niet onder de donkere laag), zodat je ziet waarom er niet is opgeslagen
+            error?.let { Text(it, color = p.remove, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) }
         }
     }
 }

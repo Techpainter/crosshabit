@@ -2,6 +2,18 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 5.2 (reparaties habits van personen, Handmatig sorteren, kleurbalk in Maand)
+- Habit bewerken: Opslaan werkt altijd als je alleen dagen, tijden, Doel, categorie of map aanpast. De controle op een dubbele naam
+  geldt alleen als je de naam verandert, en die melding staat nu in het venster zelf.
+- Geen dubbele habits meer in Habits via de boekjesknop:
+  - kies je bij een persoon een habit die al in Habits staat, dan hoort die habit in Habits bij de kopie van de persoon (de knop toont "uit Habits halen");
+  - staat er al een habit met dezelfde naam in Habits, dan maakt de boekjesknop geen tweede exemplaar;
+  - Ongedaan maken zet nooit een tweede exemplaar terug.
+  Bewerken past altijd de bestaande habit aan (zelfde id); de habit bij de persoon en die in Habits blijven onafhankelijk.
+- Sorteren: nieuwe keuze "Handmatig" in Habits en Inspiratie. De volgorde die je zag blijft staan; daarna versleep je zelf
+  (habits binnen hun map, personen in de lijst).
+- Maand: een balk in de kleur van de map achter de naam van de habit, over de hele breedte. De dagen zelf krijgen die kleur alleen als ze afgevinkt zijn.
+
 ## Versie 5.1 (compacte menu's en kopregels)
 - Habit bewerken, mapkeuze: een klein menu direct onder de knop "Map:" in plaats van een bijna schermvullende lijst.
   - Geen gekleurde balken en geen rondjes meer; de gekozen map heeft een lichte groene tint en een vinkje, de tekst blijft normaal.

@@ -1,0 +1,4 @@
+• Reparatie: opslaan van een bewerkte habit werkt altijd als je alleen dagen, tijden of instellingen aanpast
+• Reparatie: geen dubbele habits meer in Habits bij habits van personen
+• Nieuwe sorteerkeuze "Handmatig": versleep habits en personen in je eigen volgorde
+• Maand: een balk in de mapkleur achter elke habit

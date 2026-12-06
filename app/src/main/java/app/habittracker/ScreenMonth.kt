@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -55,7 +56,9 @@ private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeig
     for (r in rows) Card {
         // 4.9: vakjes in de kleur van de map van de habit (zonder mapkleur: de accentkleur)
         val tint = db.habit(r.habitId)?.let { db.habitColor(it) }?.let { pastel(it, p) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // 5.2: een balk in de kleur van de map achter de naam, over de hele breedte van de kaart. De dagen zelf krijgen die kleur alleen als ze zijn afgevinkt.
+        Row(Modifier.then(if (tint != null) Modifier.fullBleed(12.dp, 10.dp).background(tint).padding(horizontal = 12.dp, vertical = 8.dp) else Modifier),
+            verticalAlignment = Alignment.CenterVertically) {
             Body(r.name, 15.sp, FontWeight.SemiBold, Modifier.weight(1f).padding(end = 12.dp))      // 4.9: wat meer lucht tot de telling
             Row(Modifier.padding(start = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Body("${r.days.size}×", 15.sp, FontWeight.Bold); Muted("  ${(r.days.size * 100f / upto).roundToInt()}%", 12.sp)
@@ -82,6 +85,13 @@ private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeig
             }
         }
     }
+}
+/** Laat een element de opvulling van de kaart negeren: [side] links en rechts, [top] bovenaan, zodat het tot de randen van de kaart loopt. */
+private fun Modifier.fullBleed(side: androidx.compose.ui.unit.Dp, top: androidx.compose.ui.unit.Dp) = this.layout { m, c ->
+    val sx = side.roundToPx(); val ty = top.roundToPx()
+    val w = (if (c.hasBoundedWidth) c.maxWidth else 0) + 2 * sx
+    val pl = m.measure(c.copy(minWidth = w, maxWidth = w))
+    layout(c.maxWidth, (pl.height - ty).coerceAtLeast(0)) { pl.place(-sx, -ty) }
 }
 @Composable private fun NavBtn(txt: String, label: String, enabled: Boolean, onClick: () -> Unit) {
     val p = LocalPal.current

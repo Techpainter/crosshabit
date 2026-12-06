@@ -19,7 +19,7 @@ fun createdFromId(id: String): Long {
     return if (ms in 1_300_000_000_000L..System.currentTimeMillis() + 86_400_000L) ms else 0
 }
 /** 4.9: sorteren in Habits. */
-val SORTS = listOf("az", "za", "new", "old")
+val SORTS = listOf("az", "za", "new", "old", "manual")          // 5.2: "manual" = eigen volgorde (slepen)
 
 class Category(val id: String, val key: String?, var customName: String? = null, var emoji: String? = null) {
     /** Standaardcategorieën wisselen mee met de taal; een zelf gekozen naam blijft in beide talen. */
@@ -454,6 +454,7 @@ class Db(
             "az" -> list.sortedWith { a, b -> coll.compare(a.name(lang), b.name(lang)) }
             "za" -> list.sortedWith { a, b -> coll.compare(b.name(lang), a.name(lang)) }
             "old" -> list.sortedBy { createdFromId(it.id) }
+            "manual" -> list                                                   // 5.2: eigen volgorde (zoals gesleept)
             else -> list.sortedByDescending { createdFromId(it.id) }
         }
     }
@@ -464,8 +465,21 @@ class Db(
             "az" -> list.sortedWith { a, b -> coll.compare(a.name(lang), b.name(lang)) }
             "za" -> list.sortedWith { a, b -> coll.compare(b.name(lang), a.name(lang)) }
             "old" -> list.sortedBy { it.created }
+            "manual" -> list                                                   // 5.2: eigen volgorde (zoals gesleept)
             else -> list.sortedByDescending { it.created }
         }
+    }
+    /** 5.2: sortering in Habits kiezen. Bij "Handmatig" wordt de volgorde die je net zag de eigen volgorde, zodat er niets verspringt. */
+    fun setHabitSort(k: String) {
+        if (k !in SORTS) return
+        if (k == "manual" && settings.sort != "manual") moveWithin(sortHabits(library()).map { it.id }, ids = true)
+        settings.sort = k
+    }
+    /** 5.2: sortering in Inspiratie kiezen; ook hier wordt bij "Handmatig" de getoonde volgorde vastgelegd. */
+    fun setPersonSort(k: String) {
+        if (k !in SORTS) return
+        if (k == "manual" && settings.personSort != "manual") { val s = sortedPersons(); persons.clear(); persons.addAll(s) }
+        settings.personSort = k
     }
     /** Habits van één sectie in Inspiratie, in hun eigen (prioriteits)volgorde. null = zonder categorie. */
     fun section(categoryId: String?) = library().filter { it.categoryId == categoryId }
@@ -551,7 +565,13 @@ class Db(
     private fun cloneHabit(src: Habit, inLibrary: Boolean, source: String) = Habit(newId(), key = src.key, customName = src.customName, times = src.times.toList(), days = src.days.toSet(),
         categoryId = src.categoryId, active = false, source = source, inLibrary = inLibrary, folderId = NEW_FOLDER, goal = src.goal, created = System.currentTimeMillis())
     /** De kopie in Habits van deze habit van een persoon (of null). Alleen voor de boekjes-knop. */
-    fun libraryCopyOf(personHabitId: String) = habits.firstOrNull { it.inLibrary && it.origin == personHabitId }
+    fun libraryCopyOf(personHabitId: String): Habit? {
+        habits.firstOrNull { it.inLibrary && it.origin == personHabitId }?.let { return it }
+        // 5.2: staat er al een habit met dezelfde naam in Habits (bijv. eerder gekozen uit Habits of een standaardhabit), dan telt die:
+        // zo maakt de boekjesknop nooit een tweede exemplaar met dezelfde naam
+        val name = habit(personHabitId)?.takeIf { !it.inLibrary }?.name(lang)?.trim() ?: return null
+        return library().firstOrNull { it.name(lang).trim().equals(name, ignoreCase = true) }
+    }
     /** Boekjes +: zelfstandige kopie bovenaan "Ongesorteerd" in Habits. Wijzigen of verwijderen raakt de habit bij de persoon niet (en andersom). */
     fun copyToLibrary(personHabitId: String): Habit? {
         val src = habit(personHabitId) ?: return null
@@ -562,7 +582,12 @@ class Db(
     fun addPersonCopy(personId: String, habitId: String): Habit? {
         val p = person(personId) ?: return null; val src = habit(habitId) ?: return null
         if (src.id in p.habitIds) return null
-        return cloneHabit(src, inLibrary = false, source = "person:$personId").also { habits += it; p.habitIds += it.id }
+        if (personHasName(personId, src.name(lang))) return null                                   // 5.2: nooit twee keer dezelfde habit bij één persoon
+        return cloneHabit(src, inLibrary = false, source = "person:$personId").also { c ->
+            habits += c; p.habitIds += c.id
+            // 5.2: de habit in Habits hoort nu bij deze kopie (tenzij hij al bij een andere, nog bestaande habit van een persoon hoort)
+            if (src.inLibrary && (src.origin == null || habit(src.origin)?.inLibrary != false)) src.origin = c.id
+        }
     }
     /** Staat er bij deze persoon al een habit met deze naam? */
     fun personHasName(personId: String, name: String) = person(personId)?.habitIds?.any { habit(it)?.name(lang)?.trim().equals(name.trim(), ignoreCase = true) } == true
@@ -607,6 +632,8 @@ class Db(
         persons.forEach { it.habitIds.remove(id) }
         return Removed(i, h, links)          // afvinkgeschiedenis blijft staan
     }
+    /** 5.2: Ongedaan maken mag geen tweede exemplaar maken: niet als de habit er al is, of als er intussen een nieuwe kopie in Habits staat. */
+    fun canUndoDelete(r: Removed): Boolean = habit(r.habit.id) == null && !(r.habit.inLibrary && r.habit.origin != null && habit(r.habit.origin)?.let { libraryCopyOf(it.id) } != null)
     fun undoDelete(r: Removed) {
         habits.add(r.index.coerceAtMost(habits.size), r.habit)
         r.links.forEach { (pid, idx) -> person(pid)?.habitIds?.let { if (r.habit.id !in it) it.add(idx.coerceAtMost(it.size), r.habit.id) } }
@@ -641,7 +668,7 @@ class Db(
         val i = persons.indexOfFirst { it.id == id }; if (i < 0) return null
         return RemovedPerson(i, persons.removeAt(i))      // habits blijven in de bibliotheek
     }
-    fun undoDeletePerson(r: RemovedPerson) { persons.add(r.index.coerceAtMost(persons.size), r.person) }
+    fun undoDeletePerson(r: RemovedPerson) { if (person(r.person.id) == null) persons.add(r.index.coerceAtMost(persons.size), r.person) }
     fun movePerson(from: Int, to: Int) { if (from in persons.indices && to in persons.indices) persons.add(to, persons.removeAt(from)) }
     fun movePersonHabit(personId: String, from: Int, to: Int) {
         val l = person(personId)?.habitIds ?: return
