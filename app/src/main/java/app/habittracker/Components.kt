@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.sp
     val p = LocalPal.current; val db = AppStore.db; val name = h.name(db.lang)
     val content = @Composable {
         Row(Modifier.fillMaxWidth().then(dragHandle).heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).background(bg)
-            .border(1.dp, if (h.active) p.acc.copy(alpha = .5f) else p.line, RoundedCornerShape(12.dp))
+            .border(if (h.active) 2.5.dp else 1.dp, if (h.active) p.acc.copy(alpha = .7f) else p.line, RoundedCornerShape(12.dp))      // 5.3: dikkere rand = staat in je planning
             .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Body(name, 15.sp, FontWeight.SemiBold)

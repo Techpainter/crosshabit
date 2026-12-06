@@ -469,18 +469,13 @@ class Db(
             else -> list.sortedByDescending { it.created }
         }
     }
-    /** 5.2: sortering in Habits kiezen. Bij "Handmatig" wordt de volgorde die je net zag de eigen volgorde, zodat er niets verspringt. */
-    fun setHabitSort(k: String) {
-        if (k !in SORTS) return
-        if (k == "manual" && settings.sort != "manual") moveWithin(sortHabits(library()).map { it.id }, ids = true)
-        settings.sort = k
-    }
-    /** 5.2: sortering in Inspiratie kiezen; ook hier wordt bij "Handmatig" de getoonde volgorde vastgelegd. */
-    fun setPersonSort(k: String) {
-        if (k !in SORTS) return
-        if (k == "manual" && settings.personSort != "manual") { val s = sortedPersons(); persons.clear(); persons.addAll(s) }
-        settings.personSort = k
-    }
+    /**
+     * Sortering in Habits kiezen. 5.3: de handmatige volgorde is de volgorde van de lijst zelf en wordt los van de gekozen sortering bewaard:
+     * een andere sortering verandert alleen wat je ziet, en terug naar "Handmatig" laat de laatst gesleepte volgorde weer zien.
+     */
+    fun setHabitSort(k: String) { if (k in SORTS) settings.sort = k }
+    /** Sortering in Inspiratie kiezen; ook hier blijft de handmatige volgorde (de lijst van personen) altijd bewaard. */
+    fun setPersonSort(k: String) { if (k in SORTS) settings.personSort = k }
     /** Habits van één sectie in Inspiratie, in hun eigen (prioriteits)volgorde. null = zonder categorie. */
     fun section(categoryId: String?) = library().filter { it.categoryId == categoryId }
     /** Sorteren: volgorde binnen een deelverzameling (sectie of Vandaag) aanpassen; de rest blijft op zijn plek. */
@@ -565,10 +560,9 @@ class Db(
     private fun cloneHabit(src: Habit, inLibrary: Boolean, source: String) = Habit(newId(), key = src.key, customName = src.customName, times = src.times.toList(), days = src.days.toSet(),
         categoryId = src.categoryId, active = false, source = source, inLibrary = inLibrary, folderId = NEW_FOLDER, goal = src.goal, created = System.currentTimeMillis())
     /** De kopie in Habits van deze habit van een persoon (of null). Alleen voor de boekjes-knop. */
-    fun libraryCopyOf(personHabitId: String): Habit? {
-        habits.firstOrNull { it.inLibrary && it.origin == personHabitId }?.let { return it }
-        // 5.2: staat er al een habit met dezelfde naam in Habits (bijv. eerder gekozen uit Habits of een standaardhabit), dan telt die:
-        // zo maakt de boekjesknop nooit een tweede exemplaar met dezelfde naam
+    fun libraryCopyOf(personHabitId: String) = habits.firstOrNull { it.inLibrary && it.origin == personHabitId }
+    /** Habit in Habits met dezelfde naam als deze habit van een persoon (of null). */
+    private fun librarySameName(personHabitId: String): Habit? {
         val name = habit(personHabitId)?.takeIf { !it.inLibrary }?.name(lang)?.trim() ?: return null
         return library().firstOrNull { it.name(lang).trim().equals(name, ignoreCase = true) }
     }
@@ -576,6 +570,9 @@ class Db(
     fun copyToLibrary(personHabitId: String): Habit? {
         val src = habit(personHabitId) ?: return null
         libraryCopyOf(personHabitId)?.let { return it }
+        // 5.2/5.3: staat er al een habit met dezelfde naam in Habits, dan nooit een tweede exemplaar: die habit hoort voortaan bij deze
+        // habit van de persoon (als hij nog nergens bij hoort). Hoort hij al bij een andere persoon, dan blijft hij gewoon staan.
+        librarySameName(personHabitId)?.let { l -> if (l.origin == null || habit(l.origin)?.inLibrary != false) l.origin = src.id; return l }
         return cloneHabit(src, inLibrary = true, source = "own").also { it.origin = src.id; habits += it; toTopOfUnsorted(it) }
     }
     /** Habit uit Habits kiezen bij een persoon: de persoon krijgt een eigen kopie; de habit in Habits blijft zoals hij is. */
@@ -583,11 +580,8 @@ class Db(
         val p = person(personId) ?: return null; val src = habit(habitId) ?: return null
         if (src.id in p.habitIds) return null
         if (personHasName(personId, src.name(lang))) return null                                   // 5.2: nooit twee keer dezelfde habit bij één persoon
-        return cloneHabit(src, inLibrary = false, source = "person:$personId").also { c ->
-            habits += c; p.habitIds += c.id
-            // 5.2: de habit in Habits hoort nu bij deze kopie (tenzij hij al bij een andere, nog bestaande habit van een persoon hoort)
-            if (src.inLibrary && (src.origin == null || habit(src.origin)?.inLibrary != false)) src.origin = c.id
-        }
+        // 5.3: alleen bij de persoon; de boekjesknop laat pas na een tik zien dat hij in Habits staat
+        return cloneHabit(src, inLibrary = false, source = "person:$personId").also { c -> habits += c; p.habitIds += c.id }
     }
     /** Staat er bij deze persoon al een habit met deze naam? */
     fun personHasName(personId: String, name: String) = person(personId)?.habitIds?.any { habit(it)?.name(lang)?.trim().equals(name.trim(), ignoreCase = true) } == true

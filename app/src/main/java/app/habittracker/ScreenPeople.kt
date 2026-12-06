@@ -166,8 +166,10 @@ import kotlinx.coroutines.launch
         subline = when { copy?.active == true -> t("Op je planning", "On your schedule"); copy != null -> t("In Habits", "In Habits"); else -> planLabel(h, db.lang) }) {
         LibraryToggle(copy != null, addLabel = t("Zet $name in Habits", "Add $name to Habits"), removeLabel = t("Haal $name uit Habits", "Remove $name from Habits")) {
             if (copy == null) {
-                db.copyToLibrary(h.id); Ui.commit(ctx)
-                Ui.fb = t("\"$name\" staat nu in Habits. Daar zet je hem met de groene + in je planning.", "\"$name\" is now in Habits. Use the green + there to put it in your schedule.")
+                val n = db.habits.size; db.copyToLibrary(h.id); Ui.commit(ctx)
+                // 5.3: stond er al een habit met deze naam in Habits, dan komt er geen tweede bij
+                Ui.fb = if (db.habits.size == n) t("\"$name\" stond al in Habits.", "\"$name\" was already in Habits.")
+                        else t("\"$name\" staat nu in Habits. Daar zet je hem met de groene + in je planning.", "\"$name\" is now in Habits. Use the green + there to put it in your schedule.")
             } else {
                 val removed = db.deleteHabit(copy.id) ?: return@LibraryToggle; Ui.commit(ctx)
                 scope.launch {

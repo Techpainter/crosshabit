@@ -86,7 +86,7 @@ data class Pal(
     /** 5.0: tabbladen en datumpijltjes: één warme bruingrijze tekstkleur (actief en niet-actief gelijk) en de streepjes ertussen. */
     val tabText: Color = Color(0xFF5E5347), val tabDivider: Color = Color(0xFFD3C6B1),
     /** 5.1: compacte uitklapmenu's (mapkeuze, sorteren): achtergrond, dunne rand en scheidingslijn, tint van de gekozen rij, lichte tekst voor "Ongesorteerd". */
-    val menuBg: Color = Color(0xFFFAF7F1), val menuLine: Color = Color(0x1F2B2118), val selTint: Color = Color(0xFFE4F2EF), val softText: Color = Color(0xFF8C8174),
+    val menuBg: Color = Color(0xFFFAF7F1), val menuLine: Color = Color(0x1F2B2118), val selTint: Color = Color(0xFFECE9E4), val softText: Color = Color(0xFF8C8174),
 )
 val LightPal = Pal(Color(0xFFF3EDE2), Color(0xFFFFFCF6), Color(0xFF2A241C), Color(0xFF6B6152), Color(0xFFE2D8C6),
     Color(0xFF0B7A7C), Color(0xFFFFFFFF), Color(0xFF2F7D47), Color(0xFFFFFFFF), Color(0xFFB03F37), Color(0xFFFFFFFF),
@@ -97,7 +97,7 @@ val DarkPal = Pal(Color(0xFF1B1814), Color(0xFF25211B), Color(0xFFEFE8DC), Color
     Color(0xFF2FA8AA), Color(0xFF3A3329), Color(0xFFC9BFAE), Color(0x263CC4C6), Color(0xFF3CC4C6), Color(0xFF2C2721),
     listOf(Color(0xFF3CC4C6), Color(0xFFF2B134), Color(0xFFE4572E), Color(0xFF7BC47F), Color(0xFF8CA4FF)), dark = true,
     tabText = Color(0xFFD2C8B7), tabDivider = Color(0xFF4A4237),
-    menuBg = Color(0xFF2A251F), menuLine = Color(0x1FEFE8DC), selTint = Color(0xFF1E3A39), softText = Color(0xFF948A7C))
+    menuBg = Color(0xFF2A251F), menuLine = Color(0x1FEFE8DC), selTint = Color(0xFF3A352E), softText = Color(0xFF948A7C))
 val LocalPal = staticCompositionLocalOf { LightPal }
 /** Handgeschreven lettertype (Caveat, OFL), meegeleverd: alleen voor habitnamen in Vandaag. */
 val HandFont = FontFamily(Font(R.font.caveat))
@@ -407,25 +407,6 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
 }
 
 /** Categorieselector: overal dezelfde. ALL = "Alles", null = geen categorie. */
-@Composable fun CategoryDropdown(value: String?, includeAll: Boolean, includeNone: Boolean = false, label: String? = null, onChange: (String?) -> Unit) {
-    val db = AppStore.db; val p = LocalPal.current
-    var open by remember { mutableStateOf(false) }
-    val current = when { value == ALL && includeAll -> t("Alles", "All"); value == null -> t("Geen categorie", "No category"); else -> db.categoryName(value) ?: t("Alles", "All") }
-    Box {
-        Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(10.dp))
-            .clickable(role = Role.DropdownList) { open = true }.semantics { contentDescription = (label ?: t("Categorie", "Category")) + ": " + current }
-            .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (label != null) Muted("$label ", 14.sp)
-            Text(current, color = p.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold); Text("  ▾", color = p.muted, fontSize = 12.sp)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (includeAll) DropdownMenuItem(text = { Text(t("Alles", "All")) }, onClick = { open = false; onChange(ALL) })
-            db.categories.forEach { c -> DropdownMenuItem(text = { Text(c.name(db.lang)) }, onClick = { open = false; onChange(c.id) }) }
-            if (includeNone) DropdownMenuItem(text = { Text(t("Geen categorie", "No category")) }, onClick = { open = false; onChange(null) })
-        }
-    }
-}
-
 /** Weekdagen Ma t/m Zo aan te tikken. */
 @Composable fun WeekdayPicker(days: Set<Int>, onChange: (Set<Int>) -> Unit) {
     val p = LocalPal.current; val letters = dayLetters(AppStore.db.lang)
@@ -487,6 +468,9 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
         Legend(t("Weekdagen", "Weekdays")); WeekdayPicker(days) { days = it }
         FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             CategoryDropdown(cat, includeAll = false, includeNone = true, label = t("Categorie:", "Category:")) { cat = it }
+        }
+        // 5.3: de mapkeuze staat altijd onder de categorie, nooit ernaast
+        Column(Modifier.padding(top = 6.dp)) {
             extra()
         }
       }
@@ -667,19 +651,6 @@ const val DEFAULT_PERSON_ICON = "🌱"
 }
 
 /** Categorie-selector als trechter (48dp): neutraal zonder filter, accentkleur met filter. key = tabblad ("today", "insp", "month"). */
-@Composable fun FilterButton(key: String) {
-    val p = LocalPal.current; val db = AppStore.db; var open by remember { mutableStateOf(false) }
-    val filter = Ui.filters[key] ?: ALL
-    Box {
-        Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.DropdownList) { open = true }
-            .semantics { contentDescription = t("Filter", "Filter"); stateDescription = db.categoryName(filter.takeIf { it != ALL }) ?: t("Alles", "All") },
-            contentAlignment = Alignment.Center) { SvgPaths(FILTER, 22.dp, if (filter != ALL) p.acc else p.muted, if (filter != ALL) 2.4f else 1.8f) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text(t("Alles", "All")) }, onClick = { open = false; Ui.filters[key] = ALL })
-            db.categories.forEach { c -> DropdownMenuItem(text = { Text((c.emoji?.let { "$it  " } ?: "") + c.name(db.lang)) }, onClick = { open = false; Ui.filters[key] = c.id }) }
-        }
-    }
-}
 /** Gekozen categorie als chip met ✕ (wist het filter). Alleen zichtbaar zolang er een filter actief is. */
 @Composable fun FilterChip(key: String, modifier: Modifier = Modifier.padding(bottom = 8.dp)) {
     val p = LocalPal.current; val db = AppStore.db

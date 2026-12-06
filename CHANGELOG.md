@@ -2,6 +2,21 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 5.3 (Handmatig blijft bewaard, gelijke keuzemenu's, nieuwe Maand)
+- Handmatig sorteren: je eigen volgorde blijft bewaard, ook als je tussendoor op een andere manier sorteert. Kies je weer "Handmatig", dan staat je laatste eigen volgorde terug.
+- Keuzemenu's: categorie (Habit bewerken) en filter (trechter) gebruiken hetzelfde menu als de mapkeuze.
+  - De categorie staat altijd boven de map, nooit ernaast.
+  - Een map met een kleur heeft die kleur in het menu, ook als hij niet gekozen is.
+  - De gekozen keuze is lichtgrijs (of in de mapkleur) met een iets groter vinkje. Geen klikanimatie op de knoppen.
+- Bestaande habit via "Habit toevoegen" bij een persoon: staat niet meteen als "in Habits". Pas als je op de boekjesknop tikt, wordt hij aan de bestaande habit in Habits gekoppeld (zonder tweede exemplaar).
+- Habits: een habit die in je planning (Dag) staat, heeft een dikkere groene rand.
+- Maand:
+  - alleen habits waar deze maand iets is afgevinkt;
+  - gegroepeerd op mapkleur;
+  - elke habit is een gekleurde balk die je uitklapt voor de kalender;
+  - de kalender is alleen gekleurd op afgevinkte dagen;
+  - een zoekbalk zoals bij Personen: het zoekveld schuift omhoog, maand en jaar blijven zichtbaar, en alleen passende kalenders blijven staan.
+
 ## Versie 5.2 (reparaties habits van personen, Handmatig sorteren, kleurbalk in Maand)
 - Habit bewerken: Opslaan werkt altijd als je alleen dagen, tijden, Doel, categorie of map aanpast. De controle op een dubbele naam
   geldt alleen als je de naam verandert, en die melding staat nu in het venster zelf.
