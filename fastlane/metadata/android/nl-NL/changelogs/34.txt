@@ -1,0 +1,5 @@
+• Habit bewerken: klein mapmenu direct onder de knop, met zoeken bij veel mappen
+• "Ongesorteerd" altijd bovenaan en lichter: duidelijk "geen map"
+• Habits: sorteren is nu een icoon naast "Nieuwe map"
+• Inspiratie: zoeken, sorteren en een ronde plusknop in één regel
+• Uitleg verschijnt alleen de eerste 5 keer

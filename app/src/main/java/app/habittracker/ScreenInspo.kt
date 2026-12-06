@@ -99,8 +99,9 @@ object InspoDrag {
     if (addingFolder) NewFolderRow { addingFolder = false }
     val query = InspoDrag.query.trim()
     LaunchedEffect(query.isEmpty()) { if (query.isEmpty()) InspoDrag.searchOpen.clear() }
-    SortBar()
-    if (query.isEmpty()) Muted(t("Lang indrukken en slepen naar een map. Veeg → bewerken, ← verwijderen.", "Press, hold and drag onto a folder. Swipe → edit, ← delete."),
+    // 5.1: sorteren zit als icoon in de kopregel; de uitleg verschijnt alleen de eerste 5 keer dat je dit scherm opent
+    val showHint = remember { DeviceHints.firstOpenings(ctx, "hint-habits") }
+    if (query.isEmpty() && showHint) Muted(t("Lang indrukken en slepen naar een map. Veeg → bewerken, ← verwijderen.", "Press, hold and drag onto a folder. Swipe → edit, ← delete."),
         11.sp, Modifier.padding(start = 4.dp, bottom = 8.dp))
 
     // indelen: waar laat je de habit los?
@@ -147,7 +148,7 @@ object InspoDrag {
     editing?.let { id -> db.habit(id)?.let { h -> EditHabitDialog(h) { editing = null } } }
 }
 
-/** Vaste rij: zoekbalk over de volle breedte met filter-icoon aan het eind, rechts ernaast "Nieuwe map". Eronder een chip zolang er een filter actief is. */
+/** Vaste rij: zoekbalk (filter links), sorteericoon en "Nieuwe map". Eronder een chip zolang er een filter actief is. */
 @Composable private fun InspoToolbar(filter: String, onNewFolder: () -> Unit) {
     val p = LocalPal.current; val db = AppStore.db; val keyboard = LocalSoftwareKeyboardController.current
     Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -166,35 +167,12 @@ object InspoDrag {
             keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }), shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedContainerColor = p.surface, unfocusedContainerColor = p.surface,
                 focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc, focusedPlaceholderColor = p.muted, unfocusedPlaceholderColor = p.muted))
-        Box(Modifier.padding(start = 4.dp).size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onNewFolder)
+        // 5.1: sorteericoon tussen zoekbalk en "Nieuwe map" (zelfde lijnstijl, grootte en kleur)
+        SortIcon(db.settings.sort, 26.dp) { db.settings.sort = it }
+        Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onNewFolder)
             .semantics { contentDescription = t("Nieuwe map", "New folder") }, contentAlignment = Alignment.Center) { SvgPaths(FOLDER_PLUS, 26.dp, p.ink) }
     }
     FilterChip("insp")
-}
-
-/** 4.9: sorteren met een compacte, rustige dropdownknop (sorteericoon, huidige keuze, chevron), rechts uitgelijnd. Geen vinkjes, geen "Handmatig". */
-@Composable fun SortBar(current: String = AppStore.db.settings.sort, onPick: (String) -> Unit = { AppStore.db.settings.sort = it }) {
-    val p = LocalPal.current; val ctx = LocalContext.current
-    var open by remember { mutableStateOf(false) }
-    fun label(k: String) = when (k) { "az" -> t("Naam (A–Z)", "Name (A–Z)"); "za" -> t("Naam (Z–A)", "Name (Z–A)"); "old" -> t("Oudste", "Oldest"); else -> t("Nieuwste", "Newest") }
-    // 4.9.1: geen label meer; de compacte knop staat helemaal rechts boven de lijst
-    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-        Box {
-            Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).background(p.dateBg)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.DropdownList) { open = true }
-                .semantics { contentDescription = t("Sorteren op: ", "Sort by: ") + label(current) }
-                .padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                SvgPaths(SORT, 16.dp, p.muted)
-                Text(label(current), color = p.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
-                    modifier = Modifier.padding(horizontal = 6.dp))
-                SvgPaths(CHEVRON_DOWN, 14.dp, p.muted)
-            }
-            DropdownMenu(open, { open = false }, containerColor = p.surface) {
-                for (k in listOf("az", "za", "new", "old")) DropdownMenuItem(text = { Text(label(k), color = p.ink, fontSize = 14.sp) },
-                    onClick = { onPick(k); open = false; Ui.commit(ctx) })
-            }
-        }
-    }
 }
 
 @Composable private fun NewFolderRow(onDone: () -> Unit) {
@@ -337,37 +315,6 @@ fun deleteWithUndo(ctx: android.content.Context, scope: CoroutineScope, id: Stri
                 if (db.nameTakenFor(h, name)) { Ui.fb = t("Er bestaat al een habit met die naam.", "A habit with that name already exists."); return@HabitForm }
                 db.editHabit(h.id, name, times, days, cat, goal); db.setHabitFolder(h.id, folder); Ui.commit(ctx); onClose()
                 if (h.active && times.isNotEmpty()) Ui.askNotifPermission()
-            }
-        }
-    }
-}
-
-/** Mapkeuze in het bewerkscherm; "Ongesorteerd" = eruit halen. */
-@Composable fun FolderDropdown(value: String?, onChange: (String?) -> Unit) {
-    val db = AppStore.db; val p = LocalPal.current; var open by remember { mutableStateOf(false) }
-    val current = (db.folder(value) ?: db.folders.first { it.system }).name(db.lang)
-    Box {
-        Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).background(pastel(db.folder(value)?.color, p) ?: p.surface).border(1.dp, p.line, RoundedCornerShape(10.dp))
-            .clickable(role = Role.DropdownList) { open = true }.semantics { contentDescription = t("Map: $current", "Folder: $current") }
-            .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Muted(t("Map: ", "Folder: "), 14.sp); SvgPaths(FOLDER, 16.dp, p.muted)
-            Text(" $current", color = p.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold); Text("  ▾", color = p.muted, fontSize = 12.sp)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = p.surface) {
-            // 5.0: compacte rijen (44dp, geen tussenruimte), geen rondjes; de gekozen map krijgt een klein vinkje rechts.
-            // Een map met een kleur houdt zijn eigen achtergrondkleur, zoals in de rest van de app.
-            val chosen = (db.folder(value) ?: db.folders.first { it.system }).id
-            db.folders.forEach { f ->
-                val c = pastel(f.color, p); val on = f.id == chosen
-                Row(Modifier.widthIn(min = 180.dp).heightIn(min = 44.dp).then(if (c != null) Modifier.background(c) else Modifier)
-                    .clickable(role = Role.Button) { open = false; onChange(f.id) }
-                    .semantics { if (on) stateDescription = t("gekozen", "selected") }
-                    .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(f.name(db.lang), color = p.ink, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else null, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp))
-                    Spacer(Modifier.weight(1f))
-                    Text(if (on) "✓" else "", color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(16.dp))
-                }
             }
         }
     }

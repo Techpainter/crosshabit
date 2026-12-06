@@ -36,24 +36,28 @@ import kotlinx.coroutines.launch
     var adding by remember { mutableStateOf(false) }
     var open by Ui.openPerson                                               // één persoon tegelijk open; blijft open bij wisselen van tabblad
     var editing by remember { mutableStateOf<String?>(null) }             // inline: alleen naam en rol
-    // Persoon toevoegen: dezelfde compacte rij als bewerken; daarna dagschema en habits in de kaart zelf
-    BigAddBox(t("Persoon toevoegen", "Add a person"), adding, { adding = true }) {
-        Column(Modifier.padding(12.dp)) {
-            NameRoleEditor("", "", onCancel = { adding = false }) { name, role ->
-                val pr = db.addPerson(name, emptyList()); db.setPersonNameAndRole(pr.id, name, role); Ui.commit(ctx)
-                adding = false; open = pr.id
-                Ui.fb = t("$name staat bovenaan. Voeg habits toe in de kaart.", "$name is at the top. Add habits in the card.")
-            }
-        }
-    }
-    // zoeken in personen (naam en omschrijving); zolang er een zoekterm staat geen slepen
+    // 5.1: één compacte kopregel: zoekbalk, sorteericoon en de ronde plusknop (de grote kaart "Persoon toevoegen" is weg)
     var query by rememberSaveable { mutableStateOf("") }
     var searchFocused by remember { mutableStateOf(false) }
-    PeopleSearch(query, { searchFocused = it }) { query = it }
-    Muted(t("Tik op een persoon voor de habits. Veeg op de naam: → naam en rol bewerken, ← verwijderen.",
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        PeopleSearch(query, { searchFocused = it }, Modifier.weight(1f)) { query = it }
+        SortIcon(db.settings.personSort) { db.settings.personSort = it }
+        RoundAddButton(t("Persoon toevoegen", "Add a person")) { adding = true }
+    }
+    // nieuwe persoon: dezelfde compacte rij als bewerken, direct onder de kopregel; daarna habits in de kaart zelf
+    if (adding) Column(Modifier.padding(bottom = 8.dp)) {
+        NameRoleEditor("", "", onCancel = { adding = false }) { name, role ->
+            val pr = db.addPerson(name, emptyList()); db.setPersonNameAndRole(pr.id, name, role); Ui.commit(ctx)
+            adding = false; open = pr.id
+            Ui.fb = t("$name staat bovenaan. Voeg habits toe in de kaart.", "$name is at the top. Add habits in the card.")
+        }
+    }
+    val showHint = remember { DeviceHints.firstOpenings(ctx, "hint-people") }       // eigen teller, los van die in Habits
+    if (db.persons.isEmpty()) {
+        if (!adding) Muted(t("Nog geen personen. Tik op de plus om er een toe te voegen.", "No people yet. Tap the plus to add one."), 13.sp, Modifier.padding(start = 4.dp, bottom = 8.dp))
+    } else if (showHint) Muted(t("Tik op een persoon voor de habits. Veeg op de naam: → naam en rol bewerken, ← verwijderen.",
         "Tap a person for the habits. Swipe the name: → edit name and role, ← delete."), 12.sp, Modifier.padding(bottom = 8.dp))
     val q = query.trim()
-    SortBar(db.settings.personSort) { db.settings.personSort = it }                 // 4.9: zelfde keuzeknop als in Habits
     val shown = db.sortedPersons(if (q.isEmpty()) db.persons.toList() else db.persons.filter { personMatches(it, q, db.lang) })
     if (q.isNotEmpty() && shown.isEmpty()) Muted(t("Geen personen gevonden voor \"$q\".", "No people found for \"$q\"."), 14.sp, Modifier.padding(vertical = 8.dp, horizontal = 4.dp))
     val reorder: (Int, Int) -> Unit = { _, _ -> }                         // 4.9: de volgorde komt uit "Sorteren op"
@@ -207,11 +211,11 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
     return norm(pr.name(lang)).contains(n) || norm(pr.about(lang)).contains(n)
 }
 
-/** Zoekbalk onder "Persoon toevoegen": zelfde stijl als het zoekveld in Inspiratie. */
-@Composable private fun PeopleSearch(query: String, onFocus: (Boolean) -> Unit, onQuery: (String) -> Unit) {
+/** Zoekbalk in de kopregel: zelfde stijl als het zoekveld in Habits. */
+@Composable private fun PeopleSearch(query: String, onFocus: (Boolean) -> Unit, modifier: Modifier = Modifier, onQuery: (String) -> Unit) {
     val p = LocalPal.current; val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val label = t("Zoek personen", "Search people")
-    OutlinedTextField(query, { onQuery(it.take(60)) }, Modifier.scrollToTopOnFocus(key = query.isEmpty()).onFocusChanged { onFocus(it.isFocused) }.fillMaxWidth().padding(bottom = 8.dp), singleLine = true,
+    OutlinedTextField(query, { onQuery(it.take(60)) }, modifier.scrollToTopOnFocus(key = query.isEmpty()).onFocusChanged { onFocus(it.isFocused) }, singleLine = true,
         placeholder = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { SvgPaths(SEARCH_ICON, 20.dp, p.muted) },
         trailingIcon = {

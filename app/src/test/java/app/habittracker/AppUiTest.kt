@@ -45,7 +45,7 @@ class AppUiTest {
 
     @Before fun setUp() {
         Ui.open.clear(); Ui.openPerson.value = null; Ui.overlay = null; Ui.day = null; Ui.taskEdit = null
-        app.getSharedPreferences("habit-tracker", 0).edit().clear().commit()
+        app.getSharedPreferences("habit-tracker", 0).edit().clear().commit(); app.getSharedPreferences("device-ui", 0).edit().clear().commit()
         AppStore.resetForTests(app); Feedback.init(app)
         Ui.filters.keys.toList().forEach { Ui.filters[it] = ALL }; Ui.fb = ""
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
@@ -391,7 +391,7 @@ class AppUiTest {
 
     @Test fun persoonToevoegen_compact_daarnaHabitsInDeKaart_geenDagschema() {
         show(); tab("Inspiratie")
-        rule.onNodeWithText("Persoon toevoegen").performClick()
+        rule.onNodeWithContentDescription("Persoon toevoegen").performClick()
         rule.onNode(hasSetTextAction() and hasText("Naam")).performTextInput("Oma")
         rule.onNode(hasSetTextAction() and hasText("Rol")).performTextInput("Tuinier")
         rule.onNodeWithText("✓  Bevestigen").performClick(); rule.waitForIdle()
@@ -927,9 +927,9 @@ class AppUiTest {
 
     @Test fun personen_zoekbalk_filtertOpNaam() {
         show(); tab("Inspiratie")
-        val add = rule.onNodeWithText("Persoon toevoegen").fetchSemanticsNode().boundsInRoot
+        val add = rule.onNodeWithContentDescription("Persoon toevoegen").fetchSemanticsNode().boundsInRoot
         val field = rule.onNode(hasSetTextAction() and hasText("Zoek personen"))
-        assertTrue("onder Persoon toevoegen", field.fetchSemanticsNode().boundsInRoot.top >= add.bottom)
+        assertTrue("links van de plusknop", field.fetchSemanticsNode().boundsInRoot.right <= add.left)
         val other = db.persons.first { it.key != "darwin" }.name("nl")
         rule.onNodeWithText(other).assertExists()
         field.performTextInput("darwin"); rule.waitForIdle()
@@ -1217,18 +1217,16 @@ class AppUiTest {
 
     @Test fun habits_sorterenOp_dropdown_directToegepast_geenHandmatig() {
         show(); tab("Habits")
-        rule.onNodeWithText("Sorteren op").assertDoesNotExist()                                       // 4.9.1: geen label
-        val knop = rule.onNodeWithContentDescription("Sorteren op: Nieuwste").fetchSemanticsNode().boundsInRoot
-        assertEquals("rechts uitgelijnd", Ui.viewport!!.right - with(rule.density) { 14.dp.toPx() }, knop.right, 3f)
-        rule.onNodeWithContentDescription("Sorteren op: Nieuwste").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Sorteren op").assertDoesNotExist(); rule.onNodeWithText("Nieuwste").assertDoesNotExist()   // 5.1: alleen een icoon
+        rule.onNodeWithContentDescription("Sorteren: Nieuwste").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Handmatig").assertDoesNotExist(); rule.onNodeWithText("Oudste").assertExists()
         rule.onNodeWithText("Naam (A–Z)").performClick(); rule.waitForIdle()
         assertEquals("az", db.settings.sort); rule.onNodeWithText("Oudste").assertDoesNotExist()            // menu dicht
-        rule.onNodeWithContentDescription("Sorteren op: Naam (A–Z)").assertExists()
+        rule.onNodeWithContentDescription("Sorteren: Naam (A–Z)").assertExists()
         fun top(n: String) = rule.onNodeWithText(n).fetchSemanticsNode().boundsInRoot.top
         val names = listOf("Mail opruimen", "Niet vandaag", "Wandelen", "Water drinken")
         assertEquals(names, names.sortedBy { top(it) })
-        rule.onNodeWithContentDescription("Sorteren op: Naam (A–Z)").performClick(); rule.onNodeWithText("Naam (Z–A)").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Sorteren: Naam (A–Z)").performClick(); rule.onNodeWithText("Naam (Z–A)").performClick(); rule.waitForIdle()
         assertEquals(names.reversed(), names.sortedBy { top(it) })
         assertEquals("za", Json.parseImport(Json.exportText(db))!!.settings.sort)
     }
@@ -1277,13 +1275,13 @@ class AppUiTest {
         show(); tab("Inspiratie")
         fun top(n: String) = rule.onNodeWithText(n).fetchSemanticsNode().boundsInRoot.top
         assertTrue("Nieuwste: eigen persoon bovenaan", top("Aaltje") < top("Benjamin Franklin"))
-        rule.onNodeWithContentDescription("Sorteren op: Nieuwste").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Sorteren: Nieuwste").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Naam (Z–A)").performClick(); rule.waitForIdle()
         assertEquals("za", db.settings.personSort); assertEquals("new", db.settings.sort)
         assertTrue(top("Vincent van Gogh") < top("Aaltje")); assertTrue(top("Benjamin Franklin") < top("Aaltje"))
-        rule.onNodeWithContentDescription("Sorteren op: Naam (Z–A)").performClick(); rule.onNodeWithText("Naam (A–Z)").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Sorteren: Naam (Z–A)").performClick(); rule.onNodeWithText("Naam (A–Z)").performClick(); rule.waitForIdle()
         assertTrue(top("Aaltje") < top("Albert Einstein")); assertTrue(top("Albert Einstein") < top("Benjamin Franklin"))
-        rule.onNodeWithContentDescription("Sorteren op: Naam (A–Z)").performClick(); rule.onNodeWithText("Oudste").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Sorteren: Naam (A–Z)").performClick(); rule.onNodeWithText("Oudste").performClick(); rule.waitForIdle()
         assertTrue(top("Benjamin Franklin") < top("Aaltje"))
         assertEquals("old", Json.parseImport(Json.exportText(db))!!.settings.personSort); assertNotNull(oma)
     }
@@ -1333,12 +1331,209 @@ class AppUiTest {
         show(); tab("Habits")
         rule.onNodeWithText("Wandelen").performScrollTo().performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }; rule.waitForIdle()
         rule.onNodeWithContentDescription("Map: Ongesorteerd").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithText("✓").assertExists()                                                          // vinkje bij de gekozen map
-        val row = rule.onNode(hasText("Buiten") and hasClickAction()).fetchSemanticsNode().boundsInRoot
-        assertEquals("compacte rij van 44dp", with(rule.density) { 44.dp.toPx() }, row.height, 2f)
+        rule.onNodeWithTag("menu-vinkje", useUnmergedTree = true).assertExists()                           // vinkje bij de gekozen map
+        val row = rule.onNode(hasText("Buiten") and hasClickAction()).performScrollTo().fetchSemanticsNode().boundsInRoot
+        assertEquals("compacte rij van 38dp", with(rule.density) { 38.dp.toPx() }, row.height, 2f)
         rule.onNode(hasText("Buiten") and hasClickAction()).performClick(); rule.waitForIdle()
         rule.onNodeWithContentDescription("Map: Buiten").assertExists()
         rule.onAllNodesWithText("✓  Opslaan").onLast().performClick(); rule.waitForIdle()
         assertEquals(f.id, db.habit(h.id)!!.folderId)
+    }
+
+    /* ---------- 5.1 ---------- */
+
+    /** Schermafbeelding inclusief uitklapmenu's (die staan in een eigen venster). */
+    private fun shotAll(name: String) {
+        rule.waitForIdle()
+        val g = Class.forName("android.view.WindowManagerGlobal"); val inst = g.getMethod("getInstance").invoke(null)
+        val views = (g.getDeclaredField("mViews").apply { isAccessible = true }.get(inst) as List<*>).map { it as android.view.View }
+        val params = (g.getDeclaredField("mParams").apply { isAccessible = true }.get(inst) as List<*>).map { it as android.view.WindowManager.LayoutParams }
+        val base = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(base.width, base.height, Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(bmp)
+        base.draw(c)
+        views.zip(params).filter { (v, _) -> v !== base && v.isAttachedToWindow }.forEach { (v, p) -> c.save(); c.translate(p.x.toFloat(), p.y.toFloat()); v.draw(c); c.restore() }
+        File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+    /** Tik buiten het menu: een aanraking buiten het menuvenster. */
+    private fun tapOutsideMenu() {
+        val g = Class.forName("android.view.WindowManagerGlobal"); val inst = g.getMethod("getInstance").invoke(null)
+        val views = (g.getDeclaredField("mViews").apply { isAccessible = true }.get(inst) as List<*>).map { it as android.view.View }
+        val popup = views.last { it !== rule.activity.window.decorView && it.isAttachedToWindow }
+        rule.runOnUiThread {
+            val t = android.os.SystemClock.uptimeMillis()
+            for (a in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
+                val e = android.view.MotionEvent.obtain(t, t, a, popup.width + 50f, popup.height + 50f, 0); popup.dispatchTouchEvent(e); e.recycle()
+            }
+        }
+        rule.waitForIdle()
+    }
+    private fun px(d: Float) = with(rule.density) { d.dp.toPx() }
+    /** Mapknop los op het scherm, [top] dp van boven, met [n] mappen. */
+    private fun mapHost(n: Int, top: Int, long: Boolean = false): () -> String? {
+        db.userFolders().forEach { db.deleteFolder(it.id) }                                            // alleen de mappen van deze test
+        repeat(n) { db.addFolder(if (long && it == 0) "Een hele lange mapnaam die nooit op één regel past zonder af te kappen" else "Map ${it + 1}") }; AppStore.save()
+        var chosen: String? = null
+        rule.setContent { AppTheme {
+            val v = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) {
+                androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.padding(top = top.dp))
+                FolderDropdown(v.value) { v.value = it; chosen = it }
+            }
+        } }
+        MenuDebug.last = null
+        return { chosen }
+    }
+    private fun openMap() { rule.onNode(hasContentDescription("Map: ", substring = true) and hasClickAction()).performClick(); rule.waitForIdle() }
+    private fun menu() = rule.onNodeWithTag("mapmenu").fetchSemanticsNode().boundsInRoot
+
+    @Test @Config(qualifiers = "w400dp-h800dp-xhdpi") fun mapmenu_drieMappen_bovenaan_opentOmlaag_ongesorteerdEerst() {
+        val chosen = mapHost(3, 40)
+        openMap()
+        assertFalse("omlaag", MenuDebug.last!!.up)
+        rule.onNodeWithText("▴", substring = true).assertExists()                                    // pijltje omhoog zolang het menu open is
+        rule.onNodeWithContentDescription("Zoek map").assertDoesNotExist()
+        val m = menu(); assertEquals("alleen zo hoog als de rijen", px(38f) * 4 + px(.5f), m.height, 3f)
+        assertTrue("niet breder dan 240dp", m.width <= px(240f) + 1f)
+        val tops = listOf("Ongesorteerd", "Map 1", "Map 2", "Map 3").map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
+        assertEquals("Ongesorteerd eerst", tops.sorted(), tops)
+        rule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton)).assertCountEquals(0)
+        rule.onNode(hasText("Ongesorteerd") and hasClickAction()).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "gekozen"))
+        shotAll("40-mapmenu-3")
+        rule.onNode(hasText("Map 2") and hasClickAction()).performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("mapmenu").assertDoesNotExist(); rule.onNodeWithContentDescription("Map: Map 2").assertExists()
+        assertEquals(db.folders.first { it.name("nl") == "Map 2" }.id, chosen())
+        openMap()
+        rule.onNode(hasText("Map 2") and hasClickAction()).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "gekozen"))
+        rule.onAllNodesWithTag("menu-vinkje", useUnmergedTree = true).assertCountEquals(1)
+        tapOutsideMenu()                                                                               // buiten het menu: dicht, niets veranderd
+        rule.onNodeWithTag("mapmenu").assertDoesNotExist(); rule.onNodeWithContentDescription("Map: Map 2").assertExists()
+    }
+    @Test @Config(qualifiers = "w400dp-h800dp-xhdpi") fun mapmenu_tienMappen_geenZoekveld_hoogstensZesEnHalveRij() {
+        mapHost(10, 40); openMap()
+        rule.onNodeWithContentDescription("Zoek map").assertDoesNotExist()
+        assertEquals("6,5 rij", px(247f), menu().height, 3f)
+    }
+    @Test @Config(qualifiers = "w400dp-h800dp-xhdpi") fun mapmenu_elfMappen_zoekveld_filtert_geenTreffers() {
+        mapHost(11, 40); openMap()
+        rule.onNodeWithContentDescription("Zoek map").assertExists().assertIsNotFocused()
+        assertEquals(px(247f), menu().height, 3f)
+        shotAll("41-mapmenu-11")
+        rule.onNodeWithContentDescription("Zoek map").performTextInput("ap 1"); rule.waitForIdle()
+        rule.onNodeWithText("Map 10").assertExists(); rule.onNodeWithText("Map 11").assertExists(); rule.onNodeWithText("Map 2").assertDoesNotExist()
+        rule.onNodeWithText("Ongesorteerd").assertExists()                                            // blijft vast bovenaan
+        rule.onNodeWithContentDescription("Zoek map").performTextReplacement("MAP 7"); rule.waitForIdle()
+        rule.onNodeWithText("Map 7").assertExists(); rule.onNodeWithText("Map 1").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Zoek map").performTextReplacement("xyz"); rule.waitForIdle()
+        rule.onNodeWithText("Geen mappen gevonden").assertExists().assertHasNoClickAction()
+    }
+    @Test @Config(qualifiers = "w400dp-h800dp-xhdpi") fun mapmenu_dertigMappen_scrollt_ongesorteerdBlijftStaan() {
+        mapHost(30, 40); openMap()
+        assertEquals(px(247f), menu().height, 3f)
+        val before = rule.onNodeWithText("Ongesorteerd").fetchSemanticsNode().boundsInRoot.top
+        rule.onNodeWithText("Map 30").performScrollTo(); rule.waitForIdle()
+        assertEquals("Ongesorteerd vast", before, rule.onNodeWithText("Ongesorteerd").fetchSemanticsNode().boundsInRoot.top, 1f)
+        assertTrue("Map 30 in beeld", rule.onNodeWithText("Map 30").fetchSemanticsNode().boundsInRoot.bottom <= menu().bottom + 1f)
+        shotAll("42-mapmenu-30-gescrold")
+    }
+    @Test @Config(qualifiers = "w400dp-h800dp-xhdpi") fun mapmenu_langeNaam_afgekapt_menuNietBreder() {
+        mapHost(3, 40, long = true); openMap()
+        assertTrue(menu().width <= px(240f) + 1f)
+        val row = rule.onNode(hasText("Een hele lange", substring = true) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        assertEquals("één regel", px(38f), row.height, 2f)
+        shotAll("43-mapmenu-lange-naam")
+    }
+    @Test @Config(qualifiers = "w400dp-h800dp-xhdpi") fun mapmenu_onderaan_opentOmhoog() {
+        mapHost(10, 700); openMap()
+        val fit = MenuDebug.last!!; assertTrue("omhoog", fit.up); assertEquals(247f, fit.height.value, 1f)
+        shotAll("44-mapmenu-omhoog")
+    }
+    @Test @Config(qualifiers = "w400dp-h420dp-xhdpi") fun mapmenu_weinigRuimte_kiestGrootsteKant_verkleind() {
+        mapHost(30, 150); openMap()
+        val fit = MenuDebug.last!!
+        assertTrue("verkleind (${fit.height})", fit.height.value < 247f && fit.height.value >= 114f)
+        assertEquals(fit.height.value, menu().height / rule.density.density, 2f)
+        shotAll("45-mapmenu-verkleind")
+    }
+    @Test @Config(qualifiers = "w400dp-h800dp-night-xhdpi") fun mapmenu_donker() {
+        db.settings.theme = "dark"; mapHost(4, 40); openMap(); shotAll("46-mapmenu-donker")
+    }
+
+    private fun bounds(desc: String) = rule.onNodeWithContentDescription(desc).fetchSemanticsNode().boundsInRoot
+    @Test fun habits_kopregel_zoekenSorterenNieuweMap_stipBijAndereSortering() {
+        show(); tab("Habits")
+        val field = rule.onNode(hasSetTextAction() and hasText("Zoek in je habits")).fetchSemanticsNode().boundsInRoot
+        val sort = bounds("Sorteren: Nieuwste"); val nieuw = bounds("Nieuwe map")
+        assertTrue("volgorde zonder overlap", field.right <= sort.left + .5f && sort.right <= nieuw.left + .5f)
+        assertEquals("één rij", sort.center.y, nieuw.center.y, 2f); assertEquals(field.center.y, sort.center.y, 4f)
+        assertTrue("aanraakvlakken ≥ 44dp", sort.width >= px(44f) - 1 && sort.height >= px(44f) - 1 && nieuw.width >= px(44f) - 1)
+        rule.onNodeWithTag("sorteer-stip", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithContentDescription("Filter").assertExists()                                    // filter links blijft: het opent echt een filter
+        rule.onNodeWithContentDescription("Sorteren: Nieuwste").performClick(); rule.waitForIdle()
+        rule.onNode(hasText("Nieuwste") and hasClickAction()).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "gekozen"))
+        assertEquals(px(38f), rule.onNode(hasText("Oudste") and hasClickAction()).fetchSemanticsNode().boundsInRoot.height, 2f)
+        assertTrue(rule.onNodeWithTag("sorteermenu").fetchSemanticsNode().boundsInRoot.width <= px(200f) + 1f)
+        shotAll("47-habits-sorteermenu")
+        rule.onNodeWithText("Oudste").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("sorteermenu").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Sorteren: Oudste").assertExists()
+        rule.onNodeWithTag("sorteer-stip", useUnmergedTree = true).assertExists()
+        shot("48-habits-kopregel-stip")
+    }
+    @Test @Config(qualifiers = "w320dp-h700dp-xhdpi") fun kopregels_smalScherm_geenOverlap() {
+        show(); tab("Habits")
+        val f = rule.onNode(hasSetTextAction() and hasText("Zoek in je habits")).fetchSemanticsNode().boundsInRoot
+        assertTrue(f.right <= bounds("Sorteren: Nieuwste").left + .5f); assertTrue(bounds("Nieuwe map").right <= Ui.viewport!!.right + .5f)
+        shot("49-habits-kopregel-smal")
+        tab("Inspiratie")
+        val g = rule.onNode(hasSetTextAction() and hasText("Zoek personen")).fetchSemanticsNode().boundsInRoot
+        val s = bounds("Sorteren: Nieuwste"); val a = bounds("Persoon toevoegen")
+        assertTrue(g.right <= s.left + .5f && s.right <= a.left + .5f && a.right <= Ui.viewport!!.right + .5f)
+        assertEquals(px(44f), a.width, 1f)
+        shot("50-personen-kopregel-smal")
+    }
+    @Test fun habits_uitleg_alleenDeEersteVijfKeer() {
+        val hint = "Lang indrukken en slepen naar een map. Veeg → bewerken, ← verwijderen."
+        show()
+        repeat(5) { tab("Habits"); rule.onNodeWithText(hint).assertExists(); tab("Dag") }
+        tab("Habits"); rule.onNodeWithText(hint).assertDoesNotExist()
+        assertEquals(5, app.getSharedPreferences("device-ui", 0).getInt("hint-habits", 0))
+        assertFalse("niet in de habitgegevens", Json.exportText(db).contains("hint-habits"))
+    }
+    @Test fun personen_kopregel_plusknop_uitlegVijfKeer_eigenTeller() {
+        val hint = "Tik op een persoon voor de habits. Veeg op de naam: → naam en rol bewerken, ← verwijderen."
+        show(); tab("Habits"); tab("Inspiratie")
+        rule.onNodeWithText("Persoon toevoegen").assertDoesNotExist()                                 // geen grote kaart meer
+        val field = rule.onNode(hasSetTextAction() and hasText("Zoek personen")).fetchSemanticsNode().boundsInRoot
+        val s = bounds("Sorteren: Nieuwste"); val a = bounds("Persoon toevoegen")
+        assertTrue(field.right <= s.left + .5f && s.right <= a.left + .5f); assertEquals(s.center.y, a.center.y, 2f)
+        assertEquals("rond 44dp", px(44f), a.height, 1f)
+        val hintTop = rule.onNodeWithText(hint).fetchSemanticsNode().boundsInRoot.top
+        assertTrue("uitleg direct onder de kopregel", hintTop >= a.bottom && hintTop - a.bottom < px(24f))
+        shot("51-personen-kopregel")
+        repeat(4) { tab("Dag"); tab("Inspiratie"); rule.onNodeWithText(hint).assertExists() }
+        tab("Dag"); tab("Inspiratie"); rule.onNodeWithText(hint).assertDoesNotExist()                // 6e keer
+        assertEquals(1, app.getSharedPreferences("device-ui", 0).getInt("hint-habits", 0))             // aparte teller
+        // sorteren: stip bij een andere keuze
+        rule.onNodeWithContentDescription("Sorteren: Nieuwste").performClick(); rule.onNodeWithText("Naam (A–Z)").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("sorteer-stip", useUnmergedTree = true).assertExists(); assertEquals("new", db.settings.sort)
+        // plus = toevoegen, zonder kaart
+        rule.onNodeWithContentDescription("Persoon toevoegen").performClick(); rule.waitForIdle()
+        rule.onNode(hasSetTextAction() and hasText("Naam")).assertExists()
+    }
+    @Test fun personen_legeLijst_eenRegel_geenKaart() {
+        db.persons.toList().forEach { db.deletePerson(it.id) }; AppStore.save()
+        show(); tab("Inspiratie")
+        rule.onNodeWithText("Nog geen personen. Tik op de plus om er een toe te voegen.").assertExists()
+        rule.onNodeWithText("Tik op een persoon", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Persoon toevoegen").assertDoesNotExist(); rule.onNodeWithContentDescription("Persoon toevoegen").assertExists()
+        shot("52-personen-leeg")
+        rule.onNodeWithContentDescription("Persoon toevoegen").performClick()
+        rule.onNode(hasSetTextAction() and hasText("Naam")).performTextInput("Oma")
+        rule.onNodeWithText("✓  Bevestigen").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Nog geen personen", substring = true).assertDoesNotExist(); rule.onNodeWithText("Oma").assertExists()   // één persoon
+    }
+    @Test @Config(qualifiers = "w400dp-h2000dp-night-xhdpi") fun kopregels_donker() {
+        db.settings.theme = "dark"; db.settings.sort = "az"; AppStore.save()
+        show(); tab("Habits"); shot("53-habits-kopregel-donker"); tab("Inspiratie"); shot("54-personen-kopregel-donker")
     }
 }

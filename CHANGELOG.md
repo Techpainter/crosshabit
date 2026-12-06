@@ -2,6 +2,18 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 5.1 (compacte menu's en kopregels)
+- Habit bewerken, mapkeuze: een klein menu direct onder de knop "Map:" in plaats van een bijna schermvullende lijst.
+  - Geen gekleurde balken en geen rondjes meer; de gekozen map heeft een lichte groene tint en een vinkje, de tekst blijft normaal.
+  - "Ongesorteerd" staat altijd bovenaan, in lichtere tekst, met een dun lijntje eronder, en blijft staan als je door de mappen scrolt.
+  - Hoogstens 6,5 rij hoog; meer mappen scrollen binnen het menu. Is er onder de knop te weinig ruimte, dan opent het menu naar boven of wordt het kleiner.
+  - Meer dan 10 mappen: een klein zoekveld "Zoek map" bovenaan. Een heel lange mapnaam wordt afgekapt met "…".
+- Habits: sorteren is een icoon tussen de zoekbalk en "Nieuwe map". De aparte rij met "Nieuwste" is weg.
+  Een groen stipje op het icoon laat zien dat er niet op "Nieuwste" gesorteerd wordt.
+- Inspiratie: zoekbalk, sorteericoon en een ronde groene plusknop in één kopregel. De grote kaart "Persoon toevoegen" en de rij "Nieuwste" zijn weg.
+  Zonder personen staat er alleen: "Nog geen personen. Tik op de plus om er een toe te voegen."
+- De uitleg onder de kopregel (in Habits en in Inspiratie) verschijnt alleen de eerste 5 keer dat je het scherm opent. De tellers staan op het toestel, niet in je habitgegevens.
+
 ## Versie 5.0 (nieuw uiterlijk tabbladen en datumbalk, reparaties)
 - Tabbladen: onderstreepte stijl zonder vlak. Onder het gekozen tabblad staat een groen balkje (28×3 dp) dat bij wisselen meeschuift.
   Onder de hele rij loopt een dunne lijn; tussen de tabbladen staan korte streepjes. Inspiratie is iets breder (1,3×). Volgorde, namen en werking zijn ongewijzigd.
