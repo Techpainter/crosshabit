@@ -140,7 +140,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
         val d = Days.long(date, now, db.lang)
         Body(if (past) t("Je bewerkt $d.", "You are editing $d.") else t("Je kijkt vooruit naar $d. Afvinken kan op de dag zelf.", "You are looking ahead to $d. You can tick off on the day itself."), 13.sp)
     }
-    if (list.isEmpty()) Muted(if (db.habits.none { it.active }) t("Nog geen habits gepland. Kies habits in Inspiratie met de groene +.", "No habits planned yet. Pick habits in Inspiration with the green +.")
+    if (list.isEmpty()) Muted(if (db.habits.none { it.active }) t("Nog geen habits gepland. Kies habits in Habits met de groene +.", "No habits planned yet. Pick habits in Habits with the green +.")
         else if (date == now) t("Vandaag staan er geen habits gepland.", "No habits planned for today.") else t("Op deze dag staan er geen habits gepland.", "No habits planned for this day."), 15.sp, Modifier.padding(vertical = 12.dp, horizontal = 4.dp))
     val toggled: (Slot, Boolean) -> Unit = { sl, nowDone ->
         if (nowDone && date == now) Planner.dismiss(rt, sl.habit.id, sl.time)

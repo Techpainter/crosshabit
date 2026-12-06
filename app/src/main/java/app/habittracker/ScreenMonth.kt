@@ -53,9 +53,13 @@ private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeig
     val lead = first.dayOfWeek.value - 1
     val letters = dayLetters(db.lang).map { it.lowercase() }
     for (r in rows) Card {
+        // 4.9: vakjes in de kleur van de map van de habit (zonder mapkleur: de accentkleur)
+        val tint = db.habit(r.habitId)?.let { db.habitColor(it) }?.let { pastel(it, p) }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Body(r.name, 15.sp, FontWeight.SemiBold, Modifier.weight(1f))
-            Body("${r.days.size}×", 15.sp, FontWeight.Bold); Muted(" ${(r.days.size * 100f / upto).roundToInt()}%", 12.sp)
+            Body(r.name, 15.sp, FontWeight.SemiBold, Modifier.weight(1f).padding(end = 12.dp))      // 4.9: wat meer lucht tot de telling
+            Row(Modifier.padding(start = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Body("${r.days.size}×", 15.sp, FontWeight.Bold); Muted("  ${(r.days.size * 100f / upto).roundToInt()}%", 12.sp)
+            }
         }
         Column(Modifier.padding(top = 6.dp).semantics(mergeDescendants = true) { contentDescription = t("${r.name}: ${r.days.size} van $upto dagen", "${r.name}: ${r.days.size} of $upto days") }) {
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { letters.forEach { Text(it, Modifier.weight(1f), color = p.muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) } }
@@ -66,8 +70,11 @@ private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeig
                         if (d == 0) Spacer(Modifier.weight(1f).height(20.dp)) else {
                             val on = d in r.days; val part = d in r.partial          // deels: niet alle tijdstippen afgevinkt
                             Box(Modifier.weight(1f).height(20.dp).alpha(if (d > upto) .35f else 1f).clip(RoundedCornerShape(4.dp))
-                                .background(when { on -> p.acc; part -> p.acc.copy(alpha = .35f); else -> p.line }), contentAlignment = Alignment.Center) {
-                                Text("$d", fontSize = 10.sp, color = when { on -> p.on; part -> p.ink; else -> p.muted }, style = CELL_TEXT)
+                                .background(when { on -> tint ?: p.acc; part -> (tint ?: p.acc).copy(alpha = .4f); else -> p.line })
+                                .then(if (tint != null && (on || part)) Modifier.border(1.dp, p.ink.copy(alpha = .28f), RoundedCornerShape(4.dp)) else Modifier),
+                                contentAlignment = Alignment.Center) {
+                                Text("$d", fontSize = 10.sp, color = when { on -> if (tint != null) p.ink else p.on; part -> p.ink; else -> p.muted },
+                                    fontWeight = if (on && tint != null) FontWeight.Bold else null, style = CELL_TEXT)
                             }
                         }
                     }

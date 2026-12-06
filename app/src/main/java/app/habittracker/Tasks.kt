@@ -96,7 +96,9 @@ fun taskProblemText(problem: String?): String? = when (problem) {
     if (open) tasks.forEachIndexed { i, task ->
         key(task.id) {
             if (Ui.taskEdit == task.id) TaskEditor(task)
-            else Box(rowOuter(task)) { CheckCard(task.text, task.done, canCheck = true, style = CardStyle.Task,
+            // 4.9: veeg → bewerken, ← verwijderen (zoals bij habits); tik op de tekst blijft ook bewerken
+            else Box(rowOuter(task)) { SwipeCard(onEdit = { Ui.taskEdit = task.id }, onDelete = { deleteTask(ctx, task) },
+                deleteLabel = t("Verwijder taak ${task.text}", "Delete to-do ${task.text}")) { CheckCard(task.text, task.done, canCheck = true, style = CardStyle.Task,
                 modifier = rowInner(task).semantics {
                     customActions = buildList {
                         if (i > 0) add(CustomAccessibilityAction(t("Omhoog verplaatsen", "Move up")) { db.moveTask(task.id, i - 1); Ui.commit(ctx); true })
@@ -104,7 +106,7 @@ fun taskProblemText(problem: String?): String? = when (problem) {
                     }
                 },
                 onNameClick = { Ui.taskEdit = task.id }, nameLabel = t("Bewerken", "Edit"),
-                onToggle = { db.toggleTask(task.id) }, onToggled = { Ui.commit(ctx) }) }
+                onToggle = { db.toggleTask(task.id) }, onToggled = { Ui.commit(ctx) }) } }
         }
     }
     // nieuwe taak: het invoerveld komt onder de laatste taak

@@ -70,7 +70,7 @@ object Json {
         put("categories", JSONArray().apply { d.categories.forEach { c -> put(JSONObject().put("id", c.id).put("key", c.key ?: JSONObject.NULL).put("name", c.customName ?: JSONObject.NULL).put("emoji", c.emoji ?: JSONObject.NULL)) } })
         put("habits", JSONArray().apply { d.habits.forEach { h -> put(JSONObject().apply {
             put("id", h.id); put("key", h.key ?: JSONObject.NULL); put("name", h.customName ?: JSONObject.NULL)
-            put("times", JSONArray(h.times)); h.goal?.let { put("goal", it) }; h.startDate?.let { put("start", it) }; if (h.below) put("below", true); put("days", JSONArray(h.days.sorted())); put("category", h.categoryId ?: JSONObject.NULL)
+            put("times", JSONArray(h.times)); h.goal?.let { put("goal", it) }; h.startDate?.let { put("start", it) }; if (h.below) put("below", true); if (h.created > 0) put("created", h.created); h.origin?.let { put("origin", it) }; put("days", JSONArray(h.days.sorted())); put("category", h.categoryId ?: JSONObject.NULL)
             put("active", h.active); put("source", h.source)
             put("inLibrary", h.inLibrary); h.folderId?.let { put("folder", it) }; h.legacyIcon?.let { put("icon", it) }; h.legacyEmoji?.let { put("emoji", it) }
         }) } })
@@ -82,7 +82,7 @@ object Json {
             put("habits", JSONArray(p.habitIds)); p.customEmoji?.let { put("emoji", it) }
         }) } })
         put("folders", JSONArray().apply { d.folders.forEach { f -> put(JSONObject().put("id", f.id).put("name", f.name ?: JSONObject.NULL).put("expanded", f.expanded).put("key", f.key ?: JSONObject.NULL).put("color", f.color ?: JSONObject.NULL)) } })
-        put("settings", JSONObject().put("lang", d.settings.lang).put("paused", d.settings.paused).put("customOrder", d.settings.customOrder).put("foldersSeeded", d.settings.foldersSeeded).put("theme", d.settings.theme).put("sound", d.settings.sound).put("goalsFromHints", d.settings.goalsFromHints).put("startDates", d.settings.startDates).put("todayZones", d.settings.todayZones).put("looseExpanded", d.settings.looseExpanded)
+        put("settings", JSONObject().put("lang", d.settings.lang).put("paused", d.settings.paused).put("customOrder", d.settings.customOrder).put("sort", d.settings.sort).put("foldersSeeded", d.settings.foldersSeeded).put("personCopies", d.settings.personCopies).put("theme", d.settings.theme).put("sound", d.settings.sound).put("goalsFromHints", d.settings.goalsFromHints).put("startDates", d.settings.startDates).put("todayZones", d.settings.todayZones).put("looseExpanded", d.settings.looseExpanded)
             .put("tasksOpen", d.settings.tasksOpen).put("archiveOpen", d.settings.archiveOpen).put("blocks", JSONArray(d.settings.blocks)).put("blocksSeeded", d.settings.blocksSeeded).put("taskSeq", d.settings.taskSeq)
             .put("timedOpen", d.settings.timedOpen).put("untimedOpen", d.settings.untimedOpen).put("rainbow", d.settings.rainbow).put("quotes", d.settings.quotes))
         // 4.1: tijd op één dag (de standaardtijd van de habit blijft ongewijzigd)
@@ -107,7 +107,8 @@ object Json {
                 h.str("category")?.takeIf { d.category(it) != null }, h.optBoolean("active"), h.str("source") ?: "own", h.str("icon"), h.str("emoji"),
                 // 2.0 had geen "inLibrary": habits van bekende personen staan pas in Inspiratie als ze gepland zijn
                 inLibrary = if (h.has("inLibrary")) h.optBoolean("inLibrary") else !(h.str("key")?.startsWith("p.") == true && !h.optBoolean("active")),
-                goal = h.str("goal"), startDate = h.str("start")?.takeIf { KEY_RE.matches(it) }, below = h.optBoolean("below"))
+                goal = h.str("goal"), startDate = h.str("start")?.takeIf { KEY_RE.matches(it) }, below = h.optBoolean("below"),
+                created = if (h.has("created")) h.optLong("created") else createdFromId(id), origin = h.str("origin"))
         } }
         // mappen (vanaf v3). Oudere data heeft er geen: habits die vanuit Dagritmes zijn gemaakt en nog nergens staan, komen in de standaardmap (nu "Ongesorteerd").
         val hasFolders = o.has("folders")
@@ -135,7 +136,7 @@ object Json {
             d.persons += Person(id, p.str("key")?.takeIf { it in STD_PERSON_BY_KEY }, p.str("name"), p.str("about"), lines, hids.toMutableList(), if (p.has("emoji") && !p.isNull("emoji")) p.optString("emoji") else null)   // "" = bewust geen icoon
         } }
         o.optJSONObject("settings")?.let { s ->
-            d.settings.lang = if (s.optString("lang") == "en") "en" else "nl"; d.settings.paused = s.optBoolean("paused"); d.settings.customOrder = s.optBoolean("customOrder"); d.settings.foldersSeeded = s.optBoolean("foldersSeeded")
+            d.settings.lang = if (s.optString("lang") == "en") "en" else "nl"; d.settings.paused = s.optBoolean("paused"); d.settings.customOrder = s.optBoolean("customOrder"); d.settings.sort = s.optString("sort", "new").takeIf { it in SORTS } ?: "new"; d.settings.foldersSeeded = s.optBoolean("foldersSeeded"); d.settings.personCopies = s.optBoolean("personCopies")
             d.settings.theme = s.optString("theme", "auto").takeIf { it in setOf("auto", "light", "dark") } ?: "auto"; d.settings.sound = s.optBoolean("sound", true); d.settings.goalsFromHints = s.optBoolean("goalsFromHints"); d.settings.startDates = s.optBoolean("startDates"); d.settings.todayZones = s.optBoolean("todayZones"); d.settings.looseExpanded = s.optBoolean("looseExpanded", true)
             // "energy" (stemming, tot en met 3.10) wordt niet meer gelezen en verdwijnt bij de volgende keer opslaan
             d.settings.tasksOpen = s.optBoolean("tasksOpen", true); d.settings.archiveOpen = s.optBoolean("archiveOpen", false)

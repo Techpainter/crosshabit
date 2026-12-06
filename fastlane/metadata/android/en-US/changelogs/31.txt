@@ -1,0 +1,7 @@
+• New tab names: Day, Habits, Inspiration
+• Day: ← Today → date navigation; swipe to-dos to edit or delete
+• Habits: sort by name (A–Z, Z–A), newest or oldest
+• Month: cells in the colour of the habit's folder
+• Famous people: only their habits, with recommended days and times
+• Adding a person's habit to Habits makes an independent copy
+• Calmer: no tap animations, smaller quote box, no bar at the bottom

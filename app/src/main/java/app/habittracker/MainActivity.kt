@@ -129,20 +129,22 @@ fun dayCheck(ctx: android.content.Context) {
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Ui.commit(ctx) }
     LaunchedEffect(Unit) { Ui.askNotifPermission = { if (Build.VERSION.SDK_INT >= 33 && !Reminders.canPost(ctx)) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) } }
     // Instellingen (tab 4) zit niet meer in de tabrij maar achter het tandwiel rechtsboven
-    val tabs = listOf(t("Te doen", "To do"), t("Inspiratie", "Inspiration"), t("Dagritmes", "Daily rhythms"), t("Maand", "Month"))
+    val tabs = listOf(t("Dag", "Day"), t("Habits", "Habits"), t("Inspiratie", "Inspiration"), t("Maand", "Month"))      // 4.9: nieuwe namen
     Box(Modifier.fillMaxSize().background(p.bg), contentAlignment = Alignment.TopCenter) {
         val scroll = rememberScrollState(); Ui.scroll = scroll
         // Eerst de randen (statusbalk, navigatiebalk én toetsenbord), dan pas scrollen: zo eindigt het zichtbare scrollgebied boven het
         // toetsenbord en schuift een veld met focus echt boven het toetsenbord in beeld (niet erachter).
-        Column(Modifier.widthIn(max = 560.dp).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+        // 4.9: onderaan geen vaste beige strook meer: de inhoud loopt door achter de navigatiebalk (de ruimte daarvoor zit onderaan ín de lijst)
+        Column(Modifier.widthIn(max = 560.dp).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .windowInsetsPadding(WindowInsets.ime)
             .onGloballyPositioned { Ui.viewport = it.boundsInRoot() }
             .then(if (Ui.overlay != null) Modifier.clearAndSetSemantics { } else Modifier).verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 14.dp)) {
             Header(settingsOpen = tab == 4, onSettings = { tab = 4; Ui.fb = ""; Ui.openSwipe = null }) { if (tab != 0) { tab = 0; Ui.openSwipe = null } }; Quote()
             TabRow(tabs, tab) { tab = it; Ui.fb = ""; Ui.openSwipe = null }
             if (Ui.fb.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(10.dp)).background(p.surface).padding(horizontal = 10.dp, vertical = 6.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite }) { Body(Ui.fb, 13.sp) }
-            when (tab) { 0 -> TodayScreen { confetti++ }; 1 -> InspoScreen(); 2 -> PeopleScreen(); 3 -> MonthScreen(); else -> SettingsScreen() }
-            Spacer(Modifier.height(if (Ui.bottomBar != null) 150.dp else 80.dp))
+            when (tab) { 0 -> TodayScreen { confetti++ }; 1 -> NoTapAnimation { InspoScreen() }; 2 -> NoTapAnimation { PeopleScreen() }; 3 -> MonthScreen(); else -> SettingsScreen() }
+            Spacer(Modifier.height(if (Ui.bottomBar != null) 150.dp else 80.dp)); Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
         // Vaste balk onderaan (bijv. "+ Nieuwe map", of Annuleer + vinkje bij Persoon bewerken); blijft boven het toetsenbord
         Ui.bottomBar?.let { bar ->
@@ -165,10 +167,10 @@ fun dayCheck(ctx: android.content.Context) {
     DateBar(onChange = { Ui.fb = ""; onDateChange() }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val open = db.settings.quotes
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { db.settings.quotes = !open; Ui.commit(ctx) }
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { db.settings.quotes = !open; Ui.commit(ctx) }
                 .semantics { contentDescription = t("Quotes", "Quotes"); stateDescription = if (open) t("getoond", "shown") else t("verborgen", "hidden") },
                 contentAlignment = Alignment.Center) { QuoteIcon(if (open) p.acc else p.ink) }
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onSettings)
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onSettings)
                 .semantics { contentDescription = t("Instellingen", "Settings"); stateDescription = if (settingsOpen) t("geopend", "open") else "" },
                 contentAlignment = Alignment.Center) { SvgPaths(GEAR, 24.dp, if (settingsOpen) p.acc else p.ink, if (settingsOpen) 2.2f else 1.8f) }
         }
@@ -207,14 +209,14 @@ fun dayCheck(ctx: android.content.Context) {
         // lettergrootte nodig heeft. Wisselen van quote laat het vak en alles eronder dus nooit verspringen.
         BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
             val density = LocalDensity.current; val measurer = rememberTextMeasurer(); val base = androidx.compose.material3.LocalTextStyle.current
-            val quoteStyle = base.merge(TextStyle(fontSize = 14.sp, fontStyle = FontStyle.Italic, lineHeight = 19.sp))
+            val quoteStyle = base.merge(TextStyle(fontSize = 14.sp, fontStyle = FontStyle.Italic, lineHeight = 17.sp))
             val byStyle = base.merge(TextStyle(fontSize = 12.sp, textAlign = TextAlign.End))
             val textW = constraints.maxWidth - with(density) { (15 + 12).dp.roundToPx() }
             val boxH = remember(all, lang, textW, density, base) {
                 val cs = androidx.compose.ui.unit.Constraints(maxWidth = textW.coerceAtLeast(1))
                 val most = all.maxOf { q -> measurer.measure("\u201C" + q.text(lang) + "\u201D", quoteStyle, constraints = cs).size.height +
                     measurer.measure("\u2014 " + q.by(lang), byStyle, constraints = cs).size.height }
-                with(density) { most.toDp() + (8 + 2 + 6).dp }
+                with(density) { most.toDp() + (5 + 1 + 4).dp }          // 4.9: iets minder hoog
             }
             Box(Modifier.fillMaxWidth().height(boxH).clip(RoundedCornerShape(topEnd = 10.dp, bottomEnd = 10.dp)).background(p.surface)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = t("Andere quote", "Another quote")) { idx = Quotes.next(all.size, idx) }
@@ -222,9 +224,9 @@ fun dayCheck(ctx: android.content.Context) {
                 .drawBehind { drawRect(p.acc, size = Size(3.dp.toPx(), size.height)) }) {
                 androidx.compose.animation.Crossfade(idx.coerceIn(0, all.lastIndex), animationSpec = androidx.compose.animation.core.tween(250), label = "quote") { i ->
                     val q = all[i]
-                    Column(Modifier.fillMaxSize().padding(start = 15.dp, end = 12.dp, top = 8.dp, bottom = 6.dp), verticalArrangement = Arrangement.Center) {
+                    Column(Modifier.fillMaxSize().padding(start = 15.dp, end = 12.dp, top = 5.dp, bottom = 4.dp), verticalArrangement = Arrangement.Center) {
                         Text("\u201C" + q.text(lang) + "\u201D", style = quoteStyle, color = p.ink)
-                        Text("\u2014 " + q.by(lang), style = byStyle, color = p.muted, modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
+                        Text("\u2014 " + q.by(lang), style = byStyle, color = p.muted, modifier = Modifier.fillMaxWidth().padding(top = 1.dp))
                     }
                 }
             }

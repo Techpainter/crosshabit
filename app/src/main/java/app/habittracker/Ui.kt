@@ -188,11 +188,11 @@ fun Modifier.aboveKeyboard(below: Dp = 88.dp): Modifier = composed {
  * Zoekveld: bij aantikken schuift het veld naar de bovenkant van het scherm, zodat eronder ruimte is voor de resultaten
  * (ook als het toetsenbord opengaat).
  */
-fun Modifier.scrollToTopOnFocus(margin: Dp = 8.dp): Modifier = composed {
+fun Modifier.scrollToTopOnFocus(margin: Dp = 8.dp, key: Any? = null): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     val box = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val density = LocalDensity.current; val ime = WindowInsets.ime.getBottom(density); val m = with(density) { margin.toPx() }
-    LaunchedEffect(focused, ime) {
+    LaunchedEffect(focused, ime, key) {
         if (!focused) return@LaunchedEffect
         kotlinx.coroutines.delay(60)
         val c = box[0]?.takeIf { it.isAttached } ?: return@LaunchedEffect
@@ -309,6 +309,9 @@ val CLOCK_PLUS = listOf("M18 11A8 8 0 1 0 11 19", "M10 6.5V10.5l2.8 1.8", "M18.5
 val FOLDER = listOf("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z")
 /** Map met plusje: "Nieuwe map". */
 val FOLDER_PLUS = FOLDER + listOf("M12 10.5v5M9.5 13h5")
+/** 4.9: sorteericoon (drie streepjes, steeds korter) en chevron omlaag. */
+val SORT = listOf("M4 7h16", "M4 12h11", "M4 17h6")
+val CHEVRON_DOWN = listOf("M6 9l6 6l6-6")
 /** Trechter: categoriefilter. */
 val FILTER = listOf("M4 5h16l-6 7.5V18l-4 2v-7.5z")
 val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
@@ -646,7 +649,7 @@ const val DEFAULT_PERSON_ICON = "🌱"
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line))
     if (q.isNotBlank()) {
         val matches = db.library().filter { it.id !in exclude && it.name(db.lang).contains(q.trim(), ignoreCase = true) }.take(6)
-        if (matches.isEmpty()) Muted(t("Niets gevonden in Inspiratie.", "Nothing found in Inspiration."), 12.sp, Modifier.padding(top = 4.dp))
+        if (matches.isEmpty()) Muted(t("Niets gevonden in Habits.", "Nothing found in Habits."), 12.sp, Modifier.padding(top = 4.dp))
         matches.forEach { h ->
             Row(Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(10.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(10.dp))
                 .clickable(role = Role.Button) { onPick(h); q = "" }.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -682,4 +685,14 @@ const val DEFAULT_PERSON_ICON = "🌱"
             Text("  ✕", color = p.chipText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
     }
+}
+
+/** 4.9: geen tikanimatie (ripple) in Habits en Inspiratie; vegen, slepen en tikken werken gewoon. */
+private object NoIndication : androidx.compose.foundation.IndicationNodeFactory {
+    override fun create(interactionSource: androidx.compose.foundation.interaction.InteractionSource): androidx.compose.ui.node.DelegatableNode = object : Modifier.Node() {}
+    override fun equals(other: Any?) = other === this
+    override fun hashCode() = 7
+}
+@Composable fun NoTapAnimation(content: @Composable () -> Unit) {
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.LocalIndication provides NoIndication, content = content)
 }

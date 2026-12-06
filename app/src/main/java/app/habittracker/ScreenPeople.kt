@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,15 +42,16 @@ import kotlinx.coroutines.launch
             NameRoleEditor("", "", onCancel = { adding = false }) { name, role ->
                 val pr = db.addPerson(name, emptyList()); db.setPersonNameAndRole(pr.id, name, role); Ui.commit(ctx)
                 adding = false; open = pr.id
-                Ui.fb = t("$name staat bovenaan. Voeg activiteiten en habits toe in de kaart.", "$name is at the top. Add activities and habits in the card.")
+                Ui.fb = t("$name staat bovenaan. Voeg habits toe in de kaart.", "$name is at the top. Add habits in the card.")
             }
         }
     }
     // zoeken in personen (naam en omschrijving); zolang er een zoekterm staat geen slepen
     var query by rememberSaveable { mutableStateOf("") }
-    PeopleSearch(query) { query = it }
-    Muted(t("Tik op een persoon voor dagschema en habits. Veeg op de naam: → naam en rol bewerken, ← verwijderen. Lang indrukken en slepen om te ordenen.",
-        "Tap a person for schedule and habits. Swipe the name: → edit name and role, ← delete. Press, hold and drag to reorder."), 12.sp, Modifier.padding(bottom = 8.dp))
+    var searchFocused by remember { mutableStateOf(false) }
+    PeopleSearch(query, { searchFocused = it }) { query = it }
+    Muted(t("Tik op een persoon voor de habits. Veeg op de naam: → naam en rol bewerken, ← verwijderen. Lang indrukken en slepen om te ordenen.",
+        "Tap a person for the habits. Swipe the name: → edit name and role, ← delete. Press, hold and drag to reorder."), 12.sp, Modifier.padding(bottom = 8.dp))
     val q = query.trim()
     val shown = if (q.isEmpty()) db.persons.toList() else db.persons.filter { personMatches(it, q, db.lang) }
     if (q.isNotEmpty() && shown.isEmpty()) Muted(t("Geen personen gevonden voor \"$q\".", "No people found for \"$q\"."), 14.sp, Modifier.padding(vertical = 8.dp, horizontal = 4.dp))
@@ -65,6 +67,11 @@ import kotlinx.coroutines.launch
                 }
             }
         })
+    }
+    // 4.9: zolang je zoekt, blijft de zoekbalk bovenaan staan: genoeg ruimte eronder, ook als er weinig treffers zijn
+    if (q.isNotEmpty() || searchFocused) {
+        val h = Ui.viewport?.height ?: 0f
+        Spacer(Modifier.height(with(androidx.compose.ui.platform.LocalDensity.current) { h.toDp() }))
     }
 }
 
@@ -90,8 +97,6 @@ import kotlinx.coroutines.launch
 
 @Composable private fun PersonCard(person: Person, isOpen: Boolean, isEditing: Boolean, handle: Modifier, onToggle: () -> Unit, onEdit: () -> Unit, onEditDone: () -> Unit, onDelete: () -> Unit) {
     val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db
-    var editLine by remember { mutableStateOf<Int?>(null) }
-    var addingLine by remember { mutableStateOf(false) }
     var editHabit by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(14.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(14.dp))) {
@@ -118,73 +123,53 @@ import kotlinx.coroutines.launch
         if (isOpen) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))       // dun lijntje: alleen de kop is horizontaal veegbaar
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)) {
-                // dagschema (op tijd): veeg → regel bewerken, ← knop "Verwijderen"
-                val lines = person.lines(db.lang)
-                lines.forEachIndexed { i, l ->
-                    if (editLine == i) LineEditor(l, onCancel = { editLine = null }) { nl ->
-                        db.setPersonLines(person.id, lines.toMutableList().also { it[i] = nl }); editLine = null; Ui.commit(ctx)
-                    } else SwipeCard(onEdit = { editLine = i; addingLine = false }, onDelete = { db.setPersonLines(person.id, lines.filterIndexed { k, _ -> k != i }); Ui.commit(ctx) },
-                        deleteLabel = t("Verwijder regel ${l.time}", "Delete line ${l.time}")) {
-                        Row(Modifier.fillMaxWidth().background(p.surface).padding(vertical = 6.dp)) {
-                            Text(l.time, color = p.acc, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 52.dp).padding(end = 8.dp))
-                            Body(l.text, 15.sp)
-                        }
-                    }
-                }
-                if (addingLine) {
-                    val next = lines.lastOrNull()?.time?.let { val m = (toMin(it) + 60).coerceAtMost(23 * 60 + 59); "%02d:%02d".format(m / 60, m % 60) } ?: "08:00"
-                    LineEditor(Line(next, ""), onCancel = { addingLine = false }) { nl -> db.setPersonLines(person.id, lines + nl); addingLine = false; Ui.commit(ctx) }
-                } else Box(Modifier.padding(top = 4.dp)) { SmallChip("+ " + t("Activiteit", "Activity"), t("Activiteit toevoegen", "Add activity")) { addingLine = true; editLine = null } }
+                // 4.9: alleen de habits; het dagschema (tijden en activiteiten) blijft bewaard maar wordt niet meer getoond
                 Legend(t("Habits", "Habits"))
                 val habits = person.habitIds.mapNotNull { db.habit(it) }
                 ReorderColumn(habits, { it.id }, { from, to -> db.movePersonHabit(person.id, from, to); Ui.commit(ctx) }) { h, _, dragHandle ->
-                    // veeg → bewerken, ← weghalen bij deze persoon (de habit zelf blijft bestaan); lang indrukken = slepen
+                    // veeg → bewerken, ← verwijderen (met Ongedaan maken); een kopie in Habits blijft gewoon staan. Lang indrukken = slepen
                     PersonHabitRow(h, Modifier.padding(bottom = 6.dp), dragHandle, onEdit = { editHabit = h.id }) {
-                        val idx = person.habitIds.indexOf(h.id); if (idx < 0) return@PersonHabitRow
-                        person.habitIds.removeAt(idx); Ui.commit(ctx)
+                        val removed = db.deleteHabit(h.id) ?: return@PersonHabitRow; Ui.commit(ctx)
                         scope.launch {
                             Ui.snack.currentSnackbarData?.dismiss()
-                            if (Ui.snack.showSnackbar(t("\"${h.name(db.lang)}\" weggehaald bij ${person.name(db.lang)}", "\"${h.name(db.lang)}\" removed from ${person.name(db.lang)}"),
-                                    t("Ongedaan maken", "Undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed && h.id !in person.habitIds) {
-                                person.habitIds.add(idx.coerceAtMost(person.habitIds.size), h.id); Ui.commit(ctx)
+                            if (Ui.snack.showSnackbar(t("\"${h.name(db.lang)}\" verwijderd bij ${person.name(db.lang)}", "\"${h.name(db.lang)}\" deleted from ${person.name(db.lang)}"),
+                                    t("Ongedaan maken", "Undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed && db.habit(h.id) == null) {
+                                db.undoDelete(removed); Ui.commit(ctx)
                             }
                         }
                     }
                 }
                 editHabit?.let { id -> db.habit(id)?.let { eh -> EditHabitDialog(eh) { editHabit = null } } }
-                AddHabitButton { openSpotlight({ it in person.habitIds }, onPick = { h -> db.linkHabitToTop(person.id, h.id); Ui.commit(ctx) },
+                // kiezen uit bestaande habits = een eigen kopie voor deze persoon; Habits verandert niet
+                AddHabitButton { openSpotlight({ id -> db.habit(id)?.let { db.personHasName(person.id, it.name(db.lang)) } == true },
+                    onPick = { h -> db.addPersonCopy(person.id, h.id); Ui.commit(ctx) },
                     onCreate = { name -> db.addHabitForPerson(person.id, name, null); Ui.commit(ctx) }) }
             }
         }
     }
 }
 
-@Composable private fun LineEditor(l: Line, onCancel: () -> Unit, onSave: (Line) -> Unit) {
-    val p = LocalPal.current
-    var time by remember { mutableStateOf(l.time) }; var text by remember { mutableStateOf(l.text) }
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TimeField("", time) { if (it != null) time = it }
-            OutlinedTextField(text, { text = it.take(120) }, Modifier.aboveKeyboard().weight(1f).padding(start = 6.dp), singleLine = true, label = { Text(t("Activiteit", "Activity")) },
-                trailingIcon = { SpeechMic(text, 120, t("Activiteit", "Activity")) { text = it } },
-                shape = RoundedCornerShape(10.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line))
-        }
-        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Btn("✓", primary = true, enabled = text.isNotBlank()) { onSave(Line(time, text.trim())) }
-            Btn(t("Annuleren", "Cancel"), onClick = onCancel)
-        }
-    }
-}
-
-/** Habit bij een persoon: boekjes met + = in Inspiratie (de bibliotheek) zetten, nog niet op Vandaag; boekjes met − = uit Inspiratie halen. */
-@Composable private fun PersonHabitRow(h: Habit, modifier: Modifier, dragHandle: Modifier, onEdit: () -> Unit, onRemove: () -> Unit) {
-    val ctx = LocalContext.current; val db = AppStore.db; val name = h.name(db.lang)
-    HabitRow(h, modifier, dragHandle, bg = LocalPal.current.bg, showPlan = false, onEdit = onEdit, onDelete = onRemove, deleteLabel = t("Haal $name weg bij deze persoon", "Remove $name from this person"),
-        subline = when { h.active -> t("In Inspiratie · op Vandaag", "In Inspiration · in your schedule"); h.inLibrary -> t("In Inspiratie", "In Inspiration"); else -> "" }) {
-        LibraryToggle(h.inLibrary, addLabel = t("Zet $name in Inspiratie", "Add $name to Inspiration"), removeLabel = t("Haal $name uit Inspiratie", "Remove $name from Inspiration")) {
-            val on = !h.inLibrary; db.setInLibrary(h.id, on); Ui.commit(ctx)
-            Ui.fb = if (on) t("\"$name\" staat nu in Inspiratie. Daar zet je hem met de groene + op Vandaag.", "\"$name\" is now in Inspiration. Use the green + there to put it in your schedule.")
-                    else t("\"$name\" is uit Inspiratie gehaald.", "\"$name\" was removed from Inspiration.")
+/**
+ * Habit bij een persoon (4.9): boekjes met + = een zelfstandige kopie in Habits zetten (met de aanbevolen dagen en tijden),
+ * boekjes met − = die kopie weer verwijderen. De habit bij de persoon blijft altijd staan.
+ */
+@Composable private fun PersonHabitRow(h: Habit, modifier: Modifier, dragHandle: Modifier, onEdit: () -> Unit, onDelete: () -> Unit) {
+    val ctx = LocalContext.current; val db = AppStore.db; val name = h.name(db.lang); val scope = rememberCoroutineScope()
+    val copy = db.libraryCopyOf(h.id)
+    HabitRow(h, modifier, dragHandle, bg = LocalPal.current.bg, showPlan = false, onEdit = onEdit, onDelete = onDelete, deleteLabel = t("Verwijder $name", "Delete $name"),
+        subline = when { copy?.active == true -> t("In Habits · in je planning", "In Habits · in your schedule"); copy != null -> t("In Habits", "In Habits"); else -> planLabel(h, db.lang) }) {
+        LibraryToggle(copy != null, addLabel = t("Zet $name in Habits", "Add $name to Habits"), removeLabel = t("Haal $name uit Habits", "Remove $name from Habits")) {
+            if (copy == null) {
+                db.copyToLibrary(h.id); Ui.commit(ctx)
+                Ui.fb = t("\"$name\" staat nu in Habits. Daar zet je hem met de groene + in je planning.", "\"$name\" is now in Habits. Use the green + there to put it in your schedule.")
+            } else {
+                val removed = db.deleteHabit(copy.id) ?: return@LibraryToggle; Ui.commit(ctx)
+                scope.launch {
+                    Ui.snack.currentSnackbarData?.dismiss()
+                    if (Ui.snack.showSnackbar(t("\"$name\" uit Habits gehaald", "\"$name\" removed from Habits"), t("Ongedaan maken", "Undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed
+                        && db.habit(copy.id) == null) { db.undoDelete(removed); Ui.commit(ctx) }
+                }
+            }
         }
     }
 }
@@ -222,10 +207,10 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
 }
 
 /** Zoekbalk onder "Persoon toevoegen": zelfde stijl als het zoekveld in Inspiratie. */
-@Composable private fun PeopleSearch(query: String, onQuery: (String) -> Unit) {
+@Composable private fun PeopleSearch(query: String, onFocus: (Boolean) -> Unit, onQuery: (String) -> Unit) {
     val p = LocalPal.current; val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val label = t("Zoek personen", "Search people")
-    OutlinedTextField(query, { onQuery(it.take(60)) }, Modifier.scrollToTopOnFocus().fillMaxWidth().padding(bottom = 8.dp), singleLine = true,
+    OutlinedTextField(query, { onQuery(it.take(60)) }, Modifier.scrollToTopOnFocus(key = query.isEmpty()).onFocusChanged { onFocus(it.isFocused) }.fillMaxWidth().padding(bottom = 8.dp), singleLine = true,
         placeholder = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { SvgPaths(SEARCH_ICON, 20.dp, p.muted) },
         trailingIcon = {

@@ -145,7 +145,8 @@ private const val NEW_ROW = "\u0000new"
     LaunchedEffect(query, db.habits.size, db.lang) {
         if (query.isEmpty() || !search) { hits = emptyList(); return@LaunchedEffect }
         delay(100)                                                   // debounce
-        val snap = db.habits.map { it.id to it.name(db.lang) }
+        // 4.9: kopieën met dezelfde naam (bij personen en in Habits) één keer; die in Habits gaat voor
+        val snap = (db.library() + db.habits.filter { !it.inLibrary }).distinctBy { it.name(db.lang).trim().lowercase() }.map { it.id to it.name(db.lang) }
         hits = withContext(Dispatchers.Default) { SpotSearch.rank(snap, query) }
     }
     val exact = if (query.isEmpty() || !search) null else db.findByName(query)

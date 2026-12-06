@@ -68,8 +68,8 @@ private operator fun <T> List<T>.component5() = this[4]
             "A short, soft strike-through sound on \"Done\". Follows your phone's volume and silent mode."), db.settings.sound) { on ->
             db.settings.sound = on; Ui.commit(ctx)
         }
-        Muted(t("Een habit krijgt een melding als hij gepland is (groene +) en een tijdstip heeft, op zijn weekdagen. Dat stel je in bij Inspiratie.",
-            "A habit gets a reminder when it is planned (green +) and has a time, on its weekdays. You set that in Inspiration."), 12.sp, Modifier.padding(top = 4.dp, bottom = 6.dp))
+        Muted(t("Een habit krijgt een melding als hij gepland is (groene +) en een tijdstip heeft, op zijn weekdagen. Dat stel je in bij Habits.",
+            "A habit gets a reminder when it is planned (green +) and has a time, on its weekdays. You set that in Habits."), 12.sp, Modifier.padding(top = 4.dp, bottom = 6.dp))
         val can = Reminders.canPost(ctx)
         Btn(t("Test geluid", "Test sound")) {
             if (can) Reminders.testNotice(ctx) else { Ui.askNotifPermission(); Ui.fb = t("Sta eerst meldingen toe.", "Allow notifications first.") }

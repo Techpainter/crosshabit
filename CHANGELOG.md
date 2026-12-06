@@ -2,6 +2,25 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 4.9 (nieuwe tabnamen, sorteren, zelfstandige kopieën)
+- Tabbladen: "Te doen" heet nu "Dag" ("Day"), "Inspiratie" heet nu "Habits" en "Dagritmes" heet nu "Inspiratie" ("Inspiration").
+- Dag: datumnavigatie ← [Vandaag] →. De datumknop opent de datumkiezer, de pijltjes gaan een dag terug of vooruit; vegen blijft werken.
+  De knop terug naar vandaag is compact: alleen ↻ (de schermlezer zegt "Terug naar vandaag").
+- Dag: taken (to-do's) bewerk en verwijder je nu ook door te vegen: → bewerken, ← verwijderen (met Ongedaan maken).
+- Habits: "Sorteren op" met een compacte keuzeknop: Naam (A–Z), Naam (Z–A), Nieuwste en Oudste. De keuze geldt meteen en wordt
+  onthouden. "Handmatig" is vervallen; lang indrukken en slepen dient alleen nog om een habit in een andere map te zetten.
+- Habits: de map "Ongesorteerd" heeft geen rand meer.
+- Maand: de vakjes hebben de kleur van de map van de habit, en er is meer ruimte tussen de naam en de telling.
+- Inspiratie (bekende personen): onder naam en rol staan alleen nog de habits, niet meer het dagschema met tijden (dat blijft wel bewaard).
+  De habits hebben aanbevolen dagen en tijden, zodat ze na toevoegen meteen klaar zijn om in te plannen.
+- Inspiratie: met het boekjesicoon met + zet je een zelfstandige kopie in Habits. Wijzigen of verwijderen van de kopie raakt de habit
+  bij de persoon niet, en andersom. Een habit uit Habits kiezen bij een persoon geeft die persoon ook een eigen kopie.
+  Bestaande gedeelde habits worden bij de eerste start eenmalig gesplitst; planning en afvinkgeschiedenis blijven bij de habit in Habits.
+- Inspiratie: habits bij een persoon bewerk en verwijder je door te vegen (→ bewerken, ← verwijderen, met Ongedaan maken).
+- Inspiratie: de zoekbalk schuift bij het zoeken naar boven en blijft daar staan, ook als er weinig treffers zijn.
+- Geen tikanimaties meer op de quoteknop, het tandwiel en in de tabbladen Habits en Inspiratie.
+- Het quotevak is iets minder hoog, en onderaan het scherm staat geen vaste beige strook meer: de inhoud loopt door tot onder de navigatiebalk.
+
 ## Versie 4.8 (Dagritmes, spraak, Dalí en Kafka)
 - Dagritmes: een habit die je bij een persoon kiest via "Habit toevoegen" (de + in de lijst) komt bovenaan "Ongesorteerd" in Inspiratie.
 - Dagritmes: een opengeklapte persoon blijft open als je naar een ander tabblad gaat en terugkomt.

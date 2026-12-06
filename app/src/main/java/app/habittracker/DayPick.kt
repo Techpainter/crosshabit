@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -90,16 +91,21 @@ fun selectDay(key: String) { Ui.day = if (key == today()) null else key }
                 }) { _, d -> dragX += d }
             },
         content = {
-            Text(Days.label(sel, now, lang), color = p.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(end = 6.dp).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).clip(RoundedCornerShape(12.dp))
-                    .background(p.dateBg)                    // iets donkerder (beige) of lichter (donker) dan de achtergrond, zonder rand
-                    .clickable(role = Role.Button, onClickLabel = t("Datum kiezen", "Choose date")) { picking = true }
-                    .semantics {
-                        heading(); contentDescription = Days.spoken(sel, lang) + t(", datum kiezen", ", choose date")
-                        customActions = listOf(
-                            CustomAccessibilityAction(t("Vorige dag", "Previous day")) { go(Days.shift(sel, -1)); true },
-                            CustomAccessibilityAction(t("Volgende dag", "Next day")) { go(Days.shift(sel, 1)); true })
-                    }.padding(horizontal = 12.dp, vertical = 6.dp))
+            // 4.9: ← [Vandaag] →  — rustige pijltjes, de datumknop (opent de datumkiezer) iets nadrukkelijker
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                DayArrow("←", t("Vorige dag", "Previous day")) { go(Days.shift(sel, -1)) }
+                Text(Days.label(sel, now, lang), color = p.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).clip(RoundedCornerShape(12.dp))
+                        .background(p.dateBg)                    // iets donkerder (beige) of lichter (donker) dan de achtergrond, zonder rand
+                        .clickable(role = Role.Button, onClickLabel = t("Datum kiezen", "Choose date")) { picking = true }
+                        .semantics {
+                            heading(); contentDescription = Days.spoken(sel, lang) + t(", datum kiezen", ", choose date")
+                            customActions = listOf(
+                                CustomAccessibilityAction(t("Vorige dag", "Previous day")) { go(Days.shift(sel, -1)); true },
+                                CustomAccessibilityAction(t("Volgende dag", "Next day")) { go(Days.shift(sel, 1)); true })
+                        }.padding(horizontal = 12.dp, vertical = 6.dp))
+                DayArrow("→", t("Volgende dag", "Next day")) { go(Days.shift(sel, 1)) }
+            }
             Box { if (!isToday) TodayChip { go(now) } }
             Box { trailing() }
         }
@@ -130,14 +136,23 @@ fun selectDay(key: String) { Ui.day = if (key == today()) null else key }
     }
 }
 
-/** Kleine chip "↻ Vandaag" (raakvlak 48dp): terug naar vandaag. */
+/** Rustig pijltje (raakvlak 44×48dp) om een dag terug of vooruit te gaan. */
+@Composable private fun DayArrow(arrow: String, label: String, onClick: () -> Unit) {
+    val p = LocalPal.current
+    Box(Modifier.size(width = 44.dp, height = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick)
+        .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+        Text(arrow, color = p.muted, fontSize = 20.sp, maxLines = 1, softWrap = false)
+    }
+}
+
+/** Kleine ronde knop "↻" (raakvlak 48dp): terug naar vandaag. */
 @Composable private fun TodayChip(onClick: () -> Unit) {
     val p = LocalPal.current
-    Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = t("Terug naar vandaag", "Back to today") },
+    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = t("Terug naar vandaag", "Back to today") },
         contentAlignment = Alignment.Center) {
-        Row(Modifier.clip(RoundedCornerShape(16.dp)).background(p.chipBg).border(1.dp, p.acc.copy(alpha = .4f), RoundedCornerShape(16.dp))
-            .padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("↻ " + t("Vandaag", "Today"), color = p.chipText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        // 4.9: compact, alleen het ↻-icoon (de tekst staat in de schermlezer)
+        Box(Modifier.size(32.dp).clip(CircleShape).background(p.chipBg).border(1.dp, p.acc.copy(alpha = .4f), CircleShape), contentAlignment = Alignment.Center) {
+            Text("↻", color = p.chipText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
         }
     }
 }

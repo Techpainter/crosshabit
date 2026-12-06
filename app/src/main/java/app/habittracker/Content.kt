@@ -172,3 +172,26 @@ val STD_PEOPLE: List<StdPerson> = listOf(
         listOf("p.kafka.1", "p.kafka.2", "p.kafka.3"))
 )
 val STD_PERSON_BY_KEY: Map<String, StdPerson> = STD_PEOPLE.associateBy { it.key }
+
+/**
+ * 4.9: aanbevolen tijden en dagen voor de habits van bekende personen (1 = maandag … 7 = zondag).
+ * Een kopie in Habits neemt ze over, zodat je hem meteen kunt inplannen. Sleutel "habit@persoon" voor een gedeelde standaardhabit.
+ */
+private val WEEKDAYS = setOf(1, 2, 3, 4, 5)
+val PERSON_REC: Map<String, Pair<List<String>, Set<Int>>> = mapOf(
+    "p.franklin.1" to (listOf("06:00") to ALL_DAYS), "p.franklin.2" to (listOf("21:00") to ALL_DAYS), "p.franklin.3" to (listOf("20:00") to ALL_DAYS), "p.franklin.4" to (listOf("22:00") to ALL_DAYS),
+    "p.darwin.1" to (listOf("08:00") to WEEKDAYS), "p.darwin.2" to (listOf("12:00") to ALL_DAYS), "s06@darwin" to (listOf("15:00") to ALL_DAYS), "p.darwin.4" to (listOf("20:00") to ALL_DAYS),
+    "p.kant.1" to (listOf("05:00") to ALL_DAYS), "p.kant.2" to (listOf("05:15") to ALL_DAYS), "p.kant.3" to (listOf("15:30") to ALL_DAYS),
+    "p.murakami.1" to (listOf("05:00") to ALL_DAYS), "p.murakami.2" to (listOf("16:00") to ALL_DAYS), "p.murakami.3" to (listOf("17:00") to ALL_DAYS), "p.murakami.4" to (listOf("21:00") to ALL_DAYS),
+    "p.beethoven.1" to (listOf("06:00") to ALL_DAYS), "p.beethoven.2" to (listOf("15:00") to ALL_DAYS),
+    "p.vangogh.1" to (listOf("09:00") to ALL_DAYS), "p.vangogh.2" to (listOf("20:00") to setOf(7)), "p.vangogh.3" to (listOf("07:00") to ALL_DAYS),
+    "p.monet.1" to (listOf("08:00") to ALL_DAYS), "p.monet.2" to (listOf("07:00") to ALL_DAYS), "p.monet.3" to (listOf("10:00", "16:00") to setOf(6)),
+    "p.davinci.2" to (listOf("12:30") to ALL_DAYS), "p.davinci.3" to (listOf("18:00") to ALL_DAYS),
+    "p.einstein.1" to (listOf("22:00") to ALL_DAYS), "p.einstein.2" to (listOf("19:30") to ALL_DAYS), "p.einstein.3" to (listOf("16:00") to ALL_DAYS), "p.einstein.4" to (listOf("14:00") to setOf(6)),
+    "p.gandhi.1" to (listOf("06:00") to ALL_DAYS), "p.gandhi.2" to (listOf("11:00") to ALL_DAYS), "p.gandhi.3" to (listOf("09:00") to setOf(1)), "p.gandhi.4" to (listOf("07:00") to ALL_DAYS),
+    "p.tesla.1" to (emptyList<String>() to WEEKDAYS), "p.tesla.2" to (listOf("12:00") to ALL_DAYS), "p.tesla.3" to (listOf("19:00") to ALL_DAYS),
+    "p.armstrong.1" to (listOf("08:00") to WEEKDAYS), "p.armstrong.2" to (listOf("10:00") to WEEKDAYS), "p.armstrong.3" to (listOf("20:00") to WEEKDAYS),
+    "p.dahl.1" to (listOf("10:00") to WEEKDAYS), "p.dahl.2" to (emptyList<String>() to WEEKDAYS), "p.dahl.3" to (listOf("10:00") to WEEKDAYS), "p.dahl.4" to (listOf("13:30") to ALL_DAYS),
+    "p.dali.1" to (listOf("14:00") to ALL_DAYS), "p.dali.2" to (listOf("09:00") to ALL_DAYS), "p.dali.3" to (listOf("07:00") to ALL_DAYS),
+    "p.kafka.1" to (listOf("19:30") to ALL_DAYS), "p.kafka.2" to (listOf("19:45") to ALL_DAYS), "p.kafka.3" to (listOf("22:00") to ALL_DAYS),
+)
