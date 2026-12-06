@@ -627,12 +627,11 @@ class AppUiTest {
         // lang indrukken en loslaten zonder te bewegen: ook geen bewerkveld en niet afgevinkt
         rule.onNode(hasText("Derde") and hasClickAction()).performTouchInput { down(center); advanceEventTime(1000); up() }; rule.waitForIdle()
         assertNull(Ui.taskEdit); assertFalse(db.activeTasks().first { it.text == "Derde" }.done)
-        // verwijderen via de prullenbak, met ongedaan maken
+        // verwijderen via de prullenbak: direct weg, zonder melding of Ongedaan maken (4.9)
         rule.onNode(hasText("Derde") and hasClickAction()).performClick(); rule.waitForIdle()
         rule.onNodeWithContentDescription("Taak verwijderen").performClick(); rule.waitForIdle()
         assertEquals(listOf("Tweede taak", "Eerste"), db.activeTasks().map { it.text })
-        rule.onNodeWithText("Ongedaan maken").performClick(); rule.waitForIdle()
-        assertEquals(listOf("Tweede taak", "Derde", "Eerste"), db.activeTasks().map { it.text })
+        rule.onNodeWithText("Ongedaan maken").assertDoesNotExist()
     }
 
     @Test fun taken_inklappen_plusKlaptUit_archiefInklapbaar_terugzetten_engelseTitel() {
@@ -1154,30 +1153,30 @@ class AppUiTest {
     /* ---------- 4.6 ---------- */
 
     /** Streepjes tussen de tabbladen hebben de kleur van het tabje; het gekozen tabje loopt eroverheen, dus daar zie je geen streepje. */
-    @Test fun tabbladen_streepjeGecentreerdBinnenDeTabrij_tabjeNietBreder() {
+    @Test fun tabbladen_evenBreed_streepjeTussenDeTabbladen_tabjeNietBreder() {
         show(); rule.waitForIdle()
         val d = rule.density.density
         fun b(n: String) = rule.onNodeWithContentDescription(n).fetchSemanticsNode().boundsInRoot
         val t0 = b("Dag"); val t1 = b("Habits"); val t2 = b("Inspiratie"); val t3 = b("Maand")
         val p = LightPal
-        // breedtes en tussenruimte ongewijzigd: tussen twee tabbladen precies de sleuf van 1dp voor het streepje
-        listOf(t0 to t1, t1 to t2, t2 to t3).forEach { (l, r) -> assertEquals("sleuf 1dp", 1f, (r.left - l.right) / d, 0.6f) }
+        // 4.9: vier even brede tabbladen die direct op elkaar aansluiten
+        listOf(t0 to t1, t1 to t2, t2 to t3).forEach { (l, r) -> assertEquals("sluit aan", 0f, (r.left - l.right) / d, 0.6f) }
+        assertEquals(t0.width, t3.width, 2f)
         val textMid = t2.top + (t2.height - 3f * d) / 2f
-        // tussen twee niet-gekozen tabbladen: streepje in de tabkleur, midden tussen de teksten, verticaal op de tekstregel
-        val x = (t2.right + t3.left) / 2f
+        // tussen twee niet-gekozen tabbladen: streepje in de tabkleur, verticaal op de tekstregel
+        val x = t3.left + 0.5f * d
         assertEquals("streepje in tabkleur", p.dateBg.toArgb(), pixel(x, textMid))
         assertEquals("niet tot boven aan het tabblad", p.bg.toArgb(), pixel(x, t2.top + 2f * d))
         assertEquals("niet tot onderaan het tabblad", p.bg.toArgb(), pixel(x, t2.bottom - 5f * d))
-        assertEquals("ernaast gewoon achtergrond", p.bg.toArgb(), pixel(x + 2f * d, textMid))
-        // het gekozen tabje (Te doen) is niet breder dan zijn tabblad: rechts ervan begint meteen de achtergrond
+        assertEquals("ernaast gewoon achtergrond", p.bg.toArgb(), pixel(x + 3f * d, textMid))
+        // het gekozen tabje (Dag) vult zijn tabblad en loopt niet over het volgende
         assertEquals("tabje binnen het tabblad", p.dateBg.toArgb(), pixel(t0.right - 1f * d, textMid))
-        assertEquals("geen streepje naast het gekozen tabje", p.bg.toArgb(), pixel((t0.right + t1.left) / 2f, textMid))
+        assertEquals("geen streepje naast het gekozen tabje", p.bg.toArgb(), pixel(t1.left + 0.5f * d, textMid))
         assertEquals("tabje loopt niet over het volgende tabblad", p.bg.toArgb(), pixel(t1.left + 2f * d, textMid))
         shot("29-tabbladen")
-        // ander tabblad gekozen: ook dan exact dezelfde maten
         rule.onNodeWithContentDescription("Inspiratie").performClick(); rule.waitForIdle()
         assertEquals(t2, b("Inspiratie")); assertEquals(t0, b("Dag"))
-        assertEquals("streepje tussen Te doen en Inspiratie nu wel", p.dateBg.toArgb(), pixel((t0.right + t1.left) / 2f, textMid))
+        assertEquals("streepje tussen Dag en Habits nu wel", p.dateBg.toArgb(), pixel(t1.left + 0.5f * d, textMid))
     }
 
     /** Het quotevak heeft een vaste maat (de langste quote past erin): wisselen laat de tabbladen eronder niet verspringen. */
@@ -1218,7 +1217,9 @@ class AppUiTest {
 
     @Test fun habits_sorterenOp_dropdown_directToegepast_geenHandmatig() {
         show(); tab("Habits")
-        rule.onNodeWithText("Sorteren op").assertExists()
+        rule.onNodeWithText("Sorteren op").assertDoesNotExist()                                       // 4.9.1: geen label
+        val knop = rule.onNodeWithContentDescription("Sorteren op: Nieuwste").fetchSemanticsNode().boundsInRoot
+        assertEquals("rechts uitgelijnd", Ui.viewport!!.right - with(rule.density) { 14.dp.toPx() }, knop.right, 3f)
         rule.onNodeWithContentDescription("Sorteren op: Nieuwste").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Handmatig").assertDoesNotExist(); rule.onNodeWithText("Oudste").assertExists()
         rule.onNodeWithText("Naam (A–Z)").performClick(); rule.waitForIdle()
@@ -1234,6 +1235,7 @@ class AppUiTest {
     @Test fun dag_pijltjesEnTerugNaarVandaag() {
         show()
         rule.onNodeWithContentDescription("Terug naar vandaag").assertDoesNotExist()
+        rule.onNodeWithText("<").assertExists(); rule.onNodeWithText(">").assertExists(); rule.onNodeWithText("←").assertDoesNotExist()
         rule.onNodeWithContentDescription("Volgende dag").performClick(); rule.waitForIdle()
         assertEquals(Days.shift(today, 1), Ui.selDate()); rule.onNodeWithText("Morgen").assertExists()
         rule.onNodeWithText("Vandaag").assertDoesNotExist()                                         // compacte knop: alleen ↻
@@ -1249,7 +1251,7 @@ class AppUiTest {
         rule.onNodeWithText("Boodschappen doen").performTouchInput { swipeLeft(startX = centerX, endX = centerX - 700f) }; rule.waitForIdle()
         rule.onNodeWithContentDescription("Verwijder taak Boodschappen doen").performClick(); rule.waitForIdle()
         assertTrue(db.tasks.none { it.text == "Boodschappen doen" })
-        rule.onNodeWithText("Ongedaan maken").performClick(); rule.waitForIdle(); assertTrue(db.tasks.any { it.text == "Boodschappen doen" })
+        rule.onNodeWithText("Ongedaan maken").assertDoesNotExist(); rule.onNodeWithText("verwijderd", substring = true).assertDoesNotExist()   // direct weg, geen melding
     }
     @Test fun personen_zoekbalkBlijftBovenaanTijdensZoeken() {
         show(); tab("Inspiratie")
@@ -1268,5 +1270,42 @@ class AppUiTest {
         val want = pastel(db.habitColor(h)!!, LightPal)!!.let { c -> android.graphics.Color.argb((c.alpha * 255).toInt(), (c.red * 255 + .5f).toInt(), (c.green * 255 + .5f).toInt(), (c.blue * 255 + .5f).toInt()) }
         val got = cell.map { pixel(it.left - 8f, it.center.y) }
         assertTrue("een vakje in de mapkleur: ${Integer.toHexString(want)} in ${got.map { Integer.toHexString(it) }}", got.any { it == want })
+    }
+
+    @Test fun inspiratie_sorterenOp_personen() {
+        val oma = db.addPerson("Aaltje", emptyList()); AppStore.save()
+        show(); tab("Inspiratie")
+        fun top(n: String) = rule.onNodeWithText(n).fetchSemanticsNode().boundsInRoot.top
+        assertTrue("Nieuwste: eigen persoon bovenaan", top("Aaltje") < top("Benjamin Franklin"))
+        rule.onNodeWithContentDescription("Sorteren op: Nieuwste").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Naam (Z–A)").performClick(); rule.waitForIdle()
+        assertEquals("za", db.settings.personSort); assertEquals("new", db.settings.sort)
+        assertTrue(top("Vincent van Gogh") < top("Aaltje")); assertTrue(top("Benjamin Franklin") < top("Aaltje"))
+        rule.onNodeWithContentDescription("Sorteren op: Naam (Z–A)").performClick(); rule.onNodeWithText("Naam (A–Z)").performClick(); rule.waitForIdle()
+        assertTrue(top("Aaltje") < top("Albert Einstein")); assertTrue(top("Albert Einstein") < top("Benjamin Franklin"))
+        rule.onNodeWithContentDescription("Sorteren op: Naam (A–Z)").performClick(); rule.onNodeWithText("Oudste").performClick(); rule.waitForIdle()
+        assertTrue(top("Benjamin Franklin") < top("Aaltje"))
+        assertEquals("old", Json.parseImport(Json.exportText(db))!!.settings.personSort); assertNotNull(oma)
+    }
+    @Test fun tabbladen_vullenSamenDeBreedte_evenBreed() {
+        show()
+        val b = listOf("Dag", "Habits", "Inspiratie", "Maand").map { rule.onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot }
+        val w = b.map { it.width }; assertTrue("even breed: $w", w.max() - w.min() < 3f)
+        val full = Ui.viewport!!.width - with(rule.density) { 28.dp.toPx() }          // binnen de zijmarges van 14dp
+        assertEquals("samen de hele breedte", full, b.last().right - b.first().left, 4f)
+    }
+    @Test fun instellingen_geenMeldingDubbeleNamen() {
+        db.createHabit("Wandelen", null, ALL_DAYS, null); AppStore.save()
+        show(); rule.onNodeWithContentDescription("Instellingen").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("dezelfde naam", substring = true).assertDoesNotExist()
+    }
+    @Test fun inspiratie_charlesBabbage_metHabits_opJePlanning() {
+        val b = db.persons.first { it.key == "babbage" }; assertEquals(3, b.habitIds.size)
+        val h = db.habit(b.habitIds[2])!!; assertEquals(setOf(6), h.days); assertEquals(listOf("20:00"), h.times)
+        db.copyToLibrary(h.id)!!.let { db.setActive(it.id, true) }; AppStore.save()
+        show(); tab("Inspiratie"); rule.onNodeWithText("Charles Babbage").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Op je planning").performScrollTo().assertExists(); rule.onNodeWithText("In Habits · op je planning").assertDoesNotExist()
+        db.setLang("en"); AppStore.bump(); rule.waitForIdle()
+        rule.onNodeWithText("On your schedule").assertExists()
     }
 }

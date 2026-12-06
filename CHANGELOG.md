@@ -2,6 +2,19 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 4.9.1 (aanvullingen op 4.9)
+- Inspiratie: bij een habit die in Habits staat en ingepland is, staat nu "Op je planning" ("On your schedule").
+- Tabbladen: Dag, Habits, Inspiratie en Maand zijn even breed en vullen samen de hele breedte. Het gekozen tabje loopt over het hele tabblad.
+  Op een smal scherm met grote letters worden tussenruimte en letters iets kleiner, zodat de namen volledig leesbaar blijven.
+- Mijn dag: de datumnavigatie gebruikt nu de teksttekens < en > (geen pijlen).
+- Taken: verwijderen (vegen of prullenbak) gaat direct, zonder melding of Ongedaan maken.
+- Instellingen: de testregel "Habits met dezelfde naam (niet samengevoegd)" is weg.
+- Sorteren: in Habits én Inspiratie een compacte knop helemaal rechts boven de lijst (zonder label "Sorteren op"), met
+  Naam (A–Z), Naam (Z–A), Nieuwste en Oudste. In Inspiratie zet Nieuwste (standaard) je eigen personen bovenaan, daarna de
+  bekende personen in de vaste volgorde; die keuze wordt apart onthouden. Personen slepen om te ordenen is daardoor vervallen.
+- Ongesorteerd: de kop en het mapicoon zijn half doorzichtig (de map is niet te bewerken of te verslepen); naam, aantal en habits blijven normaal.
+- Nieuwe bekende persoon: Charles Babbage, met drie habits en aanbevolen dagen en tijden.
+
 ## Versie 4.9 (nieuwe tabnamen, sorteren, zelfstandige kopieën)
 - Tabbladen: "Te doen" heet nu "Dag" ("Day"), "Inspiratie" heet nu "Habits" en "Dagritmes" heet nu "Inspiratie" ("Inspiration").
 - Dag: datumnavigatie ← [Vandaag] →. De datumknop opent de datumkiezer, de pijltjes gaan een dag terug of vooruit; vegen blijft werken.

@@ -172,26 +172,26 @@ object InspoDrag {
     FilterChip("insp")
 }
 
-/** 4.9: "Sorteren op" met een compacte, rustige dropdownknop (sorteericoon, huidige keuze, chevron). Geen vinkjes, geen "Handmatig". */
-@Composable private fun SortBar() {
-    val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db
+/** 4.9: sorteren met een compacte, rustige dropdownknop (sorteericoon, huidige keuze, chevron), rechts uitgelijnd. Geen vinkjes, geen "Handmatig". */
+@Composable fun SortBar(current: String = AppStore.db.settings.sort, onPick: (String) -> Unit = { AppStore.db.settings.sort = it }) {
+    val p = LocalPal.current; val ctx = LocalContext.current
     var open by remember { mutableStateOf(false) }
     fun label(k: String) = when (k) { "az" -> t("Naam (A–Z)", "Name (A–Z)"); "za" -> t("Naam (Z–A)", "Name (Z–A)"); "old" -> t("Oudste", "Oldest"); else -> t("Nieuwste", "Newest") }
-    Row(Modifier.padding(start = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Muted(t("Sorteren op", "Sort by"), 12.sp, Modifier.padding(end = 8.dp))
+    // 4.9.1: geen label meer; de compacte knop staat helemaal rechts boven de lijst
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
         Box {
             Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).background(p.dateBg)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.DropdownList) { open = true }
-                .semantics { contentDescription = t("Sorteren op: ", "Sort by: ") + label(db.settings.sort) }
+                .semantics { contentDescription = t("Sorteren op: ", "Sort by: ") + label(current) }
                 .padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 SvgPaths(SORT, 16.dp, p.muted)
-                Text(label(db.settings.sort), color = p.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                Text(label(current), color = p.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
                     modifier = Modifier.padding(horizontal = 6.dp))
                 SvgPaths(CHEVRON_DOWN, 14.dp, p.muted)
             }
             DropdownMenu(open, { open = false }, containerColor = p.surface) {
                 for (k in listOf("az", "za", "new", "old")) DropdownMenuItem(text = { Text(label(k), color = p.ink, fontSize = 14.sp) },
-                    onClick = { db.settings.sort = k; open = false; Ui.commit(ctx) })
+                    onClick = { onPick(k); open = false; Ui.commit(ctx) })
             }
         }
     }
@@ -221,14 +221,16 @@ object InspoDrag {
     val p = LocalPal.current
     val scale by animateFloatAsState(if (highlighted) 1.03f else 1f, label = "drop")
     Row(Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }.then(handle ?: Modifier)
-        .clip(RoundedCornerShape(12.dp)).background(if (highlighted) p.acc.copy(alpha = .22f) else pastel(color, p) ?: p.surface)
+        .clip(RoundedCornerShape(12.dp)).background(if (highlighted) p.acc.copy(alpha = .22f) else (pastel(color, p) ?: p.surface).let { if (fixed) it.copy(alpha = .5f) else it })
         // 4.9: "Ongesorteerd" (vast, niet te verslepen of te vegen) zonder randje; alleen als sleepdoel wel een rand
         .then(if (fixed && !highlighted) Modifier else Modifier.border(if (highlighted) 2.dp else 1.dp, if (highlighted) p.acc else p.line, RoundedCornerShape(12.dp)))
         .clickable(role = Role.Button, onClick = onToggle)
         .semantics { contentDescription = description; stateDescription = if (expanded) t("uitgeklapt", "expanded") else t("ingeklapt", "collapsed") }
         .padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(if (expanded) "▾" else "▸", color = if (highlighted) p.acc else p.muted, fontSize = 14.sp, modifier = Modifier.width(18.dp))
-        if (folderIcon) SvgPaths(FOLDER, 20.dp, if (highlighted) p.acc else p.muted)
+        // 4.9.1: bij "Ongesorteerd" (vast, niet te bewerken of te verslepen) zijn kop en mapicoon half doorzichtig; naam, aantal en habits niet
+        val dim = if (fixed && !highlighted) .5f else 1f
+        Text(if (expanded) "▾" else "▸", color = if (highlighted) p.acc else p.muted, fontSize = 14.sp, modifier = Modifier.width(18.dp).alpha(dim))
+        if (folderIcon) Box(Modifier.alpha(dim)) { SvgPaths(FOLDER, 20.dp, if (highlighted) p.acc else p.muted) }
         Text(title, color = if (highlighted) p.acc else p.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(start = if (folderIcon) 8.dp else 0.dp).alpha(if (count == 0) .5f else 1f))
         Muted("$count", 13.sp, Modifier.alpha(if (count == 0) .6f else 1f))       // gedimd met 0, maar je kunt erin slepen

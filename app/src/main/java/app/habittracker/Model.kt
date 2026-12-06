@@ -12,9 +12,9 @@ const val ALL = ""                 // filterwaarde "Alles"
 val ALL_DAYS: Set<Int> = (1..7).toSet()   // 1 = maandag … 7 = zondag
 
 fun newId(prefix: String = "h"): String = prefix + System.currentTimeMillis().toString(36) + Random.nextInt(0, 1_679_615).toString(36)
-/** 4.9: aanmaakmoment uit een id van [newId] (de eerste 8 tekens na het voorvoegsel zijn de tijd); 0 als dat niet kan. */
+/** 4.9: aanmaakmoment uit een id van [newId] (habit "h…" of persoon "p…"; de eerste 8 tekens na het voorvoegsel zijn de tijd); 0 als dat niet kan. */
 fun createdFromId(id: String): Long {
-    if (!id.startsWith("h") || id.length < 9) return 0
+    if (id.firstOrNull() !in setOf('h', 'p') || id.length < 9) return 0
     val ms = id.substring(1, 9).toLongOrNull(36) ?: return 0
     return if (ms in 1_300_000_000_000L..System.currentTimeMillis() + 86_400_000L) ms else 0
 }
@@ -88,6 +88,8 @@ class Settings(var lang: String = "nl", var paused: Boolean = false,
                var customOrder: Boolean = false,
                /** 4.9: sortering in Habits: "az", "za", "new" (nieuwste eerst, standaard) of "old". */
                var sort: String = "new",
+               /** 4.9: sortering in Inspiratie (personen), dezelfde keuzes als [sort]. */
+               var personSort: String = "new",
                /** Startmappen voor de standaardsuggesties zijn eenmalig aangemaakt (komen na verwijderen niet terug). */
                var foldersSeeded: Boolean = false,
                /** 4.9: habits van personen zijn eenmalig losgemaakt van die in Habits (zelfstandige kopieën). */
@@ -445,6 +447,16 @@ class Db(
     /* ---------------- bibliotheek (Inspiratie), sorteren en categoriseren ---------------- */
 
     fun library() = habits.filter { it.inLibrary }
+    /** 4.9: personen in Inspiratie in de gekozen volgorde ([Settings.personSort]). Bekende personen hebben geen aanmaaktijd: hun volgorde blijft. */
+    fun sortedPersons(list: List<Person> = persons): List<Person> {
+        val coll = java.text.Collator.getInstance(java.util.Locale.forLanguageTag(if (lang == "en") "en" else "nl")).apply { strength = java.text.Collator.PRIMARY }
+        return when (settings.personSort) {
+            "az" -> list.sortedWith { a, b -> coll.compare(a.name(lang), b.name(lang)) }
+            "za" -> list.sortedWith { a, b -> coll.compare(b.name(lang), a.name(lang)) }
+            "old" -> list.sortedBy { createdFromId(it.id) }
+            else -> list.sortedByDescending { createdFromId(it.id) }
+        }
+    }
     /** 4.9: habits in de gekozen volgorde ([Settings.sort]). Gelijke aanmaaktijd (standaardhabits): de bestaande volgorde blijft. */
     fun sortHabits(list: List<Habit>): List<Habit> {
         val coll = java.text.Collator.getInstance(java.util.Locale.forLanguageTag(if (lang == "en") "en" else "nl")).apply { strength = java.text.Collator.PRIMARY }

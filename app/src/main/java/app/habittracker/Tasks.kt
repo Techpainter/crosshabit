@@ -189,16 +189,10 @@ fun taskProblemText(problem: String?): String? = when (problem) {
     }
 }
 
-/** Prullenbak in het bewerkveld: taak weg, met "Ongedaan maken". */
+/** Prullenbak in het bewerkveld of vegen naar links: taak direct weg (4.9: zonder melding of Ongedaan maken). */
 private fun deleteTask(ctx: android.content.Context, task: Task) {
-    val db = AppStore.dbRaw; val removed = db.deleteTask(task.id) ?: return
+    AppStore.dbRaw.deleteTask(task.id) ?: return
     Ui.taskEdit = null; Ui.commit(ctx)
-    Ui.scope?.launch {
-        Ui.snack.currentSnackbarData?.dismiss()
-        if (Ui.snack.showSnackbar(t("Taak \"${task.text}\" verwijderd.", "To-do \"${task.text}\" deleted."), t("Ongedaan maken", "Undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
-            db.undoDeleteTask(removed); Ui.commit(ctx)
-        }
-    }
 }
 
 /** Prullenbak (24-raster). */

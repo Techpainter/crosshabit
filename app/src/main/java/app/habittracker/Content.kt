@@ -107,7 +107,10 @@ val STD_HABITS: List<StdHabit> = listOf(
     StdHabit("p.dali.3", "😊", Tr("Begin de dag met plezier in wie je bent", "Start the day enjoying who you are"), Tr("Noem bij het opstaan één ding dat je goed vindt aan jezelf.", "When you get up, name one thing you like about yourself."), "leisure"),
     StdHabit("p.kafka.1", "🤸", Tr("Doe tien minuten oefeningen bij het open raam", "Do ten minutes of exercises at the open window"), Tr("Frisse lucht en even bewegen.", "Fresh air and a bit of movement."), "leisure"),
     StdHabit("p.kafka.2", "🚶", Tr("Maak een avondwandeling met een vriend", "Take an evening walk with a friend"), Tr("Een uur, of alleen als dat beter uitkomt.", "An hour, or on your own if that suits you better."), "leisure"),
-    StdHabit("p.kafka.3", "✍️", Tr("Schrijf 's avonds als het stil is", "Write in the evening when it's quiet"), Tr("Ook na een gewone werkdag.", "Even after an ordinary working day."), "leisure")
+    StdHabit("p.kafka.3", "✍️", Tr("Schrijf 's avonds als het stil is", "Write in the evening when it's quiet"), Tr("Ook na een gewone werkdag.", "Even after an ordinary working day."), "leisure"),
+    StdHabit("p.babbage.1", "🔢", Tr("Tel en noteer iets wat je opvalt", "Count and note down something you notice"), Tr("Een paar cijfers per dag zeggen veel.", "A few numbers a day say a lot."), "leisure"),
+    StdHabit("p.babbage.2", "⚙️", Tr("Werk een uur aan je eigen uitvinding", "Spend an hour on your own invention"), Tr("Een stap verder, hoe klein ook.", "One step further, however small."), "work"),
+    StdHabit("p.babbage.3", "🥂", Tr("Nodig mensen uit voor een avond met goede gesprekken", "Invite people for an evening of good conversation"), Tr("Eén keer per week, op zaterdag.", "Once a week, on Saturday."), "leisure")
 )
 val STD_HABIT_BY_KEY: Map<String, StdHabit> = STD_HABITS.associateBy { it.key }
 
@@ -169,7 +172,12 @@ val STD_PEOPLE: List<StdPerson> = listOf(
             "19:45" to Tr("Een uur wandelen, alleen of met zijn vriend Max Brod", "An hour's walk, alone or with his friend Max Brod"),
             "21:00" to Tr("Avondeten met zijn familie", "Dinner with his family"),
             "22:30" to Tr("Schrijven, tot één, twee of drie uur 's nachts", "Write, until one, two or three at night")),
-        listOf("p.kafka.1", "p.kafka.2", "p.kafka.3"))
+        listOf("p.kafka.1", "p.kafka.2", "p.kafka.3")),
+    // 4.9.1. Bronnen: Babbage, Passages from the Life of a Philosopher (1864): zijn tabellen met tellingen (o.a. oorzaken van gebroken ruiten),
+    // de Difference en Analytical Engine; zijn zaterdagavondsalons in Dorset Street (o.a. beschreven in de biografie door Anthony Hyman, 1982).
+    // Een dagschema met tijden is niet betrouwbaar overgeleverd; daarom geen regels (ze worden sinds 4.9 ook niet meer getoond).
+    StdPerson("babbage", "🧮", "Charles Babbage", Tr("Wiskundige en uitvinder, 1791–1871", "Mathematician and inventor, 1791–1871"),
+        emptyList(), listOf("p.babbage.1", "p.babbage.2", "p.babbage.3"))
 )
 val STD_PERSON_BY_KEY: Map<String, StdPerson> = STD_PEOPLE.associateBy { it.key }
 
@@ -194,4 +202,5 @@ val PERSON_REC: Map<String, Pair<List<String>, Set<Int>>> = mapOf(
     "p.dahl.1" to (listOf("10:00") to WEEKDAYS), "p.dahl.2" to (emptyList<String>() to WEEKDAYS), "p.dahl.3" to (listOf("10:00") to WEEKDAYS), "p.dahl.4" to (listOf("13:30") to ALL_DAYS),
     "p.dali.1" to (listOf("14:00") to ALL_DAYS), "p.dali.2" to (listOf("09:00") to ALL_DAYS), "p.dali.3" to (listOf("07:00") to ALL_DAYS),
     "p.kafka.1" to (listOf("19:30") to ALL_DAYS), "p.kafka.2" to (listOf("19:45") to ALL_DAYS), "p.kafka.3" to (listOf("22:00") to ALL_DAYS),
+    "p.babbage.1" to (listOf("08:00") to ALL_DAYS), "p.babbage.2" to (listOf("10:00") to WEEKDAYS), "p.babbage.3" to (listOf("20:00") to setOf(6)),
 )

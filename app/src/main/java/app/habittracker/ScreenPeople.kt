@@ -50,12 +50,13 @@ import kotlinx.coroutines.launch
     var query by rememberSaveable { mutableStateOf("") }
     var searchFocused by remember { mutableStateOf(false) }
     PeopleSearch(query, { searchFocused = it }) { query = it }
-    Muted(t("Tik op een persoon voor de habits. Veeg op de naam: → naam en rol bewerken, ← verwijderen. Lang indrukken en slepen om te ordenen.",
-        "Tap a person for the habits. Swipe the name: → edit name and role, ← delete. Press, hold and drag to reorder."), 12.sp, Modifier.padding(bottom = 8.dp))
+    Muted(t("Tik op een persoon voor de habits. Veeg op de naam: → naam en rol bewerken, ← verwijderen.",
+        "Tap a person for the habits. Swipe the name: → edit name and role, ← delete."), 12.sp, Modifier.padding(bottom = 8.dp))
     val q = query.trim()
-    val shown = if (q.isEmpty()) db.persons.toList() else db.persons.filter { personMatches(it, q, db.lang) }
+    SortBar(db.settings.personSort) { db.settings.personSort = it }                 // 4.9: zelfde keuzeknop als in Habits
+    val shown = db.sortedPersons(if (q.isEmpty()) db.persons.toList() else db.persons.filter { personMatches(it, q, db.lang) })
     if (q.isNotEmpty() && shown.isEmpty()) Muted(t("Geen personen gevonden voor \"$q\".", "No people found for \"$q\"."), 14.sp, Modifier.padding(vertical = 8.dp, horizontal = 4.dp))
-    val reorder: (Int, Int) -> Unit = if (q.isEmpty()) { from, to -> db.movePerson(from, to); Ui.commit(ctx) } else { _, _ -> }
+    val reorder: (Int, Int) -> Unit = { _, _ -> }                         // 4.9: de volgorde komt uit "Sorteren op"
     ReorderColumn(shown, { it.id }, reorder) { person, _, handle ->
         PersonCard(person, open == person.id, editing == person.id, if (q.isEmpty()) handle else Modifier, onToggle = { open = if (open == person.id) null else person.id },
             onEdit = { editing = person.id }, onEditDone = { editing = null }, onDelete = {
@@ -157,7 +158,7 @@ import kotlinx.coroutines.launch
     val ctx = LocalContext.current; val db = AppStore.db; val name = h.name(db.lang); val scope = rememberCoroutineScope()
     val copy = db.libraryCopyOf(h.id)
     HabitRow(h, modifier, dragHandle, bg = LocalPal.current.bg, showPlan = false, onEdit = onEdit, onDelete = onDelete, deleteLabel = t("Verwijder $name", "Delete $name"),
-        subline = when { copy?.active == true -> t("In Habits · in je planning", "In Habits · in your schedule"); copy != null -> t("In Habits", "In Habits"); else -> planLabel(h, db.lang) }) {
+        subline = when { copy?.active == true -> t("Op je planning", "On your schedule"); copy != null -> t("In Habits", "In Habits"); else -> planLabel(h, db.lang) }) {
         LibraryToggle(copy != null, addLabel = t("Zet $name in Habits", "Add $name to Habits"), removeLabel = t("Haal $name uit Habits", "Remove $name from Habits")) {
             if (copy == null) {
                 db.copyToLibrary(h.id); Ui.commit(ctx)

@@ -1,0 +1,7 @@
+• Tabs share the full width equally
+• Sort button on the right in Habits and Inspiration
+• Day: simple < and > to change the date
+• To-do's are deleted straight away
+• Unsorted folder header shown at 50% so it reads as fixed
+• "On your schedule" for planned habits
+• New: Charles Babbage

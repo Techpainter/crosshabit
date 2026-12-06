@@ -165,10 +165,6 @@ private operator fun <T> List<T>.component5() = this[4]
             Btn(t("Importeren", "Import")) { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
         }
         Muted(t("Je gegevens staan alleen op dit apparaat en werken ook zonder internet.", "Your data stays on this device and works offline."), 12.sp, Modifier.padding(top = 8.dp))
-        // v3: habits met dezelfde naam worden nooit automatisch samengevoegd, alleen gemeld
-        db.duplicateNames().takeIf { it.isNotEmpty() }?.let { d ->
-            Muted(t("Habits met dezelfde naam (niet samengevoegd): ", "Habits with the same name (not merged): ") + d.joinToString(", "), 12.sp, Modifier.padding(top = 6.dp))
-        }
     }
     pending?.let { d ->
         AlertDialog(onDismissRequest = { pending = null },

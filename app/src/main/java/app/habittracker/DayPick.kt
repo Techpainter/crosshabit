@@ -91,9 +91,9 @@ fun selectDay(key: String) { Ui.day = if (key == today()) null else key }
                 }) { _, d -> dragX += d }
             },
         content = {
-            // 4.9: ← [Vandaag] →  — rustige pijltjes, de datumknop (opent de datumkiezer) iets nadrukkelijker
+            // 4.9: < [Vandaag] >  — rustige teksttekens (geen pijl- of chevroniconen), de datumknop (opent de datumkiezer) iets nadrukkelijker
             Row(verticalAlignment = Alignment.CenterVertically) {
-                DayArrow("←", t("Vorige dag", "Previous day")) { go(Days.shift(sel, -1)) }
+                DayArrow("<", t("Vorige dag", "Previous day")) { go(Days.shift(sel, -1)) }
                 Text(Days.label(sel, now, lang), color = p.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).clip(RoundedCornerShape(12.dp))
                         .background(p.dateBg)                    // iets donkerder (beige) of lichter (donker) dan de achtergrond, zonder rand
@@ -104,7 +104,7 @@ fun selectDay(key: String) { Ui.day = if (key == today()) null else key }
                                 CustomAccessibilityAction(t("Vorige dag", "Previous day")) { go(Days.shift(sel, -1)); true },
                                 CustomAccessibilityAction(t("Volgende dag", "Next day")) { go(Days.shift(sel, 1)); true })
                         }.padding(horizontal = 12.dp, vertical = 6.dp))
-                DayArrow("→", t("Volgende dag", "Next day")) { go(Days.shift(sel, 1)) }
+                DayArrow(">", t("Volgende dag", "Next day")) { go(Days.shift(sel, 1)) }
             }
             Box { if (!isToday) TodayChip { go(now) } }
             Box { trailing() }

@@ -242,39 +242,38 @@ fun dayCheck(ctx: android.content.Context) {
     val p = LocalPal.current; val measurer = rememberTextMeasurer(); val density = LocalDensity.current; val base = androidx.compose.material3.LocalTextStyle.current
     Column(Modifier.padding(bottom = 10.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val avail = constraints.maxWidth - with(density) { (2 + tabs.size - 1).dp.roundToPx() }      // streepjes ertussen + wat speling voor afronding
+            val avail = constraints.maxWidth - with(density) { 2.dp.roundToPx() }      // wat speling voor afronding
             val (fs, pad) = remember(tabs, avail, density, base) {
                 // zelfde tekststijl als de tabs zelf (incl. letterafstand van het thema)
-                fun width(sp: Float, padDp: Float) = tabs.sumOf { measurer.measure(it, base.merge(TextStyle(fontSize = sp.sp, fontWeight = FontWeight.SemiBold)), maxLines = 1, softWrap = false).size.width } +
-                    with(density) { (padDp * 2 * tabs.size).dp.roundToPx() }
+                // 4.9: elk tabblad even breed (samen de hele breedte): de langste naam moet in een kwart passen
+                fun width(sp: Float, padDp: Float) = (tabs.maxOf { measurer.measure(it, base.merge(TextStyle(fontSize = sp.sp, fontWeight = FontWeight.SemiBold)), maxLines = 1, softWrap = false).size.width } +
+                    with(density) { (padDp * 2).dp.roundToPx() }) * tabs.size
                 var sp = 14f; var pd = 9f
-                while (pd > 4f && width(sp, pd) > avail) pd -= 1f
-                while (sp > 10f && width(sp, pd) > avail) sp -= 0.5f
+                while (pd > 2f && width(sp, pd) > avail) pd -= 1f
+                while (sp > 9f && width(sp, pd) > avail) sp -= 0.5f
                 sp to pd
             }
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.Top) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 tabs.forEachIndexed { i, label ->
                     val chosen = i == sel
-                    // Subtiel streepje in de bestaande sleuf van 1dp tussen twee tabbladen (neemt geen extra ruimte in):
-                    // precies in het midden tussen de twee teksten, verticaal gecentreerd op de tekstregel en nooit hoger of lager
-                    // dan het tabje zelf. Kleur van het tabje; naast het gekozen tabje lost het erin op (dan niet getekend).
-                    if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().drawBehind {
-                        if (chosen || i - 1 == sel) return@drawBehind
-                        val textH = size.height - 3.dp.toPx(); val lineH = minOf(16.dp.toPx(), textH * 0.5f)
-                        drawRect(p.dateBg, Offset(0f, (textH - lineH) / 2f), Size(size.width, lineH))
-                    })
-                    // het gekozen tabblad krijgt een tabje (iets donkerder of lichter dan de achtergrond), precies zo breed als het tabblad zelf
-                    Column(Modifier.width(IntrinsicSize.Max)
+                    // 4.9: vier even brede tabbladen over de hele breedte. Het gekozen tabblad krijgt een tabje (iets donkerder of lichter dan de
+                    // achtergrond) over zijn hele breedte; tussen twee tabbladen een subtiel streepje in de kleur van het tabje.
+                    Column(Modifier.weight(1f)
                         .drawBehind {
+                            // streepje links tussen twee tabbladen (niet naast het gekozen tabje), verticaal op de tekstregel
+                            if (i > 0 && !chosen && i - 1 != sel) {
+                                val textH = size.height - 3.dp.toPx(); val lineH = minOf(16.dp.toPx(), textH * 0.5f)
+                                drawRect(p.dateBg, Offset(0f, (textH - lineH) / 2f), Size(1.dp.toPx(), lineH))
+                            }
                             if (!chosen) return@drawBehind
                             val rad = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx())
                             drawPath(androidx.compose.ui.graphics.Path().apply {
                                 addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, topLeftCornerRadius = rad, topRightCornerRadius = rad)) }, p.dateBg)
                             drawRect(p.acc, Offset(0f, size.height - 3.dp.toPx()), Size(size.width, 3.dp.toPx()))
                         }
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSel(i) }.semantics { contentDescription = label; stateDescription = if (chosen) t("geselecteerd", "selected") else "" }) {
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSel(i) }.semantics { contentDescription = label; stateDescription = if (chosen) t("geselecteerd", "selected") else "" }, horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(label, color = if (chosen) p.ink else p.muted, fontSize = fs.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
-                            modifier = Modifier.padding(horizontal = pad.dp, vertical = 8.dp))
+                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = pad.dp, vertical = 8.dp))
                         Spacer(Modifier.height(3.dp))
                     }
                 }
