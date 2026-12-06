@@ -872,12 +872,14 @@ class AppUiTest {
         assertEquals(normal, barPixel())
     }
 
-    @Test fun tabbladen_gekozenTabHeeftEenTabje() {
+    @Test fun tabbladen_gekozenTabZonderVlak_ookDonker() {
+        db.settings.theme = "dark"; AppStore.save()
         show()
         val sel = rule.onNodeWithContentDescription("Dag").fetchSemanticsNode().boundsInRoot
-        val other = rule.onNodeWithContentDescription("Maand").fetchSemanticsNode().boundsInRoot
-        assertEquals(LightPal.dateBg.toArgb(), pixel(sel.left + 6f, sel.top + 6f))
-        assertEquals(LightPal.bg.toArgb(), pixel(other.left + 6f, other.top + 6f))
+        val d = rule.density.density
+        assertEquals("geen vlak achter het gekozen tabblad", DarkPal.bg.toArgb(), pixel(sel.left + 6f, sel.top + 6f))
+        assertEquals("balkje in de accentkleur", DarkPal.acc.toArgb(), pixel(sel.center.x, sel.bottom - 2.5f * d))
+        shot("29b-tabbladen-donker")
     }
 
     /** Toetsenbord nabootsen: Android meldt een toetsenbord van [px] pixels hoog aan het scherm. */
@@ -1152,31 +1154,29 @@ class AppUiTest {
 
     /* ---------- 4.6 ---------- */
 
-    /** Streepjes tussen de tabbladen hebben de kleur van het tabje; het gekozen tabje loopt eroverheen, dus daar zie je geen streepje. */
-    @Test fun tabbladen_evenBreed_streepjeTussenDeTabbladen_tabjeNietBreder() {
+    /** 5.0: onderstreepstijl: geen vlak, een kort balkje onder het actieve label op de dunne lijn, een streepje tussen elk paar tabbladen. */
+    @Test fun tabbladen_onderstreept_balkjeEnStreepjes_geenVlak() {
         show(); rule.waitForIdle()
         val d = rule.density.density
         fun b(n: String) = rule.onNodeWithContentDescription(n).fetchSemanticsNode().boundsInRoot
-        val t0 = b("Dag"); val t1 = b("Habits"); val t2 = b("Inspiratie"); val t3 = b("Maand")
+        val t = listOf("Dag", "Habits", "Inspiratie", "Maand").map { b(it) }
         val p = LightPal
-        // 4.9: vier even brede tabbladen die direct op elkaar aansluiten
-        listOf(t0 to t1, t1 to t2, t2 to t3).forEach { (l, r) -> assertEquals("sluit aan", 0f, (r.left - l.right) / d, 0.6f) }
-        assertEquals(t0.width, t3.width, 2f)
-        val textMid = t2.top + (t2.height - 3f * d) / 2f
-        // tussen twee niet-gekozen tabbladen: streepje in de tabkleur, verticaal op de tekstregel
-        val x = t3.left + 0.5f * d
-        assertEquals("streepje in tabkleur", p.dateBg.toArgb(), pixel(x, textMid))
-        assertEquals("niet tot boven aan het tabblad", p.bg.toArgb(), pixel(x, t2.top + 2f * d))
-        assertEquals("niet tot onderaan het tabblad", p.bg.toArgb(), pixel(x, t2.bottom - 5f * d))
-        assertEquals("ernaast gewoon achtergrond", p.bg.toArgb(), pixel(x + 3f * d, textMid))
-        // het gekozen tabje (Dag) vult zijn tabblad en loopt niet over het volgende
-        assertEquals("tabje binnen het tabblad", p.dateBg.toArgb(), pixel(t0.right - 1f * d, textMid))
-        assertEquals("geen streepje naast het gekozen tabje", p.bg.toArgb(), pixel(t1.left + 0.5f * d, textMid))
-        assertEquals("tabje loopt niet over het volgende tabblad", p.bg.toArgb(), pixel(t1.left + 2f * d, textMid))
+        assertEquals("Inspiratie 1,3× zo breed", 1.3f, t[2].width / t[0].width, 0.05f)
+        assertEquals(t[0].width, t[3].width, 2f)
+        val barY = t[0].bottom - 2.5f * d; val lineY = t[0].bottom - 0.5f * d
+        assertEquals("balkje onder Dag", p.acc.toArgb(), pixel(t[0].center.x, barY))
+        assertEquals("balkje is kort (28dp)", p.bg.toArgb(), pixel(t[0].center.x + 16f * d, barY))
+        assertEquals("geen balkje onder Habits", p.bg.toArgb(), pixel(t[1].center.x, barY))
+        assertEquals("dunne lijn over de hele breedte", p.line.toArgb(), pixel(t[1].center.x, lineY))
+        assertEquals("geen beige vlak achter het actieve tabblad", p.bg.toArgb(), pixel(t[0].left + 4f * d, t[0].top + 3f * d))
+        val mid = t[0].top + (t[0].height - 4f * d) / 2f
+        for (i in 1..3) assertEquals("streepje $i", p.tabDivider.toArgb(), pixel(t[i].left + 0.5f * d, mid))
+        assertEquals("streepje is kort", p.bg.toArgb(), pixel(t[1].left + 0.5f * d, t[1].top + 2f * d))
         shot("29-tabbladen")
-        rule.onNodeWithContentDescription("Inspiratie").performClick(); rule.waitForIdle()
-        assertEquals(t2, b("Inspiratie")); assertEquals(t0, b("Dag"))
-        assertEquals("streepje tussen Dag en Habits nu wel", p.dateBg.toArgb(), pixel(t1.left + 0.5f * d, textMid))
+        rule.onNodeWithContentDescription("Inspiratie").performClick(); rule.mainClock.advanceTimeBy(400); rule.waitForIdle()
+        assertEquals(t[2], b("Inspiratie")); assertEquals(t[0], b("Dag"))
+        assertEquals("balkje is meegeschoven", p.acc.toArgb(), pixel(t[2].center.x, barY))
+        assertEquals(p.bg.toArgb(), pixel(t[0].center.x, barY))
     }
 
     /** Het quotevak heeft een vaste maat (de langste quote past erin): wisselen laat de tabbladen eronder niet verspringen. */
@@ -1235,7 +1235,7 @@ class AppUiTest {
     @Test fun dag_pijltjesEnTerugNaarVandaag() {
         show()
         rule.onNodeWithContentDescription("Terug naar vandaag").assertDoesNotExist()
-        rule.onNodeWithText("<").assertExists(); rule.onNodeWithText(">").assertExists(); rule.onNodeWithText("←").assertDoesNotExist()
+        rule.onNodeWithText("\u2039").assertExists(); rule.onNodeWithText("\u203A").assertExists(); rule.onNodeWithText("<").assertDoesNotExist()
         rule.onNodeWithContentDescription("Volgende dag").performClick(); rule.waitForIdle()
         assertEquals(Days.shift(today, 1), Ui.selDate()); rule.onNodeWithText("Morgen").assertExists()
         rule.onNodeWithText("Vandaag").assertDoesNotExist()                                         // compacte knop: alleen ↻
@@ -1287,12 +1287,13 @@ class AppUiTest {
         assertTrue(top("Benjamin Franklin") < top("Aaltje"))
         assertEquals("old", Json.parseImport(Json.exportText(db))!!.settings.personSort); assertNotNull(oma)
     }
-    @Test fun tabbladen_vullenSamenDeBreedte_evenBreed() {
+    @Test fun tabbladen_vullenSamenDeBreedte() {
         show()
         val b = listOf("Dag", "Habits", "Inspiratie", "Maand").map { rule.onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot }
-        val w = b.map { it.width }; assertTrue("even breed: $w", w.max() - w.min() < 3f)
+        assertTrue("Dag, Habits en Maand even breed", listOf(b[0], b[1], b[3]).map { it.width }.let { it.max() - it.min() < 3f })
         val full = Ui.viewport!!.width - with(rule.density) { 28.dp.toPx() }          // binnen de zijmarges van 14dp
         assertEquals("samen de hele breedte", full, b.last().right - b.first().left, 4f)
+        assertTrue("raakvlak minstens 44dp", b.all { it.height >= with(rule.density) { 44.dp.toPx() } - 1f })
     }
     @Test fun instellingen_geenMeldingDubbeleNamen() {
         db.createHabit("Wandelen", null, ALL_DAYS, null); AppStore.save()
@@ -1307,5 +1308,37 @@ class AppUiTest {
         rule.onNodeWithText("Op je planning").performScrollTo().assertExists(); rule.onNodeWithText("In Habits · op je planning").assertDoesNotExist()
         db.setLang("en"); AppStore.bump(); rule.waitForIdle()
         rule.onNodeWithText("On your schedule").assertExists()
+    }
+
+    /* ---------- 5.0 ---------- */
+
+    @Test fun habitUitPersonen_opslaanZonderWijzigingEnMetAndereTijden() {
+        val darwin = db.persons.first { it.key == "darwin" }; val k = db.copyToLibrary(darwin.habitIds.first())!!; AppStore.save()
+        show(); tab("Habits")
+        fun edit() { rule.onNodeWithText("Werk in blokken van 90 minuten").performScrollTo().performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }; rule.waitForIdle() }
+        edit(); rule.onNodeWithText("Habit bewerken").assertExists()
+        rule.onAllNodesWithText("✓  Opslaan").onLast().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Habit bewerken").assertDoesNotExist(); rule.onNodeWithText("bestaat al", substring = true).assertDoesNotExist()
+        assertEquals(1, db.library().count { it.name("nl") == "Werk in blokken van 90 minuten" })          // geen tweede kopie
+        // andere dagen: werkt ook, alleen de kopie verandert
+        edit(); rule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "aan")).onFirst().performClick()      // maandag uit
+        rule.onAllNodesWithText("✓  Opslaan").onLast().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Habit bewerken").assertDoesNotExist(); assertFalse(1 in db.habit(k.id)!!.days)
+        assertTrue(1 in db.habit(darwin.habitIds.first())!!.days)
+        // een echte dubbele naam in Habits wordt nog wel gemeld
+        assertTrue(db.nameTakenFor(k, "Water drinken")); assertFalse(db.nameTakenFor(k, k.name("nl")))
+    }
+    @Test fun habitBewerken_mapKiezen_compact_geenRondjes_vinkje() {
+        val h = db.habits.first { it.customName == "Wandelen" }; val f = db.addFolder("Buiten")!!; AppStore.save()
+        show(); tab("Habits")
+        rule.onNodeWithText("Wandelen").performScrollTo().performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }; rule.waitForIdle()
+        rule.onNodeWithContentDescription("Map: Ongesorteerd").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("✓").assertExists()                                                          // vinkje bij de gekozen map
+        val row = rule.onNode(hasText("Buiten") and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        assertEquals("compacte rij van 44dp", with(rule.density) { 44.dp.toPx() }, row.height, 2f)
+        rule.onNode(hasText("Buiten") and hasClickAction()).performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Map: Buiten").assertExists()
+        rule.onAllNodesWithText("✓  Opslaan").onLast().performClick(); rule.waitForIdle()
+        assertEquals(f.id, db.habit(h.id)!!.folderId)
     }
 }

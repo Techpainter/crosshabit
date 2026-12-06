@@ -91,20 +91,22 @@ fun selectDay(key: String) { Ui.day = if (key == today()) null else key }
                 }) { _, d -> dragX += d }
             },
         content = {
-            // 4.9: < [Vandaag] >  — rustige teksttekens (geen pijl- of chevroniconen), de datumknop (opent de datumkiezer) iets nadrukkelijker
+            // 5.0: ‹ [Vandaag] ›  — enkele aanhalingshoeken (U+2039/U+203A) als echte tekens, licht en zonder tikanimatie
             Row(verticalAlignment = Alignment.CenterVertically) {
-                DayArrow("<", t("Vorige dag", "Previous day")) { go(Days.shift(sel, -1)) }
-                Text(Days.label(sel, now, lang), color = p.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).clip(RoundedCornerShape(12.dp))
-                        .background(p.dateBg)                    // iets donkerder (beige) of lichter (donker) dan de achtergrond, zonder rand
+                DayArrow("\u2039", t("Vorige dag", "Previous day")) { go(Days.shift(sel, -1)) }
+                // pilvorm zoals de categorielabels (volledig afgeronde uiteinden); raakvlak blijft 48dp hoog, het beige vlak eromheen is compacter
+                Box(Modifier.weight(1f, fill = false).heightIn(min = 48.dp)
                         .clickable(role = Role.Button, onClickLabel = t("Datum kiezen", "Choose date")) { picking = true }
                         .semantics {
                             heading(); contentDescription = Days.spoken(sel, lang) + t(", datum kiezen", ", choose date")
                             customActions = listOf(
                                 CustomAccessibilityAction(t("Vorige dag", "Previous day")) { go(Days.shift(sel, -1)); true },
                                 CustomAccessibilityAction(t("Volgende dag", "Next day")) { go(Days.shift(sel, 1)); true })
-                        }.padding(horizontal = 12.dp, vertical = 6.dp))
-                DayArrow(">", t("Volgende dag", "Next day")) { go(Days.shift(sel, 1)) }
+                        }, contentAlignment = Alignment.Center) {
+                    Text(Days.label(sel, now, lang), color = p.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(p.dateBg).padding(horizontal = 14.dp, vertical = 4.dp))
+                }
+                DayArrow("\u203A", t("Volgende dag", "Next day")) { go(Days.shift(sel, 1)) }
             }
             Box { if (!isToday) TodayChip { go(now) } }
             Box { trailing() }
@@ -136,12 +138,19 @@ fun selectDay(key: String) { Ui.day = if (key == today()) null else key }
     }
 }
 
-/** Rustig pijltje (raakvlak 44×48dp) om een dag terug of vooruit te gaan. */
+/**
+ * 5.0: ‹ of › (raakvlak 44×48dp, onzichtbaar): licht (300), 30sp, in de tabkleur, zonder ripple, schaal of kleurwisseling.
+ * Lettertype: de systeem-sans-serif (Roboto Light) tekent deze hoekjes netjes; alleen voor deze twee tekens gekozen.
+ */
 @Composable private fun DayArrow(arrow: String, label: String, onClick: () -> Unit) {
     val p = LocalPal.current
-    Box(Modifier.size(width = 44.dp, height = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick)
+    Box(Modifier.size(width = 44.dp, height = 48.dp)
+        .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-        Text(arrow, color = p.muted, fontSize = 20.sp, maxLines = 1, softWrap = false)
+        Text(arrow, color = p.tabText, fontSize = 30.sp, fontWeight = FontWeight.Light, fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+            maxLines = 1, softWrap = false, style = androidx.compose.ui.text.TextStyle(lineHeight = 30.sp,
+                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both),
+                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)))
     }
 }
 

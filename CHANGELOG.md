@@ -2,6 +2,17 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 5.0 (nieuw uiterlijk tabbladen en datumbalk, reparaties)
+- Tabbladen: onderstreepte stijl zonder vlak. Onder het gekozen tabblad staat een groen balkje (28×3 dp) dat bij wisselen meeschuift.
+  Onder de hele rij loopt een dunne lijn; tussen de tabbladen staan korte streepjes. Inspiratie is iets breder (1,3×). Volgorde, namen en werking zijn ongewijzigd.
+- Mijn dag: de datumknop is een pil (zoals de mapetiketten) met de vertrouwde beige kleur. De pijltjes zijn de dunne tekens ‹ en ›, zonder tikanimatie.
+- Habit bewerken: opslaan van een habit bij een persoon gaf ten onrechte "Er bestaat al een habit met die naam". Opslaan werkt nu, met en zonder
+  wijzigingen, en maakt geen kopie. De controle op dubbele namen kijkt alleen binnen dezelfde lijst (Habits of de habits van die persoon).
+- Habit bewerken: het mapmenu is compact, zonder rondjes; de gekozen map heeft een vinkje.
+- Taken: geen drukanimatie meer op de plusknop.
+- Slepen in Dag, Habits en Inspiratie: geen schaduw en geen beige vlak meer, de habit schuift gewoon mee.
+- Teksten van de personen in beide talen nagelopen: de omschrijving bij Murakami en Gandhi is verduidelijkt.
+
 ## Versie 4.9.1 (aanvullingen op 4.9)
 - Inspiratie: bij een habit die in Habits staat en ingepland is, staat nu "Op je planning" ("On your schedule").
 - Tabbladen: Dag, Habits, Inspiratie en Maand zijn even breed en vullen samen de hele breedte. Het gekozen tabje loopt over het hele tabblad.

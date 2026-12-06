@@ -124,7 +124,8 @@ fun taskProblemText(problem: String?): String? = when (problem) {
 /** Alleen een plusje (48dp tikvlak); de schermlezer zegt "Taak toevoegen". */
 @Composable private fun AddTaskButton(onClick: () -> Unit) {
     val p = LocalPal.current
-    Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
+    // 5.0: geen tikanimatie (geen ripple, schaal of kleurwisseling); raakvlak blijft 48dp
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = t("Taak toevoegen", "Add to-do") }, contentAlignment = Alignment.Center) {
         Box(Modifier.size(30.dp).clip(CircleShape).border(2.dp, p.acc, CircleShape), contentAlignment = Alignment.Center) {
             Text("+", color = p.chipText, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp)

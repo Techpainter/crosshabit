@@ -492,6 +492,15 @@ class Db(
     fun moveCategory(from: Int, to: Int) { if (from in categories.indices && to in categories.indices) categories.add(to, categories.removeAt(from)) }
     /** Dubbele namen bestaan? (niet hoofdlettergevoelig) */
     fun findByName(name: String, exceptId: String? = null) = habits.firstOrNull { it.id != exceptId && it.name(lang).trim().equals(name.trim(), ignoreCase = true) }
+    /**
+     * 5.0: bestaat deze naam al bij een ándere habit in dezelfde lijst? Voor een habit in Habits: de andere habits in Habits
+     * (niet de habit zelf en niet de habit bij een persoon waar hij vandaan komt). Voor een habit bij een persoon: de andere habits van die persoon.
+     */
+    fun nameTakenFor(h: Habit, name: String): Boolean {
+        fun same(x: Habit) = x.id != h.id && x.name(lang).trim().equals(name.trim(), ignoreCase = true)
+        return if (h.inLibrary) library().any { same(it) && it.id != h.origin }
+               else persons.filter { h.id in it.habitIds }.any { p -> p.habitIds.mapNotNull { habit(it) }.any { same(it) } }
+    }
     /** Groepen habits met dezelfde naam (niet samengevoegd, alleen gemeld). */
     fun duplicateNames(): List<String> = habits.groupBy { it.name(lang).trim().lowercase() }.filter { it.value.size > 1 }.map { it.value.first().name(lang) }
 

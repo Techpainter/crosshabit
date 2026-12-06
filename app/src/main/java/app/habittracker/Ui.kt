@@ -83,6 +83,8 @@ data class Pal(
     val chipBg: Color, val chipText: Color,
     val dateBg: Color,                                     // achtergrondje van de datumkiezer bovenaan
     val confetti: List<Color>, val dark: Boolean,
+    /** 5.0: tabbladen en datumpijltjes: één warme bruingrijze tekstkleur (actief en niet-actief gelijk) en de streepjes ertussen. */
+    val tabText: Color = Color(0xFF5E5347), val tabDivider: Color = Color(0xFFD3C6B1),
 )
 val LightPal = Pal(Color(0xFFF3EDE2), Color(0xFFFFFCF6), Color(0xFF2A241C), Color(0xFF6B6152), Color(0xFFE2D8C6),
     Color(0xFF0B7A7C), Color(0xFFFFFFFF), Color(0xFF2F7D47), Color(0xFFFFFFFF), Color(0xFFB03F37), Color(0xFFFFFFFF),
@@ -91,7 +93,8 @@ val LightPal = Pal(Color(0xFFF3EDE2), Color(0xFFFFFCF6), Color(0xFF2A241C), Colo
 val DarkPal = Pal(Color(0xFF1B1814), Color(0xFF25211B), Color(0xFFEFE8DC), Color(0xFFA99E8D), Color(0xFF3A3329),
     Color(0xFF3CC4C6), Color(0xFF1B1814), Color(0xFF5FC07C), Color(0xFF1B1814), Color(0xFFE07A70), Color(0xFF1B1814),
     Color(0xFF2FA8AA), Color(0xFF3A3329), Color(0xFFC9BFAE), Color(0x263CC4C6), Color(0xFF3CC4C6), Color(0xFF2C2721),
-    listOf(Color(0xFF3CC4C6), Color(0xFFF2B134), Color(0xFFE4572E), Color(0xFF7BC47F), Color(0xFF8CA4FF)), dark = true)
+    listOf(Color(0xFF3CC4C6), Color(0xFFF2B134), Color(0xFFE4572E), Color(0xFF7BC47F), Color(0xFF8CA4FF)), dark = true,
+    tabText = Color(0xFFD2C8B7), tabDivider = Color(0xFF4A4237))
 val LocalPal = staticCompositionLocalOf { LightPal }
 /** Handgeschreven lettertype (Caveat, OFL), meegeleverd: alleen voor habitnamen in Vandaag. */
 val HandFont = FontFamily(Font(R.font.caveat))
@@ -628,7 +631,8 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
                             })
                     }
                     Box(Modifier.graphicsLayer {
-                        if (dragging) { translationY = acc - ((tops[k] ?: topAtStart) - topAtStart); scaleX = 1.02f; scaleY = 1.02f; shadowElevation = 8f }
+                        // 5.0: tijdens slepen alleen verschuiven: geen schaduw, geen vergroting, geen achtergrond eromheen
+                        if (dragging) translationY = acc - ((tops[k] ?: topAtStart) - topAtStart)
                     }) { item(it, dragging, handle) }
                 }
             }

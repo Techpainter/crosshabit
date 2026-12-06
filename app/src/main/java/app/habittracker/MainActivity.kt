@@ -24,6 +24,7 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -235,51 +236,63 @@ fun dayCheck(ctx: android.content.Context) {
 }
 
 /**
- * Vier vaste tabbladen: schuiven nooit heen en weer. Past de tekst niet (smal scherm, grote systeemletters, Engels),
- * dan worden eerst de tussenruimtes en daarna de letters iets kleiner, tot alles naast elkaar past.
+ * 5.0: tabbladen in onderstreepstijl. Alle labels in dezelfde warme kleur ([Pal.tabText]); het actieve tabblad heeft alleen
+ * een kort groenblauw balkje onder het label (schuift mee, 200 ms) en een iets zwaarder gewicht. Over de hele breedte een dunne
+ * lijn, tussen elk paar tabbladen een kort streepje. "Inspiratie" is iets breder (1,3×). Past het niet (smal scherm, grote
+ * systeemletters), dan worden eerst de tussenruimtes en daarna de letters iets kleiner, tot alles volledig leesbaar naast elkaar past.
  */
 @Composable private fun TabRow(tabs: List<String>, sel: Int, onSel: (Int) -> Unit) {
     val p = LocalPal.current; val measurer = rememberTextMeasurer(); val density = LocalDensity.current; val base = androidx.compose.material3.LocalTextStyle.current
+    val weights = tabs.indices.map { if (it == 2) 1.3f else 1f }; val sum = weights.sum()
     Column(Modifier.padding(bottom = 10.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val avail = constraints.maxWidth - with(density) { 2.dp.roundToPx() }      // wat speling voor afronding
             val (fs, pad) = remember(tabs, avail, density, base) {
-                // zelfde tekststijl als de tabs zelf (incl. letterafstand van het thema)
-                // 4.9: elk tabblad even breed (samen de hele breedte): de langste naam moet in een kwart passen
-                fun width(sp: Float, padDp: Float) = (tabs.maxOf { measurer.measure(it, base.merge(TextStyle(fontSize = sp.sp, fontWeight = FontWeight.SemiBold)), maxLines = 1, softWrap = false).size.width } +
-                    with(density) { (padDp * 2).dp.roundToPx() }) * tabs.size
-                var sp = 14f; var pd = 9f
-                while (pd > 2f && width(sp, pd) > avail) pd -= 1f
-                while (sp > 9f && width(sp, pd) > avail) sp -= 0.5f
+                // gemeten met het zwaarste gewicht (actief), zodat geen enkel tabblad afgekapt wordt
+                fun fits(sp: Float, padDp: Float) = tabs.indices.all { i ->
+                    measurer.measure(tabs[i], base.merge(TextStyle(fontSize = sp.sp, fontWeight = FontWeight.Medium)), maxLines = 1, softWrap = false).size.width +
+                        with(density) { (padDp * 2).dp.roundToPx() } <= avail * weights[i] / sum
+                }
+                var sp = 14f; var pd = 8f
+                while (pd > 2f && !fits(sp, pd)) pd -= 1f
+                while (sp > 9f && !fits(sp, pd)) sp -= 0.5f
                 sp to pd
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            val centers = remember { mutableStateMapOf<Int, Float>() }
+            // balkje schuift naar het nieuwe tabblad (ease-out, 200 ms); de eerste keer staat het meteen goed
+            val bar = remember { androidx.compose.animation.core.Animatable(-1f) }
+            LaunchedEffect(sel, centers[sel]) {
+                val target = centers[sel] ?: return@LaunchedEffect
+                if (bar.value < 0f) bar.snapTo(target) else bar.animateTo(target, androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+            }
+            val barX = bar.value
+            Row(Modifier.fillMaxWidth().drawBehind {
+                // dunne lijn over de hele breedte, met daarop het balkje (afgeronde bovenhoeken, vlakke onderkant)
+                drawRect(p.line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx()))
+                if (barX >= 0f) {
+                    val w = 28.dp.toPx(); val h = 3.dp.toPx(); val r = 1.5f.dp.toPx()
+                    drawPath(androidx.compose.ui.graphics.Path().apply {
+                        addRoundRect(androidx.compose.ui.geometry.RoundRect(barX - w / 2, size.height - h, barX + w / 2, size.height,
+                            topLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(r), topRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(r)))
+                    }, p.acc)
+                }
+            }, verticalAlignment = Alignment.Top) {
                 tabs.forEachIndexed { i, label ->
                     val chosen = i == sel
-                    // 4.9: vier even brede tabbladen over de hele breedte. Het gekozen tabblad krijgt een tabje (iets donkerder of lichter dan de
-                    // achtergrond) over zijn hele breedte; tussen twee tabbladen een subtiel streepje in de kleur van het tabje.
-                    Column(Modifier.weight(1f)
-                        .drawBehind {
-                            // streepje links tussen twee tabbladen (niet naast het gekozen tabje), verticaal op de tekstregel
-                            if (i > 0 && !chosen && i - 1 != sel) {
-                                val textH = size.height - 3.dp.toPx(); val lineH = minOf(16.dp.toPx(), textH * 0.5f)
-                                drawRect(p.dateBg, Offset(0f, (textH - lineH) / 2f), Size(1.dp.toPx(), lineH))
-                            }
-                            if (!chosen) return@drawBehind
-                            val rad = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx())
-                            drawPath(androidx.compose.ui.graphics.Path().apply {
-                                addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, topLeftCornerRadius = rad, topRightCornerRadius = rad)) }, p.dateBg)
-                            drawRect(p.acc, Offset(0f, size.height - 3.dp.toPx()), Size(size.width, 3.dp.toPx()))
-                        }
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSel(i) }.semantics { contentDescription = label; stateDescription = if (chosen) t("geselecteerd", "selected") else "" }, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(label, color = if (chosen) p.ink else p.muted, fontSize = fs.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
-                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = pad.dp, vertical = 8.dp))
-                        Spacer(Modifier.height(3.dp))
+                    Box(Modifier.weight(weights[i]).heightIn(min = 44.dp)
+                        .onGloballyPositioned { centers[i] = it.positionInParent().x + it.size.width / 2f }
+                        // kort streepje links (tussen elk paar tabbladen), verticaal midden op het label
+                        .drawBehind { if (i > 0) { val lh = 16.dp.toPx(); val mid = (size.height - 4.dp.toPx()) / 2f
+                            drawRect(p.tabDivider, Offset(0f, mid - lh / 2f), Size(1.dp.toPx(), lh)) } }
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSel(i) }
+                        .semantics { contentDescription = label; stateDescription = if (chosen) t("geselecteerd", "selected") else "" }
+                        .padding(top = 10.dp, bottom = 14.dp), contentAlignment = Alignment.Center) {
+                        Text(label, color = p.tabText, fontSize = fs.sp, fontWeight = if (chosen) FontWeight.Medium else FontWeight.Normal, maxLines = 1, softWrap = false,
+                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = pad.dp))
                     }
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
     }
 }
 

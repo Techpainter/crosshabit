@@ -334,7 +334,7 @@ fun deleteWithUndo(ctx: android.content.Context, scope: CoroutineScope, id: Stri
             var folder by remember { mutableStateOf(h.folderId) }
             HabitForm(h.name(db.lang), h.times, h.days, h.categoryId, h.goal, onCancel = onClose,
                 extra = { FolderDropdown(folder) { folder = it } }, modifier = Modifier.weight(1f, fill = false)) { name, times, days, cat, goal ->
-                if (db.findByName(name, h.id) != null) { Ui.fb = t("Er bestaat al een habit met die naam.", "A habit with that name already exists."); return@HabitForm }
+                if (db.nameTakenFor(h, name)) { Ui.fb = t("Er bestaat al een habit met die naam.", "A habit with that name already exists."); return@HabitForm }
                 db.editHabit(h.id, name, times, days, cat, goal); db.setHabitFolder(h.id, folder); Ui.commit(ctx); onClose()
                 if (h.active && times.isNotEmpty()) Ui.askNotifPermission()
             }
@@ -353,13 +353,21 @@ fun deleteWithUndo(ctx: android.content.Context, scope: CoroutineScope, id: Stri
             Muted(t("Map: ", "Folder: "), 14.sp); SvgPaths(FOLDER, 16.dp, p.muted)
             Text(" $current", color = p.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold); Text("  ▾", color = p.muted, fontSize = 12.sp)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            // elke map in zijn eigen kleur, zoals in de rest van de app
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = p.surface) {
+            // 5.0: compacte rijen (44dp, geen tussenruimte), geen rondjes; de gekozen map krijgt een klein vinkje rechts.
+            // Een map met een kleur houdt zijn eigen achtergrondkleur, zoals in de rest van de app.
+            val chosen = (db.folder(value) ?: db.folders.first { it.system }).id
             db.folders.forEach { f ->
-                val c = pastel(f.color, p)
-                DropdownMenuItem(text = { Text(f.name(db.lang), color = p.ink) }, onClick = { open = false; onChange(f.id) },
-                    leadingIcon = { Box(Modifier.size(18.dp).clip(CircleShape).background(c ?: p.surface).border(1.dp, p.line, CircleShape)) },
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).clip(RoundedCornerShape(8.dp)).then(if (c != null) Modifier.background(c) else Modifier))
+                val c = pastel(f.color, p); val on = f.id == chosen
+                Row(Modifier.widthIn(min = 180.dp).heightIn(min = 44.dp).then(if (c != null) Modifier.background(c) else Modifier)
+                    .clickable(role = Role.Button) { open = false; onChange(f.id) }
+                    .semantics { if (on) stateDescription = t("gekozen", "selected") }
+                    .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(f.name(db.lang), color = p.ink, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else null, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp))
+                    Spacer(Modifier.weight(1f))
+                    Text(if (on) "✓" else "", color = p.acc, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(16.dp))
+                }
             }
         }
     }

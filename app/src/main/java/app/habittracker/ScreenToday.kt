@@ -252,7 +252,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     }
     /** Binnenste laag van een item: schuift mee met de vinger (zichtbare plek = vinger – grijppunt). */
     fun Modifier.lifted(id: String, rect: () -> Rect?) = graphicsLayer {
-        if (dragId == id) { val r = rect(); translationY = if (r == null) 0f else fingerY - grab - r.top; scaleX = 1.02f; scaleY = 1.02f; shadowElevation = 10f }
+        if (dragId == id) { val r = rect(); translationY = if (r == null) 0f else fingerY - grab - r.top }      // 5.0: geen schaduw of vergroting
     }
 
     // meescrollen: zolang de vinger bij de boven- of onderrand van het zichtbare deel is, schuift de lijst rustig mee
