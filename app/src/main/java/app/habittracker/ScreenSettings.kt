@@ -229,8 +229,7 @@ private operator fun <T> List<T>.component5() = this[4]
                 .semantics(mergeDescendants = true) { contentDescription = full; stateDescription = if (sel) tr("selected_2") else tr("not_selected") }
                 .padding(horizontal = 8.dp, vertical = 10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 SvgPaths(icons.getValue(v), 20.dp, fg, 1.8f)
-                Text(short, color = fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 6.dp))
+                FitText(short, 15f, 10f, fg, Modifier.padding(start = 6.dp), FontWeight.SemiBold)      // 5.5: kleiner in plaats van afgekapt (Dunkel, Sombre)
             }
         }
     }

@@ -717,3 +717,13 @@ const val DEFAULT_PERSON_ICON = "🌱"
     Canvas(Modifier.size(size).testTag("plusteken")) { val w = stroke.toPx(); val m = this.size.height / 2
         drawLine(color, Offset(0f, m), Offset(this.size.width, m), w, StrokeCap.Round); drawLine(color, Offset(m, 0f), Offset(m, this.size.height), w, StrokeCap.Round) }
 }
+
+/**
+ * 5.5: tekst op één regel die nooit wordt afgekapt: past hij niet (lange woorden in DE/FR/ES, smal scherm, grote systeemletters),
+ * dan wordt hij stapsgewijs iets kleiner, tot [minSp]. Pas daarna (uitzonderlijk) een beletselteken.
+ */
+@Composable fun FitText(text: String, maxSp: Float, minSp: Float, color: Color, modifier: Modifier = Modifier, weight: FontWeight? = null) {
+    var sp by remember(text, maxSp) { mutableFloatStateOf(maxSp) }
+    Text(text, color = color, fontSize = sp.sp, fontWeight = weight, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = modifier,
+        onTextLayout = { if (it.hasVisualOverflow && sp > minSp) sp = (sp - 0.5f).coerceAtLeast(minSp) })
+}

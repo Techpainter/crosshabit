@@ -2,6 +2,32 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 5.5 (vijf talen, koppeling op id, Compact/Groot, afvinken in Maand, nieuwe kleuren)
+- Vijf talen: Nederlands, Engels, Duits, Frans en Spaans, ook de quotes. Een nieuwe installatie volgt de taal van de telefoon (anders Engels); de taal kies je in Instellingen met een keuzemenu.
+- Habits en personen:
+  - de koppeling tussen een habit bij een persoon en Habits gaat op id, niet op naam;
+  - kies je bij een persoon een habit uit Habits, dan staat meteen het groene vinkje;
+  - elke standaardhabit heeft een eigen icoon; zelf gekozen iconen blijven staan.
+- Dag:
+  - "Weergave dagplanning" Compact of Groot vervangt Icoongrootte en Tekstgrootte;
+  - lettertype Handgeschreven of Boekstijl (Noto Serif);
+  - naam en icoon staan verticaal in het midden;
+  - de uitleg verschijnt alleen de eerste 5 keer dat je de app opent.
+- Habits: klein icoontje linksonder in elke habit.
+- Habit bewerken: zonder titel, soepele menu's, map voorgeselecteerd bij een persoon, groen plusje in de icoonkiezer.
+- Maand:
+  - afvinken door op een dag te tikken, met een menu bij meer tijden;
+  - handmatig sorteren met slepen;
+  - bij zoeken blijven de kalenders ingeklapt.
+- Inspiratie: vaste achternaamvolgorde voor de bekende personen.
+- Kleuren en animaties:
+  - Hindeloopen blauw (#7895AC), knoppen met witte tekst #55738A;
+  - groen (#2e7b46) bij personen, keuzemenu's en de icoonkiezer;
+  - toevoegknoppen als donker beige plusteken zonder cirkel;
+  - geen indruk-, ripple- of schaalanimaties;
+  - een handgetekende groene cirkel om "Dag" of "Habits" bij toevoegen;
+  - het streepje in het app-icoon is Hindeloopen blauw.
+
 ## Versie 5.4 (iconen, groottes in Dag, Herstel standaardinhoud, boekjesknop met vinkje)
 - Instellingen: "Herstel standaardinhoud" helemaal onderaan, met een bevestiging. De bekende personen en hun standaardhabits komen terug, ook als je ze had verwijderd. Eigen personen, eigen habits, voortgang en instellingen blijven bewaard.
 - Iconen bij habits:

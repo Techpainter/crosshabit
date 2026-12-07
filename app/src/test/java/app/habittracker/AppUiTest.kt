@@ -2274,4 +2274,58 @@ class AppUiTest {
         assertEquals("volgorde blijft na herstart", na, order())
         assertEquals(na, db.sortMonth(db.month(LocalDate.parse(today).withDayOfMonth(1)).filter { it.days.isNotEmpty() }).map { it.name })
     }
+
+    /* ---------- 5.5: eindtest in alle vijf talen ---------- */
+
+    /** Alle zichtbare teksten (ook de schermlezerteksten) van het hele scherm. */
+    private fun allTexts(): List<String> = rule.onAllNodes(SemanticsMatcher("alles") { true }, useUnmergedTree = true).fetchSemanticsNodes().flatMap { n ->
+        (n.config.getOrElseNullable(SemanticsProperties.Text) { null }?.map { it.text } ?: emptyList()) +
+            (n.config.getOrElseNullable(SemanticsProperties.ContentDescription) { null } ?: emptyList())
+    }
+
+    /** Welke Nederlandse teksten (die in de andere taal anders zijn) nog in beeld staan. */
+    private fun dutchLeftovers(lang: String): List<String> {
+        val nl = I18n.table("nl"); val other = I18n.table(lang)
+        val dutchOnly = nl.filter { (k, v) -> v.length >= 4 && other[k] != null && other[k] != v && other.values.none { it == v } }.values.toSet()
+        val own = db.habits.mapNotNull { it.customName }.toSet() + db.tasks.map { it.text } + db.persons.mapNotNull { it.customName }      // eigen inhoud wordt niet vertaald
+        return allTexts().filter { t -> t in dutchOnly && t !in own }.distinct()
+    }
+
+    private fun walkAllScreens(lang: String, tag: String) {
+        for (t in listOf(trl(lang, "day"), trl(lang, "habits"), trl(lang, "inspiration"), trl(lang, "month"))) {
+            tab(t); rule.mainClock.advanceTimeBy(500); rule.waitForIdle()
+            assertTrue("$lang/$t: geen Nederlandse resten ${dutchLeftovers(lang)}", lang == "nl" || dutchLeftovers(lang).isEmpty())
+            shot("90-$tag-$lang-$t")
+        }
+        rule.onNodeWithContentDescription(trl(lang, "settings")).performClick(); rule.waitForIdle()
+        assertTrue("$lang/instellingen: geen Nederlandse resten ${dutchLeftovers(lang)}", lang == "nl" || dutchLeftovers(lang).isEmpty())
+        rule.onNodeWithText(trl(lang, "day_planner_view")).assertExists(); rule.onAllNodes(hasText(trl(lang, "font_sample")) and hasAnyAncestor(hasTestTag("lettertype")), useUnmergedTree = true).assertCountEquals(2)
+        shot("90-$tag-$lang-instellingen")
+        rule.onNodeWithContentDescription(trl(lang, "settings")).performClick(); rule.waitForIdle()
+    }
+
+    @Test @Config(qualifiers = "w320dp-h2600dp-xhdpi")
+    fun eindtest55_vijfTalen_smalScherm_geenNederlandseResten() {
+        db.addTask("Bellen", today); db.toggleCheck(db.habits.first { it.customName == "Wandelen" }.id, today); AppStore.save()
+        show()
+        for (lang in I18n.LANGS.keys) {
+            db.setLang(lang); rule.runOnUiThread { Ui.commit(app) }; rule.waitForIdle()
+            walkAllScreens(lang, "smal")
+            // tabnamen volledig in beeld (niet afgekapt)
+            for (t in listOf("day", "habits", "inspiration", "month")) {
+                val n = rule.onNodeWithContentDescription(trl(lang, t)).fetchSemanticsNode()
+                assertTrue("$lang: tabnaam $t past", n.boundsInRoot.right <= Ui.viewport!!.right + 1f)
+            }
+        }
+        db.setLang("nl"); rule.runOnUiThread { Ui.commit(app) }; rule.waitForIdle()
+    }
+
+    @Test fun eindtest55_donkereModus_vijfTalen() {
+        db.settings.theme = "dark"; AppStore.save(); show()
+        for (lang in listOf("de", "fr", "es")) {
+            db.setLang(lang); rule.runOnUiThread { Ui.commit(app) }; rule.waitForIdle()
+            walkAllScreens(lang, "donker")
+        }
+        assertTrue(Ui.isDark())
+    }
 }
