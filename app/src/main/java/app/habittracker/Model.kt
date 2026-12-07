@@ -18,6 +18,19 @@ fun createdFromId(id: String): Long {
     val ms = id.substring(1, 9).toLongOrNull(36) ?: return 0
     return if (ms in 1_300_000_000_000L..System.currentTimeMillis() + 86_400_000L) ms else 0
 }
+/**
+ * 5.4: sorteersleutel op achternaam: "Albert Einstein" → "Einstein", "Vincent van Gogh" → "Gogh", "Leonardo da Vinci" → "Vinci".
+ * Tussenvoegsels en achtervoegsels (jr., sr., II) tellen niet mee; een naam van één woord blijft zoals hij is. De voornaam telt mee bij gelijke achternamen.
+ */
+private val NAME_PARTICLES = setOf("van", "de", "der", "den", "het", "'t", "te", "ten", "ter", "da", "di", "du", "do", "dos", "das", "von", "zu", "la", "le", "del", "della", "des", "al", "el", "bin", "ibn", "mac", "st.")
+private val NAME_SUFFIXES = setOf("jr", "jr.", "sr", "sr.", "ii", "iii", "iv")
+fun surnameKey(name: String): String {
+    val w = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.toMutableList()
+    while (w.size > 1 && w.last().lowercase().trimEnd(',') in NAME_SUFFIXES) w.removeAt(w.size - 1)
+    if (w.size <= 1) return name.trim()
+    val rest = w.dropLast(1).filter { it.lowercase() !in NAME_PARTICLES }
+    return (w.last() + " " + rest.joinToString(" ")).trim()
+}
 /** 4.9: sorteren in Habits. */
 val SORTS = listOf("az", "za", "new", "old", "manual")          // 5.2: "manual" = eigen volgorde (slepen)
 
@@ -44,6 +57,9 @@ class Habit(
     var below: Boolean = false,         // zonder tijdstip: onder het kader met tijden (anders erboven); geldt voor alle dagen
     var created: Long = 0,              // 4.9: aangemaakt (ms sinds 1970), voor sorteren op Nieuwste/Oudste; 0 = standaardhabit of onbekend
     var origin: String? = null,         // 4.9: kopie van deze habit van een bekend persoon (alleen om de boekjes-knop te tonen; geen verwijzing)
+    var icon: String? = null,           // 5.4: icoon (één emoji) links van de naam in Dag; null = geen icoon
+    var pickedFrom: String? = null,     // 5.4: habit bij een persoon: gekozen uit deze habit in Habits (nog geen koppeling, alleen de bron)
+    var libraryId: String? = null,      // 5.4: habit bij een persoon: gekoppeld aan deze (al bestaande) habit in Habits; die wordt nooit aangepast
 ) {
     /** Eerste tijdstip (handig voor plekken met één tijd); zetten vervangt alle tijden door deze ene. */
     var time: String?
@@ -51,7 +67,7 @@ class Habit(
         set(v) { times = listOfNotNull(v) }
     fun name(lang: String): String = customName ?: STD_HABIT_BY_KEY[key]?.name?.of(lang) ?: ""
     fun hint(lang: String): String? = if (customName == null) STD_HABIT_BY_KEY[key]?.hint?.of(lang) else null
-    fun copy() = Habit(id, key, customName, times.toList(), days.toSet(), categoryId, active, source, legacyIcon, legacyEmoji, inLibrary, folderId, goal, startDate, below, created, origin)
+    fun copy() = Habit(id, key, customName, times.toList(), days.toSet(), categoryId, active, source, legacyIcon, legacyEmoji, inLibrary, folderId, goal, startDate, below, created, origin, icon, pickedFrom, libraryId)
 }
 
 /** Afvinking: per datum, met momentopname van naam en categorie (blijft ook als de habit later verandert). */
@@ -118,7 +134,22 @@ class Settings(var lang: String = "nl", var paused: Boolean = false,
                var timedOpen: Boolean = true, var untimedOpen: Boolean = true,
                /** 4.3: verstopt extraatje: regenboogkleurige voortgangsbalk (3 seconden indrukken = aan/uit). */
                var rainbow: Boolean = false,
-               var quotes: Boolean = false)          // 4.5: quote-blok alleen na tik op de aanhalingstekens bovenaan
+               var quotes: Boolean = false,          // 4.5: quote-blok alleen na tik op de aanhalingstekens bovenaan
+               /** 5.4: grootte van de iconen in Dag: "small" of "large". */
+               var iconSize: String = "large",
+               /** 5.4: tekstgrootte in Dag (alleen dat tabblad): "small" of "large". */
+               var dayText: String = "large",
+               /** 5.4: sortering in Maand: "color" (op mapkleur, standaard) of een van [SORTS]. */
+               var monthSort: String = "color",
+               /** 5.4: standaardhabits hebben eenmalig hun icoon gekregen. */
+               var iconsSeeded: Boolean = false,
+               /** 5.4: habits die al vóór 5.4 bij een persoon uit Habits waren gekozen, hebben eenmalig hun bron gekregen. */
+               var pickedSeeded: Boolean = false,
+               /** 5.4: verwijderde standaardpersonen (sleutels); die komen pas terug met "Herstel standaardinhoud". */
+               val removedPeople: MutableSet<String> = mutableSetOf())
+
+/** 5.4: sorteerkeuzes in Maand: eerst "op kleur", dan dezelfde als in de andere tabbladen. */
+val MONTH_SORTS = listOf("color") + SORTS
 
 val BLOCKS = listOf("timed", "untimed", "tasks")
 /** 4.3: pastelkleuren voor mappen (hex, zonder #). */
@@ -193,7 +224,8 @@ class Db(
         habits.forEach { h -> if (h.folderId != null && folder(h.folderId) == null) h.folderId = null }
         for ((key, _) in STD_CATEGORIES) if (categories.none { it.key == key }) categories += Category(stdCategoryId(key), key)
         for (s in STD_HABITS) if (!s.key.startsWith("p.") && habits.none { it.key == s.key }) habits += Habit(stdHabitId(s.key), key = s.key,
-            categoryId = categories.firstOrNull { it.key == s.categoryKey }?.id, source = "standard", inLibrary = !s.key.startsWith("p."), goal = s.hint.of(lang))
+            categoryId = categories.firstOrNull { it.key == s.categoryKey }?.id, source = "standard", inLibrary = !s.key.startsWith("p."), goal = s.hint.of(lang),
+            icon = if (settings.iconsSeeded) s.emoji else null)
         if (!settings.goalsFromHints) {          // 3.7: de kleine tekst bij standaardhabits wordt een echt Doel (zichtbaar en te bewerken)
             settings.goalsFromHints = true
             habits.forEach { h -> if (h.goal == null && h.customName == null) h.goal = STD_HABIT_BY_KEY[h.key]?.hint?.of(lang) }
@@ -216,17 +248,8 @@ class Db(
         settings.blocks.distinct().let { if (it.size != settings.blocks.size) { settings.blocks.clear(); settings.blocks.addAll(it) } }
         if (!settings.personCopies) splitPersonHabits()      // 4.9: eenmalig: habits van personen worden zelfstandige kopieën
         // 4.9: de habits van een bekend persoon horen alleen bij die persoon (niet in Habits), met aanbevolen dagen en tijden
-        for (sp in STD_PEOPLE) if (persons.none { it.key == sp.key }) {
-            val pid = stdPersonId(sp.key)
-            val ids = sp.habitKeys.mapNotNull { k ->
-                habits.firstOrNull { it.key == k && !it.inLibrary && persons.none { p -> it.id in p.habitIds } }?.id
-                    ?: STD_HABIT_BY_KEY[k]?.let { s ->
-                        Habit(if (habit(stdHabitId(k)) == null) stdHabitId(k) else newId(), key = k, categoryId = categories.firstOrNull { it.key == s.categoryKey }?.id,
-                            source = "standard", inLibrary = false, goal = s.hint.of(lang), folderId = NEW_FOLDER).also { recommend(it, sp.key); habits += it }.id
-                    }
-            }
-            persons += Person(pid, key = sp.key, habitIds = ids.toMutableList())
-        }
+        // 5.4: een verwijderde standaardpersoon blijft weg (tot "Herstel standaardinhoud")
+        for (sp in STD_PEOPLE) if (persons.none { it.key == sp.key } && sp.key !in settings.removedPeople) addStdPerson(sp)
         if (!settings.foldersSeeded) {          // eenmalig: standaardsuggesties ingeklapt in startmappen, eigen habits blijven erbuiten
             settings.foldersSeeded = true
             for (sf in STD_FOLDERS) if (folders.none { it.key == sf.key }) {
@@ -234,9 +257,69 @@ class Db(
                 habits.filter { it.key in sf.habitKeys && it.folderId == null && it.customName == null }.forEach { it.folderId = f.id }
             }
         }
+        if (!settings.iconsSeeded) {            // 5.4: eenmalig: elke standaardhabit krijgt zijn eigen, passende icoon (ook bij personen en kopieën)
+            settings.iconsSeeded = true
+            habits.forEach { h -> if (h.icon == null) STD_HABIT_BY_KEY[h.key]?.let { h.icon = it.emoji } }
+        }
+        if (!settings.pickedSeeded) seedPickedFrom()
         // 3.4: geen losse lijst meer. Alles wat nog in geen map staat (ook oude "Overige habits") gaat naar "Ongesorteerd", die altijd bovenaan staat.
         habits.forEach { if (it.folderId == null) it.folderId = NEW_FOLDER }
         folders.firstOrNull { it.system }?.let { if (folders.indexOf(it) != 0) { folders.remove(it); folders.add(0, it) } }
+    }
+
+    /** Standaardhabit (nieuw record) voor een bekend persoon: met icoon, Doel en de aanbevolen dagen en tijden. */
+    private fun newStdPersonHabit(k: String, personKey: String): Habit? = STD_HABIT_BY_KEY[k]?.let { s ->
+        Habit(if (habit(stdHabitId(k)) == null) stdHabitId(k) else newId(), key = k, categoryId = categories.firstOrNull { it.key == s.categoryKey }?.id,
+            source = "standard", inLibrary = false, goal = s.hint.of(lang), folderId = NEW_FOLDER, icon = s.emoji).also { recommend(it, personKey); habits += it }
+    }
+    private fun addStdPerson(sp: StdPerson): Person {
+        val ids = sp.habitKeys.mapNotNull { k ->
+            habits.firstOrNull { it.key == k && !it.inLibrary && persons.none { p -> it.id in p.habitIds } }?.id ?: newStdPersonHabit(k, sp.key)?.id
+        }
+        val pid = if (person(stdPersonId(sp.key)) == null) stdPersonId(sp.key) else newId("p")
+        return Person(pid, key = sp.key, habitIds = ids.toMutableList()).also { persons += it }
+    }
+    /**
+     * 5.4: Herstel standaardinhoud. De bekende personen en hun standaardhabits komen terug zoals bij de oplevering (naam, rol, icoon,
+     * Doel, categorie, dagen en tijden), ook als je ze had verwijderd. Eigen personen, eigen habits (ook die je bij een bekend persoon
+     * hebt toegevoegd), Habits, planning, afvinkingen, categorieën, mappen en instellingen blijven zoals ze zijn.
+     * Geeft het aantal herstelde personen terug.
+     */
+    fun restoreDefaults(): Int {
+        settings.removedPeople.clear()
+        for (sp in STD_PEOPLE) {
+            val p = persons.firstOrNull { it.key == sp.key } ?: addStdPerson(sp)
+            p.customName = null; p.customAbout = null; p.customLines = null; p.customEmoji = null
+            sp.habitKeys.forEachIndexed { i, k ->
+                val s = STD_HABIT_BY_KEY[k] ?: return@forEachIndexed
+                val h = p.habitIds.mapNotNull { habit(it) }.firstOrNull { it.key == k }
+                if (h == null) newStdPersonHabit(k, sp.key)?.let { p.habitIds.add(i.coerceAtMost(p.habitIds.size), it.id) }
+                else {
+                    h.customName = null; h.goal = s.hint.of(lang); h.icon = s.emoji; h.categoryId = categories.firstOrNull { it.key == s.categoryKey }?.id
+                    h.times = emptyList(); h.days = ALL_DAYS; recommend(h, sp.key)
+                }
+            }
+            // de standaardhabits weer in hun oorspronkelijke volgorde bovenaan; eigen habits van deze persoon blijven eronder staan
+            val std = sp.habitKeys.mapNotNull { k -> p.habitIds.firstOrNull { habit(it)?.key == k } }
+            val rest = p.habitIds.filter { it !in std }
+            p.habitIds.clear(); p.habitIds.addAll(std + rest)
+        }
+        return STD_PEOPLE.size
+    }
+    /**
+     * 5.4, eenmalig: vóór 5.4 werd niet bewaard uit welke habit in Habits een habit bij een persoon was gekozen.
+     * Een habit bij een persoon die nog nergens aan gekoppeld is, krijgt als bron de habit in Habits met dezelfde naam én dezelfde categorie
+     * én hetzelfde Doel (zo was hij bij het kiezen gekopieerd), maar alleen als er precies één zo'n habit is die zelf niet van een persoon komt.
+     */
+    private fun seedPickedFrom() {
+        settings.pickedSeeded = true
+        for (p in persons) for (id in p.habitIds) {
+            val h = habit(id) ?: continue
+            // alleen habits die uit Habits zijn gekozen (bron "person:…"); de standaardhabits van bekende personen niet
+            if (h.inLibrary || !h.source.startsWith("person:") || h.pickedFrom != null || libraryCopyOf(h.id) != null) continue
+            val same = library().filter { it.origin == null && it.name(lang).trim().equals(h.name(lang).trim(), ignoreCase = true) && it.categoryId == h.categoryId && it.goal == h.goal }
+            if (same.size == 1) h.pickedFrom = same[0].id
+        }
     }
 
     /* ---------------- Vandaag ---------------- */
@@ -433,6 +516,8 @@ class Db(
         h.days = days.ifEmpty { ALL_DAYS }
         h.categoryId = categoryId?.takeIf { category(it) != null }     // categorie wijzigen verandert niets aan volgorde of map
     }
+    /** 5.4: icoon van een habit (één emoji) of null = geen icoon. */
+    fun setHabitIcon(id: String, icon: String?) { habit(id)?.icon = icon?.takeIf { it.isNotBlank() } }
     /** Aan/uit in de planning. [from] = de dag van aanzetten: de habit verschijnt in Vandaag vanaf die dag. */
     fun setActive(id: String, on: Boolean, from: String? = null) { habit(id)?.let {
         if (on && !it.active && from != null) it.startDate = from
@@ -451,13 +536,27 @@ class Db(
     fun sortedPersons(list: List<Person> = persons): List<Person> {
         val coll = java.text.Collator.getInstance(java.util.Locale.forLanguageTag(if (lang == "en") "en" else "nl")).apply { strength = java.text.Collator.PRIMARY }
         return when (settings.personSort) {
-            "az" -> list.sortedWith { a, b -> coll.compare(a.name(lang), b.name(lang)) }
-            "za" -> list.sortedWith { a, b -> coll.compare(b.name(lang), a.name(lang)) }
+            "az" -> list.sortedWith { a, b -> coll.compare(surnameKey(a.name(lang)), surnameKey(b.name(lang))) }        // 5.4: op achternaam
+            "za" -> list.sortedWith { a, b -> coll.compare(surnameKey(b.name(lang)), surnameKey(a.name(lang))) }
             "old" -> list.sortedBy { createdFromId(it.id) }
             "manual" -> list                                                   // 5.2: eigen volgorde (zoals gesleept)
             else -> list.sortedByDescending { createdFromId(it.id) }
         }
     }
+    /** 5.4: sorteren in Maand. "color" = habits met dezelfde mapkleur bij elkaar; de andere keuzes zoals in Habits. Verwijderde habits: achteraan bij Handmatig. */
+    fun sortMonth(rows: List<MonthRow>): List<MonthRow> {
+        val coll = java.text.Collator.getInstance(java.util.Locale.forLanguageTag(if (lang == "en") "en" else "nl")).apply { strength = java.text.Collator.PRIMARY }
+        fun created(r: MonthRow) = habit(r.habitId)?.created ?: 0L
+        return when (settings.monthSort) {
+            "az" -> rows.sortedWith { a, b -> coll.compare(a.name, b.name) }
+            "za" -> rows.sortedWith { a, b -> coll.compare(b.name, a.name) }
+            "new" -> rows.sortedByDescending { created(it) }
+            "old" -> rows.sortedBy { created(it) }
+            "manual" -> rows.sortedBy { r -> habits.indexOfFirst { it.id == r.habitId }.let { if (it < 0) Int.MAX_VALUE else it } }
+            else -> rows.groupBy { r -> habit(r.habitId)?.let { habitColor(it) } }.values.flatten()
+        }
+    }
+    fun setMonthSort(k: String) { if (k in MONTH_SORTS) settings.monthSort = k }
     /** 4.9: habits in de gekozen volgorde ([Settings.sort]). Gelijke aanmaaktijd (standaardhabits): de bestaande volgorde blijft. */
     fun sortHabits(list: List<Habit>): List<Habit> {
         val coll = java.text.Collator.getInstance(java.util.Locale.forLanguageTag(if (lang == "en") "en" else "nl")).apply { strength = java.text.Collator.PRIMARY }
@@ -558,21 +657,24 @@ class Db(
 
     /** Nieuwe, losse habit met dezelfde gegevens (naam, Doel, categorie, dagen en tijden). Gedeeld wordt er niets. */
     private fun cloneHabit(src: Habit, inLibrary: Boolean, source: String) = Habit(newId(), key = src.key, customName = src.customName, times = src.times.toList(), days = src.days.toSet(),
-        categoryId = src.categoryId, active = false, source = source, inLibrary = inLibrary, folderId = NEW_FOLDER, goal = src.goal, created = System.currentTimeMillis())
-    /** De kopie in Habits van deze habit van een persoon (of null). Alleen voor de boekjes-knop. */
-    fun libraryCopyOf(personHabitId: String) = habits.firstOrNull { it.inLibrary && it.origin == personHabitId }
-    /** Habit in Habits met dezelfde naam als deze habit van een persoon (of null). */
-    private fun librarySameName(personHabitId: String): Habit? {
-        val name = habit(personHabitId)?.takeIf { !it.inLibrary }?.name(lang)?.trim() ?: return null
-        return library().firstOrNull { it.name(lang).trim().equals(name, ignoreCase = true) }
-    }
-    /** Boekjes +: zelfstandige kopie bovenaan "Ongesorteerd" in Habits. Wijzigen of verwijderen raakt de habit bij de persoon niet (en andersom). */
+        categoryId = src.categoryId, active = false, source = source, inLibrary = inLibrary, folderId = NEW_FOLDER, goal = src.goal, created = System.currentTimeMillis(), icon = src.icon)
+    /**
+     * De habit in Habits die bij deze habit van een persoon hoort (of null): de kopie die met de boekjesknop is gemaakt ([Habit.origin]),
+     * of de al bestaande habit waaraan hij met de boekjesknop is gekoppeld ([Habit.libraryId]). Is die habit uit Habits verwijderd, dan null.
+     * Nooit op naam: twee verschillende habits met dezelfde naam blijven verschillend.
+     */
+    fun libraryCopyOf(personHabitId: String): Habit? =
+        habits.firstOrNull { it.inLibrary && it.origin == personHabitId } ?: habit(habit(personHabitId)?.libraryId)?.takeIf { it.inLibrary }
+    /**
+     * Boekjes +. 5.4: bestaat de habit al in Habits (hij is bij deze persoon gekozen uit een habit die nog in Habits staat), dan wordt hij
+     * alleen gekoppeld: de habit in Habits blijft volledig ongewijzigd (dagen, tijden, meldingen, categorie, map, icoon, Doel).
+     * Anders: een nieuwe, zelfstandige kopie met de huidige gegevens van de persoon, bovenaan "Ongesorteerd".
+     * Wijzigen of verwijderen raakt de habit bij de persoon nooit (en andersom).
+     */
     fun copyToLibrary(personHabitId: String): Habit? {
-        val src = habit(personHabitId) ?: return null
+        val src = habit(personHabitId)?.takeIf { !it.inLibrary } ?: return null
         libraryCopyOf(personHabitId)?.let { return it }
-        // 5.2/5.3: staat er al een habit met dezelfde naam in Habits, dan nooit een tweede exemplaar: die habit hoort voortaan bij deze
-        // habit van de persoon (als hij nog nergens bij hoort). Hoort hij al bij een andere persoon, dan blijft hij gewoon staan.
-        librarySameName(personHabitId)?.let { l -> if (l.origin == null || habit(l.origin)?.inLibrary != false) l.origin = src.id; return l }
+        habit(src.pickedFrom)?.takeIf { it.inLibrary }?.let { l -> src.libraryId = l.id; return l }
         return cloneHabit(src, inLibrary = true, source = "own").also { it.origin = src.id; habits += it; toTopOfUnsorted(it) }
     }
     /** Habit uit Habits kiezen bij een persoon: de persoon krijgt een eigen kopie; de habit in Habits blijft zoals hij is. */
@@ -580,8 +682,8 @@ class Db(
         val p = person(personId) ?: return null; val src = habit(habitId) ?: return null
         if (src.id in p.habitIds) return null
         if (personHasName(personId, src.name(lang))) return null                                   // 5.2: nooit twee keer dezelfde habit bij één persoon
-        // 5.3: alleen bij de persoon; de boekjesknop laat pas na een tik zien dat hij in Habits staat
-        return cloneHabit(src, inLibrary = false, source = "person:$personId").also { c -> habits += c; p.habitIds += c.id }
+        // 5.3: alleen bij de persoon; de boekjesknop laat pas na een tik zien dat hij in Habits staat. 5.4: de bron wordt onthouden (op id, niet op naam)
+        return cloneHabit(src, inLibrary = false, source = "person:$personId").also { c -> c.pickedFrom = src.id.takeIf { src.inLibrary }; habits += c; p.habitIds += c.id }
     }
     /** Staat er bij deze persoon al een habit met deze naam? */
     fun personHasName(personId: String, name: String) = person(personId)?.habitIds?.any { habit(it)?.name(lang)?.trim().equals(name.trim(), ignoreCase = true) } == true
@@ -627,7 +729,8 @@ class Db(
         return Removed(i, h, links)          // afvinkgeschiedenis blijft staan
     }
     /** 5.2: Ongedaan maken mag geen tweede exemplaar maken: niet als de habit er al is, of als er intussen een nieuwe kopie in Habits staat. */
-    fun canUndoDelete(r: Removed): Boolean = habit(r.habit.id) == null && !(r.habit.inLibrary && r.habit.origin != null && habit(r.habit.origin)?.let { libraryCopyOf(it.id) } != null)
+    fun canUndoDelete(r: Removed): Boolean = habit(r.habit.id) == null && !(r.habit.inLibrary &&
+        habits.any { ph -> !ph.inLibrary && (ph.id == r.habit.origin || ph.libraryId == r.habit.id) && libraryCopyOf(ph.id) != null })
     fun undoDelete(r: Removed) {
         habits.add(r.index.coerceAtMost(habits.size), r.habit)
         r.links.forEach { (pid, idx) -> person(pid)?.habitIds?.let { if (r.habit.id !in it) it.add(idx.coerceAtMost(it.size), r.habit.id) } }
@@ -660,9 +763,14 @@ class Db(
     class RemovedPerson(val index: Int, val person: Person)
     fun deletePerson(id: String): RemovedPerson? {
         val i = persons.indexOfFirst { it.id == id }; if (i < 0) return null
+        persons[i].key?.let { settings.removedPeople += it }          // 5.4: een standaardpersoon blijft weg (tot Herstel standaardinhoud)
         return RemovedPerson(i, persons.removeAt(i))      // habits blijven in de bibliotheek
     }
-    fun undoDeletePerson(r: RemovedPerson) { if (person(r.person.id) == null) persons.add(r.index.coerceAtMost(persons.size), r.person) }
+    fun undoDeletePerson(r: RemovedPerson) {
+        if (person(r.person.id) != null) return
+        if (r.person.key != null && persons.any { it.key == r.person.key }) return          // intussen hersteld
+        persons.add(r.index.coerceAtMost(persons.size), r.person); r.person.key?.let { settings.removedPeople -= it }
+    }
     fun movePerson(from: Int, to: Int) { if (from in persons.indices && to in persons.indices) persons.add(to, persons.removeAt(from)) }
     fun movePersonHabit(personId: String, from: Int, to: Int) {
         val l = person(personId)?.habitIds ?: return

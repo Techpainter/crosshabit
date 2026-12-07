@@ -797,4 +797,12 @@ class LogicTest {
         assertNull(Speech.message(Speech.Outcome.Cancelled, "nl")); assertNotNull(Speech.message(Speech.Outcome.NoMatch, "nl"))
         assertTrue(Speech.unavailable("nl").contains("niet beschikbaar"))
     }
+
+    @Test fun achternaam_sorteersleutel() {
+        assertEquals("Einstein Albert", surnameKey("Albert Einstein"))
+        assertEquals("Gogh Vincent", surnameKey("Vincent van Gogh"))
+        assertEquals("Vinci Leonardo", surnameKey("Leonardo da Vinci"))
+        assertEquals("King Martin Luther", surnameKey("Martin Luther King Jr."))
+        assertEquals("Oma", surnameKey("Oma")); assertEquals("Socrates", surnameKey("  Socrates "))
+    }
 }

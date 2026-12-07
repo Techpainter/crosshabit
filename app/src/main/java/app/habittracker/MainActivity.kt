@@ -30,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -155,6 +157,8 @@ fun dayCheck(ctx: android.content.Context) {
             }
         }
         Ui.overlay?.let { layer -> Box(Modifier.fillMaxSize()) { layer() } }
+        // 5.4: een melding onderin mag een venster dat opengaat (toevoegen, bewerken) niet bedekken
+        LaunchedEffect(Ui.overlay != null) { if (Ui.overlay != null) Ui.snack.currentSnackbarData?.dismiss() }
         SnackbarHost(Ui.snack, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (Ui.bottomBar != null) 70.dp else 0.dp).padding(12.dp)) {
             Snackbar(it, containerColor = p.ink, contentColor = p.bg, actionColor = p.acc)
         }
@@ -277,6 +281,14 @@ fun dayCheck(ctx: android.content.Context) {
                     }, p.acc)
                 }
             }, verticalAlignment = Alignment.Top) {
+                // 5.4: kleine, korte vergroting van de tabnaam Dag als er vanuit Habits een habit in de planning komt (snel na elkaar: geen opstapeling)
+                val pulse = remember { androidx.compose.animation.core.Animatable(1f) }
+                LaunchedEffect(Ui.dayPulse) {
+                    if (Ui.dayPulse > 0 && !pulse.isRunning) {
+                        pulse.animateTo(1.12f, androidx.compose.animation.core.tween(110, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                        pulse.animateTo(1f, androidx.compose.animation.core.tween(170, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+                    }
+                }
                 tabs.forEachIndexed { i, label ->
                     val chosen = i == sel
                     Box(Modifier.weight(weights[i]).heightIn(min = 44.dp)
@@ -288,7 +300,8 @@ fun dayCheck(ctx: android.content.Context) {
                         .semantics { contentDescription = label; stateDescription = if (chosen) t("geselecteerd", "selected") else "" }
                         .padding(top = 10.dp, bottom = 14.dp), contentAlignment = Alignment.Center) {
                         Text(label, color = p.tabText, fontSize = fs.sp, fontWeight = if (chosen) FontWeight.Medium else FontWeight.Normal, maxLines = 1, softWrap = false,
-                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = pad.dp))
+                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = pad.dp)
+                                .then(if (i == 0) Modifier.graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }.testTag("tab-dag") else Modifier))
                     }
                 }
             }

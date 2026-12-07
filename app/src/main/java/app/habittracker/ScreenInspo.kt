@@ -90,7 +90,7 @@ object InspoDrag {
     val keyboard = LocalSoftwareKeyboardController.current; val focusManager = LocalFocusManager.current
     LaunchedEffect(InspoDrag.dragging != null) { if (InspoDrag.dragging != null) { keyboard?.hide(); focusManager.clearFocus() } }   // mappen zichtbaar tijdens slepen
 
-    BigAddBox(t("Nieuwe habits", "New habits"), false, {
+    BigAddBox(t("Habits toevoegen", "Add habits"), false, {
         openQuickAdd { name ->
             if (db.findByName(name) != null) false
             else { db.createInInspiration(name, null, ALL_DAYS, null); Ui.commit(ctx); true }      // bovenaan "Ongesorteerd"
@@ -179,15 +179,17 @@ object InspoDrag {
 @Composable private fun NewFolderRow(onDone: () -> Unit) {
     val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db
     var name by remember { mutableStateOf("") }; val focus = remember { FocusRequester() }
+    var color by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { focus.requestFocus() }
     Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        PastelPicker(color) { color = it }          // 5.4: kleur links van de mapnaam, ook bij een nieuwe map
         OutlinedTextField(name, { name = it.take(40) }, Modifier.aboveKeyboard().weight(1f).focusRequester(focus), singleLine = true, placeholder = { Text(t("Map naam", "Folder name")) },
             trailingIcon = { SpeechMic(name, 40, t("Map naam", "Folder name")) { name = it } },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             shape = RoundedCornerShape(10.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line))
         Btn("✓", primary = true, enabled = name.isNotBlank(), modifier = Modifier.padding(start = 6.dp)) {
             val nf = db.addFolder(name)
-            if (nf != null) { Ui.commit(ctx); InspoDrag.justAdded = nf.id; onDone() }                // naar de nieuwe map scrollen
+            if (nf != null) { db.setFolderColor(nf.id, color); Ui.commit(ctx); InspoDrag.justAdded = nf.id; onDone() }                // naar de nieuwe map scrollen
             else Ui.fb = t("Die map bestaat al (of heet \"Ongesorteerd\").", "That folder already exists (or is called \"Unsorted\").")
         }
         Btn(t("Annuleren", "Cancel"), modifier = Modifier.padding(start = 6.dp), onClick = onDone)
@@ -230,11 +232,11 @@ object InspoDrag {
         if (renaming) {
             var name by remember { mutableStateOf(f.name(db.lang)) }; var color by remember { mutableStateOf(f.color) }
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // 5.4: pastelkleur van de map (en haar habits, ook in Te doen) links van de naam, in dezelfde rij; wordt bewaard met ✓
+                PastelPicker(color) { color = it }
                 OutlinedTextField(name, { name = it.take(40) }, Modifier.aboveKeyboard().weight(1f), singleLine = true, label = { Text(t("Map naam", "Folder name")) },
                     trailingIcon = { SpeechMic(name, 40, t("Map naam", "Folder name")) { name = it } },
                     shape = RoundedCornerShape(10.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line))
-                // pastelkleur van de map (en haar habits, ook in Te doen); wordt bewaard met ✓
-                PastelPicker(color) { color = it }
                 Btn("✓", primary = true, enabled = name.isNotBlank(), modifier = Modifier.padding(start = 2.dp)) {
                     if (db.renameFolder(f.id, name)) { db.setFolderColor(f.id, color); setRenaming(false); Ui.commit(ctx) } else Ui.fb = t("Die naam bestaat al.", "That name already exists.")
                 }
@@ -288,6 +290,7 @@ fun deleteWithUndo(ctx: android.content.Context, scope: CoroutineScope, id: Stri
     val ctx = LocalContext.current; val db = AppStore.db
     RoundToggle(h.active, h.name(db.lang)) {
         val on = !h.active; db.setActive(h.id, on, today()); Ui.commit(ctx)
+        if (on) Ui.dayPulse++             // 5.4: de tabnaam Dag wordt heel even iets groter
         if (on && h.time != null) Ui.askNotifPermission()
     }
 }
@@ -315,13 +318,13 @@ fun deleteWithUndo(ctx: android.content.Context, scope: CoroutineScope, id: Stri
             Body(t("Habit bewerken", "Edit habit"), 17.sp, FontWeight.Bold, Modifier.padding(bottom = 10.dp))
             var folder by remember { mutableStateOf(h.folderId) }
             var error by remember { mutableStateOf<String?>(null) }
-            HabitForm(h.name(db.lang), h.times, h.days, h.categoryId, h.goal, onCancel = onClose,
-                extra = { FolderDropdown(folder) { folder = it } }, modifier = Modifier.weight(1f, fill = false)) { name, times, days, cat, goal ->
+            HabitForm(h.name(db.lang), h.times, h.days, h.categoryId, h.goal, h.icon, onCancel = onClose,
+                extra = { FolderDropdown(folder) { folder = it } }, modifier = Modifier.weight(1f, fill = false)) { name, times, days, cat, goal, icon ->
                 // 5.2: alleen een nieuwe naam wordt gecontroleerd. Dagen, tijden, Doel, categorie of map aanpassen lukt altijd,
                 // ook als er (uit een eerdere versie) al een tweede habit met dezelfde naam bestaat. Het bijwerken gebeurt altijd op het id van deze habit.
                 val renamed = !name.trim().equals(h.name(db.lang).trim(), ignoreCase = true)
                 if (renamed && db.nameTakenFor(h, name)) { error = t("Er bestaat al een habit met die naam.", "A habit with that name already exists."); return@HabitForm }
-                db.editHabit(h.id, name, times, days, cat, goal); db.setHabitFolder(h.id, folder); Ui.commit(ctx); onClose()
+                db.editHabit(h.id, name, times, days, cat, goal); db.setHabitIcon(h.id, icon); db.setHabitFolder(h.id, folder); Ui.commit(ctx); onClose()
                 if (h.active && times.isNotEmpty()) Ui.askNotifPermission()
             }
             // de melding staat in het venster zelf (niet onder de donkere laag), zodat je ziet waarom er niet is opgeslagen

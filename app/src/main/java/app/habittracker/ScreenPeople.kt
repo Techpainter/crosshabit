@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -156,53 +157,55 @@ import kotlinx.coroutines.launch
 }
 
 /**
- * Habit bij een persoon (4.9): boekjes met + = een zelfstandige kopie in Habits zetten (met de aanbevolen dagen en tijden),
- * boekjes met − = die kopie weer verwijderen. De habit bij de persoon blijft altijd staan.
+ * Habit bij een persoon (4.9). 5.4: de boekjesknop met een klein turquoise + zet hem in Habits (alleen als hij daar nog niet staat);
+ * staat hij al in Habits, dan staat er op dezelfde plek een klein turquoise vinkje: alleen een teken, niet aan te tikken.
+ * Uit Habits halen gaat in Habits zelf (veeg ←); dan komt het + vanzelf terug. De habit bij de persoon blijft altijd staan.
  */
 @Composable private fun PersonHabitRow(h: Habit, modifier: Modifier, dragHandle: Modifier, onEdit: () -> Unit, onDelete: () -> Unit) {
     val ctx = LocalContext.current; val db = AppStore.db; val name = h.name(db.lang); val scope = rememberCoroutineScope()
     val copy = db.libraryCopyOf(h.id)
     HabitRow(h, modifier, dragHandle, bg = LocalPal.current.bg, showPlan = false, onEdit = onEdit, onDelete = onDelete, deleteLabel = t("Verwijder $name", "Delete $name"),
         subline = when { copy?.active == true -> t("Op je planning", "On your schedule"); copy != null -> t("In Habits", "In Habits"); else -> planLabel(h, db.lang) }) {
-        LibraryToggle(copy != null, addLabel = t("Zet $name in Habits", "Add $name to Habits"), removeLabel = t("Haal $name uit Habits", "Remove $name from Habits")) {
-            if (copy == null) {
-                val n = db.habits.size; db.copyToLibrary(h.id); Ui.commit(ctx)
-                // 5.3: stond er al een habit met deze naam in Habits, dan komt er geen tweede bij
-                Ui.fb = if (db.habits.size == n) t("\"$name\" stond al in Habits.", "\"$name\" was already in Habits.")
-                        else t("\"$name\" staat nu in Habits. Daar zet je hem met de groene + in je planning.", "\"$name\" is now in Habits. Use the green + there to put it in your schedule.")
-            } else {
-                val removed = db.deleteHabit(copy.id) ?: return@LibraryToggle; Ui.commit(ctx)
-                scope.launch {
-                    Ui.snack.currentSnackbarData?.dismiss()
-                    if (Ui.snack.showSnackbar(t("\"$name\" uit Habits gehaald", "\"$name\" removed from Habits"), t("Ongedaan maken", "Undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed
-                        && db.canUndoDelete(removed)) { db.undoDelete(removed); Ui.commit(ctx) }
-                }
+        LibraryToggle(copy != null, addLabel = t("Zet $name in Habits", "Add $name to Habits"), presentLabel = t("$name staat in je Habits-bibliotheek", "$name is in your Habits library")) {
+            val n = db.habits.size; db.copyToLibrary(h.id); Ui.commit(ctx)
+            // 5.4: geen melding bovenaan (die liet het scherm verspringen); een korte melding onderin. Bestond hij al, dan alleen het vinkje.
+            if (db.habits.size > n) scope.launch {
+                Ui.snack.currentSnackbarData?.dismiss()
+                Ui.snack.showSnackbar(t("Habit toegevoegd aan je Habits-bibliotheek.", "Habit added to your Habits library."), duration = SnackbarDuration.Short)
             }
         }
     }
 }
 
 /**
- * Bibliotheekknop (4.6): boekjes met daaronder een klein groen + (in Inspiratie zetten) of rood − (eruit halen).
- * Bewust geen grote + meer: die leek op "toevoegen aan je dagschema", terwijl de habit alleen in Inspiratie komt.
+ * Bibliotheekknop (4.6): boekjes met daaronder een klein turquoise rondje met + (in Habits zetten, aan te tikken).
+ * 5.4: staat de habit al in Habits, dan op precies dezelfde plek en in dezelfde kleur een vinkje, rustiger (open rondje) en niet aan te tikken:
+ * geen tik, geen animatie, geen melding.
  */
-@Composable fun LibraryToggle(inLibrary: Boolean, addLabel: String, removeLabel: String, onClick: () -> Unit) {
+@Composable fun LibraryToggle(inLibrary: Boolean, addLabel: String, presentLabel: String, onAdd: () -> Unit) {
     val p = LocalPal.current
-    Box(Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-        .semantics { contentDescription = if (inLibrary) removeLabel else addLabel }, contentAlignment = Alignment.Center) {
-        val ink = if (inLibrary) p.ink else p.muted; val badge = if (inLibrary) p.remove else p.add; val onBadge = if (inLibrary) p.onRemove else p.onAdd
+    Box(Modifier.size(48.dp).then(if (inLibrary) Modifier.semantics { contentDescription = presentLabel }
+        else Modifier.clip(androidx.compose.foundation.shape.CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onAdd).semantics { contentDescription = addLabel })
+        .testTag(if (inLibrary) "boek-vinkje" else "boek-plus"), contentAlignment = Alignment.Center) {
+        val ink = if (inLibrary) p.ink else p.muted; val badge = p.acc; val onBadge = p.on          // turquoise, voor + en vinkje gelijk
         androidx.compose.foundation.Canvas(Modifier.size(40.dp)) {
             val u = size.minDimension / 24f; val w = 2.4f * u
             fun bar(x0: Float, y0: Float, x1: Float, y1: Float) =
                 drawLine(ink, androidx.compose.ui.geometry.Offset(x0 * u, y0 * u), androidx.compose.ui.geometry.Offset(x1 * u, y1 * u), w, androidx.compose.ui.graphics.StrokeCap.Round)
             // boven: drie rechtopstaande boeken en één scheve, zoals op een boekenplank
             bar(5f, 1.8f, 5f, 13.5f); bar(9f, 4f, 9f, 13.5f); bar(13f, 2.6f, 13f, 13.5f); bar(16.2f, 3f, 19.4f, 13.5f)
-            // eronder, los van de boeken: klein rondje met + of −
+            // eronder, los van de boeken: klein rondje met + (actie) of vinkje (status)
             val c = androidx.compose.ui.geometry.Offset(12f * u, 19.8f * u)
-            drawCircle(badge, 4.2f * u, c)
             val a = 2.2f * u; val sw = 1.5f * u
-            drawLine(onBadge, androidx.compose.ui.geometry.Offset(c.x - a, c.y), androidx.compose.ui.geometry.Offset(c.x + a, c.y), sw, androidx.compose.ui.graphics.StrokeCap.Round)
-            if (!inLibrary) drawLine(onBadge, androidx.compose.ui.geometry.Offset(c.x, c.y - a), androidx.compose.ui.geometry.Offset(c.x, c.y + a), sw, androidx.compose.ui.graphics.StrokeCap.Round)
+            if (!inLibrary) {
+                drawCircle(badge, 4.2f * u, c)
+                drawLine(onBadge, androidx.compose.ui.geometry.Offset(c.x - a, c.y), androidx.compose.ui.geometry.Offset(c.x + a, c.y), sw, androidx.compose.ui.graphics.StrokeCap.Round)
+                drawLine(onBadge, androidx.compose.ui.geometry.Offset(c.x, c.y - a), androidx.compose.ui.geometry.Offset(c.x, c.y + a), sw, androidx.compose.ui.graphics.StrokeCap.Round)
+            } else {
+                drawCircle(badge, 4.2f * u - 0.6f * u, c, style = androidx.compose.ui.graphics.drawscope.Stroke(1.2f * u))
+                drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(c.x - 2.0f * u, c.y + 0.1f * u); lineTo(c.x - 0.6f * u, c.y + 1.5f * u); lineTo(c.x + 2.1f * u, c.y - 1.4f * u) },
+                    badge, style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            }
         }
     }
 }

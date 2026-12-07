@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -49,15 +50,16 @@ private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeig
     // 5.3: zoekbalk (zoals bij Inspiratie) met het filter ernaast. Bij zoeken schuift het veld omhoog, maar maand en jaar blijven in beeld.
     var query by rememberSaveable { mutableStateOf("") }
     var focused by remember { mutableStateOf(false) }
+    // 5.4: het filter staat links ín het zoekveld (zoals in Habits); rechts ernaast het sorteericoon (zoals in de andere tabbladen)
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         MonthSearch(query, { focused = it }, Modifier.weight(1f)) { query = it }
-        FilterButton("month")
+        SortIcon(db.settings.monthSort, 26.dp, MONTH_SORTS, default = "color") { db.setMonthSort(it) }
     }
     FilterChip("month")
     val q = query.trim()
     // 5.3: alleen habits waarin deze maand iets is afgevinkt, en habits met dezelfde mapkleur bij elkaar (in de volgorde waarin de kleur voor het eerst voorkomt)
-    val all = db.month(first, filter).filter { it.days.isNotEmpty() || it.partial.isNotEmpty() }
-        .groupBy { r -> db.habit(r.habitId)?.let { db.habitColor(it) } }.values.flatten()
+    // 5.4: in de gekozen volgorde (standaard "Op kleur")
+    val all = db.sortMonth(db.month(first, filter).filter { it.days.isNotEmpty() || it.partial.isNotEmpty() })
     val total = all.sumOf { it.days.size }
     if (all.isEmpty()) { Muted(t("Nog niets om te tellen.", "Nothing to count yet."), 15.sp, Modifier.padding(16.dp)); return }
     Muted(t("In totaal $total keer afgevinkt${if (off == 0) " tot nu toe" else ""}, over $upto dagen.", "Ticked off $total times in total${if (off == 0) " so far" else ""}, over $upto days."),
@@ -69,7 +71,7 @@ private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeig
     for (r in rows) key(r.habitId) {
         // tijdens zoeken staan de kalenders van de treffers open; anders tik je op de balk om uit of in te klappen
         val open = q.isNotEmpty() || MonthOpen[r.habitId] == true
-        MonthCard(r, db.habit(r.habitId)?.let { db.habitColor(it) }?.let { pastel(it, p) }, open, upto, n, lead, letters) { MonthOpen[r.habitId] = !(MonthOpen[r.habitId] ?: false) }
+        MonthCard(r, db.habit(r.habitId)?.let { db.habitColor(it) }?.let { pastel(it, p) }, open, upto, n, lead, letters, today = if (off == 0) now.dayOfMonth else 0) { MonthOpen[r.habitId] = !(MonthOpen[r.habitId] ?: false) }
     }
     // zolang je zoekt, blijft de zoekbalk bovenaan staan: genoeg ruimte eronder, ook bij weinig treffers
     if (q.isNotEmpty() || focused) Spacer(Modifier.height(with(androidx.compose.ui.platform.LocalDensity.current) { (Ui.viewport?.height ?: 0f).toDp() }))
@@ -88,10 +90,12 @@ fun monthMatches(name: String, q: String): Boolean {
  * 5.3: één habit in Maand: een uitklapbare balk in de kleur van de map (zonder mapkleur: rustig beige) met naam en telling.
  * De kalender klapt open op dezelfde manier als het quotevak. In de kalender heeft alleen een afgevinkte dag de kleur van de map.
  */
-@Composable private fun MonthCard(r: Db.MonthRow, tint: androidx.compose.ui.graphics.Color?, open: Boolean, upto: Int, n: Int, lead: Int, letters: List<String>, onToggle: () -> Unit) {
+@Composable private fun MonthCard(r: Db.MonthRow, tint: androidx.compose.ui.graphics.Color?, open: Boolean, upto: Int, n: Int, lead: Int, letters: List<String>, today: Int, onToggle: () -> Unit) {
     val p = LocalPal.current
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp))) {
-        Row(Modifier.fillMaxWidth().background(tint ?: p.dateBg).clickable(role = Role.Button, onClick = onToggle)
+        // 5.4: geen klikanimatie (geen rimpel) bij tikken op de balk
+        Row(Modifier.fillMaxWidth().background(tint ?: p.dateBg).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
+                role = Role.Button, onClick = onToggle)
             .semantics { contentDescription = t("${r.name}: ${r.days.size} van $upto dagen", "${r.name}: ${r.days.size} of $upto days")
                 stateDescription = if (open) t("uitgeklapt", "expanded") else t("ingeklapt", "collapsed") }
             .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -100,7 +104,8 @@ fun monthMatches(name: String, q: String): Boolean {
             Text(if (open) "▴" else "▾", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp))
         }
         androidx.compose.animation.AnimatedVisibility(open,
-            enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 380f), expandFrom = Alignment.Top) +
+            // 5.4: rustig uitklappen zonder na te veren
+            enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing), expandFrom = Alignment.Top) +
                 androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
             exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.spring(stiffness = 600f), shrinkTowards = Alignment.Top) +
                 androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150))) {
@@ -112,8 +117,10 @@ fun monthMatches(name: String, q: String): Boolean {
                             val d = week.getOrNull(i) ?: 0
                             if (d == 0) Spacer(Modifier.weight(1f).height(20.dp)) else {
                                 val on = d in r.days; val part = d in r.partial          // deels: niet alle tijdstippen afgevinkt
+                                val isToday = d == today && !on && !part                    // 5.4: vandaag zonder afvinking: iets donkerder beige
                                 Box(Modifier.weight(1f).height(20.dp).alpha(if (d > upto) .35f else 1f).clip(RoundedCornerShape(4.dp))
-                                    .background(when { on -> tint ?: p.acc; part -> (tint ?: p.acc).copy(alpha = .4f); else -> p.line })
+                                    .background(when { on -> tint ?: p.acc; part -> (tint ?: p.acc).copy(alpha = .4f); isToday -> p.todayCell; else -> p.line })
+                                    .then(if (isToday) Modifier.semantics { stateDescription = t("vandaag", "today") }.testTag("maand-vandaag") else Modifier)
                                     .then(if (tint != null && (on || part)) Modifier.border(1.dp, p.ink.copy(alpha = .28f), RoundedCornerShape(4.dp)) else Modifier),
                                     contentAlignment = Alignment.Center) {
                                     Text("$d", fontSize = 10.sp, color = when { on -> if (tint != null) p.ink else p.on; part -> p.ink; else -> p.muted },
@@ -135,7 +142,7 @@ fun monthMatches(name: String, q: String): Boolean {
     // 56dp marge: de rij met maand en jaar (40dp + ruimte) blijft boven het veld in beeld
     androidx.compose.material3.OutlinedTextField(query, { onQuery(it.take(60)) }, modifier.scrollToTopOnFocus(56.dp, key = query.isEmpty()).onFocusChanged { onFocus(it.isFocused) }, singleLine = true,
         placeholder = { Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
-        leadingIcon = { SvgPaths(SEARCH_ICON, 20.dp, p.muted) },
+        leadingIcon = { FilterButton("month") },
         trailingIcon = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (query.isNotEmpty()) Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(role = Role.Button) { onQuery("") }

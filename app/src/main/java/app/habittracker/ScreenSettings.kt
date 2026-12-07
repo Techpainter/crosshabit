@@ -26,6 +26,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -43,6 +44,10 @@ import java.time.LocalDate
     Card {
         Heading(t("Weergave", "Appearance"))
         ThemeChoice(db.settings.theme) { db.settings.theme = it; Ui.commit(ctx) }       // werkt direct, zonder herstart
+        // 5.4: icoongrootte en tekstgrootte, alleen voor het tabblad Dag
+        SizeChoice(t("Icoongrootte", "Icon size"), t("Voor de iconen bij habits in Dag.", "For the icons next to habits in Day."), db.settings.iconSize, "icoongrootte") { db.settings.iconSize = it; Ui.commit(ctx) }
+        SizeChoice(t("Tekstgrootte dagplanning", "Day planner text size"), t("Geldt alleen voor het tabblad Dag (habits en to-do's). Klein = meer op het scherm, Groot = beter leesbaar.",
+            "Only for the Day tab (habits and to-dos). Small = more on screen, Large = easier to read."), db.settings.dayText, "tekstgrootte") { db.settings.dayText = it; Ui.commit(ctx) }
     }
     Card {
         Heading(t("Taal", "Language"))
@@ -51,7 +56,39 @@ import java.time.LocalDate
             Chip("English", db.lang == "en") { db.setLang("en"); Ui.commit(ctx) }
         }
     }
-    NotificationsCard(); DataCard()
+    NotificationsCard(); DataCard(); RestoreCard()
+}
+
+/** 5.4: Klein of Groot, als twee knoppen naast elkaar (zelfde stijl als de taalkeuze). */
+@Composable private fun SizeChoice(title: String, note: String, cur: String, tag: String, onPick: (String) -> Unit) {
+    Body(title, 15.sp, FontWeight.SemiBold, Modifier.padding(top = 14.dp, bottom = 6.dp))
+    Row(Modifier.testTag(tag), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Chip(t("Klein", "Small"), cur == "small") { onPick("small") }
+        Chip(t("Groot", "Large"), cur != "small") { onPick("large") }
+    }
+    Muted(note, 12.sp, Modifier.padding(top = 4.dp))
+}
+
+/**
+ * 5.4: helemaal onderaan: de oorspronkelijke bekende personen en hun habits terugzetten. Eerst een bevestiging.
+ * Eigen personen en habits, Habits, planning, afvinkingen, categorieën, mappen en instellingen blijven zoals ze zijn.
+ */
+@Composable private fun RestoreCard() {
+    val ctx = LocalContext.current; val db = AppStore.db
+    var ask by remember { mutableStateOf(false) }
+    Card {
+        Heading(t("Standaardinhoud", "Default content"))
+        Muted(t("Spijt van aanpassingen aan de bekende personen in Inspiratie? Zet ze terug zoals ze bij de app zaten.",
+            "Regret changes to the well-known people in Inspiration? Put them back the way they came with the app."), 12.sp, Modifier.padding(bottom = 8.dp))
+        Btn(t("Herstel standaardinhoud", "Restore default content")) { ask = true }
+    }
+    if (ask) AlertDialog(onDismissRequest = { ask = false },
+        title = { Text(t("Standaardinhoud herstellen?", "Restore default content?")) },
+        text = { Text(t("De oorspronkelijke personen in Inspiratie en hun standaardhabits worden teruggezet: naam, omschrijving, icoon, dagen en tijden. Ook personen en habits die je had verwijderd, komen terug.\n\nWat je zelf hebt gemaakt blijft staan: eigen personen, eigen habits, je Habits, je planning, je afgevinkte habits, categorieën, mappen en instellingen.",
+            "The original people in Inspiration and their default habits are put back: name, description, icon, days and times. People and habits you deleted come back too.\n\nEverything you made yourself stays: your own people and habits, your Habits, your schedule, your ticked habits, categories, folders and settings.")) },
+        confirmButton = { TextButton(onClick = { db.restoreDefaults(); Ui.commit(ctx); ask = false
+            Ui.fb = t("Standaardinhoud hersteld. Je eigen inhoud en voortgang zijn bewaard.", "Default content restored. Your own content and progress are kept.") }) { Text(t("Herstellen", "Restore")) } },
+        dismissButton = { TextButton(onClick = { ask = false }) { Text(t("Annuleren", "Cancel")) } })
 }
 private operator fun <T> List<T>.component5() = this[4]
 

@@ -16,6 +16,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -149,7 +151,9 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
         if (nowDone && allDone && date == now) onAllDone()
     }
     TodayList(parts, date, !future, toggled, showTasks = date == now)
-    Muted(t("Tik op een kop om de groep in of uit te klappen. Lang indrukken en slepen: een kop verplaatst de hele groep; habits zonder tijdstip en taken versleep je binnen hun groep.",
+    // 5.4: de uitleg staat er alleen op de eerste 5 verschillende dagen dat je Dag gebruikt; daarna blijft hij weg (teller op het toestel)
+    val showHint = remember { DeviceHints.firstDays(ctx, "hint-day") }
+    if (showHint) Muted(t("Tik op een kop om de groep in of uit te klappen. Lang indrukken en slepen: een kop verplaatst de hele groep; habits zonder tijdstip en taken versleep je binnen hun groep.",
         "Tap a header to fold or unfold the group. Press and hold to drag: a header moves the whole group; habits without a time and to-do's move within their group."), 11.sp, Modifier.padding(top = 6.dp))
 }
 
@@ -361,7 +365,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     val clock = Ui.clock
     val nowHour = remember(clock) { java.time.LocalTime.now(Reminders.zone).hour }
     val current = !done && shownTime != null && date == today() && shownTime.take(2).toIntOrNull() == nowHour
-    CheckCard(name, done, canCheck, if (framed) CardStyle.Framed else CardStyle.Plain, bold = current, tint = pastel(db.habitColor(h), p),     // kleur van de map
+    CheckCard(name, done, canCheck, if (framed) CardStyle.Framed else CardStyle.Plain, bold = current, tint = pastel(db.habitColor(h), p), icon = h.icon,     // kleur van de map
         state = if (current) t("nu aan de beurt", "due now") else null,
         onToggle = { db.toggleCheck(h.id, date, time) }, onToggled = onToggled) {
         // tijdstip rechts uitgelijnd, op één regel; het vinkje staat helemaal rechts
@@ -393,7 +397,7 @@ enum class CardStyle { Plain, Framed, Task, Archived }
  * Habits en taken delen dit, zodat afvinken overal hetzelfde voelt (geluid, streep, lichtere stijl).
  * [onNameClick] maakt de naam tikbaar (taak bewerken); [onToggle] = null: alleen tonen (Archief).
  */
-@Composable fun CheckCard(name: String, done: Boolean, canCheck: Boolean, style: CardStyle, bold: Boolean = false, state: String? = null, tint: Color? = null,
+@Composable fun CheckCard(name: String, done: Boolean, canCheck: Boolean, style: CardStyle, bold: Boolean = false, state: String? = null, tint: Color? = null, icon: String? = null,
                           modifier: Modifier = Modifier, onNameClick: (() -> Unit)? = null, nameLabel: String? = null,
                           onToggle: (() -> Boolean)?, onToggled: (Boolean) -> Unit = {}, middle: @Composable RowScope.() -> Unit = {}) {
     val p = LocalPal.current; val ctx = LocalContext.current; val view = LocalView.current
@@ -419,8 +423,21 @@ enum class CardStyle { Plain, Framed, Task, Archived }
         CardStyle.Plain -> if (tint != null) Modifier.background(tint) else Modifier            // in het kader met tijden: een gekleurde band
         CardStyle.Framed, CardStyle.Task, CardStyle.Archived -> Modifier.padding(bottom = 6.dp).clip(shape).background(tint ?: p.surface).border(1.dp, p.line, shape)
     }
-    val fontSize = if (style == CardStyle.Task || style == CardStyle.Archived) 23.sp else 26.sp
-    Row(modifier.fillMaxWidth().then(frame).padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.Top) {
+    // 5.4: tekstgrootte in Dag (Instellingen): Groot = zoals altijd, Klein = compacter (kleinere letters, minder ruimte per regel)
+    val settings = AppStore.db.settings; val small = settings.dayText == "small"
+    val task = style == CardStyle.Task || style == CardStyle.Archived
+    val fontSize = (if (task) (if (small) 19f else 23f) else (if (small) 21f else 26f)).sp
+    val vpad = if (small) 2.dp else 6.dp
+    Row(modifier.fillMaxWidth().then(frame).padding(start = 12.dp, end = 8.dp, top = vpad, bottom = vpad), verticalAlignment = Alignment.Top) {
+        // 5.4: icoon direct links van de naam, zonder rondje of vlak; midden op de eerste regel. Geen icoon = geen lege ruimte.
+        // De icoongrootte (Klein/Groot) is de basis; de tekstgrootte schaalt mee, zodat de verhouding altijd klopt.
+        if (!icon.isNullOrEmpty()) {
+            val emojiSp = fontSize.value * dayIconFactor(settings.iconSize)
+            val lineDp = with(androidx.compose.ui.platform.LocalDensity.current) { (fontSize.value + 4).sp.toDp() }
+            Box(Modifier.padding(top = 2.dp, end = 6.dp).height(lineDp).alpha(if (done) .55f else 1f).testTag("dag-icoon"), contentAlignment = Alignment.Center) {
+                Text(Emoji.show(icon, ""), fontSize = emojiSp.sp, lineHeight = emojiSp.sp, maxLines = 1, softWrap = false)
+            }
+        }
         Text(name, fontFamily = HandFont, fontSize = fontSize, lineHeight = (fontSize.value + 4).sp, color = if (done) p.muted else p.ink,
             fontWeight = if (bold) FontWeight.Bold else null,
             onTextLayout = { layout = it },
@@ -444,7 +461,7 @@ enum class CardStyle { Plain, Framed, Task, Archived }
         middle()
         // Vinkje rechtsboven: afvinken en opnieuw tikken = ongedaan maken
         val st = (if (done) t("gedaan", "done") else t("niet gedaan", "not done")) + (state?.let { ", $it" } ?: "")
-        Box(Modifier.size(48.dp).clip(CircleShape).then(if (onToggle != null) Modifier.clickable(enabled = canCheck, role = Role.Checkbox) {
+        Box(Modifier.size(if (small) 44.dp else 48.dp).clip(CircleShape).then(if (onToggle != null) Modifier.clickable(enabled = canCheck, role = Role.Checkbox) {
                 animate = true
                 val nowDone = onToggle()
                 Feedback.haptic(view)
@@ -452,7 +469,7 @@ enum class CardStyle { Plain, Framed, Task, Archived }
                 onToggled(nowDone)
             } else Modifier).semantics { contentDescription = name; stateDescription = st },
             contentAlignment = Alignment.Center) {
-            Box(Modifier.size(30.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value }
+            Box(Modifier.size(if (small) 26.dp else 30.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value }
                 .drawBehind {
                     val s = sparkle.value
                     if (s < 1f) for (k in 0 until 8) {          // subtiele sparkle
@@ -462,8 +479,11 @@ enum class CardStyle { Plain, Framed, Task, Archived }
                     }
                 }
                 .clip(CircleShape).background(if (done) p.acc else if (canCheck) p.surface else p.bg).border(2.dp, if (done) p.acc else p.line, CircleShape), contentAlignment = Alignment.Center) {
-                if (done) SvgPaths(CHECK, 22.dp, p.on, 2.6f)
+                if (done) SvgPaths(CHECK, if (small) 19.dp else 22.dp, p.on, 2.6f)
             }
         }
     }
 }
+
+/** 5.4: icoongrootte ten opzichte van de tekst in Dag: Groot iets kleiner dan de letters zelf, Klein duidelijk kleiner. Bewust bescheiden. */
+fun dayIconFactor(size: String) = if (size == "small") 0.62f else 0.8f

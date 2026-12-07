@@ -111,8 +111,13 @@ fun openQuickAdd(onCreate: (String) -> Boolean) {
     Row(Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(p.surface)
         .border(1.dp, p.acc.copy(alpha = .5f), RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text("+", color = p.acc, fontSize = 20.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.width(10.dp))
-        Text(t("Habit toevoegen", "Add a habit"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        // 5.4: tekst links, kleine ronde turquoise plus rechts (de plus staat overal rechts van een toevoegactie)
+        Text(t("Habit toevoegen", "Add a habit"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Box(Modifier.size(28.dp).clip(CircleShape).background(p.acc), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Canvas(Modifier.size(12.dp)) { val w = 2.4.dp.toPx(); val m = size.height / 2
+                drawLine(p.on, androidx.compose.ui.geometry.Offset(0f, m), androidx.compose.ui.geometry.Offset(size.width, m), w, androidx.compose.ui.graphics.StrokeCap.Round)
+                drawLine(p.on, androidx.compose.ui.geometry.Offset(m, 0f), androidx.compose.ui.geometry.Offset(m, size.height), w, androidx.compose.ui.graphics.StrokeCap.Round) }
+        }
     }
 }
 
