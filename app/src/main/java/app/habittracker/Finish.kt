@@ -10,9 +10,13 @@ import kotlin.random.Random
  */
 
 /** Categorie: M = motivatie & inspiratie, H = gewoontes & consistentie, D = discipline & doorzetten, P = vooruitgang & persoonlijke groei. */
-class Quote(val nl: String, val en: String, val author: String, val authorNl: String, val cat: String = "") {
-    fun text(lang: String) = if (lang == "en") en else nl
-    fun by(lang: String) = if (lang == "en") author else authorNl
+class Quote(val texts: Map<String, String>, val authors: Map<String, String>, val cat: String = "") {
+    val nl get() = texts["nl"] ?: ""
+    val en get() = texts["en"] ?: ""
+    /** 5.5: tekst in de taal van de app; ontbreekt die, dan het Engels. */
+    fun text(lang: String) = texts[lang] ?: texts[I18n.FALLBACK] ?: nl
+    /** Naam van de auteur zoals in die taal gebruikelijk (bijv. Laozi / Lao Tse); anders de internationale vorm. */
+    fun by(lang: String) = authors[lang] ?: authors["en"] ?: ""
 }
 
 object Quotes {
@@ -21,7 +25,11 @@ object Quotes {
         list ?: try {
             val a = JSONArray(ctx.assets.open("quotes.json").bufferedReader(Charsets.UTF_8).use { it.readText() })
             (0 until a.length()).map { i -> a.getJSONObject(i).let { o ->
-                val au = o.getString("author"); Quote(o.getString("nl"), o.getString("en"), au, o.optString("authorNl", au).ifEmpty { au }, o.optString("cat")) } }
+                val au = o.getString("author")
+                val texts = I18n.LANGS.keys.mapNotNull { l -> o.optString(l).takeIf { it.isNotEmpty() }?.let { l to it } }.toMap()
+                // auteur: "author" is de internationale vorm; "authorNl", "authorDe", … alleen waar die taal een eigen vorm heeft
+                val authors = I18n.LANGS.keys.associateWith { l -> o.optString("author" + l.replaceFirstChar { it.uppercase() }).ifEmpty { au } }
+                Quote(texts, authors, o.optString("cat")) } }
         } catch (e: Exception) { emptyList() }.also { list = it }
     }
     /** De quote van de dag (zelfde de hele dag). */

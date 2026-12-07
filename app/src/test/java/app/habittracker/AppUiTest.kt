@@ -46,7 +46,7 @@ class AppUiTest {
     @Before fun setUp() {
         Ui.open.clear(); Ui.openPerson.value = null; Ui.overlay = null; Ui.day = null; Ui.taskEdit = null
         app.getSharedPreferences("habit-tracker", 0).edit().clear().commit(); app.getSharedPreferences("device-ui", 0).edit().clear().commit()
-        AppStore.resetForTests(app); Feedback.init(app)
+        AppStore.resetForTests(app); db.setLang("nl"); Feedback.init(app)      // 5.5: een nieuwe installatie volgt de taal van het toestel; de tests zijn in het Nederlands
         Ui.filters.keys.toList().forEach { Ui.filters[it] = ALL }; Ui.fb = ""
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val werk = db.categories.first { it.key == "work" }.id
@@ -233,7 +233,7 @@ class AppUiTest {
     /** 4.9: verwijderen van een kopie in Habits: de persoon houdt zijn eigen habit, weer met boekjes +. */
     @Test fun habits_verwijderenVanKopie_persoonHoudtZijnHabitMetBoekjesPlus() {
         val darwin = db.persons.first { it.key == "darwin" }; val blok = db.habit(darwin.habitIds.first())!!
-        val kopie = db.copyToLibrary(blok.id)!!; AppStore.save()
+        val kopie = HabitLinks.addToLibrary(db, blok.id)!!; AppStore.save()
         show(); tab("Habits")
         rule.onNodeWithText("Werk in blokken van 90 minuten").performScrollTo().performTouchInput { swipeLeft(startX = centerX, endX = centerX - 700f) }; rule.waitForIdle()
         rule.onNodeWithContentDescription("Verwijder Werk in blokken van 90 minuten").performClick(); rule.waitForIdle()
@@ -272,7 +272,7 @@ class AppUiTest {
         rule.onNodeWithContentDescription("Zet Werk in blokken van 90 minuten in Habits").performScrollTo(); shot("28-dagritmes-boekjes")
         rule.onNodeWithContentDescription("Zet Werk in blokken van 90 minuten in Habits").performClick()
         rule.onNodeWithContentDescription("Werk in blokken van 90 minuten staat in je Habits-bibliotheek").assertExists()      // 5.4: zelfde boekjes, nu met vinkje
-        val kopie = db.libraryCopyOf(blok.id)!!; assertFalse(blok.inLibrary); assertFalse("niet in de planning", kopie.active); assertEquals(listOf("08:00"), kopie.times)
+        val kopie = HabitLinks.libraryHabitOf(db, blok.id)!!; assertFalse(blok.inLibrary); assertFalse("niet in de planning", kopie.active); assertEquals(listOf("08:00"), kopie.times)
         // Spotlight-zoeker: schermvullend, kop van de persoon niet zichtbaar
         rule.onNodeWithText("Habit toevoegen").performClick()
         rule.onNodeWithContentDescription("Sluiten").assertExists(); rule.onNodeWithText("Charles Darwin").assertDoesNotExist()
@@ -349,7 +349,10 @@ class AppUiTest {
         rule.onNodeWithText("Pauze").performClick(); assertTrue(db.settings.paused)
         assertTrue(Json.readV2(org.json.JSONObject(app.getSharedPreferences("habit-tracker", 0).getString(AppStore.KEY_V2, null)!!))!!.settings.paused)
         shot("5-instellingen")
-        rule.onNodeWithText("English").performClick()
+        // 5.5: taal kiezen in een keuzemenu (zoals de sortering), elke taal in zijn eigen naam
+        rule.onNodeWithContentDescription("Taal: Nederlands").performScrollTo().performClick(); rule.waitForIdle()
+        listOf("Nederlands", "English", "Deutsch", "Français", "Español").forEach { rule.onNode(hasText(it) and hasAnyAncestor(hasTestTag("taalmenu"))).assertExists() }
+        rule.onNode(hasText("English") and hasAnyAncestor(hasTestTag("taalmenu"))).performClick(); rule.waitForIdle()
         rule.onNodeWithText("Language").assertExists(); rule.onNodeWithContentDescription("Day").assertExists()
         tab("Day"); rule.onNodeWithText("Send someone a kind message").assertExists()
         shot("6-english")
@@ -428,7 +431,7 @@ class AppUiTest {
         val q = Quotes.all(ctx); assertEquals(365, q.size)
         assertEquals(mapOf("M" to 105, "H" to 90, "D" to 75, "P" to 95), q.groupingBy { it.cat }.eachCount())
         assertEquals(q.size, q.map { it.en.lowercase() }.toSet().size)
-        assertTrue(q.all { it.author.isNotBlank() && it.nl.isNotBlank() && it.en.isNotBlank() })
+        assertTrue(q.all { it.by("en").isNotBlank() && it.nl.isNotBlank() && it.en.isNotBlank() })
         assertEquals(q.size, q.map { it.nl }.toSet().size)
         val rnd = kotlin.random.Random(3); var i = Quotes.ofDay(q.size, 20_000)
         repeat(500) { val n = Quotes.next(q.size, i, rnd); assertNotEquals(i, n); assertTrue(n in q.indices); i = n }
@@ -459,7 +462,7 @@ class AppUiTest {
         rule.onNodeWithContentDescription("Quotes").performClick(); rule.waitForIdle()
         assertTrue(db.settings.quotes); assertEquals(1, visible().size); shot("27-quote-open")
         // tik = andere quote, met een korte crossfade: halverwege staan oud en nieuw er even allebei, daarna alleen de nieuwe
-        var cur = visible().single(); rule.onNodeWithText(cur.authorNl, substring = true).assertExists()
+        var cur = visible().single(); rule.onNodeWithText(cur.by("nl"), substring = true).assertExists()
         repeat(5) {
             rule.mainClock.autoAdvance = false
             rule.onNodeWithText("\u201C" + cur.nl + "\u201D").performClick(); rule.mainClock.advanceTimeBy(120)
@@ -747,6 +750,7 @@ class AppUiTest {
     @Test @Config(qualifiers = "w400dp-h640dp-mdpi")
     fun ongepland_slepen_halfBuitenBeeld_lijntjeBijDeVinger() {
         db.moveBlocks(listOf("timed", "tasks", "untimed"))
+        db.settings.dayView = "large"          // de 5.4-maten: zo valt de groep onderaan zeker half uit beeld
         for (i in 1..6) db.createHabit("Los $i", null, ALL_DAYS, null).also { db.setActive(it.id, true) }
         show(); rule.waitForIdle()
         val names = db.todayParts(today(), ALL).untimed.map { it.habit.name("nl") }
@@ -1016,7 +1020,7 @@ class AppUiTest {
     @Test fun appnaam_CrossHabit_inLauncherEnMeldingen() {
         assertEquals("CrossHabit", app.packageManager.getApplicationLabel(app.applicationInfo).toString())
         assertEquals("CrossHabit", app.getString(R.string.app_name))
-        assertEquals("Taken", langRes(app, "nl").getString(R.string.tasks_title)); assertEquals("To-do's", langRes(app, "en").getString(R.string.tasks_title))
+        assertEquals("Taken", trl("nl", "tasks_title")); assertEquals("To-do's", trl("en", "tasks_title"))
         Reminders.testNotice(app)
         val nm = shadowOf(app.getSystemService(NotificationManager::class.java))
         assertTrue(nm.allNotifications.any { it.extras.getString("android.title") == "CrossHabit" })
@@ -1190,7 +1194,7 @@ class AppUiTest {
         val top0 = tabTop(); val tops = mutableSetOf(top0)
         repeat(25) {
             val cur = q.first { rule.onAllNodesWithText("\u201C" + it.nl + "\u201D").fetchSemanticsNodes().isNotEmpty() }
-            val by = rule.onNodeWithText("\u2014 " + cur.authorNl).fetchSemanticsNode().boundsInRoot
+            val by = rule.onNodeWithText("\u2014 " + cur.by("nl")).fetchSemanticsNode().boundsInRoot
             assertTrue("auteur past binnen het vak (${by.bottom} < $top0)", by.bottom < top0)
             rule.onNodeWithText("\u201C" + cur.nl + "\u201D").performClick(); rule.waitForIdle(); tops += tabTop()
         }
@@ -1302,7 +1306,7 @@ class AppUiTest {
     @Test fun inspiratie_charlesBabbage_metHabits_opJePlanning() {
         val b = db.persons.first { it.key == "babbage" }; assertEquals(3, b.habitIds.size)
         val h = db.habit(b.habitIds[2])!!; assertEquals(setOf(6), h.days); assertEquals(listOf("20:00"), h.times)
-        db.copyToLibrary(h.id)!!.let { db.setActive(it.id, true) }; AppStore.save()
+        HabitLinks.addToLibrary(db, h.id)!!.let { db.setActive(it.id, true) }; AppStore.save()
         show(); tab("Inspiratie"); rule.onNodeWithText("Charles Babbage").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Op je planning").performScrollTo().assertExists(); rule.onNodeWithText("In Habits · op je planning").assertDoesNotExist()
         db.setLang("en"); AppStore.bump(); rule.waitForIdle()
@@ -1312,7 +1316,7 @@ class AppUiTest {
     /* ---------- 5.0 ---------- */
 
     @Test fun habitUitPersonen_opslaanZonderWijzigingEnMetAndereTijden() {
-        val darwin = db.persons.first { it.key == "darwin" }; val k = db.copyToLibrary(darwin.habitIds.first())!!; AppStore.save()
+        val darwin = db.persons.first { it.key == "darwin" }; val k = HabitLinks.addToLibrary(db, darwin.habitIds.first())!!; AppStore.save()
         show(); tab("Habits")
         fun edit() { rule.onNodeWithText("Werk in blokken van 90 minuten").performScrollTo().performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }; rule.waitForIdle() }
         edit(); rule.onNodeWithText("Habit bewerken").assertExists()
@@ -1563,7 +1567,7 @@ class AppUiTest {
         rule.onNodeWithContentDescription("Sluiten").performClick(); rule.waitForIdle()
         rule.onNodeWithContentDescription("Zet Kevers tellen in Habits").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithContentDescription("Zet Kevers tellen in Habits").assertDoesNotExist()               // nog een keer tikken kan niet
-        val oma = db.persons.first { it.name("nl") == "Oma" }; val ph = db.habit(oma.habitIds.single())!!; val kopie = db.libraryCopyOf(ph.id)!!
+        val oma = db.persons.first { it.name("nl") == "Oma" }; val ph = db.habit(oma.habitIds.single())!!; val kopie = HabitLinks.libraryHabitOf(db, ph.id)!!
         assertNotEquals("eigen id", ph.id, kopie.id); assertEquals(ph.id, kopie.origin)
         // kopie in Habits: dagen aanpassen en opslaan werkt, geen tweede exemplaar
         editVia("Kevers tellen", "Habits"); toggleFirstDayAndSave()
@@ -1576,7 +1580,7 @@ class AppUiTest {
         rule.onNodeWithText("Habit bewerken").assertDoesNotExist(); assertFalse(1 in db.habit(ph.id)!!.days)
         assertEquals(1, libCount("Kevers tellen")); assertEquals(2, db.habits.count { it.name("nl") == "Kevers tellen" })
         // na opnieuw laden: alles nog hetzelfde, nog steeds gekoppeld
-        reload(); assertEquals(1, libCount("Kevers tellen")); assertEquals(ph.id, db.libraryCopyOf(ph.id)!!.id.let { db.habit(it)!!.origin })
+        reload(); assertEquals(1, libCount("Kevers tellen")); assertEquals(ph.id, HabitLinks.libraryHabitOf(db, ph.id)!!.id.let { db.habit(it)!!.origin })
     }
 
     @Test fun bug1_dubbeleNaamUitEerdereVersie_dagenAanpassen_opslaanWerkt_hernoemenGeeftMeldingInVenster() {
@@ -1613,28 +1617,29 @@ class AppUiTest {
     }
 
     @Test fun bug2_opnieuwToevoegenNaVerwijderen_enOngedaanMaken_geenTweedeExemplaar() {
-        val oma = db.addPerson("Oma", emptyList()); val p1 = db.addHabitForPerson(oma.id, "Kevers tellen", null)!!; val a = db.copyToLibrary(p1.id)!!
+        val oma = db.addPerson("Oma", emptyList()); val p1 = db.addHabitForPerson(oma.id, "Kevers tellen", null)!!; val a = HabitLinks.addToLibrary(db, p1.id)!!
         // habit bij de persoon weg en opnieuw toevoegen (vindt de habit in Habits): de kopie in Habits hoort weer bij de nieuwe habit
-        db.deleteHabit(p1.id); val p2 = db.addPersonCopy(oma.id, a.id)!!
-        assertNull("5.3: niet meteen in Habits", db.libraryCopyOf(p2.id)); assertEquals(a.id, db.copyToLibrary(p2.id)!!.id); assertEquals(a.id, db.libraryCopyOf(p2.id)!!.id)
+        db.deleteHabit(p1.id); val p2 = HabitLinks.addToPerson(db, oma.id, a.id)!!
+        assertEquals("5.5: meteen gekoppeld (vinkje)", a.id, HabitLinks.libraryHabitOf(db, p2.id)!!.id); assertEquals(a.id, HabitLinks.addToLibrary(db, p2.id)!!.id); assertEquals(a.id, HabitLinks.libraryHabitOf(db, p2.id)!!.id)
         assertEquals(1, libCount("Kevers tellen"))
         // boekjes −, boekjes + en dan alsnog "Ongedaan maken": geen tweede exemplaar
-        val removed = db.deleteHabit(a.id)!!; val b = db.copyToLibrary(p2.id)!!
+        val removed = db.deleteHabit(a.id)!!; val b = HabitLinks.addToLibrary(db, p2.id)!!
         assertNotEquals(a.id, b.id); assertFalse(db.canUndoDelete(removed)); assertEquals(1, libCount("Kevers tellen"))
         // gewoon verwijderen en ongedaan maken werkt nog
-        val r2 = db.deleteHabit(b.id)!!; assertTrue(db.canUndoDelete(r2)); db.undoDelete(r2); assertEquals(b.id, db.libraryCopyOf(p2.id)!!.id)
+        val r2 = db.deleteHabit(b.id)!!; assertTrue(db.canUndoDelete(r2)); db.undoDelete(r2); assertEquals(b.id, HabitLinks.libraryHabitOf(db, p2.id)!!.id)
         // ids zijn uniek
         assertEquals(db.habits.size, db.habits.map { it.id }.toSet().size)
     }
 
     @Test fun bestaandeKopieenBlijvenIntact_naHerladen() {
         val darwin = db.persons.first { it.key == "darwin" }; val blok = db.habits.first { it.key == "p.darwin.1" }
-        val k = db.copyToLibrary(blok.id)!!; db.editHabit(k.id, k.name("nl"), listOf("07:00"), setOf(1, 2), null, null); AppStore.save()
+        val k = HabitLinks.addToLibrary(db, blok.id)!!; db.editHabit(k.id, k.name("nl"), listOf("07:00"), setOf(1, 2), null, null); AppStore.save()
         fun json() = Json.writeV2(AppStore.dbRaw).toString().replace(Regex("\"created\":\\d+,"), "")      // aanmaaktijd wordt bij laden uit het id afgeleid
         val voor = json()
         reload()
-        assertEquals("niets veranderd door het laden", voor, json())
-        assertEquals(k.id, AppStore.dbRaw.libraryCopyOf(blok.id)!!.id); assertEquals(listOf("08:00"), AppStore.dbRaw.habit(blok.id)!!.times); assertTrue(blok.id in AppStore.dbRaw.person(darwin.id)!!.habitIds)
+        // de teller van app-openingen (uitleg in Dag) loopt bij het laden bewust op; verder verandert er niets
+        assertEquals("niets veranderd door het laden", voor.replace(Regex("\"introOpens\":\\d+"), ""), json().replace(Regex("\"introOpens\":\\d+"), ""))
+        assertEquals(k.id, HabitLinks.libraryHabitOf(AppStore.dbRaw, blok.id)!!.id); assertEquals(listOf("08:00"), AppStore.dbRaw.habit(blok.id)!!.times); assertTrue(blok.id in AppStore.dbRaw.person(darwin.id)!!.habitIds)
     }
 
     /* ---------- 5.2: handmatig sorteren ---------- */
@@ -1662,7 +1667,7 @@ class AppUiTest {
 
     /* ---------- 5.3 ---------- */
 
-    @Test fun bestaandeHabitViaHabitToevoegen_nietMeteenInHabits_plusKoppeltZonderTweede() {
+    @Test fun bestaandeHabitViaHabitToevoegen_meteenVinkje_geenTweede() {
         val water = db.habits.first { it.customName == "Water drinken" }
         show(); tab("Inspiratie"); rule.onNodeWithText("Charles Darwin").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Habit toevoegen").performScrollTo().performClick(); rule.waitForIdle()
@@ -1671,21 +1676,17 @@ class AppUiTest {
         rule.onNodeWithContentDescription("Sluiten").performClick(); rule.waitForIdle()
         val darwin = db.persons.first { it.key == "darwin" }; val k = db.habit(darwin.habitIds.last())!!
         assertEquals("Water drinken", k.name("nl")); assertNotEquals(water.id, k.id); assertFalse(k.inLibrary)
-        // niet meteen als "in Habits" getoond
-        rule.onNodeWithContentDescription("Zet Water drinken in Habits").performScrollTo().assertExists()
-        rule.onNodeWithContentDescription("Water drinken staat in je Habits-bibliotheek").assertDoesNotExist()
-        // plusje: geen tweede exemplaar, wel gekoppeld aan de habit die er al stond
-        rule.onNodeWithContentDescription("Zet Water drinken in Habits").performClick(); rule.waitForIdle()
-        // 5.4: geen foutmelding; het + wordt een vinkje
+        // 5.5 (keuze 7): meteen het vinkje, want de habit komt uit Habits (koppeling op id); geen plusje, geen melding
+        rule.onNodeWithContentDescription("Water drinken staat in je Habits-bibliotheek").performScrollTo().assertExists()
+        rule.onNodeWithContentDescription("Zet Water drinken in Habits").assertDoesNotExist()
         rule.onNodeWithText("stond al in Habits", substring = true).assertDoesNotExist()
-        rule.onNodeWithContentDescription("Water drinken staat in je Habits-bibliotheek").assertExists()
-        assertEquals(1, libCount("Water drinken")); assertEquals(water.id, db.libraryCopyOf(k.id)!!.id)
+        assertEquals(1, libCount("Water drinken")); assertEquals(water.id, HabitLinks.libraryHabitOf(db, k.id)!!.id)
         // bewerken blijft zelfstandig, in beide richtingen
         editVia("Water drinken", "Inspiratie"); toggleFirstDayAndSave()
         assertFalse(1 in db.habit(k.id)!!.days); assertTrue("Habits onveranderd", 1 in water.days)
         editVia("Water drinken", "Habits"); toggleFirstDayAndSave()
         assertFalse(1 in water.days); assertEquals(1, libCount("Water drinken")); assertEquals(1, darwin.habitIds.count { db.habit(it)?.name("nl") == "Water drinken" })
-        assertNull(db.addPersonCopy(darwin.id, water.id)); assertFalse(db.linkHabit(darwin.id, water.id))
+        assertNull(HabitLinks.addToPerson(db, darwin.id, water.id)); assertFalse(db.linkHabit(darwin.id, water.id))
     }
 
     private fun drag1(text: String, above: String) {
@@ -1860,8 +1861,8 @@ class AppUiTest {
         val oma = db.addPerson("Oma", emptyList()); val omaH = db.addHabitForPerson(oma.id, "Breien", null)!!
         val eigenBijDarwin = db.addHabitForPerson(darwin.id, "Kevers tellen", null)!!
         val wandelen = db.habits.first { it.customName == "Wandelen" }; db.toggleCheck(wandelen.id, today)
-        val kopie = db.copyToLibrary(blok.id)!!                                                     // kopie in Habits met de eigen gegevens
-        db.settings.iconSize = "small"; db.settings.dayText = "small"; db.settings.theme = "dark"
+        val kopie = HabitLinks.addToLibrary(db, blok.id)!!                                                     // kopie in Habits met de eigen gegevens
+        db.settings.dayView = "large"; db.settings.dayFont = "serif"; db.settings.theme = "dark"
         val f = db.addFolder("Buiten")!!; val aantalHabits = db.library().size
         AppStore.save(); AppStore.resetForTests(app)
         // verwijderde bekende persoon blijft weg na herladen (pas terug na Herstel)
@@ -1886,7 +1887,7 @@ class AppUiTest {
             assertTrue("voortgang blijft", db.isChecked(wandelen.id, today))
             assertEquals("kopie in Habits blijft zoals hij was", "Mijn blokken", db.habit(kopie.id)!!.name("nl")); assertEquals(listOf("10:00"), db.habit(kopie.id)!!.times)
             assertEquals(aantalHabits, db.library().size); assertNotNull(db.userFolders().firstOrNull { it.id == f.id })
-            assertEquals("small", db.settings.iconSize); assertEquals("small", db.settings.dayText); assertEquals("dark", db.settings.theme)
+            assertEquals("large", db.settings.dayView); assertEquals("serif", db.settings.dayFont); assertEquals("dark", db.settings.theme)
             assertTrue(db.settings.removedPeople.isEmpty())
             assertEquals("ids uniek", db.habits.size, db.habits.map { it.id }.toSet().size)
         }
@@ -1936,7 +1937,7 @@ class AppUiTest {
         val icon = rule.onNodeWithTag("dag-icoon").fetchSemanticsNode().boundsInRoot             // alleen "Stuur iemand…" heeft een icoon
         val naam = rule.onNodeWithText("Stuur iemand een lief bericht").fetchSemanticsNode().boundsInRoot
         assertTrue("icoon links van de naam", icon.right <= naam.left + 1f && naam.left - icon.right < px(12f))
-        assertTrue("op de eerste regel ($icon / $naam)", kotlin.math.abs(icon.top - naam.top) < px(2f) && icon.height <= naam.height + 1f)
+        assertTrue("5.5: verticaal gecentreerd met de naam ($icon / $naam)", kotlin.math.abs(icon.center.y - naam.center.y) < px(2f) && icon.height <= naam.height + 1f)
         // zonder icoon begint de naam op dezelfde plek als het icoon (geen lege ruimte)
         val water = rule.onNodeWithText("Water drinken").fetchSemanticsNode().boundsInRoot
         assertTrue("geen gereserveerde ruimte (${water.left} vs ${icon.left})", kotlin.math.abs(water.left - icon.left) < px(2f))
@@ -1945,91 +1946,100 @@ class AppUiTest {
 
     @Test fun c_boekjes_bestaandeHabit_plusWordtVinkje_bibliotheekOngewijzigd_verwijderenGeeftPlusTerug() {
         val water = db.habits.first { it.customName == "Water drinken" }; db.setHabitIcon(water.id, "💧"); val darwin = db.persons.first { it.key == "darwin" }
-        val k = db.addPersonCopy(darwin.id, water.id)!!
-        assertEquals(water.id, k.pickedFrom); assertNull(db.libraryCopyOf(k.id))
+        val k = HabitLinks.addToPerson(db, darwin.id, water.id)!!
+        assertEquals("5.5: koppeling op id, meteen het vinkje", water.id, k.libraryHabitId); assertEquals(water.id, HabitLinks.libraryHabitOf(db, k.id)!!.id)
+        // andere dagen en tijden bij de persoon (de bekende bug uit 5.4): het vinkje blijft
         db.editHabit(k.id, "Water drinken", listOf("07:00"), setOf(1, 2), null, "Bij de persoon"); AppStore.save()
         val voor = water.days to water.times
         show(); tab("Inspiratie"); rule.onNodeWithText("Charles Darwin").performClick(); rule.waitForIdle()
-        val plus = rule.onNodeWithContentDescription("Zet Water drinken in Habits").performScrollTo()
-        val plusPos = plus.fetchSemanticsNode().boundsInRoot
-        plus.performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Habit toegevoegd", substring = true).assertDoesNotExist()            // er is niets nieuws gemaakt
+        rule.onNodeWithContentDescription("Zet Water drinken in Habits").assertDoesNotExist()
         rule.onNodeWithText("stond al", substring = true).assertDoesNotExist()                     // geen foutmelding
         val vink = rule.onNodeWithContentDescription("Water drinken staat in je Habits-bibliotheek")
         vink.assertExists().assert(SemanticsMatcher.keyNotDefined(androidx.compose.ui.semantics.SemanticsActions.OnClick))        // vinkje: niet klikbaar
+        vink.performScrollTo(); rule.waitForIdle()
         val vinkPos = rule.onNodeWithTag("boek-vinkje", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertTrue("plus en vinkje op dezelfde plek ($plusPos / $vinkPos)", kotlin.math.abs(vinkPos.center.x - plusPos.center.x) < px(3f) && kotlin.math.abs(vinkPos.center.y - plusPos.center.y) < px(3f))
         shot("63-boekje-vinkje")
         assertEquals(1, libCount("Water drinken")); assertEquals(voor, water.days to water.times); assertEquals("💧", water.icon)
-        assertEquals(water.id, db.libraryCopyOf(k.id)!!.id)
+        assertEquals(water.id, HabitLinks.libraryHabitOf(db, k.id)!!.id)
         // habit in Habits bewerken: vinkje blijft
         db.editHabit(water.id, "Water drinken (2 l)", listOf("09:00"), ALL_DAYS, null, null); rule.waitForIdle()
         tab("Habits"); tab("Inspiratie"); rule.waitForIdle()
         rule.onNodeWithContentDescription("Water drinken staat in je Habits-bibliotheek").performScrollTo().assertExists()
         // verwijderen in Habits: plus terug; opnieuw toevoegen = nieuwe habit met de gegevens van de persoon
         db.deleteHabit(water.id); tab("Habits"); tab("Inspiratie"); rule.waitForIdle()
-        rule.onNodeWithContentDescription("Zet Water drinken in Habits").performScrollTo().performClick(); rule.waitForIdle()
+        val plus = rule.onNodeWithContentDescription("Zet Water drinken in Habits").performScrollTo()
+        val plusPos = plus.fetchSemanticsNode().boundsInRoot
+        assertTrue("plus en vinkje op dezelfde plek ($plusPos / $vinkPos)", kotlin.math.abs(vinkPos.center.x - plusPos.center.x) < px(3f) && kotlin.math.abs(vinkPos.center.y - plusPos.center.y) < px(3f))
+        plus.performClick(); rule.waitForIdle()
         rule.onNodeWithText("Habit toegevoegd aan je Habits-bibliotheek.").assertExists()
-        val nieuw = db.libraryCopyOf(k.id)!!
+        val nieuw = HabitLinks.libraryHabitOf(db, k.id)!!
         assertNotEquals(water.id, nieuw.id); assertEquals(listOf("07:00"), nieuw.times); assertEquals(setOf(1, 2), nieuw.days); assertEquals("Bij de persoon", nieuw.goal)
         assertEquals(k.id, nieuw.origin); assertEquals(1, libCount("Water drinken"))
         // daarna zelfstandig: wijzigen bij de persoon raakt Habits niet
         db.editHabit(k.id, "Water drinken", listOf("06:00"), setOf(3), null, null); assertEquals(listOf("07:00"), db.habit(nieuw.id)!!.times)
-        reload(); assertEquals(nieuw.id, db.libraryCopyOf(k.id)!!.id)
+        reload(); assertEquals(nieuw.id, HabitLinks.libraryHabitOf(db, k.id)!!.id)
     }
 
     @Test fun c_tweeVerschillendeHabitsMetDezelfdeNaam_koppelingOpIdNietOpNaam() {
         val darwin = db.persons.first { it.key == "darwin" }; val kant = db.persons.first { it.key == "kant" }
         val a = db.createHabit("Lezen", "07:00", ALL_DAYS, null); val b = db.createHabit("Lezen", "21:00", setOf(6, 7), null)
-        val pa = db.addPersonCopy(darwin.id, a.id)!!; val pb = db.addPersonCopy(kant.id, b.id)!!
-        assertEquals(a.id, db.copyToLibrary(pa.id)!!.id); assertEquals(b.id, db.copyToLibrary(pb.id)!!.id)
-        assertEquals(a.id, db.libraryCopyOf(pa.id)!!.id); assertEquals(b.id, db.libraryCopyOf(pb.id)!!.id)
+        val pa = HabitLinks.addToPerson(db, darwin.id, a.id)!!; val pb = HabitLinks.addToPerson(db, kant.id, b.id)!!
+        assertEquals(a.id, HabitLinks.addToLibrary(db, pa.id)!!.id); assertEquals(b.id, HabitLinks.addToLibrary(db, pb.id)!!.id)
+        assertEquals(a.id, HabitLinks.libraryHabitOf(db, pa.id)!!.id); assertEquals(b.id, HabitLinks.libraryHabitOf(db, pb.id)!!.id)
         assertEquals(listOf("07:00"), a.times); assertEquals(listOf("21:00"), b.times)                // niets overschreven
         // een eigen nieuwe habit met dezelfde naam bij een persoon wordt een nieuwe habit, niet gekoppeld op naam
         val oma = db.addPerson("Oma", emptyList()); val pc = db.addHabitForPerson(oma.id, "Lezen", null)!!
-        val c = db.copyToLibrary(pc.id)!!; assertNotEquals(a.id, c.id); assertNotEquals(b.id, c.id)
+        val c = HabitLinks.addToLibrary(db, pc.id)!!; assertNotEquals(a.id, c.id); assertNotEquals(b.id, c.id)
         assertEquals(3, libCount("Lezen"))
         // nogmaals tikken maakt niets bij
-        assertEquals(c.id, db.copyToLibrary(pc.id)!!.id); assertEquals(3, libCount("Lezen"))
+        assertEquals(c.id, HabitLinks.addToLibrary(db, pc.id)!!.id); assertEquals(3, libCount("Lezen"))
         reload()
-        assertEquals(a.id, db.libraryCopyOf(pa.id)!!.id); assertEquals(b.id, db.libraryCopyOf(pb.id)!!.id); assertEquals(c.id, db.libraryCopyOf(pc.id)!!.id)
+        assertEquals(a.id, HabitLinks.libraryHabitOf(db, pa.id)!!.id); assertEquals(b.id, HabitLinks.libraryHabitOf(db, pb.id)!!.id); assertEquals(c.id, HabitLinks.libraryHabitOf(db, pc.id)!!.id)
     }
 
-    private fun sizes(icon: String, text: String): Triple<Float, Float, Float> {
-        db.settings.iconSize = icon; db.settings.dayText = text; rule.runOnUiThread { Ui.commit(app) }; rule.waitForIdle()
+    private fun sizes(view: String, font: String): Triple<Float, Float, Float> {
+        db.settings.dayView = view; db.settings.dayFont = font; rule.runOnUiThread { Ui.commit(app) }; rule.waitForIdle()
         val i = rule.onNodeWithTag("dag-icoon", useUnmergedTree = true).onChildren().onFirst().fetchSemanticsNode().boundsInRoot     // het icoon zelf
         val row = rule.onNode(hasContentDescription("Water drinken") and hasClickAction()).fetchSemanticsNode().boundsInRoot
         val task = rule.onNodeWithText("Water drinken").fetchSemanticsNode().boundsInRoot
         return Triple(i.height, row.height, task.height)
     }
-    @Test fun d_icoonEnTekstgrootte_vierCombinaties_proportioneel_alleenDag() {
+    /** 5.5: Weergave dagplanning (Compact/Groot) × lettertype (Handgeschreven/Noto Serif): vier combinaties, alleen Dag verandert. */
+    @Test fun d_weergaveEnLettertype_vierCombinaties_proportioneel_alleenDag() {
         show()
         rule.onNodeWithTag("dag-icoon").assertExists()
-        val ll = sizes("large", "large"); shot("64a-dag-groot-groot")
-        val ls = sizes("large", "small"); shot("64b-dag-icoon-groot-tekst-klein")
-        val sl = sizes("small", "large"); shot("64c-dag-icoon-klein-tekst-groot")
-        val ss = sizes("small", "small"); shot("64d-dag-klein-klein")
-        println("SIZES ll=$ll ls=$ls sl=$sl ss=$ss")
-        assertTrue("klein icoon kleiner ($ll / $sl)", sl.first < ll.first && ss.first < ls.first)
-        assertTrue("kleine tekst: lagere regel, dus meer op het scherm ($ll / $ls)", ls.second < ll.second && ss.second < sl.second)
-        assertTrue("icoon schaalt mee met de tekst", ls.first < ll.first && ss.first < sl.first)
-        assertTrue("Groot blijft bescheiden: icoon niet groter dan de tekstregel", ll.first <= ll.third * 1.05f)
+        assertEquals("nieuwe installatie: Compact", "compact", db.settings.dayView); assertEquals("hand", db.settings.dayFont)
+        val gh = sizes("large", "hand"); shot("64a-dag-groot-handgeschreven")
+        val gs = sizes("large", "serif"); shot("64b-dag-groot-serif")
+        val ch = sizes("compact", "hand"); shot("64c-dag-compact-handgeschreven")
+        val cs = sizes("compact", "serif"); shot("64d-dag-compact-serif")
+        println("SIZES gh=$gh gs=$gs ch=$ch cs=$cs")
+        assertTrue("Compact: kleiner icoon en lagere regel ($gh / $ch)", ch.first < gh.first && ch.second < gh.second && cs.second < gs.second)
+        assertTrue("Groot blijft bescheiden: icoon niet groter dan de tekstregel", gh.first <= gh.third * 1.05f)
+        assertTrue("icoon en vinkrondje passen in het blokje", ch.first <= ch.second && gh.first <= gh.second)
+        // naam en vinkrondje verticaal gecentreerd ten opzichte van elkaar
+        val naam = rule.onNodeWithText("Water drinken").fetchSemanticsNode().boundsInRoot
+        val vink = rule.onNode(hasContentDescription("Water drinken") and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        assertEquals("naam en vinkje op één lijn", (naam.top + naam.bottom) / 2, (vink.top + vink.bottom) / 2, 3f)
         // andere tabbladen veranderen niet
-        db.settings.iconSize = "large"; db.settings.dayText = "large"; rule.runOnUiThread { Ui.commit(app) }; rule.waitForIdle()
+        db.settings.dayView = "large"; db.settings.dayFont = "hand"; rule.runOnUiThread { Ui.commit(app) }; rule.waitForIdle()
         tab("Habits"); val h1 = rule.onAllNodesWithText("Water drinken").onFirst().fetchSemanticsNode().boundsInRoot.height
-        db.settings.iconSize = "small"; db.settings.dayText = "small"; rule.runOnUiThread { Ui.commit(app) }; rule.waitForIdle()
+        db.settings.dayView = "compact"; db.settings.dayFont = "serif"; rule.runOnUiThread { Ui.commit(app) }; rule.waitForIdle()
         val h2 = rule.onAllNodesWithText("Water drinken").onFirst().fetchSemanticsNode().boundsInRoot.height
         assertEquals("Habits ongewijzigd", h1, h2, 0.5f)
-        // keuzes in Instellingen, onder Licht/Donker/Auto
+        // keuzes in Instellingen, onder Licht/Donker/Auto; de oude losse groottes zijn weg
         tab("Instellingen")
         val thema = rule.onNodeWithText("Auto").fetchSemanticsNode().boundsInRoot
-        val ic = rule.onNodeWithTag("icoongrootte").fetchSemanticsNode().boundsInRoot; val tx = rule.onNodeWithTag("tekstgrootte").fetchSemanticsNode().boundsInRoot
-        assertTrue(thema.bottom <= ic.top && ic.bottom <= tx.top)
-        rule.onNodeWithText("Icoongrootte").assertExists(); rule.onNodeWithText("Tekstgrootte dagplanning").assertExists()
-        rule.onNode(hasText("Groot") and hasAnyAncestor(hasTestTag("tekstgrootte"))).performClick(); rule.waitForIdle()
-        assertEquals("large", db.settings.dayText); assertEquals("small", db.settings.iconSize)
-        rule.onNodeWithTag("icoongrootte").performScrollTo(); shot("65-instellingen-groottes")
-        reload(); assertEquals("large", db.settings.dayText); assertEquals("small", db.settings.iconSize)
+        val wg = rule.onNodeWithTag("dagweergave").fetchSemanticsNode().boundsInRoot; val lt = rule.onNodeWithTag("lettertype").fetchSemanticsNode().boundsInRoot
+        assertTrue(thema.bottom <= wg.top && wg.bottom <= lt.top)
+        rule.onNodeWithText("Icoongrootte").assertDoesNotExist(); rule.onNodeWithText("Tekstgrootte dagplanning").assertDoesNotExist()
+        rule.onNodeWithText("Weergave dagplanning").assertExists(); rule.onNodeWithText("Lettertype dagplanning").assertExists()
+        rule.onAllNodesWithText("Wandelen").assertCountEquals(2)          // live voorbeeld bij beide opties
+        rule.onNode(hasText("Groot") and hasAnyAncestor(hasTestTag("dagweergave"))).performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("lettertype-hand").performClick(); rule.waitForIdle()
+        assertEquals("large", db.settings.dayView); assertEquals("hand", db.settings.dayFont)
+        rule.onNodeWithTag("lettertype").performScrollTo(); shot("65-instellingen-weergave-lettertype")
+        reload(); assertEquals("large", db.settings.dayView); assertEquals("hand", db.settings.dayFont)
     }
 
     @Test fun e_inspiratie_zoeken_persoonOpenen_toevoegen_geenSprong_zoektermBlijft() {
@@ -2147,9 +2157,15 @@ class AppUiTest {
         shot("70-habits-plus-rechts")
     }
 
-    @Test fun h_dagHint_naVijfDagenWeg() {
-        val sp = app.getSharedPreferences("device-ui", 0)
-        sp.edit().putStringSet("hint-day", (1..5).map { LocalDate.parse(today).minusDays(it.toLong()).toString() }.toSet()).commit()
-        show(); rule.onNodeWithText("Tik op een kop", substring = true).assertDoesNotExist()
+    /** 5.5: de uitleg in Dag staat er alleen tijdens de eerste 5 app-openingen; bestaande gebruikers (5.4) zien hem niet. */
+    @Test fun h_dagHint_alleenEersteVijfOpeningen_bestaandeGebruikerNiet() {
+        assertEquals("nieuwe installatie: eerste opening", 1, db.settings.introOpens); assertTrue(AppStore.introThisOpening)
+        show(); rule.onNodeWithText("Tik op een kop", substring = true).assertExists()
+        for (i in 2..5) { reload(); assertTrue("opening $i", AppStore.introThisOpening) }
+        reload(); assertFalse("zesde opening: weg", AppStore.introThisOpening); assertEquals(5, db.settings.introOpens)
+        reload(); assertFalse("blijvend weg", AppStore.introThisOpening)
+        // een 5.4-gebruiker (geen teller in de gegevens) ziet hem niet
+        val o = Json.writeV2(AppStore.dbRaw); o.getJSONObject("settings").remove("introOpens")
+        AppStore.replaceDb(Json.readV2(o)!!); assertEquals(Db.INTRO_OPENS, AppStore.dbRaw.settings.introOpens)
     }
 }

@@ -103,6 +103,8 @@ val DarkPal = Pal(Color(0xFF1B1814), Color(0xFF25211B), Color(0xFFEFE8DC), Color
 val LocalPal = staticCompositionLocalOf { LightPal }
 /** Handgeschreven lettertype (Caveat, OFL), meegeleverd: alleen voor habitnamen in Vandaag. */
 val HandFont = FontFamily(Font(R.font.caveat))
+/** 5.5: Boekstijl – Noto Serif (meegeleverd, Latijnse tekens incl. accenten, ß, ñ, ¿ en ¡). */
+val SerifFont = FontFamily(Font(R.font.noto_serif_regular), Font(R.font.noto_serif_bold, FontWeight.Bold))
 
 @Composable fun AppTheme(content: @Composable () -> Unit) {
     val sys = androidx.compose.foundation.isSystemInDarkTheme()      // donkere modus van Android (ook als de zuinige stand die aanzet)
@@ -122,10 +124,8 @@ val HandFont = FontFamily(Font(R.font.caveat))
     return remember(lang, id) { langRes(ctx, lang).getString(id) }
 }
 fun langRes(ctx: Context, lang: String): android.content.res.Resources =
-    ctx.createConfigurationContext(android.content.res.Configuration(ctx.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(if (lang == "en") "en" else "nl")) }).resources
+    ctx.createConfigurationContext(android.content.res.Configuration(ctx.resources.configuration).apply { setLocale(I18n.locale(lang)) }).resources
 
-/** Vertaling: Nederlands of Engels, volgens de instelling. Leest de database, dus tekent mee bij taalwissel. */
-fun t(nl: String, en: String) = if (AppStore.db.lang == "en") en else nl
 
 /* ---------------- gedeelde toestand ---------------- */
 
@@ -247,10 +247,10 @@ fun contrastRatio(a: Color, b: Color): Double {
 }
 /** Namen van de pasteltinten (voor de schermlezer). */
 fun pastelName(hex: String): String = when (hex) {
-    "F6D6DC" -> t("roze", "pink"); "F8D0C8" -> t("koraal", "coral"); "FADCC6" -> t("perzik", "peach"); "F3E3C3" -> t("zand", "sand")
-    "F7EBB5" -> t("geel", "yellow"); "E6F0B8" -> t("limoen", "lime"); "E3E7CC" -> t("salie", "sage"); "D3ECD9" -> t("mint", "mint")
-    "C9ECE6" -> t("aqua", "aqua"); "CFE4F4" -> t("blauw", "blue"); "CDD6F4" -> t("korenbloem", "cornflower"); "D8D2F4" -> t("lavendel", "lavender")
-    "E0D6F2" -> t("lila", "lilac"); "F2D9EC" -> t("orchidee", "orchid"); "E4E1DC" -> t("steengrijs", "stone"); else -> hex
+    "F6D6DC" -> tr("pink"); "F8D0C8" -> tr("coral"); "FADCC6" -> tr("peach"); "F3E3C3" -> tr("sand")
+    "F7EBB5" -> tr("yellow"); "E6F0B8" -> tr("lime"); "E3E7CC" -> tr("sage"); "D3ECD9" -> tr("mint")
+    "C9ECE6" -> tr("aqua"); "CFE4F4" -> tr("blue"); "CDD6F4" -> tr("cornflower"); "D8D2F4" -> tr("lavender")
+    "E0D6F2" -> tr("lilac"); "F2D9EC" -> tr("orchid"); "E4E1DC" -> tr("stone"); else -> hex
 }
 /** Achtergrond van een habitkaart: de kleur van zijn map, anders het gewone kaartvlak. */
 @Composable fun habitBg(h: Habit): Color { val p = LocalPal.current; return pastel(AppStore.db.habitColor(h), p) ?: p.surface }
@@ -266,14 +266,14 @@ fun pastelName(hex: String): String = when (hex) {
     }
     Box {
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { open = true }
-            .semantics { contentDescription = t("Kleur van de map: ", "Folder colour: ") + (value?.let { pastelName(it) } ?: t("geen", "none")) }, contentAlignment = Alignment.Center) {
+            .semantics { contentDescription = tr("folder_colour") + (value?.let { pastelName(it) } ?: tr("none")) }, contentAlignment = Alignment.Center) {
             Dot(value, 30.dp, false)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             FlowRow(Modifier.widthIn(max = 280.dp).padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 (listOf<String?>(null) + PASTELS).forEach { hex ->
                     Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { onChange(hex); open = false }
-                        .semantics { contentDescription = hex?.let { pastelName(it) } ?: t("Geen kleur", "No colour"); if (hex == value) stateDescription = t("gekozen", "selected") },
+                        .semantics { contentDescription = hex?.let { pastelName(it) } ?: tr("no_colour"); if (hex == value) stateDescription = tr("selected_2") },
                         contentAlignment = Alignment.Center) { Dot(hex, 34.dp, hex == value) }
                 }
             }
@@ -286,14 +286,14 @@ fun pickTime(ctx: Context, initial: String?, onPick: (String) -> Unit) {
     val theme = if (Ui.isDark()) android.R.style.Theme_DeviceDefault_Dialog else android.R.style.Theme_DeviceDefault_Light_Dialog
     TimePickerDialog(ctx, theme, { _, h, m -> onPick("%02d:%02d".format(h, m)) }, tm.hour, tm.minute, true).show()
 }
-fun dayLetters(lang: String) = if (lang == "en") listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su") else listOf("Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo")
+fun dayLetters(lang: String): List<String> = trl(lang, "day_letters").split(",")
 /** Compacte planning: "08:00 · ma wo vr", "elke dag", "09:30 · werkdagen". */
 fun planLabel(h: Habit, lang: String): String {
     val d = h.days.sorted()
     val days = when {
-        d.size == 7 -> if (lang == "en") "every day" else "elke dag"
-        d == listOf(1, 2, 3, 4, 5) -> if (lang == "en") "weekdays" else "werkdagen"
-        d == listOf(6, 7) -> if (lang == "en") "weekend" else "weekend"
+        d.size == 7 -> trl(lang, "every_day")
+        d == listOf(1, 2, 3, 4, 5) -> trl(lang, "plan_weekdays")
+        d == listOf(6, 7) -> trl(lang, "weekend")
         else -> d.joinToString(" ") { dayLetters(lang)[it - 1].lowercase() }
     }
     return listOfNotNull(h.time, days).joinToString(" · ")
@@ -353,7 +353,7 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
     val p = LocalPal.current
     Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).background(if (selected) p.acc else p.surface)
         .border(1.dp, if (selected) p.acc else p.line, RoundedCornerShape(10.dp))
-        .clickable(role = Role.RadioButton, onClick = onClick).semantics { contentDescription = text + if (selected) ", ${t("gekozen", "selected")}" else "" }
+        .clickable(role = Role.RadioButton, onClick = onClick).semantics { contentDescription = text + if (selected) ", ${tr("selected_2")}" else "" }
         .padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         Text(text, color = if (selected) p.on else p.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
@@ -368,7 +368,7 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
 @Composable fun RadioLine(title: String, desc: String? = null, selected: Boolean, onClick: () -> Unit) {
     val p = LocalPal.current
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.RadioButton, onClick = onClick)
-        .semantics { stateDescription = if (selected) t("gekozen", "selected") else t("niet gekozen", "not selected") }.padding(vertical = 2.dp),
+        .semantics { stateDescription = if (selected) tr("selected_2") else tr("not_selected") }.padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically) {
         RadioButton(selected = selected, onClick = onClick, colors = RadioButtonDefaults.colors(selectedColor = p.acc, unselectedColor = p.muted))
         Column(Modifier.padding(end = 4.dp)) { Body(title, 15.sp, if (desc != null) FontWeight.SemiBold else FontWeight.Normal); if (desc != null) Muted(desc, 12.sp) }
@@ -388,10 +388,10 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
         if (label.isNotEmpty()) Body(label, 14.sp, modifier = Modifier.padding(end = 6.dp))
         Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).background(p.bg).border(BorderStroke(1.dp, p.line), RoundedCornerShape(8.dp))
             .clickable(role = Role.Button) { pickTime(ctx, value) { onPick(it) } }
-            .semantics { contentDescription = "$label ${value ?: t("geen tijd", "no time")}" }
+            .semantics { contentDescription = "$label ${value ?: tr("no_time")}" }
             .padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) { Text(value ?: "--:--", color = p.ink, fontSize = 15.sp) }
         if (clearable && value != null) Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) { onPick(null) }
-            .semantics { contentDescription = t("Tijdstip wissen", "Clear time") }, contentAlignment = Alignment.Center) { Text("×", color = p.muted, fontSize = 20.sp) }
+            .semantics { contentDescription = tr("clear_time") }, contentAlignment = Alignment.Center) { Text("×", color = p.muted, fontSize = 20.sp) }
     }
 }
 
@@ -399,7 +399,7 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
 @Composable fun RoundToggle(active: Boolean, name: String, addLabel: String? = null, removeLabel: String? = null, onClick: () -> Unit) {
     val p = LocalPal.current; val c = if (active) p.remove else p.add
     Box(Modifier.size(36.dp).clip(CircleShape).background(c).clickable(role = Role.Button, onClick = onClick)
-        .semantics { contentDescription = if (active) removeLabel ?: t("Haal $name uit de planning", "Remove $name from the plan") else addLabel ?: t("Zet $name in de planning", "Add $name to the plan") },
+        .semantics { contentDescription = if (active) removeLabel ?: tr("remove_0_from_the_plan", name) else addLabel ?: tr("add_0_to_the_plan", name) },
         contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(14.dp)) {
             val w = 2.4.dp.toPx(); val m = size.height / 2
@@ -420,7 +420,7 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
             Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(8.dp)).background(if (on) p.acc else p.surface)
                 .border(1.dp, if (on) p.acc else p.line, RoundedCornerShape(8.dp))
                 .clickable(role = Role.Checkbox) { onChange(if (on) days - d else days + d) }
-                .semantics { contentDescription = letters[d - 1]; stateDescription = if (on) t("aan", "on") else t("uit", "off") }, contentAlignment = Alignment.Center) {
+                .semantics { contentDescription = letters[d - 1]; stateDescription = if (on) tr("on") else tr("off") }, contentAlignment = Alignment.Center) {
                 Text(letters[d - 1], color = if (on) p.on else p.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -447,7 +447,7 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
     // 5.4: categorie en map staan vast boven Opslaan zolang daar ruimte voor is; op een heel klein scherm (of met heel grote letters) scrollen ze mee
     val pickers = @Composable {
         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            CategoryDropdown(cat, includeAll = false, includeNone = true, label = t("Categorie:", "Category:")) { cat = it }
+            CategoryDropdown(cat, includeAll = false, includeNone = true, label = tr("category_2")) { cat = it }
             extra()
         }
     }
@@ -457,44 +457,44 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
       Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
         // 5.4: icoonkiezer direct links van de naam (ook "Geen icoon"); het icoon staat in Dag links van de naam
         Row(verticalAlignment = Alignment.CenterVertically) {
-            EmojiButton(icon, "", if (icon.isNullOrEmpty()) t("Icoon kiezen", "Choose icon") else t("Icoon: $icon", "Icon: $icon"), size = 40, clearable = true, onPick = { icon = it })
-            OutlinedTextField(name, { name = it.take(60) }, Modifier.aboveKeyboard().weight(1f).padding(start = 4.dp), singleLine = true, label = { Text(t("Naam", "Name")) },
-                trailingIcon = { SpeechMic(name, 60, t("Naam", "Name")) { name = it } }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), shape = RoundedCornerShape(12.dp), colors = field)
+            EmojiButton(icon, "", if (icon.isNullOrEmpty()) tr("choose_icon") else tr("icon_0_2", icon), size = 40, clearable = true, onPick = { icon = it })
+            OutlinedTextField(name, { name = it.take(60) }, Modifier.aboveKeyboard().weight(1f).padding(start = 4.dp), singleLine = true, label = { Text(tr("name")) },
+                trailingIcon = { SpeechMic(name, 60, tr("name")) { name = it } }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), shape = RoundedCornerShape(12.dp), colors = field)
         }
         // Doel is altijd meteen een invulveld (ook bij een net toegevoegde habit)
         OutlinedTextField(goal, { goal = it.take(80) }, Modifier.aboveKeyboard().fillMaxWidth().padding(top = 6.dp), singleLine = true,
-            label = { Text(t("Doel (optioneel)", "Goal (optional)")) }, placeholder = { Text(t("Bijv. 10 bladzijden", "E.g. 10 pages")) },
-            trailingIcon = { SpeechMic(goal, 80, t("Doel", "Goal")) { goal = it } },
+            label = { Text(tr("goal_optional")) }, placeholder = { Text(tr("e_g_10_pages")) },
+            trailingIcon = { SpeechMic(goal, 80, tr("goal")) { goal = it } },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), shape = RoundedCornerShape(12.dp), colors = field)
         // tijden en "+ Tijd" in één compacte rij die alleen meegroeit als het nodig is
         FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             times.toList().forEach { tm ->
                 Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(p.chipBg), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.fillMaxHeight().clickable(role = Role.Button) { pickTime(ctx, tm) { nv -> setTimes(times.map { if (it == tm) nv else it }) } }
-                        .semantics { contentDescription = t("Tijdstip $tm wijzigen", "Change time $tm") }.padding(start = 12.dp, end = 4.dp), contentAlignment = Alignment.Center) {
+                        .semantics { contentDescription = tr("change_time_0", tm) }.padding(start = 12.dp, end = 4.dp), contentAlignment = Alignment.Center) {
                         Text(tm, color = p.chipText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { times.remove(tm) }
-                        .semantics { contentDescription = t("Tijdstip $tm weghalen", "Remove time $tm") }, contentAlignment = Alignment.Center) { Text("✕", color = p.chipText, fontSize = 13.sp) }
+                        .semantics { contentDescription = tr("remove_time_0", tm) }, contentAlignment = Alignment.Center) { Text("✕", color = p.chipText, fontSize = 13.sp) }
                 }
             }
-            SmallChip("+ " + t("Tijd", "Time"), t("Tijd toevoegen", "Add time")) {
+            SmallChip("+ " + tr("time"), tr("add_time")) {
                 val last = times.lastOrNull()?.let { val m = (toMin(it) + 60).coerceAtMost(23 * 60 + 59); "%02d:%02d".format(m / 60, m % 60) }
                 pickTime(ctx, last) { nv -> setTimes(times + nv) }
             }
         }
         // 5.4: de regel "Zonder tijdstip: geen melding." is weg (meer ruimte voor categorie en map)
-        Legend(t("Weekdagen", "Weekdays")); WeekdayPicker(days) { days = it }
+        Legend(tr("weekdays")); WeekdayPicker(days) { days = it }
         if (!fixed) pickers()
       }
         // 5.4: categorie en map vast boven Opslaan (buiten het scrollende deel), dus altijd in beeld; de map altijd onder de categorie (5.3)
         if (fixed) pickers()
         // past het niet naast elkaar (grote letters), dan schuift Annuleren naar een eigen regel; Opslaan blijft altijd eerst en in beeld
         FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Btn("✓  " + t("Opslaan", "Save"), primary = true, enabled = name.isNotBlank() && days.isNotEmpty()) { onSave(name.trim(), times.toList(), days, cat, goal.trim().ifEmpty { null }, icon) }
-            if (onCancel != null) Btn(t("Annuleren", "Cancel"), onClick = onCancel)
+            Btn("✓  " + tr("save"), primary = true, enabled = name.isNotBlank() && days.isNotEmpty()) { onSave(name.trim(), times.toList(), days, cat, goal.trim().ifEmpty { null }, icon) }
+            if (onCancel != null) Btn(tr("cancel"), onClick = onCancel)
         }
-        if (days.isEmpty()) Muted(t("Kies minstens één dag.", "Choose at least one day."), 12.sp, Modifier.padding(top = 4.dp))
+        if (days.isEmpty()) Muted(tr("choose_at_least_one_day"), 12.sp, Modifier.padding(top = 4.dp))
     }
     }
 }
@@ -565,13 +565,13 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
         }
     }) {
         if (offset.value > 0f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)).background(p.acc).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
-            Text(t("Bewerken", "Edit"), color = p.on, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(tr("edit"), color = p.on, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         }
         if (offset.value < 0f) Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
             Box(Modifier.fillMaxHeight().width(108.dp).clip(RoundedCornerShape(12.dp)).background(p.remove)
                 .clickable(role = Role.Button) { scope.launch { offset.snapTo(0f) }; Ui.openSwipe = null; onDeleteNow() }
-                .semantics { contentDescription = deleteLabel ?: t("Verwijderen", "Delete") }, contentAlignment = Alignment.Center) {
-                Text(t("Verwijderen", "Delete"), color = p.onRemove, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                .semantics { contentDescription = deleteLabel ?: tr("delete") }, contentAlignment = Alignment.Center) {
+                Text(tr("delete"), color = p.onRemove, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             }
         }
         Box(Modifier.graphicsLayer { translationX = offset.value }) { content() }
@@ -652,13 +652,13 @@ const val DEFAULT_PERSON_ICON = "🌱"
 @Composable fun HabitPicker(exclude: Collection<String>, onPick: (Habit) -> Unit) = Column(Modifier.fillMaxWidth()) {   // resultaten onder het veld, niet erop
     val p = LocalPal.current; val db = AppStore.db
     var q by remember { mutableStateOf("") }
-    OutlinedTextField(q, { q = it.take(40) }, Modifier.aboveKeyboard().fillMaxWidth(), singleLine = true, label = { Text(t("Kies een bestaande habit", "Choose an existing habit")) },
-        placeholder = { Text(t("Typ om te zoeken", "Type to search")) }, shape = RoundedCornerShape(12.dp),
-        trailingIcon = { SpeechMic(q, 40, t("Kies een bestaande habit", "Choose an existing habit")) { q = it } },
+    OutlinedTextField(q, { q = it.take(40) }, Modifier.aboveKeyboard().fillMaxWidth(), singleLine = true, label = { Text(tr("choose_an_existing_habit")) },
+        placeholder = { Text(tr("type_to_search")) }, shape = RoundedCornerShape(12.dp),
+        trailingIcon = { SpeechMic(q, 40, tr("choose_an_existing_habit")) { q = it } },
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line))
     if (q.isNotBlank()) {
         val matches = db.library().filter { it.id !in exclude && it.name(db.lang).contains(q.trim(), ignoreCase = true) }.take(6)
-        if (matches.isEmpty()) Muted(t("Niets gevonden in Habits.", "Nothing found in Habits."), 12.sp, Modifier.padding(top = 4.dp))
+        if (matches.isEmpty()) Muted(tr("nothing_found_in_habits"), 12.sp, Modifier.padding(top = 4.dp))
         matches.forEach { h ->
             Row(Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(10.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(10.dp))
                 .clickable(role = Role.Button) { onPick(h); q = "" }.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -675,7 +675,7 @@ const val DEFAULT_PERSON_ICON = "🌱"
     val filter = Ui.filters[key] ?: ALL
     if (filter != ALL) db.category(filter)?.let { c ->
         Row(modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(50)).background(p.chipBg)
-            .clickable(role = Role.Button) { Ui.filters[key] = ALL }.semantics { contentDescription = t("Filter wissen: ${c.name(db.lang)}", "Clear filter: ${c.name(db.lang)}") }
+            .clickable(role = Role.Button) { Ui.filters[key] = ALL }.semantics { contentDescription = tr("clear_filter_0", c.name(db.lang)) }
             .padding(start = 12.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text((c.emoji?.let { "$it " } ?: "") + c.name(db.lang), color = p.chipText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Text("  ✕", color = p.chipText, fontSize = 13.sp, fontWeight = FontWeight.Bold)

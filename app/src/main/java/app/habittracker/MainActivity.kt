@@ -132,7 +132,7 @@ fun dayCheck(ctx: android.content.Context) {
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Ui.commit(ctx) }
     LaunchedEffect(Unit) { Ui.askNotifPermission = { if (Build.VERSION.SDK_INT >= 33 && !Reminders.canPost(ctx)) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) } }
     // Instellingen (tab 4) zit niet meer in de tabrij maar achter het tandwiel rechtsboven
-    val tabs = listOf(t("Dag", "Day"), t("Habits", "Habits"), t("Inspiratie", "Inspiration"), t("Maand", "Month"))      // 4.9: nieuwe namen
+    val tabs = listOf(tr("day"), tr("habits"), tr("inspiration"), tr("month"))      // 4.9: nieuwe namen
     Box(Modifier.fillMaxSize().background(p.bg), contentAlignment = Alignment.TopCenter) {
         val scroll = rememberScrollState(); Ui.scroll = scroll
         // Eerst de randen (statusbalk, navigatiebalk én toetsenbord), dan pas scrollen: zo eindigt het zichtbare scrollgebied boven het
@@ -173,10 +173,10 @@ fun dayCheck(ctx: android.content.Context) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val open = db.settings.quotes
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { db.settings.quotes = !open; Ui.commit(ctx) }
-                .semantics { contentDescription = t("Quotes", "Quotes"); stateDescription = if (open) t("getoond", "shown") else t("verborgen", "hidden") },
+                .semantics { contentDescription = tr("quotes"); stateDescription = if (open) tr("shown") else tr("hidden") },
                 contentAlignment = Alignment.Center) { QuoteIcon(if (open) p.acc else p.ink) }
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onSettings)
-                .semantics { contentDescription = t("Instellingen", "Settings"); stateDescription = if (settingsOpen) t("geopend", "open") else "" },
+                .semantics { contentDescription = tr("settings"); stateDescription = if (settingsOpen) tr("open") else "" },
                 contentAlignment = Alignment.Center) { SvgPaths(GEAR, 24.dp, if (settingsOpen) p.acc else p.ink, if (settingsOpen) 2.2f else 1.8f) }
         }
     }
@@ -224,7 +224,7 @@ fun dayCheck(ctx: android.content.Context) {
                 with(density) { most.toDp() + (5 + 1 + 4).dp }          // 4.9: iets minder hoog
             }
             Box(Modifier.fillMaxWidth().height(boxH).clip(RoundedCornerShape(topEnd = 10.dp, bottomEnd = 10.dp)).background(p.surface)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = t("Andere quote", "Another quote")) { idx = Quotes.next(all.size, idx) }
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = tr("another_quote")) { idx = Quotes.next(all.size, idx) }
                 .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
                 .drawBehind { drawRect(p.acc, size = Size(3.dp.toPx(), size.height)) }) {
                 androidx.compose.animation.Crossfade(idx.coerceIn(0, all.lastIndex), animationSpec = androidx.compose.animation.core.tween(250), label = "quote") { i ->
@@ -297,7 +297,7 @@ fun dayCheck(ctx: android.content.Context) {
                         .drawBehind { if (i > 0) { val lh = 16.dp.toPx(); val mid = (size.height - 4.dp.toPx()) / 2f
                             drawRect(p.tabDivider, Offset(0f, mid - lh / 2f), Size(1.dp.toPx(), lh)) } }
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSel(i) }
-                        .semantics { contentDescription = label; stateDescription = if (chosen) t("geselecteerd", "selected") else "" }
+                        .semantics { contentDescription = label; stateDescription = if (chosen) tr("selected") else "" }
                         .padding(top = 10.dp, bottom = 14.dp), contentAlignment = Alignment.Center) {
                         Text(label, color = p.tabText, fontSize = fs.sp, fontWeight = if (chosen) FontWeight.Medium else FontWeight.Normal, maxLines = 1, softWrap = false,
                             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = pad.dp)

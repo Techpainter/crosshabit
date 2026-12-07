@@ -43,6 +43,6 @@ import androidx.compose.ui.unit.sp
         }
     }
     if (onEdit != null || onDelete != null) SwipeCard(onEdit = onEdit ?: {}, onDelete = onDelete ?: {}, modifier = modifier,
-        deleteLabel = deleteLabel ?: t("Verwijder $name", "Delete $name")) { content() }
+        deleteLabel = deleteLabel ?: tr("delete_0", name)) { content() }
     else Box(modifier) { content() }
 }

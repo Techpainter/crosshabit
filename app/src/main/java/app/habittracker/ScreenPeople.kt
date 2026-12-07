@@ -43,24 +43,23 @@ import kotlinx.coroutines.launch
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         PeopleSearch(query, { searchFocused = it }, Modifier.weight(1f)) { query = it }
         SortIcon(db.settings.personSort) { db.setPersonSort(it) }
-        RoundAddButton(t("Persoon toevoegen", "Add a person")) { adding = true }
+        RoundAddButton(tr("add_a_person")) { adding = true }
     }
     // nieuwe persoon: dezelfde compacte rij als bewerken, direct onder de kopregel; daarna habits in de kaart zelf
     if (adding) Column(Modifier.padding(bottom = 8.dp)) {
         NameRoleEditor("", "", onCancel = { adding = false }) { name, role ->
             val pr = db.addPerson(name, emptyList()); db.setPersonNameAndRole(pr.id, name, role); Ui.commit(ctx)
             adding = false; open = pr.id
-            Ui.fb = t("$name staat bovenaan. Voeg habits toe in de kaart.", "$name is at the top. Add habits in the card.")
+            Ui.fb = tr("0_is_at_the_top_add", name)
         }
     }
     val showHint = remember { DeviceHints.firstOpenings(ctx, "hint-people") }       // eigen teller, los van die in Habits
     if (db.persons.isEmpty()) {
-        if (!adding) Muted(t("Nog geen personen. Tik op de plus om er een toe te voegen.", "No people yet. Tap the plus to add one."), 13.sp, Modifier.padding(start = 4.dp, bottom = 8.dp))
-    } else if (showHint) Muted(t("Tik op een persoon voor de habits. Veeg op de naam: → naam en rol bewerken, ← verwijderen.",
-        "Tap a person for the habits. Swipe the name: → edit name and role, ← delete."), 12.sp, Modifier.padding(bottom = 8.dp))
+        if (!adding) Muted(tr("no_people_yet_tap_the_plus"), 13.sp, Modifier.padding(start = 4.dp, bottom = 8.dp))
+    } else if (showHint) Muted(tr("tap_a_person_for_the_habits"), 12.sp, Modifier.padding(bottom = 8.dp))
     val q = query.trim()
     val shown = db.sortedPersons(if (q.isEmpty()) db.persons.toList() else db.persons.filter { personMatches(it, q, db.lang) })
-    if (q.isNotEmpty() && shown.isEmpty()) Muted(t("Geen personen gevonden voor \"$q\".", "No people found for \"$q\"."), 14.sp, Modifier.padding(vertical = 8.dp, horizontal = 4.dp))
+    if (q.isNotEmpty() && shown.isEmpty()) Muted(tr("no_people_found_for_0", q), 14.sp, Modifier.padding(vertical = 8.dp, horizontal = 4.dp))
     // de volgorde komt uit het sorteermenu; 5.2: bij "Handmatig" (en niet tijdens zoeken) versleep je personen zelf
     val reorder: (Int, Int) -> Unit = { from, to -> if (db.settings.personSort == "manual" && q.isEmpty()) { db.movePerson(from, to); Ui.commit(ctx) } }
     ReorderColumn(shown, { it.id }, reorder) { person, _, handle ->
@@ -69,7 +68,7 @@ import kotlinx.coroutines.launch
             val name = person.name(db.lang); val removed = db.deletePerson(person.id) ?: return@PersonCard; Ui.commit(ctx)
             scope.launch {
                 Ui.snack.currentSnackbarData?.dismiss()
-                if (Ui.snack.showSnackbar(t("$name verwijderd", "$name deleted"), t("Ongedaan maken", "Undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
+                if (Ui.snack.showSnackbar(tr("0_deleted_2", name), tr("undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
                     db.undoDeletePerson(removed); Ui.commit(ctx)
                 }
             }
@@ -89,15 +88,15 @@ import kotlinx.coroutines.launch
     val field = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line)
     val caps = KeyboardOptions(capitalization = KeyboardCapitalization.Words)
     Column(Modifier.fillMaxWidth()) {
-        OutlinedTextField(name, { name = it.take(60) }, Modifier.aboveKeyboard().fillMaxWidth(), singleLine = true, label = { Text(t("Naam", "Name")) }, keyboardOptions = caps,
-            trailingIcon = { SpeechMic(name, 60, t("Naam", "Name")) { name = it } },
+        OutlinedTextField(name, { name = it.take(60) }, Modifier.aboveKeyboard().fillMaxWidth(), singleLine = true, label = { Text(tr("name")) }, keyboardOptions = caps,
+            trailingIcon = { SpeechMic(name, 60, tr("name")) { name = it } },
             shape = RoundedCornerShape(10.dp), colors = field)
-        OutlinedTextField(role, { role = it.take(60) }, Modifier.aboveKeyboard().fillMaxWidth().padding(top = 6.dp), singleLine = true, label = { Text(t("Rol", "Role")) },
-            placeholder = { Text(t("Bijvoorbeeld: Componist", "For example: Composer")) }, trailingIcon = { SpeechMic(role, 60, t("Rol", "Role")) { role = it } }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        OutlinedTextField(role, { role = it.take(60) }, Modifier.aboveKeyboard().fillMaxWidth().padding(top = 6.dp), singleLine = true, label = { Text(tr("role")) },
+            placeholder = { Text(tr("for_example_composer")) }, trailingIcon = { SpeechMic(role, 60, tr("role")) { role = it } }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             shape = RoundedCornerShape(10.dp), colors = field)
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn("✓  " + t("Bevestigen", "Confirm"), primary = true, enabled = name.isNotBlank(), modifier = Modifier.weight(1f)) { onSave(name.trim(), role.trim()) }
-            Btn(t("Annuleren", "Cancel"), modifier = Modifier.weight(1f), onClick = onCancel)
+            Btn("✓  " + tr("confirm"), primary = true, enabled = name.isNotBlank(), modifier = Modifier.weight(1f)) { onSave(name.trim(), role.trim()) }
+            Btn(tr("cancel"), modifier = Modifier.weight(1f), onClick = onCancel)
         }
     }
 }
@@ -113,12 +112,12 @@ import kotlinx.coroutines.launch
             }
         }
         // veeg op de kop (naam + rol): → alleen naam en rol bewerken, ← knop "Verwijderen"
-        else SwipeCard(onEdit = onEdit, onDelete = onDelete, deleteLabel = t("Verwijder ${person.name(db.lang)}", "Delete ${person.name(db.lang)}")) {
+        else SwipeCard(onEdit = onEdit, onDelete = onDelete, deleteLabel = tr("delete_0", person.name(db.lang))) {
             Row(Modifier.fillMaxWidth().background(p.surface).then(handle).clickable(role = Role.Button, onClick = onToggle)
-                .semantics { stateDescription = if (isOpen) t("uitgeklapt", "expanded") else t("ingeklapt", "collapsed") }.padding(horizontal = 6.dp, vertical = 8.dp),
+                .semantics { stateDescription = if (isOpen) tr("expanded") else tr("collapsed") }.padding(horizontal = 6.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                EmojiButton(person.emoji(), DEFAULT_PERSON_ICON, if (person.emoji().isEmpty()) t("Icoon kiezen voor ${person.name(db.lang)}", "Choose icon for ${person.name(db.lang)}")
-                    else t("Icoontje: ${person.emoji()}", "Icon: ${person.emoji()}"), size = 40, clearable = true,
+                EmojiButton(person.emoji(), DEFAULT_PERSON_ICON, if (person.emoji().isEmpty()) tr("choose_icon_for_0", person.name(db.lang))
+                    else tr("icon_0", person.emoji()), size = 40, clearable = true,
                     onPick = { e -> db.setPersonEmoji(person.id, e); Ui.commit(ctx) })
                 Column(Modifier.weight(1f).padding(start = 6.dp)) {
                     Body(person.name(db.lang), 17.sp, FontWeight.Bold)
@@ -131,7 +130,7 @@ import kotlinx.coroutines.launch
             Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))       // dun lijntje: alleen de kop is horizontaal veegbaar
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)) {
                 // 4.9: alleen de habits; het dagschema (tijden en activiteiten) blijft bewaard maar wordt niet meer getoond
-                Legend(t("Habits", "Habits"))
+                Legend(tr("habits"))
                 val habits = person.habitIds.mapNotNull { db.habit(it) }
                 ReorderColumn(habits, { it.id }, { from, to -> db.movePersonHabit(person.id, from, to); Ui.commit(ctx) }) { h, _, dragHandle ->
                     // veeg → bewerken, ← verwijderen (met Ongedaan maken); een kopie in Habits blijft gewoon staan. Lang indrukken = slepen
@@ -139,17 +138,17 @@ import kotlinx.coroutines.launch
                         val removed = db.deleteHabit(h.id) ?: return@PersonHabitRow; Ui.commit(ctx)
                         scope.launch {
                             Ui.snack.currentSnackbarData?.dismiss()
-                            if (Ui.snack.showSnackbar(t("\"${h.name(db.lang)}\" verwijderd bij ${person.name(db.lang)}", "\"${h.name(db.lang)}\" deleted from ${person.name(db.lang)}"),
-                                    t("Ongedaan maken", "Undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed && db.canUndoDelete(removed)) {
+                            if (Ui.snack.showSnackbar(tr("0_deleted_from_1", h.name(db.lang), person.name(db.lang)),
+                                    tr("undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed && db.canUndoDelete(removed)) {
                                 db.undoDelete(removed); Ui.commit(ctx)
                             }
                         }
                     }
                 }
                 editHabit?.let { id -> db.habit(id)?.let { eh -> EditHabitDialog(eh) { editHabit = null } } }
-                // kiezen uit bestaande habits = een eigen kopie voor deze persoon; Habits verandert niet
-                AddHabitButton { openSpotlight({ id -> db.habit(id)?.let { db.personHasName(person.id, it.name(db.lang)) } == true },
-                    onPick = { h -> db.addPersonCopy(person.id, h.id); Ui.commit(ctx) },
+                // 5.5: kiezen uit Habits koppelt de habit aan deze persoon (meteen het vinkje); dubbel koppelen kan niet
+                AddHabitButton { openSpotlight({ id -> HabitLinks.isAtPerson(db, person.id, id) },
+                    onPick = { h -> HabitLinks.addToPerson(db, person.id, h.id); Ui.commit(ctx) },
                     onCreate = { name -> db.addHabitForPerson(person.id, name, null); Ui.commit(ctx) }) }
             }
         }
@@ -163,15 +162,15 @@ import kotlinx.coroutines.launch
  */
 @Composable private fun PersonHabitRow(h: Habit, modifier: Modifier, dragHandle: Modifier, onEdit: () -> Unit, onDelete: () -> Unit) {
     val ctx = LocalContext.current; val db = AppStore.db; val name = h.name(db.lang); val scope = rememberCoroutineScope()
-    val copy = db.libraryCopyOf(h.id)
-    HabitRow(h, modifier, dragHandle, bg = LocalPal.current.bg, showPlan = false, onEdit = onEdit, onDelete = onDelete, deleteLabel = t("Verwijder $name", "Delete $name"),
-        subline = when { copy?.active == true -> t("Op je planning", "On your schedule"); copy != null -> t("In Habits", "In Habits"); else -> planLabel(h, db.lang) }) {
-        LibraryToggle(copy != null, addLabel = t("Zet $name in Habits", "Add $name to Habits"), presentLabel = t("$name staat in je Habits-bibliotheek", "$name is in your Habits library")) {
-            val n = db.habits.size; db.copyToLibrary(h.id); Ui.commit(ctx)
+    val copy = HabitLinks.libraryHabitOf(db, h.id)
+    HabitRow(h, modifier, dragHandle, bg = LocalPal.current.bg, showPlan = false, onEdit = onEdit, onDelete = onDelete, deleteLabel = tr("delete_0", name),
+        subline = when { copy?.active == true -> tr("on_your_schedule"); copy != null -> tr("in_habits"); else -> planLabel(h, db.lang) }) {
+        LibraryToggle(copy != null, addLabel = tr("add_0_to_habits", name), presentLabel = tr("0_is_in_your_habits_library", name)) {
+            val n = db.habits.size; HabitLinks.addToLibrary(db, h.id); Ui.commit(ctx)
             // 5.4: geen melding bovenaan (die liet het scherm verspringen); een korte melding onderin. Bestond hij al, dan alleen het vinkje.
             if (db.habits.size > n) scope.launch {
                 Ui.snack.currentSnackbarData?.dismiss()
-                Ui.snack.showSnackbar(t("Habit toegevoegd aan je Habits-bibliotheek.", "Habit added to your Habits library."), duration = SnackbarDuration.Short)
+                Ui.snack.showSnackbar(tr("habit_added_to_your_habits_library"), duration = SnackbarDuration.Short)
             }
         }
     }
@@ -220,14 +219,14 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
 /** Zoekbalk in de kopregel: zelfde stijl als het zoekveld in Habits. */
 @Composable private fun PeopleSearch(query: String, onFocus: (Boolean) -> Unit, modifier: Modifier = Modifier, onQuery: (String) -> Unit) {
     val p = LocalPal.current; val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val label = t("Zoek personen", "Search people")
+    val label = tr("search_people")
     OutlinedTextField(query, { onQuery(it.take(60)) }, modifier.scrollToTopOnFocus(key = query.isEmpty()).onFocusChanged { onFocus(it.isFocused) }, singleLine = true,
         placeholder = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { SvgPaths(SEARCH_ICON, 20.dp, p.muted) },
         trailingIcon = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (query.isNotEmpty()) Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button) { onQuery("") }
-                    .semantics { contentDescription = t("Zoekterm wissen", "Clear search") }, contentAlignment = Alignment.Center) { Text("✕", color = p.muted, fontSize = 15.sp) }
+                    .semantics { contentDescription = tr("clear_search") }, contentAlignment = Alignment.Center) { Text("✕", color = p.muted, fontSize = 15.sp) }
                 SpeechMic(query, 60, label) { onQuery(it) }
             }
         },

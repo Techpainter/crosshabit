@@ -124,7 +124,7 @@ fun Modifier.menuBox(p: Pal): Modifier = this.clip(RoundedCornerShape(12.dp)).ba
     val fill = bg ?: if (selected) p.selTint else null
     Row(Modifier.fillMaxWidth().heightIn(min = MENU_ROW).then(if (fill != null) Modifier.background(fill) else Modifier)
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
-        .semantics { if (selected) { this.selected = true; stateDescription = t("gekozen", "selected") } }
+        .semantics { if (selected) { this.selected = true; stateDescription = tr("selected_2") } }
         .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = color ?: p.ink, fontSize = 15.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f))
@@ -219,19 +219,19 @@ fun choiceNeed(count: Int): Dp = minOf(MENU_ROW * (1 + count.coerceAtLeast(1)) +
 @Composable fun FolderDropdown(value: String?, onChange: (String?) -> Unit) {
     val db = AppStore.db; val p = LocalPal.current
     val unsorted = db.folders.first { it.system }; val chosen = db.folder(value) ?: unsorted
-    ChoiceDropdown(t("Map: ", "Folder: "), FOLDER, chosen.name(db.lang), t("Map: ${chosen.name(db.lang)}", "Folder: ${chosen.name(db.lang)}"), pastel(db.folder(value)?.color, p),
+    ChoiceDropdown(tr("folder"), FOLDER, chosen.name(db.lang), tr("folder_0", chosen.name(db.lang)), pastel(db.folder(value)?.color, p),
         Choice(unsorted.id, unsorted.name(db.lang)), db.userFolders().map { Choice(it.id, it.name(db.lang), pastel(it.color, p)) }, chosen.id,
-        t("Zoek map", "Search folder"), t("Geen mappen gevonden", "No folders found"), "mapmenu") { onChange(it) }
+        tr("search_folder"), tr("no_folders_found"), "mapmenu") { onChange(it) }
 }
 
 /** 5.3: categorie kiezen, in dezelfde stijl als de mapkeuze. "Geen categorie" (of "Alles") staat vast bovenaan. */
 @Composable fun CategoryDropdown(value: String?, includeAll: Boolean, includeNone: Boolean = false, label: String? = null, onChange: (String?) -> Unit) {
     val db = AppStore.db
-    val current = when { value == ALL && includeAll -> t("Alles", "All"); value == null -> t("Geen categorie", "No category"); else -> db.categoryName(value) ?: t("Alles", "All") }
-    val pinned = if (includeAll) Choice(ALL, t("Alles", "All")) else Choice(null, t("Geen categorie", "No category"))
-    val items = db.categories.map { Choice(it.id, it.name(db.lang)) } + (if (includeAll && includeNone) listOf(Choice(null, t("Geen categorie", "No category"))) else emptyList())
-    ChoiceDropdown(if (label != null) "$label " else "", null, current, (label ?: t("Categorie", "Category")) + ": " + current, null,
-        pinned, items, value, t("Zoek categorie", "Search category"), t("Geen categorieën gevonden", "No categories found"), "categoriemenu") { onChange(it) }
+    val current = when { value == ALL && includeAll -> tr("all"); value == null -> tr("no_category"); else -> db.categoryName(value) ?: tr("all") }
+    val pinned = if (includeAll) Choice(ALL, tr("all")) else Choice(null, tr("no_category"))
+    val items = db.categories.map { Choice(it.id, it.name(db.lang)) } + (if (includeAll && includeNone) listOf(Choice(null, tr("no_category"))) else emptyList())
+    ChoiceDropdown(if (label != null) "$label " else "", null, current, (label ?: tr("category")) + ": " + current, null,
+        pinned, items, value, tr("search_category"), tr("no_categories_found"), "categoriemenu") { onChange(it) }
 }
 
 /** 5.3: filtericoon met hetzelfde keuzemenu: "Alles" vast bovenaan, daaronder de categorieën; het menu opent direct onder het icoon. */
@@ -245,9 +245,9 @@ fun choiceNeed(count: Int): Dp = minOf(MENU_ROW * (1 + count.coerceAtLeast(1)) +
     val maxW = with(density) { (view.rootView.width - (anchor?.left ?: 0f)).toDp() - 16.dp }.coerceIn(160.dp, 240.dp)
     Box(Modifier.trackAnchor { anchor = it }) {
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.DropdownList) { open = true }
-            .semantics { contentDescription = t("Filter", "Filter"); stateDescription = db.categoryName(filter.takeIf { it != ALL }) ?: t("Alles", "All") },
+            .semantics { contentDescription = tr("filter"); stateDescription = db.categoryName(filter.takeIf { it != ALL }) ?: tr("all") },
             contentAlignment = Alignment.Center) { SvgPaths(FILTER, 22.dp, if (filter != ALL) p.acc else p.muted, if (filter != ALL) 2.4f else 1.8f) }
-        if (open) ChoicePopup(fit, maxW, Choice(ALL, t("Alles", "All")), items, filter, t("Zoek categorie", "Search category"), t("Geen categorieën gevonden", "No categories found"),
+        if (open) ChoicePopup(fit, maxW, Choice(ALL, tr("all")), items, filter, tr("search_category"), tr("no_categories_found"),
             "filtermenu", onDismiss = { open = false }) { Ui.filters[key] = it ?: ALL }
     }
 }
@@ -269,7 +269,7 @@ fun choiceNeed(count: Int): Dp = minOf(MENU_ROW * (1 + count.coerceAtLeast(1)) +
     }
 }
 
-fun sortLabel(k: String) = when (k) { "color" -> t("Op kleur", "By colour"); "az" -> t("Naam (A–Z)", "Name (A–Z)"); "za" -> t("Naam (Z–A)", "Name (Z–A)"); "old" -> t("Oudste", "Oldest"); "manual" -> t("Handmatig", "Manual"); else -> t("Nieuwste", "Newest") }
+fun sortLabel(k: String) = when (k) { "color" -> tr("by_colour"); "az" -> tr("name_a_z"); "za" -> tr("name_z_a"); "old" -> tr("oldest"); "manual" -> tr("manual"); else -> tr("newest") }
 
 /**
  * 5.1: sorteren als icoon (lijntjes van aflopende lengte, geen pijltjes) met een onzichtbaar aanraakvlak van 44dp.
@@ -283,12 +283,34 @@ fun sortLabel(k: String) = when (k) { "color" -> t("Op kleur", "By colour"); "az
     val inset = (44.dp - iconSize) / 2
     Box(Modifier.size(44.dp).trackAnchor { anchor = it }
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.DropdownList) { open = true }
-        .semantics { contentDescription = t("Sorteren: ", "Sort: ") + sortLabel(current) }, contentAlignment = Alignment.Center) {
+        .semantics { contentDescription = tr("sort") + sortLabel(current) }, contentAlignment = Alignment.Center) {
         SvgPaths(SORT, iconSize, p.ink)
         if (current != default) Box(Modifier.align(Alignment.TopStart).offset(x = inset + iconSize - 4.dp, y = inset - 4.dp).size(8.dp).clip(CircleShape).background(p.acc).testTag("sorteer-stip"))
         if (open) MenuPopup(up = false, alignEnd = true, endInset = inset, onDismiss = { open = false }) {
             Column(Modifier.widthIn(min = 140.dp, max = 200.dp).width(IntrinsicSize.Max).heightIn(max = fit.height).menuBox(p).verticalScroll(rememberScrollState()).testTag("sorteermenu")) {
                 for (k in options) MenuRow(sortLabel(k), k == current) { onPick(k); open = false; Ui.commit(ctx) }
+            }
+        }
+    }
+}
+
+/** 5.5: taalkeuze in Instellingen, als keuzemenu in dezelfde stijl als de sortering. Elke taal staat in zijn eigen naam. */
+@Composable fun LanguageDropdown(current: String, onPick: (String) -> Unit) {
+    val p = LocalPal.current
+    var open by rememberSaveable { mutableStateOf(false) }
+    var anchor by remember { mutableStateOf<Rect?>(null) }
+    val fit = menuFit(anchor, MENU_ROW * I18n.LANGS.size, MENU_MIN, allowUp = true)
+    Box(Modifier.trackAnchor { anchor = it }) {
+        Row(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(10.dp))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.DropdownList) { open = true }
+            .semantics { contentDescription = tr("language") + ": " + (I18n.LANGS[current] ?: current) }
+            .padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(I18n.LANGS[current] ?: current, color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (open) "  ▴" else "  ▾", color = p.muted, fontSize = 12.sp)
+        }
+        if (open) MenuPopup(fit.up, alignEnd = false, onDismiss = { open = false }) {
+            Column(Modifier.widthIn(min = 160.dp, max = 220.dp).width(IntrinsicSize.Max).heightIn(max = fit.height).menuBox(p).verticalScroll(rememberScrollState()).testTag("taalmenu")) {
+                for ((k, name) in I18n.LANGS) MenuRow(name, k == current) { open = false; if (k != current) onPick(k) }
             }
         }
     }

@@ -132,18 +132,18 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     Row(Modifier.padding(bottom = if (past || future) 6.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
         FilterButton("today"); FilterChip("today", Modifier)
         ProgressBar(done, total, Modifier.weight(1f).padding(horizontal = 6.dp))
-        if (db.settings.paused) Muted(t("Pauze: geen meldingen", "Paused: no reminders"), 12.sp, Modifier.padding(end = 8.dp))
+        if (db.settings.paused) Muted(tr("paused_no_reminders"), 12.sp, Modifier.padding(end = 8.dp))
         if (total > 0) Text("$done/$total", color = if (done == total) p.chipText else p.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(end = 2.dp).semantics { contentDescription = if (date == now) t("$done van $total vandaag gedaan", "$done of $total done today") else t("$done van $total gedaan", "$done of $total done") })
+            modifier = Modifier.padding(end = 2.dp).semantics { contentDescription = if (date == now) tr("0_of_1_done_today", done, total) else tr("0_of_1_done", done, total) })
     }
     // andere dag: korte uitleg; in de toekomst kijk je alleen vooruit
     if (past || future) Box(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(10.dp)).background(p.chipBg).padding(horizontal = 10.dp, vertical = 6.dp)
         .semantics { liveRegion = LiveRegionMode.Polite }) {
         val d = Days.long(date, now, db.lang)
-        Body(if (past) t("Je bewerkt $d.", "You are editing $d.") else t("Je kijkt vooruit naar $d. Afvinken kan op de dag zelf.", "You are looking ahead to $d. You can tick off on the day itself."), 13.sp)
+        Body(if (past) tr("you_are_editing_0", d) else tr("you_are_looking_ahead_to_0", d), 13.sp)
     }
-    if (list.isEmpty()) Muted(if (db.habits.none { it.active }) t("Nog geen habits gepland. Kies habits in Habits met de groene +.", "No habits planned yet. Pick habits in Habits with the green +.")
-        else if (date == now) t("Vandaag staan er geen habits gepland.", "No habits planned for today.") else t("Op deze dag staan er geen habits gepland.", "No habits planned for this day."), 15.sp, Modifier.padding(vertical = 12.dp, horizontal = 4.dp))
+    if (list.isEmpty()) Muted(if (db.habits.none { it.active }) tr("no_habits_planned_yet_pick_habits")
+        else if (date == now) tr("no_habits_planned_for_today") else tr("no_habits_planned_for_this_day"), 15.sp, Modifier.padding(vertical = 12.dp, horizontal = 4.dp))
     val toggled: (Slot, Boolean) -> Unit = { sl, nowDone ->
         if (nowDone && date == now) Planner.dismiss(rt, sl.habit.id, sl.time)
         val allDone = db.progress(date, ALL).let { it.first == it.second && it.second > 0 }
@@ -151,10 +151,8 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
         if (nowDone && allDone && date == now) onAllDone()
     }
     TodayList(parts, date, !future, toggled, showTasks = date == now)
-    // 5.4: de uitleg staat er alleen op de eerste 5 verschillende dagen dat je Dag gebruikt; daarna blijft hij weg (teller op het toestel)
-    val showHint = remember { DeviceHints.firstDays(ctx, "hint-day") }
-    if (showHint) Muted(t("Tik op een kop om de groep in of uit te klappen. Lang indrukken en slepen: een kop verplaatst de hele groep; habits zonder tijdstip en taken versleep je binnen hun groep.",
-        "Tap a header to fold or unfold the group. Press and hold to drag: a header moves the whole group; habits without a time and to-do's move within their group."), 11.sp, Modifier.padding(top = 6.dp))
+    // 5.5: de uitleg staat er alleen tijdens de eerste 5 keer dat de app wordt geopend; wie 5.4 al had, ziet hem niet meer
+    if (AppStore.introThisOpening) Muted(tr("tap_a_header_to_fold_or"), 11.sp, Modifier.padding(top = 6.dp))
 }
 
 /**
@@ -172,11 +170,11 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
             val released = withTimeoutOrNull(3000L) { waitForUpOrCancellation(); true }
             if (released == null) {                                   // 3 seconden vastgehouden
                 val db = AppStore.db; db.settings.rainbow = !db.settings.rainbow; Ui.commit(ctx); Feedback.haptic(view)
-                Ui.fb = if (db.settings.rainbow) t("🌈 Regenboogmodus aan", "🌈 Rainbow mode on") else t("Regenboogmodus uit", "Rainbow mode off")
+                Ui.fb = if (db.settings.rainbow) tr("rainbow_mode_on") else tr("rainbow_mode_off")
                 waitForUpOrCancellation()
             }
         }
-    }.semantics { contentDescription = t("Voortgang", "Progress"); stateDescription = "$done/$total" }, contentAlignment = Alignment.Center) {
+    }.semantics { contentDescription = tr("progress"); stateDescription = "$done/$total" }, contentAlignment = Alignment.Center) {
         Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(p.line).drawBehind {
             if (total <= 0) return@drawBehind
             val w = size.width * done / total
@@ -250,8 +248,8 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     /** Toegankelijk alternatief voor blokslepen (TalkBack): blok omhoog of omlaag. */
     fun blockActions(b: String, name: String): List<CustomAccessibilityAction> {
         val i = visible.indexOf(b); val out = mutableListOf<CustomAccessibilityAction>()
-        if (i > 0) out += CustomAccessibilityAction(t("Blok $name omhoog", "Move block $name up")) { placeBlock(b, i - 1); true }
-        if (i in 0 until visible.lastIndex) out += CustomAccessibilityAction(t("Blok $name omlaag", "Move block $name down")) { placeBlock(b, i + 1); true }
+        if (i > 0) out += CustomAccessibilityAction(tr("move_block_0_up", name)) { placeBlock(b, i - 1); true }
+        if (i in 0 until visible.lastIndex) out += CustomAccessibilityAction(tr("move_block_0_down", name)) { placeBlock(b, i + 1); true }
         return out
     }
     /** Binnenste laag van een item: schuift mee met de vinger (zichtbare plek = vinger – grijppunt). */
@@ -284,12 +282,12 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
             val others = parts.untimed.filter { it.id != k }
             db.placeToday(sl.habit.id, others.getOrNull(to)?.habit?.id, others.getOrNull(to - 1)?.habit?.id); Ui.commit(ctx); Feedback.haptic(view)
         }
-        val tName = t("zonder tijd", "without time")
+        val tName = tr("without_time")
         Box(Modifier.zIndex(if (dragId == k) 1f else 0f).onGloballyPositioned { rows[k] = it.fullRect() }
             .then(dragOf(k, { rows[k] }, { dropIn(ids, k) }) { to -> if (to != i) place(to) })
             .semantics { customActions = buildList {
-                if (i > 0) add(CustomAccessibilityAction(t("Omhoog verplaatsen", "Move up")) { place(i - 1); true })
-                if (i < ids.lastIndex) add(CustomAccessibilityAction(t("Omlaag verplaatsen", "Move down")) { place(i + 1); true })
+                if (i > 0) add(CustomAccessibilityAction(tr("move_up")) { place(i - 1); true })
+                if (i < ids.lastIndex) add(CustomAccessibilityAction(tr("move_down")) { place(i + 1); true })
                 addAll(blockActions("untimed", tName))
             } }
         ) { Box(Modifier.lifted(k) { rows[k] }) { TodayCard(sl, date, canCheck, framed = true) { toggled(sl, it) } } }
@@ -314,16 +312,16 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                     /** Kop van een habitgroep: inklapbaar, met voortgang rechts van de naam; lang indrukken = hele groep verslepen. */
                     @Composable fun GroupHeader(title: String, slots: List<Slot>, open: Boolean, drag: Modifier, onToggle: () -> Unit) {
                         val n = slots.count { db.isChecked(it.habit.id, date, it.time) }
-                        FoldHeader(title, "$n/${slots.size}", open, drag, blockActions(b, title), badgeDesc = t("$n van ${slots.size} gedaan", "$n of ${slots.size} done"), onToggle = onToggle)
+                        FoldHeader(title, "$n/${slots.size}", open, drag, blockActions(b, title), badgeDesc = tr("0_of_1_done", n, slots.size), onToggle = onToggle)
                     }
                     when (b) {
                         // het hele blok (kop en kader) is de sleepgreep, zoals eerder het kader
                         "timed" -> Box(outer.then(blockDrag(b))) {
                             Column(inner) {
                                 val open = db.settings.timedOpen
-                                GroupHeader(t("Gepland", "Scheduled"), parts.timed, open, Modifier) { db.settings.timedOpen = !open; Ui.commit(ctx) }
+                                GroupHeader(tr("scheduled"), parts.timed, open, Modifier) { db.settings.timedOpen = !open; Ui.commit(ctx) }
                                 if (open) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.surface).border(1.5.dp, p.acc.copy(alpha = .4f), RoundedCornerShape(16.dp))
-                                    .semantics { contentDescription = t("Habits met een tijdstip", "Habits with a time"); customActions = blockActions(b, t("met tijd", "with time")) }) {
+                                    .semantics { contentDescription = tr("habits_with_a_time"); customActions = blockActions(b, tr("with_time")) }) {
                                     parts.timed.forEachIndexed { i, sl ->
                                         if (i > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(0.5.dp).background(p.line))
                                         key(sl.id) { TodayCard(sl, date, canCheck, framed = false) { toggled(sl, it) } }
@@ -334,13 +332,13 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                         // hier alleen de kop als sleepgreep: de regels zelf versleep je los binnen de groep
                         "untimed" -> Box(outer) { Column(inner) {
                             val open = db.settings.untimedOpen
-                            GroupHeader(t("Ongepland", "Unscheduled"), parts.untimed, open, blockDrag(b)) { db.settings.untimedOpen = !open; Ui.commit(ctx) }
+                            GroupHeader(tr("unscheduled"), parts.untimed, open, blockDrag(b)) { db.settings.untimedOpen = !open; Ui.commit(ctx) }
                             if (open) for (sl in parts.untimed) key(sl.id) { Untimed(sl) }
                         } }
                         else -> Box(outer) {
                             Column(inner) {
                                 val ids = tasks.map { "task:${it.id}" }
-                                TasksSection(tasks, headerDrag = blockDrag(b), headerActions = blockActions(b, str(R.string.tasks_title)),
+                                TasksSection(tasks, headerDrag = blockDrag(b), headerActions = blockActions(b, tr("tasks_title")),
                                     rowOuter = { task ->
                                         val k = "task:${task.id}"; val i = ids.indexOf(k)
                                         Modifier.zIndex(if (dragId == k) 1f else 0f).onGloballyPositioned { rows[k] = it.fullRect() }
@@ -366,25 +364,25 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     val nowHour = remember(clock) { java.time.LocalTime.now(Reminders.zone).hour }
     val current = !done && shownTime != null && date == today() && shownTime.take(2).toIntOrNull() == nowHour
     CheckCard(name, done, canCheck, if (framed) CardStyle.Framed else CardStyle.Plain, bold = current, tint = pastel(db.habitColor(h), p), icon = h.icon,     // kleur van de map
-        state = if (current) t("nu aan de beurt", "due now") else null,
+        state = if (current) tr("due_now") else null,
         onToggle = { db.toggleCheck(h.id, date, time) }, onToggled = onToggled) {
         // tijdstip rechts uitgelijnd, op één regel; het vinkje staat helemaal rechts
         // tijdstip rechts; vandaag en later direct tikbaar: de tijdkiezer verandert alleen de tijd van deze dag (Inspiratie blijft gelijk)
         if (time != null) {
             val canEdit = date >= today()
-            val label = t("Tijdstip $shownTime wijzigen", "Change time $shownTime") + if (moved) t(" (standaard $time)", " (usually $time)") else ""
+            val label = tr("change_time_0", shownTime) + if (moved) tr("usually_0", time) else ""
             Box(Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
-                .then(if (canEdit) Modifier.clickable(role = Role.Button, onClickLabel = t("Wijzigen", "Change")) {
+                .then(if (canEdit) Modifier.clickable(role = Role.Button, onClickLabel = tr("change")) {
                     pickTime(ctx, shownTime) { tm -> db.setDayTime(date, h.id, time, tm); Planner.clearSlot(AppStore.rt, h.id, time, date); Ui.commit(ctx) }
-                }.semantics { contentDescription = label } else if (moved) Modifier.semantics { contentDescription = t("Tijdstip $shownTime (standaard $time)", "Time $shownTime (usually $time)") } else Modifier)
+                }.semantics { contentDescription = label } else if (moved) Modifier.semantics { contentDescription = tr("time_0_usually_1", shownTime, time) } else Modifier)
                 .padding(start = 8.dp, end = 4.dp), contentAlignment = Alignment.CenterEnd) {
-                Text(shownTime!!, color = if (moved) p.chipText else if (current) p.ink else p.muted, fontSize = 14.sp,
+                Text(shownTime!!, color = if (moved) p.chipText else if (current) p.ink else p.muted, fontSize = DayTokens.of(db.settings.dayView).timeSp.sp,
                     fontWeight = if (current) FontWeight.Bold else if (moved) FontWeight.SemiBold else null, maxLines = 1, softWrap = false, textAlign = TextAlign.End)
             }
         }
         // zonder tijdstip: klein klokje met plus op de plek van de tijd; een tik opent de tijdkiezer
         else Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { pickTime(ctx, null) { tm -> db.addTime(h.id, tm); Ui.commit(ctx) } }
-            .semantics { contentDescription = t("Tijd toevoegen", "Add time") }, contentAlignment = Alignment.Center) {
+            .semantics { contentDescription = tr("add_time") }, contentAlignment = Alignment.Center) {
             SvgPaths(CLOCK_PLUS, 20.dp, p.muted, 1.7f)
         }
     }
@@ -402,7 +400,7 @@ enum class CardStyle { Plain, Framed, Task, Archived }
                           onToggle: (() -> Boolean)?, onToggled: (Boolean) -> Unit = {}, middle: @Composable RowScope.() -> Unit = {}) {
     val p = LocalPal.current; val ctx = LocalContext.current; val view = LocalView.current
     val strike = remember { Animatable(if (done) 1f else 0f) }
-    val pop = remember { Animatable(1f) }; val sparkle = remember { Animatable(1f) }
+    val sparkle = remember { Animatable(1f) }      // 5.5: geen schaalanimatie (pop) meer op het vinkje
     var animate by remember { mutableStateOf(false) }
     LaunchedEffect(done) {
         if (done) strike.animateTo(1f, if (animate) tween(300, easing = FastOutSlowInEasing) else tween(0)) else strike.animateTo(0f, tween(if (animate) 160 else 0))
@@ -411,7 +409,6 @@ enum class CardStyle { Plain, Framed, Task, Archived }
         if (done && animate) {
             sparkle.snapTo(0f)
             kotlinx.coroutines.coroutineScope {
-                launch { pop.animateTo(1f, keyframes { durationMillis = 320; 1.25f at 120; 0.95f at 220 }) }
                 launch { sparkle.animateTo(1f, tween(520)) }
             }
         }
@@ -423,22 +420,21 @@ enum class CardStyle { Plain, Framed, Task, Archived }
         CardStyle.Plain -> if (tint != null) Modifier.background(tint) else Modifier            // in het kader met tijden: een gekleurde band
         CardStyle.Framed, CardStyle.Task, CardStyle.Archived -> Modifier.padding(bottom = 6.dp).clip(shape).background(tint ?: p.surface).border(1.dp, p.line, shape)
     }
-    // 5.4: tekstgrootte in Dag (Instellingen): Groot = zoals altijd, Klein = compacter (kleinere letters, minder ruimte per regel)
-    val settings = AppStore.db.settings; val small = settings.dayText == "small"
+    // 5.5: één set maten voor heel Dag (habits, Ongepland en taken): Weergave dagplanning Compact of Groot
+    val d = DayTokens.of(AppStore.db.settings.dayView)
     val task = style == CardStyle.Task || style == CardStyle.Archived
-    val fontSize = (if (task) (if (small) 19f else 23f) else (if (small) 21f else 26f)).sp
-    val vpad = if (small) 2.dp else 6.dp
-    Row(modifier.fillMaxWidth().then(frame).padding(start = 12.dp, end = 8.dp, top = vpad, bottom = vpad), verticalAlignment = Alignment.Top) {
-        // 5.4: icoon direct links van de naam, zonder rondje of vlak; midden op de eerste regel. Geen icoon = geen lege ruimte.
-        // De icoongrootte (Klein/Groot) is de basis; de tekstgrootte schaalt mee, zodat de verhouding altijd klopt.
+    val fontSize = (if (task) d.taskSp else d.nameSp).sp
+    val lineSp = fontSize.value + 4
+    // 5.5: naam en icoon verticaal gecentreerd in het blokje, op één lijn met het vinkrondje
+    Row(modifier.fillMaxWidth().then(frame).padding(start = 12.dp, end = 8.dp, top = d.vpad.dp, bottom = d.vpad.dp), verticalAlignment = Alignment.CenterVertically) {
+        // 5.4: icoon direct links van de naam, zonder rondje of vlak. Geen icoon = geen lege ruimte.
         if (!icon.isNullOrEmpty()) {
-            val emojiSp = fontSize.value * dayIconFactor(settings.iconSize)
-            val lineDp = with(androidx.compose.ui.platform.LocalDensity.current) { (fontSize.value + 4).sp.toDp() }
-            Box(Modifier.padding(top = 2.dp, end = 6.dp).height(lineDp).alpha(if (done) .55f else 1f).testTag("dag-icoon"), contentAlignment = Alignment.Center) {
+            val emojiSp = fontSize.value * d.iconFactor
+            Box(Modifier.padding(end = 6.dp).alpha(if (done) .55f else 1f).testTag("dag-icoon"), contentAlignment = Alignment.Center) {
                 Text(Emoji.show(icon, ""), fontSize = emojiSp.sp, lineHeight = emojiSp.sp, maxLines = 1, softWrap = false)
             }
         }
-        Text(name, fontFamily = HandFont, fontSize = fontSize, lineHeight = (fontSize.value + 4).sp, color = if (done) p.muted else p.ink,
+        Text(name, fontFamily = dayFontFamily(AppStore.db.settings.dayFont), fontSize = fontSize, lineHeight = lineSp.sp, color = if (done) p.muted else p.ink,
             fontWeight = if (bold) FontWeight.Bold else null,
             onTextLayout = { layout = it },
             modifier = Modifier.weight(1f).then(if (onNameClick != null) Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(6.dp))
@@ -460,8 +456,8 @@ enum class CardStyle { Plain, Framed, Task, Archived }
             })
         middle()
         // Vinkje rechtsboven: afvinken en opnieuw tikken = ongedaan maken
-        val st = (if (done) t("gedaan", "done") else t("niet gedaan", "not done")) + (state?.let { ", $it" } ?: "")
-        Box(Modifier.size(if (small) 44.dp else 48.dp).clip(CircleShape).then(if (onToggle != null) Modifier.clickable(enabled = canCheck, role = Role.Checkbox) {
+        val st = (if (done) tr("done_2") else tr("not_done")) + (state?.let { ", $it" } ?: "")
+        Box(Modifier.size(d.touch.dp).clip(CircleShape).then(if (onToggle != null) Modifier.clickable(enabled = canCheck, role = Role.Checkbox) {
                 animate = true
                 val nowDone = onToggle()
                 Feedback.haptic(view)
@@ -469,7 +465,7 @@ enum class CardStyle { Plain, Framed, Task, Archived }
                 onToggled(nowDone)
             } else Modifier).semantics { contentDescription = name; stateDescription = st },
             contentAlignment = Alignment.Center) {
-            Box(Modifier.size(if (small) 26.dp else 30.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value }
+            Box(Modifier.size(d.check.dp)
                 .drawBehind {
                     val s = sparkle.value
                     if (s < 1f) for (k in 0 until 8) {          // subtiele sparkle
@@ -479,11 +475,23 @@ enum class CardStyle { Plain, Framed, Task, Archived }
                     }
                 }
                 .clip(CircleShape).background(if (done) p.acc else if (canCheck) p.surface else p.bg).border(2.dp, if (done) p.acc else p.line, CircleShape), contentAlignment = Alignment.Center) {
-                if (done) SvgPaths(CHECK, if (small) 19.dp else 22.dp, p.on, 2.6f)
+                if (done) SvgPaths(CHECK, d.tick.dp, p.on, 2.6f)
             }
         }
     }
 }
 
-/** 5.4: icoongrootte ten opzichte van de tekst in Dag: Groot iets kleiner dan de letters zelf, Klein duidelijk kleiner. Bewust bescheiden. */
-fun dayIconFactor(size: String) = if (size == "small") 0.62f else 0.8f
+/**
+ * 5.5: Weergave dagplanning. Eén set maten bepaalt tegelijk tekst, icoon, ruimte boven/onder, vinkrondje en dus de hoogte van het blokje.
+ * Compact = meer op het scherm, nog goed leesbaar; Groot = een bescheiden vergroting (iets kleiner dan Groot in 5.4).
+ * Het icoon is altijd een vaste verhouding van de letters, zodat icoon en tekst nooit uit verhouding raken (ook in Ongepland en bij taken).
+ */
+data class DayTokens(val nameSp: Float, val taskSp: Float, val iconFactor: Float, val vpad: Int, val touch: Int, val check: Int, val tick: Int, val timeSp: Float) {
+    companion object {
+        val COMPACT = DayTokens(nameSp = 20f, taskSp = 18f, iconFactor = 0.78f, vpad = 1, touch = 44, check = 24, tick = 17, timeSp = 13f)
+        val LARGE = DayTokens(nameSp = 24f, taskSp = 21f, iconFactor = 0.8f, vpad = 4, touch = 48, check = 29, tick = 21, timeSp = 14f)
+        fun of(view: String) = if (view == "large") LARGE else COMPACT
+    }
+}
+/** 5.5: lettertype van de namen in Dag: handgeschreven of Noto Serif (boekstijl). */
+fun dayFontFamily(font: String) = if (font == "serif") SerifFont else HandFont

@@ -55,7 +55,7 @@ object Speech {
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag(lang)).putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, tag(lang))
         .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1).putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
-    fun tag(lang: String) = if (lang == "en") "en-GB" else "nl-NL"
+    fun tag(lang: String) = I18n.locale(lang).toLanguageTag()
 
     /** Resultaat van de spraakapp vertalen naar een uitkomst. */
     fun outcome(resultCode: Int, data: Intent?): Outcome = when (resultCode) {
@@ -87,17 +87,15 @@ object Speech {
 
     /** Korte uitleg bij een fout (null = niets melden). */
     fun message(o: Outcome, lang: String): String? {
-        fun l(nl: String, en: String) = if (lang == "en") en else nl
         return when (o) {
             is Outcome.Heard, Outcome.Cancelled -> null
-            Outcome.NoMatch -> l("Geen tekst herkend. Probeer het nog eens of typ de tekst.", "No text recognised. Try again or type the text.")
-            Outcome.Audio -> l("De microfoon is niet beschikbaar. Geef de spraakapp toegang tot de microfoon in de Android-instellingen.", "The microphone is not available. Allow the speech app to use the microphone in Android settings.")
-            Outcome.Network -> l("Spraakherkenning kon geen verbinding maken. Probeer het later opnieuw of typ de tekst.", "Speech recognition could not connect. Try again later or type the text.")
-            Outcome.Failed -> l("Spraakherkenning lukte niet. Probeer het opnieuw of typ de tekst.", "Speech recognition did not work. Try again or type the text.")
+            Outcome.NoMatch -> trl(lang, "no_text_recognised_try_again_or")
+            Outcome.Audio -> trl(lang, "the_microphone_is_not_available_allow")
+            Outcome.Network -> trl(lang, "speech_recognition_could_not_connect_try")
+            Outcome.Failed -> trl(lang, "speech_recognition_did_not_work_try")
         }
     }
-    fun unavailable(lang: String) = if (lang == "en") "Speech recognition is not available on this device. You can still type the text."
-        else "Spraakherkenning is niet beschikbaar op dit toestel. Je kunt de tekst gewoon typen."
+    fun unavailable(lang: String) = trl(lang, "speech_unavailable")
 
     /** Melding die ook boven een venster (bijv. Habit bewerken) zichtbaar is. */
     fun tell(ctx: Context, text: String) = Toast.makeText(ctx, text, Toast.LENGTH_LONG).show()
@@ -123,7 +121,7 @@ object Speech {
             try { launcher.launch(Speech.intent(lang, label)) }
             catch (e: ActivityNotFoundException) { Speech.tell(ctx, Speech.unavailable(lang)) }      // geen spraakapp op het toestel
             catch (e: SecurityException) { Speech.tell(ctx, Speech.unavailable(lang)) }
-        }.semantics { contentDescription = t("Inspreken: $label", "Dictate: $label") }, contentAlignment = Alignment.Center) {
+        }.semantics { contentDescription = tr("dictate_0", label) }, contentAlignment = Alignment.Center) {
         SvgPaths(MIC, 22.dp, p.muted)
     }
 }
