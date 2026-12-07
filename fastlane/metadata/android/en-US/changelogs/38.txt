@@ -1,0 +1,6 @@
+• Five languages: Dutch, English, German, French and Spanish
+• People's habits recognized by id; every default habit has its own icon
+• Day: Compact or Large view, and Handwritten or Book style font
+• Month: check off in the calendar and drag to reorder manually
+• Hindeloopen blue, green accents and no tap animations
+• Green circle around the tab name when adding to Day or Habits

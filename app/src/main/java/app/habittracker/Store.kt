@@ -32,6 +32,8 @@ object AppStore {
     val db: Db get() { version; return _db }
     val dbRaw: Db get() = _db
     var migrationReport: Json.MigrationReport? = null; private set
+    /** 5.5: de uitleg in Dag staat er tijdens deze opening van de app (alleen de eerste 5 openingen). */
+    var introThisOpening = false
 
     @Synchronized fun init(ctx: Context) {
         if (prefs != null) return
@@ -40,11 +42,13 @@ object AppStore {
         _db = if (v2 != null) Json.readV2(JSONObject(v2)) ?: Db.seeded()
         else if (p.contains(KEY_V1_HABITS) || p.contains(KEY_V1_NOTIF)) {
             val (d, rep) = Json.migrateV1(p.getString(KEY_V1_HABITS, null), p.getString(KEY_V1_NOTIF, null))
-            migrationReport = rep
+            migrationReport = rep; d.settings.introOpens = Db.INTRO_OPENS      // 5.5: bestaande gebruiker: geen uitleg
             p.edit().remove(KEY_V1_NOTIF).apply()          // oude meldingsinstellingen + logboek: vervallen
             d
-        } else Db.seeded()
+        } else Db.seeded(I18n.deviceLang(ctx.resources.configuration.locales[0]))      // 5.5: nieuwe installatie volgt de taal van het toestel (anders Engels)
         _db.addMissingDefaults()
+        introThisOpening = _db.settings.introOpens < Db.INTRO_OPENS      // 5.5: telt deze opening van de app
+        if (introThisOpening) _db.settings.introOpens++
         rt = Json.readRuntime(p.getString(KEY_RT, null))
         save()
     }
@@ -70,7 +74,7 @@ object Json {
         put("categories", JSONArray().apply { d.categories.forEach { c -> put(JSONObject().put("id", c.id).put("key", c.key ?: JSONObject.NULL).put("name", c.customName ?: JSONObject.NULL).put("emoji", c.emoji ?: JSONObject.NULL)) } })
         put("habits", JSONArray().apply { d.habits.forEach { h -> put(JSONObject().apply {
             put("id", h.id); put("key", h.key ?: JSONObject.NULL); put("name", h.customName ?: JSONObject.NULL)
-            put("times", JSONArray(h.times)); h.goal?.let { put("goal", it) }; h.startDate?.let { put("start", it) }; if (h.below) put("below", true); if (h.created > 0) put("created", h.created); h.origin?.let { put("origin", it) }; put("days", JSONArray(h.days.sorted())); put("category", h.categoryId ?: JSONObject.NULL)
+            put("times", JSONArray(h.times)); h.goal?.let { put("goal", it) }; h.startDate?.let { put("start", it) }; if (h.below) put("below", true); if (h.created > 0) put("created", h.created); h.origin?.let { put("origin", it) }; h.icon?.let { put("symbol", it) }; h.libraryHabitId?.let { put("libraryId", it) }; put("days", JSONArray(h.days.sorted())); put("category", h.categoryId ?: JSONObject.NULL)
             put("active", h.active); put("source", h.source)
             put("inLibrary", h.inLibrary); h.folderId?.let { put("folder", it) }; h.legacyIcon?.let { put("icon", it) }; h.legacyEmoji?.let { put("emoji", it) }
         }) } })
@@ -84,7 +88,9 @@ object Json {
         put("folders", JSONArray().apply { d.folders.forEach { f -> put(JSONObject().put("id", f.id).put("name", f.name ?: JSONObject.NULL).put("expanded", f.expanded).put("key", f.key ?: JSONObject.NULL).put("color", f.color ?: JSONObject.NULL)) } })
         put("settings", JSONObject().put("lang", d.settings.lang).put("paused", d.settings.paused).put("customOrder", d.settings.customOrder).put("sort", d.settings.sort).put("personSort", d.settings.personSort).put("foldersSeeded", d.settings.foldersSeeded).put("personCopies", d.settings.personCopies).put("theme", d.settings.theme).put("sound", d.settings.sound).put("goalsFromHints", d.settings.goalsFromHints).put("startDates", d.settings.startDates).put("todayZones", d.settings.todayZones).put("looseExpanded", d.settings.looseExpanded)
             .put("tasksOpen", d.settings.tasksOpen).put("archiveOpen", d.settings.archiveOpen).put("blocks", JSONArray(d.settings.blocks)).put("blocksSeeded", d.settings.blocksSeeded).put("taskSeq", d.settings.taskSeq)
-            .put("timedOpen", d.settings.timedOpen).put("untimedOpen", d.settings.untimedOpen).put("rainbow", d.settings.rainbow).put("quotes", d.settings.quotes))
+            .put("timedOpen", d.settings.timedOpen).put("untimedOpen", d.settings.untimedOpen).put("rainbow", d.settings.rainbow).put("quotes", d.settings.quotes)
+            .put("dayView", d.settings.dayView).put("dayFont", d.settings.dayFont).put("introOpens", d.settings.introOpens).put("monthOrder", JSONArray(d.settings.monthOrder)).put("migrated55", d.settings.migrated55).put("monthSort", d.settings.monthSort).put("iconsSeeded", d.settings.iconsSeeded)
+            .put("pickedSeeded", d.settings.pickedSeeded).put("removedPeople", JSONArray(d.settings.removedPeople.toList())))
         // 4.1: tijd op één dag (de standaardtijd van de habit blijft ongewijzigd)
         put("dayTimes", JSONObject(d.dayTimes as Map<*, *>))
         // 4.0: taken (actief en archief) in één lijst; de volgorde is de volgorde van de actieve taken
@@ -108,7 +114,8 @@ object Json {
                 // 2.0 had geen "inLibrary": habits van bekende personen staan pas in Inspiratie als ze gepland zijn
                 inLibrary = if (h.has("inLibrary")) h.optBoolean("inLibrary") else !(h.str("key")?.startsWith("p.") == true && !h.optBoolean("active")),
                 goal = h.str("goal"), startDate = h.str("start")?.takeIf { KEY_RE.matches(it) }, below = h.optBoolean("below"),
-                created = if (h.has("created")) h.optLong("created") else createdFromId(id), origin = h.str("origin"))
+                created = if (h.has("created")) h.optLong("created") else createdFromId(id), origin = h.str("origin"),
+                icon = h.str("symbol"), pickedFrom = h.str("picked"), libraryHabitId = h.str("libraryId"))
         } }
         // mappen (vanaf v3). Oudere data heeft er geen: habits die vanuit Dagritmes zijn gemaakt en nog nergens staan, komen in de standaardmap (nu "Ongesorteerd").
         val hasFolders = o.has("folders")
@@ -136,12 +143,23 @@ object Json {
             d.persons += Person(id, p.str("key")?.takeIf { it in STD_PERSON_BY_KEY }, p.str("name"), p.str("about"), lines, hids.toMutableList(), if (p.has("emoji") && !p.isNull("emoji")) p.optString("emoji") else null)   // "" = bewust geen icoon
         } }
         o.optJSONObject("settings")?.let { s ->
-            d.settings.lang = if (s.optString("lang") == "en") "en" else "nl"; d.settings.paused = s.optBoolean("paused"); d.settings.customOrder = s.optBoolean("customOrder"); d.settings.sort = s.optString("sort", "new").takeIf { it in SORTS } ?: "new"; d.settings.personSort = s.optString("personSort", "new").takeIf { it in SORTS } ?: "new"; d.settings.foldersSeeded = s.optBoolean("foldersSeeded"); d.settings.personCopies = s.optBoolean("personCopies")
+            d.settings.lang = s.optString("lang").takeIf { it in I18n.LANGS } ?: "nl"; d.settings.paused = s.optBoolean("paused"); d.settings.customOrder = s.optBoolean("customOrder"); d.settings.sort = s.optString("sort", "new").takeIf { it in SORTS } ?: "new"; d.settings.personSort = s.optString("personSort", "new").takeIf { it in SORTS } ?: "new"; d.settings.foldersSeeded = s.optBoolean("foldersSeeded"); d.settings.personCopies = s.optBoolean("personCopies")
             d.settings.theme = s.optString("theme", "auto").takeIf { it in setOf("auto", "light", "dark") } ?: "auto"; d.settings.sound = s.optBoolean("sound", true); d.settings.goalsFromHints = s.optBoolean("goalsFromHints"); d.settings.startDates = s.optBoolean("startDates"); d.settings.todayZones = s.optBoolean("todayZones"); d.settings.looseExpanded = s.optBoolean("looseExpanded", true)
             // "energy" (stemming, tot en met 3.10) wordt niet meer gelezen en verdwijnt bij de volgende keer opslaan
             d.settings.tasksOpen = s.optBoolean("tasksOpen", true); d.settings.archiveOpen = s.optBoolean("archiveOpen", false)
             d.settings.timedOpen = s.optBoolean("timedOpen", true); d.settings.untimedOpen = s.optBoolean("untimedOpen", true); d.settings.rainbow = s.optBoolean("rainbow", false); d.settings.quotes = s.optBoolean("quotes", false)
             d.settings.blocksSeeded = s.optBoolean("blocksSeeded"); d.settings.taskSeq = s.optLong("taskSeq")
+            // 5.4: iconen, tekstgrootte in Dag, sortering in Maand en verwijderde standaardpersonen
+            // 5.5: één keuze "Weergave dagplanning". Uit 5.4: Tekstgrootte Klein werd Compact, Groot blijft Groot (wie al een keuze had, houdt die)
+            d.settings.dayView = when (s.optString("dayView")) { "compact" -> "compact"; "large" -> "large"; else -> if (s.optString("dayText") == "small") "compact" else "large" }
+            d.settings.dayFont = if (s.optString("dayFont") == "serif") "serif" else "hand"
+            d.settings.migrated55 = s.optBoolean("migrated55")
+            // bestaande gebruikers (van vóór 5.5) zien de uitleg niet meer
+            d.settings.introOpens = if (s.has("introOpens")) s.optInt("introOpens").coerceIn(0, Db.INTRO_OPENS) else Db.INTRO_OPENS
+            s.optJSONArray("monthOrder")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { ID_RE.matches(it) }?.let { d.settings.monthOrder += it } }
+            d.settings.monthSort = s.optString("monthSort", "color").takeIf { it in MONTH_SORTS } ?: "color"
+            d.settings.iconsSeeded = s.optBoolean("iconsSeeded"); d.settings.pickedSeeded = s.optBoolean("pickedSeeded")
+            s.optJSONArray("removedPeople")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { it in STD_PERSON_BY_KEY }?.let { d.settings.removedPeople += it } }
             s.optJSONArray("blocks")?.let { b -> d.setBlocks((0 until b.length()).map { b.optString(it) }) }
         }
         o.optJSONArray("tasks")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { t ->

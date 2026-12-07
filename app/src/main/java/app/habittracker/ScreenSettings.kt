@@ -26,11 +26,13 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,50 +43,85 @@ import java.time.LocalDate
     val ctx = LocalContext.current; val db = AppStore.db
     CategoriesCard()                                          // Categorieën bovenaan
     Card {
-        Heading(t("Weergave", "Appearance"))
+        Heading(tr("appearance"))
         ThemeChoice(db.settings.theme) { db.settings.theme = it; Ui.commit(ctx) }       // werkt direct, zonder herstart
-    }
-    Card {
-        Heading(t("Taal", "Language"))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Chip("Nederlands", db.lang == "nl") { db.setLang("nl"); Ui.commit(ctx) }
-            Chip("English", db.lang == "en") { db.setLang("en"); Ui.commit(ctx) }
+        // 5.5: één keuze voor de dagplanning (vervangt Icoongrootte en Tekstgrootte) en het lettertype van de namen in Dag
+        Body(tr("day_planner_view"), 15.sp, FontWeight.SemiBold, Modifier.padding(top = 14.dp, bottom = 6.dp))
+        Row(Modifier.testTag("dagweergave"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Chip(tr("view_compact"), db.settings.dayView != "large") { db.settings.dayView = "compact"; Ui.commit(ctx) }
+            Chip(tr("view_large"), db.settings.dayView == "large") { db.settings.dayView = "large"; Ui.commit(ctx) }
+        }
+        Muted(tr("only_for_the_day_tab"), 12.sp, Modifier.padding(top = 4.dp))
+        Body(tr("day_planner_font"), 15.sp, FontWeight.SemiBold, Modifier.padding(top = 14.dp, bottom = 6.dp))
+        Row(Modifier.testTag("lettertype"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FontChoice(tr("font_handwritten"), "hand", db.settings.dayFont, Modifier.weight(1f)) { db.settings.dayFont = it; Ui.commit(ctx) }
+            FontChoice(tr("font_serif"), "serif", db.settings.dayFont, Modifier.weight(1f)) { db.settings.dayFont = it; Ui.commit(ctx) }
         }
     }
-    NotificationsCard(); DataCard()
+    Card {
+        Heading(tr("language"))
+        LanguageDropdown(db.lang) { db.setLang(it); Ui.commit(ctx) }       // 5.5: keuzemenu zoals de sortering
+    }
+    NotificationsCard(); DataCard(); RestoreCard()
+}
+
+/** 5.5: lettertypekeuze met een live voorbeeldwoord (in de gekozen taal), op de tekstgrootte van Dag; de gekozen optie heeft een blauwe rand. */
+@Composable private fun FontChoice(label: String, value: String, cur: String, modifier: Modifier, onPick: (String) -> Unit) {
+    val p = LocalPal.current; val sel = cur == value; val shape = RoundedCornerShape(12.dp)
+    Column(modifier.clip(shape).background(if (sel) p.acc.copy(alpha = .10f) else p.surface).border(if (sel) 2.dp else 1.dp, if (sel) p.acc else p.line, shape)
+        .clickable(role = Role.RadioButton) { onPick(value) }.semantics { selected = sel }.padding(horizontal = 10.dp, vertical = 6.dp).testTag("lettertype-$value")) {
+        Text(tr("font_sample"), fontFamily = dayFontFamily(value), fontSize = (DayTokens.of(AppStore.db.settings.dayView).nameSp * dayFontScale(value)).sp, color = p.ink, maxLines = 1, softWrap = false)
+        Text(label, fontSize = 12.sp, color = if (sel) p.ink else p.muted, maxLines = 2)
+    }
+}
+
+/**
+ * 5.4: helemaal onderaan: de oorspronkelijke bekende personen en hun habits terugzetten. Eerst een bevestiging.
+ * Eigen personen en habits, Habits, planning, afvinkingen, categorieën, mappen en instellingen blijven zoals ze zijn.
+ */
+@Composable private fun RestoreCard() {
+    val ctx = LocalContext.current; val db = AppStore.db
+    var ask by remember { mutableStateOf(false) }
+    Card {
+        Heading(tr("default_content"))
+        Muted(tr("regret_changes_to_the_well_known"), 12.sp, Modifier.padding(bottom = 8.dp))
+        Btn(tr("restore_default_content")) { ask = true }
+    }
+    if (ask) AlertDialog(onDismissRequest = { ask = false },
+        title = { Text(tr("restore_default_content_2")) },
+        text = { Text(tr("the_original_people_in_inspiration_and")) },
+        confirmButton = { TextButton(onClick = { db.restoreDefaults(); Ui.commit(ctx); ask = false
+            Ui.fb = tr("default_content_restored_your_own_content") }) { Text(tr("restore")) } },
+        dismissButton = { TextButton(onClick = { ask = false }) { Text(tr("cancel")) } })
 }
 private operator fun <T> List<T>.component5() = this[4]
 
 @Composable private fun NotificationsCard() {
     val ctx = LocalContext.current; val db = AppStore.db
     Card {
-        Heading(t("Meldingen", "Notifications"))
-        SwitchLine(t("Pauze", "Pause"), t("Even rust: geen meldingen, geluiden of pop-ups. Er verandert niets aan je habits. Gemiste meldingen komen niet alsnog.",
-            "A moment of rest: no notifications, sounds or pop-ups. Nothing changes in your habits. Missed reminders are not sent afterwards."), db.settings.paused) { on ->
+        Heading(tr("notifications"))
+        SwitchLine(tr("pause"), tr("a_moment_of_rest_no_notifications"), db.settings.paused) { on ->
             Planner.setPaused(db, AppStore.rt, on, System.currentTimeMillis()); Ui.commit(ctx)
-            Ui.fb = if (on) t("Pauze staat aan.", "Pause is on.") else t("Meldingen komen weer volgens de planning.", "Reminders follow your plan again.")
+            Ui.fb = if (on) tr("pause_is_on") else tr("reminders_follow_your_plan_again")
         }
-        SwitchLine(t("Geluid bij afvinken", "Sound when ticking off"), t("Een kort, zacht doorstreepgeluid bij \"Gedaan\". Volgt het volume en de stille modus van je telefoon.",
-            "A short, soft strike-through sound on \"Done\". Follows your phone's volume and silent mode."), db.settings.sound) { on ->
+        SwitchLine(tr("sound_when_ticking_off"), tr("a_short_soft_strike_through_sound"), db.settings.sound) { on ->
             db.settings.sound = on; Ui.commit(ctx)
         }
-        Muted(t("Een habit krijgt een melding als hij gepland is (groene +) en een tijdstip heeft, op zijn weekdagen. Dat stel je in bij Habits.",
-            "A habit gets a reminder when it is planned (green +) and has a time, on its weekdays. You set that in Habits."), 12.sp, Modifier.padding(top = 4.dp, bottom = 6.dp))
+        Muted(tr("a_habit_gets_a_reminder_when"), 12.sp, Modifier.padding(top = 4.dp, bottom = 6.dp))
         val can = Reminders.canPost(ctx)
-        Btn(t("Test geluid", "Test sound")) {
-            if (can) Reminders.testNotice(ctx) else { Ui.askNotifPermission(); Ui.fb = t("Sta eerst meldingen toe.", "Allow notifications first.") }
+        Btn(tr("test_sound")) {
+            if (can) Reminders.testNotice(ctx) else { Ui.askNotifPermission(); Ui.fb = tr("allow_notifications_first") }
         }
         if (!can) {
-            Muted(t("Meldingen zijn nog niet toegestaan. Tot die tijd zie je herinneringen alleen in de app.", "Notifications are not allowed yet. Until then you only see reminders in the app."), 12.sp, Modifier.padding(top = 8.dp))
+            Muted(tr("notifications_are_not_allowed_yet_until"), 12.sp, Modifier.padding(top = 8.dp))
             Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (Build.VERSION.SDK_INT >= 33) Btn(t("Toestemming geven", "Allow")) { Ui.askNotifPermission() }
-                Btn(t("Instellingen openen", "Open settings")) { ctx.startActivity(Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(AndroidSettings.EXTRA_APP_PACKAGE, ctx.packageName)) }
+                if (Build.VERSION.SDK_INT >= 33) Btn(tr("allow")) { Ui.askNotifPermission() }
+                Btn(tr("open_settings")) { ctx.startActivity(Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(AndroidSettings.EXTRA_APP_PACKAGE, ctx.packageName)) }
             }
         }
         if (Build.VERSION.SDK_INT >= 31 && !Reminders.canExact(ctx)) {
-            Muted(t("Herinneringen kunnen nu een paar minuten later komen. Voor precieze tijden: sta \"Wekkers en herinneringen\" toe.",
-                "Reminders may now arrive a few minutes late. For exact times, allow \"Alarms & reminders\"."), 12.sp, Modifier.padding(top = 8.dp))
-            Btn(t("Precieze tijden toestaan", "Allow exact times"), modifier = Modifier.padding(top = 6.dp)) {
+            Muted(tr("reminders_may_now_arrive_a_few"), 12.sp, Modifier.padding(top = 8.dp))
+            Btn(tr("allow_exact_times"), modifier = Modifier.padding(top = 6.dp)) {
                 ctx.startActivity(Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + ctx.packageName)))
             }
         }
@@ -101,44 +138,44 @@ private operator fun <T> List<T>.component5() = this[4]
     var editId by remember { mutableStateOf<String?>(null) }; var editName by remember { mutableStateOf("") }
     val field = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedTextColor = p.ink, unfocusedTextColor = p.ink)
     Card {
-        Heading(t("Categorieën", "Categories"))
-        Muted(t("Tik op het rondje voor een icoon. Veeg naar rechts om te hernoemen, naar links om te verwijderen.", "Tap the circle for an icon. Swipe right to rename, left to delete."), 12.sp, Modifier.padding(bottom = 6.dp))
+        Heading(tr("categories"))
+        Muted(tr("tap_the_circle_for_an_icon"), 12.sp, Modifier.padding(bottom = 6.dp))
         db.categories.toList().forEach { c -> key(c.id) {
             if (editId == c.id) Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                OutlinedTextField(editName, { editName = it.take(40) }, Modifier.aboveKeyboard().fillMaxWidth(), singleLine = true, label = { Text(t("Naam", "Name")) },
-                    trailingIcon = { SpeechMic(editName, 40, t("Naam van de categorie", "Category name")) { editName = it } },
+                OutlinedTextField(editName, { editName = it.take(40) }, Modifier.aboveKeyboard().fillMaxWidth(), singleLine = true, label = { Text(tr("name")) },
+                    trailingIcon = { SpeechMic(editName, 40, tr("category_name")) { editName = it } },
                     shape = RoundedCornerShape(10.dp), colors = field)
                 Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Btn("✓  " + t("Bevestigen", "Confirm"), primary = true, enabled = editName.isNotBlank(), modifier = Modifier.weight(1f)) {
-                        if (db.renameCategory(c.id, editName)) { editId = null; Ui.commit(ctx) } else Ui.fb = t("Die naam bestaat al of is leeg.", "That name already exists or is empty.")
+                    Btn("✓  " + tr("confirm"), primary = true, enabled = editName.isNotBlank(), modifier = Modifier.weight(1f)) {
+                        if (db.renameCategory(c.id, editName)) { editId = null; Ui.commit(ctx) } else Ui.fb = tr("that_name_already_exists_or_is")
                     }
-                    Btn(t("Annuleren", "Cancel"), modifier = Modifier.weight(1f)) { editId = null }
+                    Btn(tr("cancel"), modifier = Modifier.weight(1f)) { editId = null }
                 }
             } else SwipeCard(onEdit = { editId = c.id; editName = c.name(db.lang) }, onDelete = {
                 val name = c.name(db.lang); val removed = db.deleteCategory(c.id, null) ?: return@SwipeCard
                 Ui.resetFilters(c.id); Ui.commit(ctx)
                 scope.launch {
                     Ui.snack.currentSnackbarData?.dismiss()
-                    if (Ui.snack.showSnackbar(t("Categorie \"$name\" verwijderd. De habits staan nu op Geen categorie.", "Category \"$name\" deleted. Its habits now have no category."),
-                            t("Ongedaan maken", "Undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) { db.undoDeleteCategory(removed); Ui.commit(ctx) }
+                    if (Ui.snack.showSnackbar(tr("category_0_deleted_its_habits_now", name),
+                            tr("undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) { db.undoDeleteCategory(removed); Ui.commit(ctx) }
                 }
-            }, modifier = Modifier.padding(vertical = 3.dp), deleteLabel = t("Verwijder categorie ${c.name(db.lang)}", "Delete category ${c.name(db.lang)}")) {
+            }, modifier = Modifier.padding(vertical = 3.dp), deleteLabel = tr("delete_category_0", c.name(db.lang))) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp))
                     .padding(start = 2.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     // icoon kiezen met de emoji-kiezer van Android (zichtbaar in het filter van de habitlijst)
-                    EmojiButton(c.emoji, "", t("Icoon voor ${c.name(db.lang)}", "Icon for ${c.name(db.lang)}"), size = 34, clearable = true,
+                    EmojiButton(c.emoji, "", tr("icon_for_0", c.name(db.lang)), size = 34, clearable = true,
                         onPick = { e -> c.emoji = e; Ui.commit(ctx) })
                     Body(c.name(db.lang), 15.sp, modifier = Modifier.weight(1f))
-                    val n = db.categoryUsage(c.id); Muted(if (n == 1) t("1 habit", "1 habit") else t("$n habits", "$n habits"), 12.sp)
+                    val n = db.categoryUsage(c.id); Muted(trn("n_habits", n), 12.sp)
                 }
             }
         } }
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(newName, { newName = it.take(40) }, Modifier.aboveKeyboard().weight(1f), singleLine = true, placeholder = { Text("+ " + t("Nieuwe categorie", "New category")) },
-                trailingIcon = { SpeechMic(newName, 40, t("Nieuwe categorie", "New category")) { newName = it } },
+            OutlinedTextField(newName, { newName = it.take(40) }, Modifier.aboveKeyboard().weight(1f), singleLine = true, placeholder = { Text("+ " + tr("new_category")) },
+                trailingIcon = { SpeechMic(newName, 40, tr("new_category")) { newName = it } },
                 shape = RoundedCornerShape(10.dp), colors = field)
-            Btn("✓", primary = true, enabled = newName.isNotBlank(), modifier = Modifier.padding(start = 6.dp).semantics { contentDescription = t("Categorie toevoegen", "Add category") }) {
-                if (db.addCategory(newName) != null) { newName = ""; Ui.commit(ctx) } else Ui.fb = t("Die categorie bestaat al.", "That category already exists.")
+            Btn("✓", primary = true, enabled = newName.isNotBlank(), modifier = Modifier.padding(start = 6.dp).semantics { contentDescription = tr("add_category") }) {
+                if (db.addCategory(newName) != null) { newName = ""; Ui.commit(ctx) } else Ui.fb = tr("that_category_already_exists")
             }
         }
     }
@@ -148,30 +185,29 @@ private operator fun <T> List<T>.component5() = this[4]
     val ctx = LocalContext.current; val db = AppStore.db
     var pending by remember { mutableStateOf<Db?>(null) }
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) try { ctx.contentResolver.openOutputStream(uri)?.use { it.write(Json.exportText(AppStore.dbRaw).toByteArray()) }; Ui.fb = t("Export bewaard.", "Export saved.") }
-        catch (e: Exception) { Ui.fb = t("Het bewaren is niet gelukt.", "Saving failed.") }
+        if (uri != null) try { ctx.contentResolver.openOutputStream(uri)?.use { it.write(Json.exportText(AppStore.dbRaw).toByteArray()) }; Ui.fb = tr("export_saved") }
+        catch (e: Exception) { Ui.fb = tr("saving_failed") }
     }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val d = try { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }?.let(Json::parseImport) } catch (e: Exception) { null }
-        if (d == null) Ui.fb = t("Dit bestand kan niet worden geïmporteerd. Kies een exportbestand van deze app.", "This file can't be imported. Choose an export file from this app.") else pending = d
+        if (d == null) Ui.fb = tr("this_file_can_t_be_imported") else pending = d
     }
     Card {
-        Heading(t("Exporteren / Importeren", "Export / Import"))
-        Muted(t("Met habits, categorieën, personen, dagritmes en afvinkgeschiedenis. Oude exports kun je ook importeren.",
-            "Includes habits, categories, people, daily rhythms and tick history. Old exports can be imported too."), 12.sp, Modifier.padding(bottom = 8.dp))
+        Heading(tr("export_import"))
+        Muted(tr("includes_habits_categories_people_daily_rhythms"), 12.sp, Modifier.padding(bottom = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Btn(t("Exporteren", "Export")) { exporter.launch("crosshabit-" + LocalDate.now() + ".json") }
-            Btn(t("Importeren", "Import")) { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+            Btn(tr("export")) { exporter.launch("crosshabit-" + LocalDate.now() + ".json") }
+            Btn(tr("import")) { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
         }
-        Muted(t("Je gegevens staan alleen op dit apparaat en werken ook zonder internet.", "Your data stays on this device and works offline."), 12.sp, Modifier.padding(top = 8.dp))
+        Muted(tr("your_data_stays_on_this_device"), 12.sp, Modifier.padding(top = 8.dp))
     }
     pending?.let { d ->
         AlertDialog(onDismissRequest = { pending = null },
-            text = { Text(t("${d.habits.count { it.active }} geplande habits importeren? Dit vervangt je huidige gegevens.", "Import ${d.habits.count { it.active }} planned habits? This replaces your current data.")) },
+            text = { Text(trn("import_n_planned_habits", d.habits.count { it.active })) },
             confirmButton = { TextButton(onClick = { AppStore.replaceDb(d); AppStore.rt.cursor = System.currentTimeMillis(); Ui.filters.keys.toList().forEach { Ui.filters[it] = ALL }
-                Ui.commit(ctx); Ui.fb = t("Geïmporteerd.", "Imported."); pending = null }) { Text(t("Importeren", "Import")) } },
-            dismissButton = { TextButton(onClick = { pending = null }) { Text(t("Annuleren", "Cancel")) } })
+                Ui.commit(ctx); Ui.fb = tr("imported"); pending = null }) { Text(tr("import")) } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text(tr("cancel")) } })
     }
 }
 
@@ -180,9 +216,9 @@ private operator fun <T> List<T>.component5() = this[4]
     val p = LocalPal.current
     // waarde, korte naam, volledige naam, uitleg, icoon
     val opts = listOf(
-        listOf("light", t("Licht", "Light"), t("Licht", "Light"), t("Altijd beige.", "Always beige.")),
-        listOf("dark", t("Donker", "Dark"), t("Donker", "Dark"), t("Altijd donker.", "Always dark.")),
-        listOf("auto", t("Auto", "Auto"), t("Automatisch", "Automatic"), t("Volgt Android: donker als de donkere modus of de zuinige stand aan staat, anders beige.", "Follows Android: dark when dark theme or battery saver is on, otherwise beige.")))
+        listOf("light", tr("light"), tr("light"), tr("always_beige")),
+        listOf("dark", tr("dark"), tr("dark"), tr("always_dark")),
+        listOf("auto", tr("auto"), tr("automatic"), tr("follows_android_dark_when_dark_theme")))
     val icons = mapOf("light" to SUN, "dark" to MOON, "auto" to MONITOR)
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         opts.forEach { (v, short, full, _) ->
@@ -190,16 +226,15 @@ private operator fun <T> List<T>.component5() = this[4]
             Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(if (sel) p.ink else Color.Transparent)
                 .border(1.5.dp, if (sel) p.ink else p.line, RoundedCornerShape(24.dp))
                 .clickable(role = Role.RadioButton) { onPick(v) }
-                .semantics(mergeDescendants = true) { contentDescription = full; stateDescription = if (sel) t("gekozen", "selected") else t("niet gekozen", "not selected") }
+                .semantics(mergeDescendants = true) { contentDescription = full; stateDescription = if (sel) tr("selected_2") else tr("not_selected") }
                 .padding(horizontal = 8.dp, vertical = 10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 SvgPaths(icons.getValue(v), 20.dp, fg, 1.8f)
-                Text(short, color = fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 6.dp))
+                FitText(short, 15f, 10f, fg, Modifier.padding(start = 6.dp), FontWeight.SemiBold)      // 5.5: kleiner in plaats van afgekapt (Dunkel, Sombre)
             }
         }
     }
     val chosen = opts.firstOrNull { it[0] == cur } ?: opts.last()
-    Muted(t("Geselecteerd: ", "Selected: ") + chosen[2], 13.sp, Modifier.padding(top = 8.dp))
+    Muted(tr("selected_3") + chosen[2], 13.sp, Modifier.padding(top = 8.dp))
     Muted(chosen[3], 12.sp)
 }
 

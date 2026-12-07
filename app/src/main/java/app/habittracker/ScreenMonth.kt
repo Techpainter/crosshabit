@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -39,44 +40,55 @@ private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeig
     val filter = Ui.filters["month"] ?: ALL
     val now = LocalDate.now(Reminders.zone); val first = now.withDayOfMonth(1).plusMonths(off.toLong())
     val n = first.lengthOfMonth(); val upto = if (off == 0) now.dayOfMonth else n
-    val loc = Locale.forLanguageTag(if (db.lang == "en") "en-GB" else "nl-NL")
+    val loc = I18n.locale(db.lang)
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        NavBtn("‹", t("Vorige maand", "Previous month"), true) { off-- }
+        NavBtn("‹", tr("previous_month"), true) { off-- }
         Text(first.format(DateTimeFormatter.ofPattern("MMMM yyyy", loc)).replaceFirstChar { it.titlecase(loc) }, color = p.ink, fontSize = 16.sp,
             fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-        NavBtn("›", t("Volgende maand", "Next month"), off < 0) { if (off < 0) off++ }
+        NavBtn("›", tr("next_month"), off < 0) { if (off < 0) off++ }
     }
     // 5.3: zoekbalk (zoals bij Inspiratie) met het filter ernaast. Bij zoeken schuift het veld omhoog, maar maand en jaar blijven in beeld.
     var query by rememberSaveable { mutableStateOf("") }
     var focused by remember { mutableStateOf(false) }
+    // 5.4: het filter staat links ín het zoekveld (zoals in Habits); rechts ernaast het sorteericoon (zoals in de andere tabbladen)
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         MonthSearch(query, { focused = it }, Modifier.weight(1f)) { query = it }
-        FilterButton("month")
+        SortIcon(db.settings.monthSort, 26.dp, MONTH_SORTS, default = "color") { db.setMonthSort(it) }
     }
     FilterChip("month")
     val q = query.trim()
     // 5.3: alleen habits waarin deze maand iets is afgevinkt, en habits met dezelfde mapkleur bij elkaar (in de volgorde waarin de kleur voor het eerst voorkomt)
-    val all = db.month(first, filter).filter { it.days.isNotEmpty() || it.partial.isNotEmpty() }
-        .groupBy { r -> db.habit(r.habitId)?.let { db.habitColor(it) } }.values.flatten()
+    // 5.4: in de gekozen volgorde (standaard "Op kleur")
+    // 5.5: een habit die je hier net hebt af- of uitgevinkt, blijft tijdens deze sessie staan (ook als er niets meer is afgevinkt)
+    val all = db.sortMonth(db.month(first, filter).filter { it.days.isNotEmpty() || it.partial.isNotEmpty() || it.habitId in MonthKeep })
     val total = all.sumOf { it.days.size }
-    if (all.isEmpty()) { Muted(t("Nog niets om te tellen.", "Nothing to count yet."), 15.sp, Modifier.padding(16.dp)); return }
-    Muted(t("In totaal $total keer afgevinkt${if (off == 0) " tot nu toe" else ""}, over $upto dagen.", "Ticked off $total times in total${if (off == 0) " so far" else ""}, over $upto days."),
+    if (all.isEmpty()) { Muted(tr("nothing_to_count_yet"), 15.sp, Modifier.padding(16.dp)); return }
+    Muted((if (off == 0) tr("month_total_so_far", trn("n_times", total), trn("n_days", upto)) else tr("month_total", trn("n_times", total), trn("n_days", upto))),
         13.sp, Modifier.padding(bottom = 8.dp))
     val rows = if (q.isEmpty()) all else all.filter { monthMatches(it.name, q) }
-    if (rows.isEmpty()) Muted(t("Geen habit gevonden voor \"$q\".", "No habit found for \"$q\"."), 14.sp, Modifier.padding(vertical = 8.dp, horizontal = 4.dp))
+    if (rows.isEmpty()) Muted(tr("no_habit_found_for_0", q), 14.sp, Modifier.padding(vertical = 8.dp, horizontal = 4.dp))
     val lead = first.dayOfWeek.value - 1
     val letters = dayLetters(db.lang).map { it.lowercase() }
-    for (r in rows) key(r.habitId) {
-        // tijdens zoeken staan de kalenders van de treffers open; anders tik je op de balk om uit of in te klappen
-        val open = q.isNotEmpty() || MonthOpen[r.habitId] == true
-        MonthCard(r, db.habit(r.habitId)?.let { db.habitColor(it) }?.let { pastel(it, p) }, open, upto, n, lead, letters) { MonthOpen[r.habitId] = !(MonthOpen[r.habitId] ?: false) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    @Composable fun card(r: Db.MonthRow, handle: Modifier) {
+        // 5.5: ook tijdens zoeken blijven de kalenders ingeklapt; tik op de balk om uit of in te klappen
+        val open = MonthOpen[r.habitId] == true
+        MonthCard(r, db.habit(r.habitId)?.let { db.habitColor(it) }?.let { pastel(it, p) }, open, upto, n, lead, letters, today = if (off == 0) now.dayOfMonth else 0,
+            first = first, handle = handle) { MonthOpen[r.habitId] = !(MonthOpen[r.habitId] ?: false) }
     }
+    // 5.5: bij "Handmatig" (en niet zoekend) lang indrukken en slepen om de volgorde te veranderen; die volgorde blijft bewaard
+    if (db.settings.monthSort == "manual" && q.isEmpty()) {
+        val ids = rows.map { it.habitId }
+        ReorderColumn(rows, { it.habitId }, { from, to -> db.moveInMonth(ids, from, to); Ui.commit(ctx) }) { r, _, handle -> card(r, handle) }
+    } else for (r in rows) key(r.habitId) { card(r, Modifier) }
     // zolang je zoekt, blijft de zoekbalk bovenaan staan: genoeg ruimte eronder, ook bij weinig treffers
     if (q.isNotEmpty() || focused) Spacer(Modifier.height(with(androidx.compose.ui.platform.LocalDensity.current) { (Ui.viewport?.height ?: 0f).toDp() }))
 }
 
 /** Welke habits in Maand zijn uitgeklapt (blijft zo zolang de app open is). */
 private val MonthOpen = mutableStateMapOf<String, Boolean>()
+/** 5.5: habits die in deze sessie vanuit Maand zijn af- of uitgevinkt: die blijven zichtbaar, ook zonder afvinking. */
+private val MonthKeep = mutableStateListOf<String>()
 
 /** Zoekt in de naam van de habit, zonder op hoofdletters of accenten te letten. */
 fun monthMatches(name: String, q: String): Boolean {
@@ -88,23 +100,37 @@ fun monthMatches(name: String, q: String): Boolean {
  * 5.3: één habit in Maand: een uitklapbare balk in de kleur van de map (zonder mapkleur: rustig beige) met naam en telling.
  * De kalender klapt open op dezelfde manier als het quotevak. In de kalender heeft alleen een afgevinkte dag de kleur van de map.
  */
-@Composable private fun MonthCard(r: Db.MonthRow, tint: androidx.compose.ui.graphics.Color?, open: Boolean, upto: Int, n: Int, lead: Int, letters: List<String>, onToggle: () -> Unit) {
-    val p = LocalPal.current
-    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp))) {
-        Row(Modifier.fillMaxWidth().background(tint ?: p.dateBg).clickable(role = Role.Button, onClick = onToggle)
-            .semantics { contentDescription = t("${r.name}: ${r.days.size} van $upto dagen", "${r.name}: ${r.days.size} of $upto days")
-                stateDescription = if (open) t("uitgeklapt", "expanded") else t("ingeklapt", "collapsed") }
+@Composable private fun MonthCard(r: Db.MonthRow, tint: androidx.compose.ui.graphics.Color?, open: Boolean, upto: Int, n: Int, lead: Int, letters: List<String>, today: Int,
+                                  first: LocalDate, handle: Modifier, onToggle: () -> Unit) {
+    val p = LocalPal.current; val db = AppStore.db; val ctx = androidx.compose.ui.platform.LocalContext.current; val view = androidx.compose.ui.platform.LocalView.current
+    val habit = db.habit(r.habitId)
+    var timesFor by remember { mutableStateOf<String?>(null) }          // datum waarvoor het tijdenmenu open staat
+    /** 5.5: afvinken vanuit Maand werkt precies zoals in Dag: per dag, en bij meer tijden per tijdstip. Direct zichtbaar, geen klikanimatie. */
+    fun tap(date: String) {
+        val h = habit ?: return
+        if (h.times.size > 1) { timesFor = date; return }
+        if (r.habitId !in MonthKeep) MonthKeep += r.habitId
+        val nowDone = db.toggleCheck(h.id, date, h.times.firstOrNull()); Ui.commit(ctx)
+        Feedback.haptic(view); if (nowDone) Feedback.pencil(ctx)
+    }
+    Column(Modifier.fillMaxWidth().then(handle).padding(bottom = 8.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp))) {
+        // 5.4: geen klikanimatie (geen rimpel) bij tikken op de balk
+        Row(Modifier.fillMaxWidth().background(tint ?: p.dateBg).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
+                role = Role.Button, onClick = onToggle)
+            .semantics { contentDescription = tr("month_row_desc", r.name, r.days.size, trn("n_days", upto))
+                stateDescription = if (open) tr("expanded") else tr("collapsed") }
             .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Body(r.name, 15.sp, FontWeight.SemiBold, Modifier.weight(1f).padding(end = 12.dp))
             Body("${r.days.size}×", 15.sp, FontWeight.Bold); Muted("  ${(r.days.size * 100f / upto).roundToInt()}%", 12.sp)
             Text(if (open) "▴" else "▾", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp))
         }
         androidx.compose.animation.AnimatedVisibility(open,
-            enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 380f), expandFrom = Alignment.Top) +
+            // 5.4: rustig uitklappen zonder na te veren
+            enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing), expandFrom = Alignment.Top) +
                 androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
             exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.spring(stiffness = 600f), shrinkTowards = Alignment.Top) +
                 androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150))) {
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp).semantics(mergeDescendants = true) { contentDescription = t("Kalender ${r.name}", "Calendar ${r.name}") }) {
+            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp).semantics(mergeDescendants = true) { contentDescription = tr("calendar_0", r.name) }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { letters.forEach { Text(it, Modifier.weight(1f), color = p.muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) } }
                 (List(lead) { 0 } + (1..n).toList()).chunked(7).forEach { week ->
                     Row(Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -112,8 +138,15 @@ fun monthMatches(name: String, q: String): Boolean {
                             val d = week.getOrNull(i) ?: 0
                             if (d == 0) Spacer(Modifier.weight(1f).height(20.dp)) else {
                                 val on = d in r.days; val part = d in r.partial          // deels: niet alle tijdstippen afgevinkt
+                                val isToday = d == today && !on && !part                    // 5.4: vandaag zonder afvinking: iets donkerder beige
+                                val date = first.withDayOfMonth(d).toString(); val canTap = habit != null && d <= upto
                                 Box(Modifier.weight(1f).height(20.dp).alpha(if (d > upto) .35f else 1f).clip(RoundedCornerShape(4.dp))
-                                    .background(when { on -> tint ?: p.acc; part -> (tint ?: p.acc).copy(alpha = .4f); else -> p.line })
+                                    .then(if (canTap) Modifier.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
+                                        role = Role.Checkbox, onClickLabel = tr("check_off")) { tap(date) }
+                                        .semantics { contentDescription = "$d"; stateDescription = if (on) tr("done_2") else if (part) tr("partly_done") else if (d == today) tr("today") else tr("not_done") }
+                                        .then(if (d == today && !on && !part) Modifier else Modifier.testTag("maand-dag-$d")) else Modifier)
+                                    .background(when { on -> tint ?: p.acc; part -> (tint ?: p.acc).copy(alpha = .4f); isToday -> p.todayCell; else -> p.line })
+                                    .then(if (isToday) Modifier.semantics { stateDescription = tr("today") }.testTag("maand-vandaag") else Modifier)
                                     .then(if (tint != null && (on || part)) Modifier.border(1.dp, p.ink.copy(alpha = .28f), RoundedCornerShape(4.dp)) else Modifier),
                                     contentAlignment = Alignment.Center) {
                                     Text("$d", fontSize = 10.sp, color = when { on -> if (tint != null) p.ink else p.on; part -> p.ink; else -> p.muted },
@@ -126,20 +159,41 @@ fun monthMatches(name: String, q: String): Boolean {
             }
         }
     }
+    val tf = timesFor
+    if (tf != null && habit != null) MonthTimesMenu(habit, tf, onKeep = { if (r.habitId !in MonthKeep) MonthKeep += r.habitId }) { timesFor = null }
+}
+
+/** 5.5: bij een habit met meer tijden: een klein menu met de tijden van die dag; tik = af- of uitvinken (zoals de losse regels in Dag). */
+@Composable private fun MonthTimesMenu(h: Habit, date: String, onKeep: () -> Unit, onDismiss: () -> Unit) {
+    val p = LocalPal.current; val db = AppStore.db; val ctx = androidx.compose.ui.platform.LocalContext.current; val view = androidx.compose.ui.platform.LocalView.current
+    MenuPopup(up = false, alignEnd = false, onDismiss = onDismiss) {
+        Column(Modifier.widthIn(min = 160.dp, max = 240.dp).menuBox(p).testTag("maand-tijden")) {
+            Box(Modifier.fillMaxWidth().heightIn(min = MENU_ROW).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+                Text(LocalDate.parse(date).format(DateTimeFormatter.ofPattern("EEEE d MMMM", I18n.locale(db.lang))), color = p.softText, fontSize = 14.sp, maxLines = 1)
+            }
+            MenuDivider()
+            for (t in h.times) key(t) {
+                MenuRow(t, db.isChecked(h.id, date, t)) {
+                    onKeep(); val nowDone = db.toggleCheck(h.id, date, t); Ui.commit(ctx)
+                    Feedback.haptic(view); if (nowDone) Feedback.pencil(ctx)
+                }
+            }
+        }
+    }
 }
 
 /** Zoekveld in Maand: zelfde stijl als bij Inspiratie (vergrootglas links, microfoon rechts). */
 @Composable private fun MonthSearch(query: String, onFocus: (Boolean) -> Unit, modifier: Modifier, onQuery: (String) -> Unit) {
     val p = LocalPal.current; val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val label = t("Zoek in je habits", "Search your habits")
+    val label = tr("search_your_habits")
     // 56dp marge: de rij met maand en jaar (40dp + ruimte) blijft boven het veld in beeld
     androidx.compose.material3.OutlinedTextField(query, { onQuery(it.take(60)) }, modifier.scrollToTopOnFocus(56.dp, key = query.isEmpty()).onFocusChanged { onFocus(it.isFocused) }, singleLine = true,
         placeholder = { Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
-        leadingIcon = { SvgPaths(SEARCH_ICON, 20.dp, p.muted) },
+        leadingIcon = { FilterButton("month") },
         trailingIcon = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (query.isNotEmpty()) Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(role = Role.Button) { onQuery("") }
-                    .semantics { contentDescription = t("Zoekterm wissen", "Clear search") }, contentAlignment = Alignment.Center) { Text("✕", color = p.muted, fontSize = 15.sp) }
+                    .semantics { contentDescription = tr("clear_search") }, contentAlignment = Alignment.Center) { Text("✕", color = p.muted, fontSize = 15.sp) }
                 SpeechMic(query, 60, label) { onQuery(it) }
             }
         },

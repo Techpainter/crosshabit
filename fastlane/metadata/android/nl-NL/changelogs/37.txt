@@ -1,0 +1,6 @@
+• Iconen bij habits, met icoon- en tekstgrootte voor Dag
+• Herstel standaardinhoud in Instellingen
+• Boekjesknop: plusje zet in Habits, vinkje = staat er al
+• Onbeperkt aantal tijden; rustiger Habit bewerken
+• Maand: filter in het zoekveld, sorteren, vandaag gemarkeerd
+• Personen op achternaam gesorteerd

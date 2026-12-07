@@ -34,6 +34,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -87,20 +88,33 @@ data class Pal(
     val tabText: Color = Color(0xFF5E5347), val tabDivider: Color = Color(0xFFD3C6B1),
     /** 5.1: compacte uitklapmenu's (mapkeuze, sorteren): achtergrond, dunne rand en scheidingslijn, tint van de gekozen rij, lichte tekst voor "Ongesorteerd". */
     val menuBg: Color = Color(0xFFFAF7F1), val menuLine: Color = Color(0x1F2B2118), val selTint: Color = Color(0xFFECE9E4), val softText: Color = Color(0xFF8C8174),
+    /** 5.4: vandaag in de maandkalender zonder afvinking: iets donkerder beige dan de andere dagen. */
+    val todayCell: Color = Color(0xFFD3C6B1),
+    /** 5.5: knoppen met witte tekst (Opslaan, gekozen keuzes): een donkerdere tint van Hindeloopen blauw, zodat de tekst goed leesbaar blijft. */
+    val accBtn: Color = Color(0xFF55738A), val onBtn: Color = Color(0xFFFFFFFF),
+    /** 5.5: groen: plusje en vinkje bij personen (Habits-bibliotheek), vinkjes in keuzemenu's, plusje in de icoonkiezer en de handgetekende cirkel. */
+    val green: Color = Color(0xFF2E7B46),
+    /** 5.5: algemene toevoegknoppen (personen en habits toevoegen): alleen een plusteken, donker beige; wit in de donkere modus. */
+    val addPlus: Color = Color(0xFF6A6052),
 )
+/** 5.5: Hindeloopen blauw, de centrale accentkleur (was turquoise): tabbladen, vinkjes en nieuwe tijden in Dag, accenten. */
+val HINDELOOPEN = Color(0xFF7895AC)
 val LightPal = Pal(Color(0xFFF3EDE2), Color(0xFFFFFCF6), Color(0xFF2A241C), Color(0xFF6B6152), Color(0xFFE2D8C6),
-    Color(0xFF0B7A7C), Color(0xFFFFFFFF), Color(0xFF2F7D47), Color(0xFFFFFFFF), Color(0xFFB03F37), Color(0xFFFFFFFF),
-    Color(0xFF096668), Color(0xFFE2D8C6), Color(0xFF5E5446), Color(0x260B7A7C), Color(0xFF096668), Color(0xFFE8E0D2),
-    listOf(Color(0xFF0B7A7C), Color(0xFFF2B134), Color(0xFFE4572E), Color(0xFF7BC47F), Color(0xFF6C8CFF)), dark = false)
+    HINDELOOPEN, Color(0xFFFFFFFF), Color(0xFF2F7D47), Color(0xFFFFFFFF), Color(0xFFB03F37), Color(0xFFFFFFFF),
+    Color(0xFF55738A), Color(0xFFE2D8C6), Color(0xFF5E5446), Color(0x267895AC), HINDELOOPEN, Color(0xFFE8E0D2),
+    listOf(HINDELOOPEN, Color(0xFFF2B134), Color(0xFFE4572E), Color(0xFF7BC47F), Color(0xFF6C8CFF)), dark = false)
 val DarkPal = Pal(Color(0xFF1B1814), Color(0xFF25211B), Color(0xFFEFE8DC), Color(0xFFA99E8D), Color(0xFF3A3329),
-    Color(0xFF3CC4C6), Color(0xFF1B1814), Color(0xFF5FC07C), Color(0xFF1B1814), Color(0xFFE07A70), Color(0xFF1B1814),
-    Color(0xFF2FA8AA), Color(0xFF3A3329), Color(0xFFC9BFAE), Color(0x263CC4C6), Color(0xFF3CC4C6), Color(0xFF2C2721),
-    listOf(Color(0xFF3CC4C6), Color(0xFFF2B134), Color(0xFFE4572E), Color(0xFF7BC47F), Color(0xFF8CA4FF)), dark = true,
+    HINDELOOPEN, Color(0xFF1B1814), Color(0xFF5FC07C), Color(0xFF1B1814), Color(0xFFE07A70), Color(0xFF1B1814),
+    Color(0xFF55738A), Color(0xFF3A3329), Color(0xFFC9BFAE), Color(0x267895AC), HINDELOOPEN, Color(0xFF2C2721),
+    listOf(HINDELOOPEN, Color(0xFFF2B134), Color(0xFFE4572E), Color(0xFF7BC47F), Color(0xFF8CA4FF)), dark = true,
     tabText = Color(0xFFD2C8B7), tabDivider = Color(0xFF4A4237),
-    menuBg = Color(0xFF2A251F), menuLine = Color(0x1FEFE8DC), selTint = Color(0xFF3A352E), softText = Color(0xFF948A7C))
+    menuBg = Color(0xFF2A251F), menuLine = Color(0x1FEFE8DC), selTint = Color(0xFF3A352E), softText = Color(0xFF948A7C), todayCell = Color(0xFF4D4539),
+    addPlus = Color(0xFFFFFFFF))
 val LocalPal = staticCompositionLocalOf { LightPal }
 /** Handgeschreven lettertype (Caveat, OFL), meegeleverd: alleen voor habitnamen in Vandaag. */
 val HandFont = FontFamily(Font(R.font.caveat))
+/** 5.5: Boekstijl – Noto Serif (meegeleverd, Latijnse tekens incl. accenten, ß, ñ, ¿ en ¡). */
+val SerifFont = FontFamily(Font(R.font.noto_serif_regular), Font(R.font.noto_serif_bold, FontWeight.Bold))
 
 @Composable fun AppTheme(content: @Composable () -> Unit) {
     val sys = androidx.compose.foundation.isSystemInDarkTheme()      // donkere modus van Android (ook als de zuinige stand die aanzet)
@@ -111,7 +125,22 @@ val HandFont = FontFamily(Font(R.font.caveat))
         surface = p.surface, onSurface = p.ink, surfaceVariant = p.surface, onSurfaceVariant = p.muted, outline = p.line,
         surfaceContainer = p.surface, surfaceContainerHigh = p.surface, surfaceContainerHighest = p.surface,
         inverseSurface = p.ink, inverseOnSurface = p.bg, inversePrimary = p.acc)
-    CompositionLocalProvider(LocalPal provides p) { MaterialTheme(colorScheme = scheme, content = content) }
+    CompositionLocalProvider(LocalPal provides p) {
+        MaterialTheme(colorScheme = scheme) {
+            // 5.5: nergens indruk-, ripple- of schaalfeedback bij tikken (centraal, voor de hele app); het resultaat van een tik is meteen zichtbaar
+            @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+            CompositionLocalProvider(androidx.compose.foundation.LocalIndication provides NoIndication,
+                androidx.compose.material3.LocalRippleConfiguration provides null, content = content)
+        }
+    }
+}
+
+/** 5.5: "geen indicatie": een tik tekent niets extra's (geen ripple, geen grijze laag, geen schaal). */
+object NoIndication : androidx.compose.foundation.IndicationNodeFactory {
+    override fun create(interactionSource: androidx.compose.foundation.interaction.InteractionSource): androidx.compose.ui.node.DelegatableNode =
+        object : Modifier.Node() {}
+    override fun equals(other: Any?) = other === this
+    override fun hashCode() = 0
 }
 
 /** Tekst uit de Android-resources (values / values-nl) in de taal van de app, niet die van het systeem. */
@@ -120,14 +149,17 @@ val HandFont = FontFamily(Font(R.font.caveat))
     return remember(lang, id) { langRes(ctx, lang).getString(id) }
 }
 fun langRes(ctx: Context, lang: String): android.content.res.Resources =
-    ctx.createConfigurationContext(android.content.res.Configuration(ctx.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(if (lang == "en") "en" else "nl")) }).resources
+    ctx.createConfigurationContext(android.content.res.Configuration(ctx.resources.configuration).apply { setLocale(I18n.locale(lang)) }).resources
 
-/** Vertaling: Nederlands of Engels, volgens de instelling. Leest de database, dus tekent mee bij taalwissel. */
-fun t(nl: String, en: String) = if (AppStore.db.lang == "en") en else nl
 
 /* ---------------- gedeelde toestand ---------------- */
 
 object Ui {
+    /** 5.5: handgetekende groene cirkel om een tabnaam: [circleTab] = welk tabblad (0 = Dag, 1 = Habits), [circleSeq] telt op bij elke trigger. */
+    var circleTab by mutableIntStateOf(0)
+    var circleSeq by mutableIntStateOf(0)
+    /** 5.5: cirkel om Dag (habit vanuit Habits in de planning) of om Habits (habit vanuit een persoon in de bibliotheek). Niet bij gewone navigatie. */
+    fun circle(tab: Int) { circleTab = tab; circleSeq++ }
     var fb by mutableStateOf("")
     /** Zuinige stand van de telefoon (live bijgewerkt via ACTION_POWER_SAVE_MODE_CHANGED). */
     var powerSave by mutableStateOf(false)
@@ -243,10 +275,10 @@ fun contrastRatio(a: Color, b: Color): Double {
 }
 /** Namen van de pasteltinten (voor de schermlezer). */
 fun pastelName(hex: String): String = when (hex) {
-    "F6D6DC" -> t("roze", "pink"); "F8D0C8" -> t("koraal", "coral"); "FADCC6" -> t("perzik", "peach"); "F3E3C3" -> t("zand", "sand")
-    "F7EBB5" -> t("geel", "yellow"); "E6F0B8" -> t("limoen", "lime"); "E3E7CC" -> t("salie", "sage"); "D3ECD9" -> t("mint", "mint")
-    "C9ECE6" -> t("aqua", "aqua"); "CFE4F4" -> t("blauw", "blue"); "CDD6F4" -> t("korenbloem", "cornflower"); "D8D2F4" -> t("lavendel", "lavender")
-    "E0D6F2" -> t("lila", "lilac"); "F2D9EC" -> t("orchidee", "orchid"); "E4E1DC" -> t("steengrijs", "stone"); else -> hex
+    "F6D6DC" -> tr("pink"); "F8D0C8" -> tr("coral"); "FADCC6" -> tr("peach"); "F3E3C3" -> tr("sand")
+    "F7EBB5" -> tr("yellow"); "E6F0B8" -> tr("lime"); "E3E7CC" -> tr("sage"); "D3ECD9" -> tr("mint")
+    "C9ECE6" -> tr("aqua"); "CFE4F4" -> tr("blue"); "CDD6F4" -> tr("cornflower"); "D8D2F4" -> tr("lavender")
+    "E0D6F2" -> tr("lilac"); "F2D9EC" -> tr("orchid"); "E4E1DC" -> tr("stone"); else -> hex
 }
 /** Achtergrond van een habitkaart: de kleur van zijn map, anders het gewone kaartvlak. */
 @Composable fun habitBg(h: Habit): Color { val p = LocalPal.current; return pastel(AppStore.db.habitColor(h), p) ?: p.surface }
@@ -262,14 +294,14 @@ fun pastelName(hex: String): String = when (hex) {
     }
     Box {
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { open = true }
-            .semantics { contentDescription = t("Kleur van de map: ", "Folder colour: ") + (value?.let { pastelName(it) } ?: t("geen", "none")) }, contentAlignment = Alignment.Center) {
+            .semantics { contentDescription = tr("folder_colour") + (value?.let { pastelName(it) } ?: tr("none")) }, contentAlignment = Alignment.Center) {
             Dot(value, 30.dp, false)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             FlowRow(Modifier.widthIn(max = 280.dp).padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 (listOf<String?>(null) + PASTELS).forEach { hex ->
                     Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { onChange(hex); open = false }
-                        .semantics { contentDescription = hex?.let { pastelName(it) } ?: t("Geen kleur", "No colour"); if (hex == value) stateDescription = t("gekozen", "selected") },
+                        .semantics { contentDescription = hex?.let { pastelName(it) } ?: tr("no_colour"); if (hex == value) stateDescription = tr("selected_2") },
                         contentAlignment = Alignment.Center) { Dot(hex, 34.dp, hex == value) }
                 }
             }
@@ -282,14 +314,14 @@ fun pickTime(ctx: Context, initial: String?, onPick: (String) -> Unit) {
     val theme = if (Ui.isDark()) android.R.style.Theme_DeviceDefault_Dialog else android.R.style.Theme_DeviceDefault_Light_Dialog
     TimePickerDialog(ctx, theme, { _, h, m -> onPick("%02d:%02d".format(h, m)) }, tm.hour, tm.minute, true).show()
 }
-fun dayLetters(lang: String) = if (lang == "en") listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su") else listOf("Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo")
+fun dayLetters(lang: String): List<String> = trl(lang, "day_letters").split(",")
 /** Compacte planning: "08:00 · ma wo vr", "elke dag", "09:30 · werkdagen". */
 fun planLabel(h: Habit, lang: String): String {
     val d = h.days.sorted()
     val days = when {
-        d.size == 7 -> if (lang == "en") "every day" else "elke dag"
-        d == listOf(1, 2, 3, 4, 5) -> if (lang == "en") "weekdays" else "werkdagen"
-        d == listOf(6, 7) -> if (lang == "en") "weekend" else "weekend"
+        d.size == 7 -> trl(lang, "every_day")
+        d == listOf(1, 2, 3, 4, 5) -> trl(lang, "plan_weekdays")
+        d == listOf(6, 7) -> trl(lang, "weekend")
         else -> d.joinToString(" ") { dayLetters(lang)[it - 1].lowercase() }
     }
     return listOfNotNull(h.time, days).joinToString(" · ")
@@ -336,8 +368,8 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
     val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     // tekstkleur altijd uit het thema: ook uitgeschakeld en ingedrukt minimaal 4,5:1
-    val bg = when { !enabled -> p.disabledBg; primary && pressed -> p.accPressed; primary -> p.acc; pressed -> p.line; else -> p.surface }
-    val fg = when { !enabled -> p.disabledFg; primary -> p.on; else -> p.ink }
+    val bg = when { !enabled -> p.disabledBg; primary -> p.accBtn; pressed -> p.line; else -> p.surface }
+    val fg = when { !enabled -> p.disabledFg; primary -> p.onBtn; else -> p.ink }
     Box(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(bg)
         .border(1.dp, if (primary && enabled) bg else p.line, RoundedCornerShape(10.dp))
         .clickable(interactionSource = src, indication = null, enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -347,11 +379,11 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
 }
 @Composable fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     val p = LocalPal.current
-    Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).background(if (selected) p.acc else p.surface)
-        .border(1.dp, if (selected) p.acc else p.line, RoundedCornerShape(10.dp))
-        .clickable(role = Role.RadioButton, onClick = onClick).semantics { contentDescription = text + if (selected) ", ${t("gekozen", "selected")}" else "" }
+    Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).background(if (selected) p.accBtn else p.surface)
+        .border(1.dp, if (selected) p.accBtn else p.line, RoundedCornerShape(10.dp))
+        .clickable(role = Role.RadioButton, onClick = onClick).semantics { contentDescription = text + if (selected) ", ${tr("selected_2")}" else "" }
         .padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = if (selected) p.on else p.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, color = if (selected) p.onBtn else p.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 @Composable fun Muted(text: String, size: TextUnit = 13.sp, modifier: Modifier = Modifier) = Text(text, color = LocalPal.current.muted, fontSize = size, modifier = modifier, lineHeight = (size.value * 1.35f).sp)
@@ -364,7 +396,7 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
 @Composable fun RadioLine(title: String, desc: String? = null, selected: Boolean, onClick: () -> Unit) {
     val p = LocalPal.current
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.RadioButton, onClick = onClick)
-        .semantics { stateDescription = if (selected) t("gekozen", "selected") else t("niet gekozen", "not selected") }.padding(vertical = 2.dp),
+        .semantics { stateDescription = if (selected) tr("selected_2") else tr("not_selected") }.padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically) {
         RadioButton(selected = selected, onClick = onClick, colors = RadioButtonDefaults.colors(selectedColor = p.acc, unselectedColor = p.muted))
         Column(Modifier.padding(end = 4.dp)) { Body(title, 15.sp, if (desc != null) FontWeight.SemiBold else FontWeight.Normal); if (desc != null) Muted(desc, 12.sp) }
@@ -384,10 +416,10 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
         if (label.isNotEmpty()) Body(label, 14.sp, modifier = Modifier.padding(end = 6.dp))
         Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).background(p.bg).border(BorderStroke(1.dp, p.line), RoundedCornerShape(8.dp))
             .clickable(role = Role.Button) { pickTime(ctx, value) { onPick(it) } }
-            .semantics { contentDescription = "$label ${value ?: t("geen tijd", "no time")}" }
+            .semantics { contentDescription = "$label ${value ?: tr("no_time")}" }
             .padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) { Text(value ?: "--:--", color = p.ink, fontSize = 15.sp) }
         if (clearable && value != null) Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) { onPick(null) }
-            .semantics { contentDescription = t("Tijdstip wissen", "Clear time") }, contentAlignment = Alignment.Center) { Text("×", color = p.muted, fontSize = 20.sp) }
+            .semantics { contentDescription = tr("clear_time") }, contentAlignment = Alignment.Center) { Text("×", color = p.muted, fontSize = 20.sp) }
     }
 }
 
@@ -395,7 +427,7 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
 @Composable fun RoundToggle(active: Boolean, name: String, addLabel: String? = null, removeLabel: String? = null, onClick: () -> Unit) {
     val p = LocalPal.current; val c = if (active) p.remove else p.add
     Box(Modifier.size(36.dp).clip(CircleShape).background(c).clickable(role = Role.Button, onClick = onClick)
-        .semantics { contentDescription = if (active) removeLabel ?: t("Haal $name uit de planning", "Remove $name from the plan") else addLabel ?: t("Zet $name in de planning", "Add $name to the plan") },
+        .semantics { contentDescription = if (active) removeLabel ?: tr("remove_0_from_the_plan", name) else addLabel ?: tr("add_0_to_the_plan", name) },
         contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(14.dp)) {
             val w = 2.4.dp.toPx(); val m = size.height / 2
@@ -413,11 +445,11 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (d in 1..7) {
             val on = d in days
-            Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(8.dp)).background(if (on) p.acc else p.surface)
-                .border(1.dp, if (on) p.acc else p.line, RoundedCornerShape(8.dp))
+            Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(8.dp)).background(if (on) p.accBtn else p.surface)
+                .border(1.dp, if (on) p.accBtn else p.line, RoundedCornerShape(8.dp))
                 .clickable(role = Role.Checkbox) { onChange(if (on) days - d else days + d) }
-                .semantics { contentDescription = letters[d - 1]; stateDescription = if (on) t("aan", "on") else t("uit", "off") }, contentAlignment = Alignment.Center) {
-                Text(letters[d - 1], color = if (on) p.on else p.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                .semantics { contentDescription = letters[d - 1]; stateDescription = if (on) tr("on") else tr("off") }, contentAlignment = Alignment.Center) {
+                Text(letters[d - 1], color = if (on) p.onBtn else p.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -430,56 +462,68 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun HabitForm(initName: String = "", initTimes: List<String> = emptyList(), initDays: Set<Int> = ALL_DAYS, initCat: String? = null, initGoal: String? = null,
-                          onCancel: (() -> Unit)? = null, extra: @Composable () -> Unit = {}, modifier: Modifier = Modifier, onSave: (name: String, times: List<String>, days: Set<Int>, cat: String?, goal: String?) -> Unit) {
+                          initIcon: String? = null, onCancel: (() -> Unit)? = null, extra: @Composable () -> Unit = {}, modifier: Modifier = Modifier,
+                          onSave: (name: String, times: List<String>, days: Set<Int>, cat: String?, goal: String?, icon: String?) -> Unit) {
     val p = LocalPal.current; val ctx = LocalContext.current
     var name by remember { mutableStateOf(initName) }; val times = remember { mutableStateListOf<String>().apply { addAll(normTimes(initTimes)) } }
+    var icon by remember { mutableStateOf(initIcon) }
     var days by remember { mutableStateOf(initDays) }; var cat by remember { mutableStateOf(initCat) }
     var goal by remember { mutableStateOf(initGoal ?: "") }
     val field = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line)
     fun setTimes(l: List<String?>) { val n = normTimes(l); times.clear(); times.addAll(n) }
     // Alleen de velden scrollen; Opslaan en Annuleren blijven altijd zichtbaar, ook boven het toetsenbord.
-    Column(modifier) {
+    // 5.4: categorie en map staan vast boven Opslaan zolang daar ruimte voor is; op een heel klein scherm (of met heel grote letters) scrollen ze mee
+    val pickers = @Composable {
+        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            CategoryDropdown(cat, includeAll = false, includeNone = true, label = tr("category_2")) { cat = it }
+            extra()
+        }
+    }
+    BoxWithConstraints(modifier) {
+    val fixed = maxHeight >= (150.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) + 130.dp
+    Column {
       Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-        OutlinedTextField(name, { name = it.take(60) }, Modifier.aboveKeyboard().fillMaxWidth(), singleLine = true, label = { Text(t("Naam", "Name")) },
-            trailingIcon = { SpeechMic(name, 60, t("Naam", "Name")) { name = it } }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), shape = RoundedCornerShape(12.dp), colors = field)
+        // 5.4: icoonkiezer direct links van de naam (ook "Geen icoon"); het icoon staat in Dag links van de naam
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            EmojiButton(icon, "", if (icon.isNullOrEmpty()) tr("choose_icon") else tr("icon_0_2", icon), size = 40, clearable = true, onPick = { icon = it })
+            OutlinedTextField(name, { name = it.take(60) }, Modifier.aboveKeyboard().weight(1f).padding(start = 4.dp), singleLine = true, label = { Text(tr("name")) },
+                trailingIcon = { SpeechMic(name, 60, tr("name")) { name = it } }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), shape = RoundedCornerShape(12.dp), colors = field)
+        }
         // Doel is altijd meteen een invulveld (ook bij een net toegevoegde habit)
         OutlinedTextField(goal, { goal = it.take(80) }, Modifier.aboveKeyboard().fillMaxWidth().padding(top = 6.dp), singleLine = true,
-            label = { Text(t("Doel (optioneel)", "Goal (optional)")) }, placeholder = { Text(t("Bijv. 10 bladzijden", "E.g. 10 pages")) },
-            trailingIcon = { SpeechMic(goal, 80, t("Doel", "Goal")) { goal = it } },
+            label = { Text(tr("goal_optional")) }, placeholder = { Text(tr("e_g_10_pages")) },
+            trailingIcon = { SpeechMic(goal, 80, tr("goal")) { goal = it } },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), shape = RoundedCornerShape(12.dp), colors = field)
         // tijden en "+ Tijd" in één compacte rij die alleen meegroeit als het nodig is
         FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             times.toList().forEach { tm ->
                 Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(p.chipBg), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.fillMaxHeight().clickable(role = Role.Button) { pickTime(ctx, tm) { nv -> setTimes(times.map { if (it == tm) nv else it }) } }
-                        .semantics { contentDescription = t("Tijdstip $tm wijzigen", "Change time $tm") }.padding(start = 12.dp, end = 4.dp), contentAlignment = Alignment.Center) {
+                        .semantics { contentDescription = tr("change_time_0", tm) }.padding(start = 12.dp, end = 4.dp), contentAlignment = Alignment.Center) {
                         Text(tm, color = p.chipText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { times.remove(tm) }
-                        .semantics { contentDescription = t("Tijdstip $tm weghalen", "Remove time $tm") }, contentAlignment = Alignment.Center) { Text("✕", color = p.chipText, fontSize = 13.sp) }
+                        .semantics { contentDescription = tr("remove_time_0", tm) }, contentAlignment = Alignment.Center) { Text("✕", color = p.chipText, fontSize = 13.sp) }
                 }
             }
-            SmallChip("+ " + t("Tijd", "Time"), t("Tijd toevoegen", "Add time")) {
+            SmallChip("+ " + tr("time"), tr("add_time")) {
                 val last = times.lastOrNull()?.let { val m = (toMin(it) + 60).coerceAtMost(23 * 60 + 59); "%02d:%02d".format(m / 60, m % 60) }
                 pickTime(ctx, last) { nv -> setTimes(times + nv) }
             }
         }
-        if (times.isEmpty()) Muted(t("Zonder tijdstip: geen melding.", "No time: no reminder."), 12.sp, Modifier.padding(top = 2.dp))
-        Legend(t("Weekdagen", "Weekdays")); WeekdayPicker(days) { days = it }
-        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            CategoryDropdown(cat, includeAll = false, includeNone = true, label = t("Categorie:", "Category:")) { cat = it }
-        }
-        // 5.3: de mapkeuze staat altijd onder de categorie, nooit ernaast
-        Column(Modifier.padding(top = 6.dp)) {
-            extra()
-        }
+        // 5.4: de regel "Zonder tijdstip: geen melding." is weg (meer ruimte voor categorie en map)
+        Legend(tr("weekdays")); WeekdayPicker(days) { days = it }
+        if (!fixed) pickers()
       }
+        // 5.4: categorie en map vast boven Opslaan (buiten het scrollende deel), dus altijd in beeld; de map altijd onder de categorie (5.3)
+        if (fixed) pickers()
         // past het niet naast elkaar (grote letters), dan schuift Annuleren naar een eigen regel; Opslaan blijft altijd eerst en in beeld
         FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Btn("✓  " + t("Opslaan", "Save"), primary = true, enabled = name.isNotBlank() && days.isNotEmpty()) { onSave(name.trim(), times.toList(), days, cat, goal.trim().ifEmpty { null }) }
-            if (onCancel != null) Btn(t("Annuleren", "Cancel"), onClick = onCancel)
+            Btn("✓  " + tr("save"), primary = true, enabled = name.isNotBlank() && days.isNotEmpty()) { onSave(name.trim(), times.toList(), days, cat, goal.trim().ifEmpty { null }, icon) }
+            if (onCancel != null) Btn(tr("cancel"), onClick = onCancel)
         }
-        if (days.isEmpty()) Muted(t("Kies minstens één dag.", "Choose at least one day."), 12.sp, Modifier.padding(top = 4.dp))
+        if (days.isEmpty()) Muted(tr("choose_at_least_one_day"), 12.sp, Modifier.padding(top = 4.dp))
+    }
     }
 }
 @Composable fun SmallChip(text: String, description: String, onClick: () -> Unit) {
@@ -494,12 +538,11 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
 @Composable fun BigAddBox(title: String, open: Boolean, onOpen: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPal.current
     Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(14.dp)).background(p.surface).border(1.5.dp, p.line, RoundedCornerShape(14.dp))) {
-        if (!open) Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(CircleShape).background(p.acc), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.size(20.dp)) { val w = 3.5.dp.toPx(); val m = size.height / 2
-                    drawLine(p.on, Offset(0f, m), Offset(size.width, m), w, StrokeCap.Round); drawLine(p.on, Offset(m, 0f), Offset(m, size.height), w, StrokeCap.Round) }
-            }
-            Body(title, 16.sp, FontWeight.SemiBold, Modifier.padding(start = 12.dp))
+        // 5.5: tekst links, rechts alleen een donker beige plusteken (wit in de donkere modus), zonder cirkel; geen tikanimatie
+        if (!open) Row(Modifier.fillMaxWidth().clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
+                role = Role.Button, onClick = onOpen).semantics(mergeDescendants = true) { }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Body(title, 16.sp, FontWeight.SemiBold, Modifier.weight(1f))
+            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { PlusMark(20.dp, 3.dp, p.addPlus) }
         } else Column(Modifier.padding(14.dp)) { Body(title, 16.sp, FontWeight.SemiBold, Modifier.padding(bottom = 8.dp)); content() }
     }
 }
@@ -546,14 +589,14 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
             } else if (offset.value != 0f) scope.launch { offset.animateTo(0f, tween(160)) }           // tik op open kaart = dicht
         }
     }) {
-        if (offset.value > 0f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)).background(p.acc).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
-            Text(t("Bewerken", "Edit"), color = p.on, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        if (offset.value > 0f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)).background(p.accBtn).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
+            Text(tr("edit"), color = p.onBtn, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         }
         if (offset.value < 0f) Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
             Box(Modifier.fillMaxHeight().width(108.dp).clip(RoundedCornerShape(12.dp)).background(p.remove)
                 .clickable(role = Role.Button) { scope.launch { offset.snapTo(0f) }; Ui.openSwipe = null; onDeleteNow() }
-                .semantics { contentDescription = deleteLabel ?: t("Verwijderen", "Delete") }, contentAlignment = Alignment.Center) {
-                Text(t("Verwijderen", "Delete"), color = p.onRemove, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                .semantics { contentDescription = deleteLabel ?: tr("delete") }, contentAlignment = Alignment.Center) {
+                Text(tr("delete"), color = p.onRemove, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             }
         }
         Box(Modifier.graphicsLayer { translationX = offset.value }) { content() }
@@ -634,13 +677,13 @@ const val DEFAULT_PERSON_ICON = "🌱"
 @Composable fun HabitPicker(exclude: Collection<String>, onPick: (Habit) -> Unit) = Column(Modifier.fillMaxWidth()) {   // resultaten onder het veld, niet erop
     val p = LocalPal.current; val db = AppStore.db
     var q by remember { mutableStateOf("") }
-    OutlinedTextField(q, { q = it.take(40) }, Modifier.aboveKeyboard().fillMaxWidth(), singleLine = true, label = { Text(t("Kies een bestaande habit", "Choose an existing habit")) },
-        placeholder = { Text(t("Typ om te zoeken", "Type to search")) }, shape = RoundedCornerShape(12.dp),
-        trailingIcon = { SpeechMic(q, 40, t("Kies een bestaande habit", "Choose an existing habit")) { q = it } },
+    OutlinedTextField(q, { q = it.take(40) }, Modifier.aboveKeyboard().fillMaxWidth(), singleLine = true, label = { Text(tr("choose_an_existing_habit")) },
+        placeholder = { Text(tr("type_to_search")) }, shape = RoundedCornerShape(12.dp),
+        trailingIcon = { SpeechMic(q, 40, tr("choose_an_existing_habit")) { q = it } },
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line))
     if (q.isNotBlank()) {
         val matches = db.library().filter { it.id !in exclude && it.name(db.lang).contains(q.trim(), ignoreCase = true) }.take(6)
-        if (matches.isEmpty()) Muted(t("Niets gevonden in Habits.", "Nothing found in Habits."), 12.sp, Modifier.padding(top = 4.dp))
+        if (matches.isEmpty()) Muted(tr("nothing_found_in_habits"), 12.sp, Modifier.padding(top = 4.dp))
         matches.forEach { h ->
             Row(Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(10.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(10.dp))
                 .clickable(role = Role.Button) { onPick(h); q = "" }.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -657,7 +700,7 @@ const val DEFAULT_PERSON_ICON = "🌱"
     val filter = Ui.filters[key] ?: ALL
     if (filter != ALL) db.category(filter)?.let { c ->
         Row(modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(50)).background(p.chipBg)
-            .clickable(role = Role.Button) { Ui.filters[key] = ALL }.semantics { contentDescription = t("Filter wissen: ${c.name(db.lang)}", "Clear filter: ${c.name(db.lang)}") }
+            .clickable(role = Role.Button) { Ui.filters[key] = ALL }.semantics { contentDescription = tr("clear_filter_0", c.name(db.lang)) }
             .padding(start = 12.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text((c.emoji?.let { "$it " } ?: "") + c.name(db.lang), color = p.chipText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Text("  ✕", color = p.chipText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -665,12 +708,22 @@ const val DEFAULT_PERSON_ICON = "🌱"
     }
 }
 
-/** 4.9: geen tikanimatie (ripple) in Habits en Inspiratie; vegen, slepen en tikken werken gewoon. */
-private object NoIndication : androidx.compose.foundation.IndicationNodeFactory {
-    override fun create(interactionSource: androidx.compose.foundation.interaction.InteractionSource): androidx.compose.ui.node.DelegatableNode = object : Modifier.Node() {}
-    override fun equals(other: Any?) = other === this
-    override fun hashCode() = 7
-}
 @Composable fun NoTapAnimation(content: @Composable () -> Unit) {
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.LocalIndication provides NoIndication, content = content)
+}
+
+/** 5.5: het plusteken zelf (zonder cirkel), voor de algemene toevoegknoppen. */
+@Composable fun PlusMark(size: androidx.compose.ui.unit.Dp, stroke: androidx.compose.ui.unit.Dp, color: Color) {
+    Canvas(Modifier.size(size).testTag("plusteken")) { val w = stroke.toPx(); val m = this.size.height / 2
+        drawLine(color, Offset(0f, m), Offset(this.size.width, m), w, StrokeCap.Round); drawLine(color, Offset(m, 0f), Offset(m, this.size.height), w, StrokeCap.Round) }
+}
+
+/**
+ * 5.5: tekst op één regel die nooit wordt afgekapt: past hij niet (lange woorden in DE/FR/ES, smal scherm, grote systeemletters),
+ * dan wordt hij stapsgewijs iets kleiner, tot [minSp]. Pas daarna (uitzonderlijk) een beletselteken.
+ */
+@Composable fun FitText(text: String, maxSp: Float, minSp: Float, color: Color, modifier: Modifier = Modifier, weight: FontWeight? = null) {
+    var sp by remember(text, maxSp) { mutableFloatStateOf(maxSp) }
+    Text(text, color = color, fontSize = sp.sp, fontWeight = weight, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = modifier,
+        onTextLayout = { if (it.hasVisualOverflow && sp > minSp) sp = (sp - 0.5f).coerceAtLeast(minSp) })
 }

@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -109,10 +110,11 @@ fun openQuickAdd(onCreate: (String) -> Boolean) {
 @Composable fun AddHabitButton(onClick: () -> Unit) {
     val p = LocalPal.current
     Row(Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(p.surface)
-        .border(1.dp, p.acc.copy(alpha = .5f), RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
+        .border(1.dp, p.line, RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text("+", color = p.acc, fontSize = 20.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.width(10.dp))
-        Text(t("Habit toevoegen", "Add a habit"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        // 5.5: tekst links, rechts alleen een donker beige plusteken (wit in de donkere modus), zonder cirkel
+        Text(tr("add_a_habit"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { PlusMark(16.dp, 2.6.dp, p.addPlus) }
     }
 }
 
@@ -161,17 +163,17 @@ private const val NEW_ROW = "\u0000new"
     }
     fun confirm() { view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY) }
     fun pick(h: Habit) {
-        if (isLinked(h.id)) { status = t("\"${h.name(db.lang)}\" staat al bij deze persoon.", "\"${h.name(db.lang)}\" is already linked."); return }
-        onPick(h); confirm(); flash = h.id; q = ""; status = t("\"${h.name(db.lang)}\" toegevoegd.", "\"${h.name(db.lang)}\" added.")
+        if (isLinked(h.id)) { status = tr("0_is_already_linked", h.name(db.lang)); return }
+        onPick(h); confirm(); flash = h.id; q = ""; status = tr("0_added", h.name(db.lang))
     }
     fun create(name: String) {
         val n = name.trim(); if (n.isEmpty()) return
         if (!search) {
-            if (onCreate(n) == false) { status = t("\"$n\" bestaat al.", "\"$n\" already exists."); return }
-            confirm(); q = ""; added.add(0, n); status = t("\"$n\" staat bovenaan in Ongesorteerd.", "\"$n\" is at the top of Unsorted."); return
+            if (onCreate(n) == false) { status = tr("0_already_exists", n); return }
+            confirm(); q = ""; added.add(0, n); status = tr("0_is_at_the_top_of", n); return
         }
         db.findByName(n)?.let { pick(it); return }                     // nooit een dubbele habit
-        onCreate(n); confirm(); q = ""; status = t("Nieuwe habit \"$n\" toegevoegd.", "New habit \"$n\" added.")
+        onCreate(n); confirm(); q = ""; status = tr("new_habit_0_added", n)
     }
     LaunchedEffect(flash) { if (flash != null) { delay(700); flash = null } }
 
@@ -180,9 +182,9 @@ private const val NEW_ROW = "\u0000new"
         .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)).imePadding()) {
         // kopbalk
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = close).semantics { contentDescription = t("Sluiten", "Close") },
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = close).semantics { contentDescription = tr("close") },
                 contentAlignment = Alignment.Center) { Text("✕", color = p.ink, fontSize = 20.sp) }
-            Text(if (search) t("Habit toevoegen", "Add a habit") else t("Nieuwe habits", "New habits"), color = p.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
+            Text(if (search) tr("add_a_habit") else tr("new_habits"), color = p.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
         // resultaten: beste onderaan, vlak boven het veld
@@ -199,28 +201,28 @@ private const val NEW_ROW = "\u0000new"
             } else items(hits, key = { it.id }) { hit ->
                 db.habit(hit.id)?.let { h -> SpotRow(h, highlight(hit, p.acc), isLinked(h.id) || flash == h.id, marked == h.id) { pick(h) } }
             }
-            if (search && query.isNotEmpty() && hits.isEmpty() && exact == null) item { Muted(t("Geen bestaande habit gevonden.", "No existing habit found."), 13.sp, Modifier.padding(4.dp)) }
+            if (search && query.isNotEmpty() && hits.isEmpty() && exact == null) item { Muted(tr("no_existing_habit_found"), 13.sp, Modifier.padding(4.dp)) }
         }
         // statusregel (voorleesbaar) of het label van de lijst
-        Text(status.ifEmpty { if (query.isEmpty() && search) t("Bibliotheek · ${library.size} habits", "Library · ${library.size} habits") else "" },
+        Text(status.ifEmpty { if (query.isEmpty() && search) tr("library_habits", trn("n_habits", library.size)) else "" },
             color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).semantics { liveRegion = LiveRegionMode.Polite })
         // vaste rij onderaan: zoekveld + ✓
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(q, { q = it.take(60); if (status.isNotEmpty()) status = "" }, Modifier.aboveKeyboard().weight(1f).focusRequester(focus), singleLine = true,
-                placeholder = { Text(if (search) t("Zoek of typ een habit", "Search or type a habit") else t("Naam van de nieuwe habit", "Name of the new habit")) }, shape = RoundedCornerShape(12.dp),
-                trailingIcon = { SpeechMic(q, 60, if (search) t("Zoek of typ een habit", "Search or type a habit") else t("Naam van de nieuwe habit", "Name of the new habit")) { q = it; if (status.isNotEmpty()) status = "" } },
+                placeholder = { Text(if (search) tr("search_or_type_a_habit") else tr("name_of_the_new_habit")) }, shape = RoundedCornerShape(12.dp),
+                trailingIcon = { SpeechMic(q, 60, if (search) tr("search_or_type_a_habit") else tr("name_of_the_new_habit")) { q = it; if (status.isNotEmpty()) status = "" } },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = false, imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),           // de toetsenbordknop voegt niets toe
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedTextColor = p.ink, unfocusedTextColor = p.ink,
                     cursorColor = p.acc, focusedPlaceholderColor = p.muted, unfocusedPlaceholderColor = p.muted, focusedContainerColor = p.surface, unfocusedContainerColor = p.surface))
             Spacer(Modifier.width(8.dp))
             val enabled = query.isNotEmpty()
-            Box(Modifier.size(48.dp).clip(CircleShape).background(if (enabled) p.acc else p.disabledBg)
+            Box(Modifier.size(48.dp).clip(CircleShape).background(if (enabled) p.accBtn else p.disabledBg)
                 .clickable(enabled = enabled, role = Role.Button) {
                     when (marked) { null -> Unit; NEW_ROW -> create(query); else -> db.habit(marked)?.let { pick(it) } }
-                }.semantics { contentDescription = t("Toevoegen", "Add") }, contentAlignment = Alignment.Center) {
-                Text("✓", color = if (enabled) p.on else p.disabledFg, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                }.semantics { contentDescription = tr("add") }, contentAlignment = Alignment.Center) {
+                Text("✓", color = if (enabled) p.onBtn else p.disabledFg, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -236,15 +238,15 @@ private fun highlight(hit: SpotSearch.Hit, acc: androidx.compose.ui.graphics.Col
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).background(if (marked) p.acc.copy(alpha = .12f) else p.surface)
         .border(1.dp, if (marked) p.acc.copy(alpha = .6f) else p.line, RoundedCornerShape(12.dp))
         .clickable(role = Role.Button, onClick = onClick)
-        .semantics { selected = marked; if (linked) stateDescription = t("staat al bij deze persoon", "already linked") }
+        .semantics { selected = marked; if (linked) stateDescription = tr("already_linked") }
         .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, color = p.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (h.categoryId != null) Box(Modifier.padding(top = 3.dp)) { CategoryChip(h.categoryId) }
         }
         Spacer(Modifier.width(8.dp))
-        Box(Modifier.size(32.dp).clip(CircleShape).background(if (linked) p.acc else p.chipBg), contentAlignment = Alignment.Center) {
-            Text(if (linked) "✓" else "+", color = if (linked) p.on else p.chipText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.size(32.dp).clip(CircleShape).background(if (linked) p.green else p.chipBg), contentAlignment = Alignment.Center) {
+            Text(if (linked) "✓" else "+", color = if (linked) Color.White else p.chipText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -254,7 +256,7 @@ private fun highlight(hit: SpotSearch.Hit, acc: androidx.compose.ui.graphics.Col
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp))
         .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(name, color = p.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Box(Modifier.size(32.dp).clip(CircleShape).background(p.acc), contentAlignment = Alignment.Center) { Text("✓", color = p.on, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        Box(Modifier.size(32.dp).clip(CircleShape).background(p.green), contentAlignment = Alignment.Center) { Text("✓", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
     }
 }
 
@@ -265,6 +267,6 @@ private fun highlight(hit: SpotSearch.Hit, acc: androidx.compose.ui.graphics.Col
         .clickable(role = Role.Button, onClick = onClick).semantics { selected = marked }
         .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("＋", color = p.acc, fontSize = 18.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.width(10.dp))
-        Text(if (search) t("\"$query\" toevoegen als nieuwe habit", "Add \"$query\" as a new habit") else t("\"$query\" toevoegen", "Add \"$query\""), color = p.ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(if (search) tr("add_0_as_a_new_habit", query) else tr("add_0", query), color = p.ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

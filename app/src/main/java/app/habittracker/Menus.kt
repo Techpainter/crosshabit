@@ -46,6 +46,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.launch
+import androidx.compose.animation.animateContentSize
 
 /*
  * 5.1: compacte uitklapmenu's in één stijl: de mapkeuze in "Habit bewerken" en het sorteren in Habits en Inspiratie.
@@ -124,11 +125,11 @@ fun Modifier.menuBox(p: Pal): Modifier = this.clip(RoundedCornerShape(12.dp)).ba
     val fill = bg ?: if (selected) p.selTint else null
     Row(Modifier.fillMaxWidth().heightIn(min = MENU_ROW).then(if (fill != null) Modifier.background(fill) else Modifier)
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
-        .semantics { if (selected) { this.selected = true; stateDescription = t("gekozen", "selected") } }
+        .semantics { if (selected) { this.selected = true; stateDescription = tr("selected_2") } }
         .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = color ?: p.ink, fontSize = 15.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f))
-        if (selected) Box(Modifier.padding(start = 10.dp).testTag("menu-vinkje")) { SvgPaths(CHECK, 20.dp, p.acc, 2.4f) }      // 5.3: iets groter
+        if (selected) Box(Modifier.padding(start = 10.dp).testTag("menu-vinkje")) { SvgPaths(CHECK, 20.dp, p.green, 2.4f) }      // 5.3: iets groter; 5.5: groen
     }
 }
 
@@ -148,21 +149,33 @@ class Choice(val id: String?, val label: String, val color: Color? = null)
                             tag: String, onDismiss: () -> Unit, onPick: (String?) -> Unit) {
     val p = LocalPal.current
     var query by rememberSaveable { mutableStateOf("") }
-    MenuPopup(fit.up, alignEnd = false, onDismiss = onDismiss) {
+    // 5.4: soepel openen en sluiten: kort uitschuiven vanaf de knop en vervagen (de rest van het venster verschuift niet)
+    val vis = remember { androidx.compose.animation.core.MutableTransitionState(false) }
+    LaunchedEffect(Unit) { vis.targetState = true }
+    var after by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun close(then: () -> Unit) { if (after == null) { after = then; vis.targetState = false } }
+    LaunchedEffect(vis.isIdle, vis.currentState) { if (vis.isIdle && !vis.currentState) after?.let { it() } }
+    MenuPopup(fit.up, alignEnd = false, onDismiss = { close(onDismiss) }) {
         SideEffect { MenuDebug.last = fit }
+        androidx.compose.animation.AnimatedVisibility(vis,
+            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(140)) +
+                androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(160, easing = androidx.compose.animation.core.FastOutSlowInEasing), expandFrom = if (fit.up) Alignment.Bottom else Alignment.Top),
+            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(110)) +
+                androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(120), shrinkTowards = if (fit.up) Alignment.Bottom else Alignment.Top)) {
         val searchable = items.size > 10
         val q = query.trim()
         val shown = if (searchable && q.isNotEmpty()) items.filter { it.label.contains(q, ignoreCase = true) } else items
         Column(Modifier.widthIn(min = 160.dp, max = maxW).width(IntrinsicSize.Max).heightIn(max = fit.height).menuBox(p).testTag(tag)) {
             if (searchable) MenuSearch(query, searchPlaceholder) { query = it }
-            MenuRow(pinned.label, selected == pinned.id, p.softText) { onPick(pinned.id) }
+            MenuRow(pinned.label, selected == pinned.id, p.softText) { onPick(pinned.id); close(onDismiss) }
             MenuDivider()
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 if (shown.isEmpty()) Box(Modifier.fillMaxWidth().heightIn(min = MENU_ROW).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
                     Text(emptyText, color = p.softText, fontSize = 14.sp, letterSpacing = 0.sp, maxLines = 1)
                 }
-                shown.forEach { c -> key(c.id) { MenuRow(c.label, c.id == selected, bg = c.color) { onPick(c.id) } } }
+                shown.forEach { c -> key(c.id) { MenuRow(c.label, c.id == selected, bg = c.color) { onPick(c.id); close(onDismiss) } } }
             }
+        }
         }
     }
 }
@@ -184,7 +197,10 @@ fun choiceNeed(count: Int): Dp = minOf(MENU_ROW * (1 + count.coerceAtLeast(1)) +
     val fit = menuFit(anchor, choiceNeed(items.size), MENU_MIN, allowUp = true)
     val maxW = with(density) { (view.rootView.width - (anchor?.left ?: 0f)).toDp() - 32.dp }.coerceIn(160.dp, 240.dp)
     Box(Modifier.trackAnchor { anchor = it }.bringIntoViewRequester(bring)) {
-        Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).background(bg ?: p.surface).border(1.dp, p.line, RoundedCornerShape(10.dp))
+        // 5.5: een nieuwe keuze (ook "Ongesorteerd") gaat nooit in één frame: kleur, breedte en tekst lopen in ±200 ms over
+        val fill by androidx.compose.animation.animateColorAsState(bg ?: p.surface, androidx.compose.animation.core.tween(200), label = "keuzekleur")
+        Row(Modifier.animateContentSize(androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            .heightIn(min = 36.dp).clip(RoundedCornerShape(10.dp)).background(fill).border(1.dp, p.line, RoundedCornerShape(10.dp))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.DropdownList) {      // 5.3: geen klikanimatie
                 if (fit.tooSmall) scope.launch {
                     // past ook de kleinste hoogte nergens: eerst de knop omhoog schuiven, dan openen
@@ -194,12 +210,14 @@ fun choiceNeed(count: Int): Dp = minOf(MENU_ROW * (1 + count.coerceAtLeast(1)) +
                 } else open = true
             }
             .semantics { contentDescription = description }
-            .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Muted(prefix, 14.sp); icon?.let { SvgPaths(it, 16.dp, p.muted) }
-            Text(if (icon != null) " $current" else current, color = p.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            .padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {      // 5.4: iets kleiner (36dp hoog)
+            Muted(prefix, 13.sp); icon?.let { SvgPaths(it, 15.dp, p.muted) }
+            androidx.compose.animation.Crossfade(current, animationSpec = androidx.compose.animation.core.tween(200), label = "keuze") { c ->
+                Text(if (icon != null) " $c" else c, color = p.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
             Text(if (open) "  ▴" else "  ▾", color = p.muted, fontSize = 12.sp)
         }
-        if (open) ChoicePopup(fit, maxW, pinned, items, selected, searchPlaceholder, emptyText, tag, onDismiss = { open = false }) { open = false; onPick(it) }
+        if (open) ChoicePopup(fit, maxW, pinned, items, selected, searchPlaceholder, emptyText, tag, onDismiss = { open = false }) { onPick(it) }      // 5.4: de keuze geldt meteen; het menu sluit daarna soepel
     }
 }
 
@@ -207,19 +225,19 @@ fun choiceNeed(count: Int): Dp = minOf(MENU_ROW * (1 + count.coerceAtLeast(1)) +
 @Composable fun FolderDropdown(value: String?, onChange: (String?) -> Unit) {
     val db = AppStore.db; val p = LocalPal.current
     val unsorted = db.folders.first { it.system }; val chosen = db.folder(value) ?: unsorted
-    ChoiceDropdown(t("Map: ", "Folder: "), FOLDER, chosen.name(db.lang), t("Map: ${chosen.name(db.lang)}", "Folder: ${chosen.name(db.lang)}"), pastel(db.folder(value)?.color, p),
+    ChoiceDropdown(tr("folder"), FOLDER, chosen.name(db.lang), tr("folder_0", chosen.name(db.lang)), pastel(db.folder(value)?.color, p),
         Choice(unsorted.id, unsorted.name(db.lang)), db.userFolders().map { Choice(it.id, it.name(db.lang), pastel(it.color, p)) }, chosen.id,
-        t("Zoek map", "Search folder"), t("Geen mappen gevonden", "No folders found"), "mapmenu") { onChange(it) }
+        tr("search_folder"), tr("no_folders_found"), "mapmenu") { onChange(it) }
 }
 
 /** 5.3: categorie kiezen, in dezelfde stijl als de mapkeuze. "Geen categorie" (of "Alles") staat vast bovenaan. */
 @Composable fun CategoryDropdown(value: String?, includeAll: Boolean, includeNone: Boolean = false, label: String? = null, onChange: (String?) -> Unit) {
     val db = AppStore.db
-    val current = when { value == ALL && includeAll -> t("Alles", "All"); value == null -> t("Geen categorie", "No category"); else -> db.categoryName(value) ?: t("Alles", "All") }
-    val pinned = if (includeAll) Choice(ALL, t("Alles", "All")) else Choice(null, t("Geen categorie", "No category"))
-    val items = db.categories.map { Choice(it.id, it.name(db.lang)) } + (if (includeAll && includeNone) listOf(Choice(null, t("Geen categorie", "No category"))) else emptyList())
-    ChoiceDropdown(if (label != null) "$label " else "", null, current, (label ?: t("Categorie", "Category")) + ": " + current, null,
-        pinned, items, value, t("Zoek categorie", "Search category"), t("Geen categorieën gevonden", "No categories found"), "categoriemenu") { onChange(it) }
+    val current = when { value == ALL && includeAll -> tr("all"); value == null -> tr("no_category"); else -> db.categoryName(value) ?: tr("all") }
+    val pinned = if (includeAll) Choice(ALL, tr("all")) else Choice(null, tr("no_category"))
+    val items = db.categories.map { Choice(it.id, it.name(db.lang)) } + (if (includeAll && includeNone) listOf(Choice(null, tr("no_category"))) else emptyList())
+    ChoiceDropdown(if (label != null) "$label " else "", null, current, (label ?: tr("category")) + ": " + current, null,
+        pinned, items, value, tr("search_category"), tr("no_categories_found"), "categoriemenu") { onChange(it) }
 }
 
 /** 5.3: filtericoon met hetzelfde keuzemenu: "Alles" vast bovenaan, daaronder de categorieën; het menu opent direct onder het icoon. */
@@ -233,10 +251,10 @@ fun choiceNeed(count: Int): Dp = minOf(MENU_ROW * (1 + count.coerceAtLeast(1)) +
     val maxW = with(density) { (view.rootView.width - (anchor?.left ?: 0f)).toDp() - 16.dp }.coerceIn(160.dp, 240.dp)
     Box(Modifier.trackAnchor { anchor = it }) {
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.DropdownList) { open = true }
-            .semantics { contentDescription = t("Filter", "Filter"); stateDescription = db.categoryName(filter.takeIf { it != ALL }) ?: t("Alles", "All") },
+            .semantics { contentDescription = tr("filter"); stateDescription = db.categoryName(filter.takeIf { it != ALL }) ?: tr("all") },
             contentAlignment = Alignment.Center) { SvgPaths(FILTER, 22.dp, if (filter != ALL) p.acc else p.muted, if (filter != ALL) 2.4f else 1.8f) }
-        if (open) ChoicePopup(fit, maxW, Choice(ALL, t("Alles", "All")), items, filter, t("Zoek categorie", "Search category"), t("Geen categorieën gevonden", "No categories found"),
-            "filtermenu", onDismiss = { open = false }) { open = false; Ui.filters[key] = it ?: ALL }
+        if (open) ChoicePopup(fit, maxW, Choice(ALL, tr("all")), items, filter, tr("search_category"), tr("no_categories_found"),
+            "filtermenu", onDismiss = { open = false }) { Ui.filters[key] = it ?: ALL }
     }
 }
 
@@ -257,39 +275,60 @@ fun choiceNeed(count: Int): Dp = minOf(MENU_ROW * (1 + count.coerceAtLeast(1)) +
     }
 }
 
-fun sortLabel(k: String) = when (k) { "az" -> t("Naam (A–Z)", "Name (A–Z)"); "za" -> t("Naam (Z–A)", "Name (Z–A)"); "old" -> t("Oudste", "Oldest"); "manual" -> t("Handmatig", "Manual"); else -> t("Nieuwste", "Newest") }
+fun sortLabel(k: String) = when (k) { "color" -> tr("by_colour"); "az" -> tr("name_a_z"); "za" -> tr("name_z_a"); "old" -> tr("oldest"); "manual" -> tr("manual"); else -> tr("newest") }
 
 /**
  * 5.1: sorteren als icoon (lijntjes van aflopende lengte, geen pijltjes) met een onzichtbaar aanraakvlak van 44dp.
  * Een klein groen stipje rechtsboven zolang de keuze niet de standaard ("Nieuwste") is. Het menu opent direct onder het icoon, rechts uitgelijnd.
  */
-@Composable fun SortIcon(current: String, iconSize: Dp = 24.dp, onPick: (String) -> Unit) {
+@Composable fun SortIcon(current: String, iconSize: Dp = 24.dp, options: List<String> = SORTS, default: String = "new", onPick: (String) -> Unit) {
     val p = LocalPal.current; val ctx = LocalContext.current
     var open by rememberSaveable { mutableStateOf(false) }
     var anchor by remember { mutableStateOf<Rect?>(null) }
-    val fit = menuFit(anchor, MENU_ROW * SORTS.size, MENU_MIN, allowUp = false)
+    val fit = menuFit(anchor, MENU_ROW * options.size, MENU_MIN, allowUp = false)
     val inset = (44.dp - iconSize) / 2
     Box(Modifier.size(44.dp).trackAnchor { anchor = it }
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.DropdownList) { open = true }
-        .semantics { contentDescription = t("Sorteren: ", "Sort: ") + sortLabel(current) }, contentAlignment = Alignment.Center) {
+        .semantics { contentDescription = tr("sort") + sortLabel(current) }, contentAlignment = Alignment.Center) {
         SvgPaths(SORT, iconSize, p.ink)
-        if (current != "new") Box(Modifier.align(Alignment.TopStart).offset(x = inset + iconSize - 4.dp, y = inset - 4.dp).size(8.dp).clip(CircleShape).background(p.acc).testTag("sorteer-stip"))
+        if (current != default) Box(Modifier.align(Alignment.TopStart).offset(x = inset + iconSize - 4.dp, y = inset - 4.dp).size(8.dp).clip(CircleShape).background(p.acc).testTag("sorteer-stip"))
         if (open) MenuPopup(up = false, alignEnd = true, endInset = inset, onDismiss = { open = false }) {
             Column(Modifier.widthIn(min = 140.dp, max = 200.dp).width(IntrinsicSize.Max).heightIn(max = fit.height).menuBox(p).verticalScroll(rememberScrollState()).testTag("sorteermenu")) {
-                for (k in SORTS) MenuRow(sortLabel(k), k == current) { onPick(k); open = false; Ui.commit(ctx) }
+                for (k in options) MenuRow(sortLabel(k), k == current) { onPick(k); open = false; Ui.commit(ctx) }
             }
         }
     }
 }
 
-/** Ronde groene plusknop (44dp, wit plusje), zonder drukanimatie. */
+/** 5.5: taalkeuze in Instellingen, als keuzemenu in dezelfde stijl als de sortering. Elke taal staat in zijn eigen naam. */
+@Composable fun LanguageDropdown(current: String, onPick: (String) -> Unit) {
+    val p = LocalPal.current
+    var open by rememberSaveable { mutableStateOf(false) }
+    var anchor by remember { mutableStateOf<Rect?>(null) }
+    val fit = menuFit(anchor, MENU_ROW * I18n.LANGS.size, MENU_MIN, allowUp = true)
+    Box(Modifier.trackAnchor { anchor = it }) {
+        Row(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(10.dp))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.DropdownList) { open = true }
+            .semantics { contentDescription = tr("language") + ": " + (I18n.LANGS[current] ?: current) }
+            .padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(I18n.LANGS[current] ?: current, color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (open) "  ▴" else "  ▾", color = p.muted, fontSize = 12.sp)
+        }
+        if (open) MenuPopup(fit.up, alignEnd = false, onDismiss = { open = false }) {
+            Column(Modifier.widthIn(min = 160.dp, max = 220.dp).width(IntrinsicSize.Max).heightIn(max = fit.height).menuBox(p).verticalScroll(rememberScrollState()).testTag("taalmenu")) {
+                for ((k, name) in I18n.LANGS) MenuRow(name, k == current) { open = false; if (k != current) onPick(k) }
+            }
+        }
+    }
+}
+
+/** Toevoegknop (personen en habits toevoegen). 5.5: alleen een donker beige plusteken zonder cirkel (wit in de donkere modus); tikvlak 48dp, geen drukanimatie. */
 @Composable fun RoundAddButton(description: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val p = LocalPal.current
-    Box(modifier.size(44.dp).clip(CircleShape).background(p.acc)
+    Box(modifier.size(48.dp).clip(CircleShape)
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(20.dp)) { val w = 3.5.dp.toPx(); val m = size.height / 2
-            drawLine(p.on, Offset(0f, m), Offset(size.width, m), w, StrokeCap.Round); drawLine(p.on, Offset(m, 0f), Offset(m, size.height), w, StrokeCap.Round) }
+        PlusMark(22.dp, 3.dp, p.addPlus)
     }
 }
 
@@ -301,5 +340,12 @@ object DeviceHints {
         val sp = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE); val n = sp.getInt(key, 0)
         if (n < times) sp.edit().putInt(key, n + 1).apply()
         return n < times
+    }
+    /** 5.4: zegt of de uitleg nog getoond mag worden: alleen op de eerste [days] verschillende dagen dat het scherm geopend wordt (niet het aantal keren). */
+    fun firstDays(ctx: Context, key: String, days: Int = 5): Boolean {
+        val sp = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val seen = sp.getStringSet(key, emptySet())!!.toMutableSet(); val today = java.time.LocalDate.now().toString()
+        if (today !in seen && seen.size < days) { seen += today; sp.edit().putStringSet(key, seen).apply() }
+        return today in seen
     }
 }

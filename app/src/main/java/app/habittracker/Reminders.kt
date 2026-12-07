@@ -42,7 +42,6 @@ object Reminders {
     private const val TEST_TAG = "test"
     val zone: ZoneId get() = ZoneId.systemDefault()
 
-    private fun L(nl: String, en: String) = if (AppStore.dbRaw.lang == "en") en else nl
 
     /** Wist de geplande wekker en plant opnieuw op basis van de habits. Aanroepen na elke relevante wijziging. */
     @Synchronized fun herplanMeldingen(ctx: Context) {
@@ -77,8 +76,8 @@ object Reminders {
     fun channels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         OLD_CHANNELS.forEach { nm.deleteNotificationChannel(it) }
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, L("Herinneringen", "Reminders"), NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = L("Herinneringen voor je habits", "Reminders for your habits"); setShowBadge(false)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, trl(AppStore.dbRaw.lang, "reminders"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = trl(AppStore.dbRaw.lang, "reminders_for_your_habits"); setShowBadge(false)
         })
     }
     private fun actionIntent(ctx: Context, action: String, habitId: String, date: String?): PendingIntent =
@@ -98,9 +97,9 @@ object Reminders {
             .apply { if (body.isNotEmpty()) setContentText(body) }
             .setCategory(NotificationCompat.CATEGORY_REMINDER).setPriority(NotificationCompat.PRIORITY_DEFAULT)
         if (!test) b.setDeleteIntent(actionIntent(ctx, ACTION_DISMISS, habitId, date))          // wegvegen = alleen deze melding weg
-            .addAction(0, L("Gedaan", "Done"), actionIntent(ctx, ACTION_DONE, habitId, date))
-            .addAction(0, L("Over 1 uur", "In 1 hour"), actionIntent(ctx, ACTION_SNOOZE, habitId, date))
-            .addAction(0, L("Annuleer", "Cancel"), actionIntent(ctx, ACTION_CANCEL, habitId, date))
+            .addAction(0, trl(AppStore.dbRaw.lang, "done"), actionIntent(ctx, ACTION_DONE, habitId, date))
+            .addAction(0, trl(AppStore.dbRaw.lang, "in_1_hour"), actionIntent(ctx, ACTION_SNOOZE, habitId, date))
+            .addAction(0, trl(AppStore.dbRaw.lang, "cancel_2"), actionIntent(ctx, ACTION_CANCEL, habitId, date))
         try { NotificationManagerCompat.from(ctx).notify(if (test) TEST_TAG else TAG, habitId.hashCode(), b.build()) } catch (e: SecurityException) { }
     }
     /** Meldingen die niet meer gelden (afgevinkt, weggeklikt, pauze) verdwijnen ook van het scherm. */

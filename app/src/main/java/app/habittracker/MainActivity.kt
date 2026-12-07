@@ -30,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -130,7 +132,7 @@ fun dayCheck(ctx: android.content.Context) {
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Ui.commit(ctx) }
     LaunchedEffect(Unit) { Ui.askNotifPermission = { if (Build.VERSION.SDK_INT >= 33 && !Reminders.canPost(ctx)) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) } }
     // Instellingen (tab 4) zit niet meer in de tabrij maar achter het tandwiel rechtsboven
-    val tabs = listOf(t("Dag", "Day"), t("Habits", "Habits"), t("Inspiratie", "Inspiration"), t("Maand", "Month"))      // 4.9: nieuwe namen
+    val tabs = listOf(tr("day"), tr("habits"), tr("inspiration"), tr("month"))      // 4.9: nieuwe namen
     Box(Modifier.fillMaxSize().background(p.bg), contentAlignment = Alignment.TopCenter) {
         val scroll = rememberScrollState(); Ui.scroll = scroll
         // Eerst de randen (statusbalk, navigatiebalk én toetsenbord), dan pas scrollen: zo eindigt het zichtbare scrollgebied boven het
@@ -155,6 +157,8 @@ fun dayCheck(ctx: android.content.Context) {
             }
         }
         Ui.overlay?.let { layer -> Box(Modifier.fillMaxSize()) { layer() } }
+        // 5.4: een melding onderin mag een venster dat opengaat (toevoegen, bewerken) niet bedekken
+        LaunchedEffect(Ui.overlay != null) { if (Ui.overlay != null) Ui.snack.currentSnackbarData?.dismiss() }
         SnackbarHost(Ui.snack, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (Ui.bottomBar != null) 70.dp else 0.dp).padding(12.dp)) {
             Snackbar(it, containerColor = p.ink, contentColor = p.bg, actionColor = p.acc)
         }
@@ -169,10 +173,10 @@ fun dayCheck(ctx: android.content.Context) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val open = db.settings.quotes
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { db.settings.quotes = !open; Ui.commit(ctx) }
-                .semantics { contentDescription = t("Quotes", "Quotes"); stateDescription = if (open) t("getoond", "shown") else t("verborgen", "hidden") },
+                .semantics { contentDescription = tr("quotes"); stateDescription = if (open) tr("shown") else tr("hidden") },
                 contentAlignment = Alignment.Center) { QuoteIcon(if (open) p.acc else p.ink) }
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onSettings)
-                .semantics { contentDescription = t("Instellingen", "Settings"); stateDescription = if (settingsOpen) t("geopend", "open") else "" },
+                .semantics { contentDescription = tr("settings"); stateDescription = if (settingsOpen) tr("open") else "" },
                 contentAlignment = Alignment.Center) { SvgPaths(GEAR, 24.dp, if (settingsOpen) p.acc else p.ink, if (settingsOpen) 2.2f else 1.8f) }
         }
     }
@@ -220,7 +224,7 @@ fun dayCheck(ctx: android.content.Context) {
                 with(density) { most.toDp() + (5 + 1 + 4).dp }          // 4.9: iets minder hoog
             }
             Box(Modifier.fillMaxWidth().height(boxH).clip(RoundedCornerShape(topEnd = 10.dp, bottomEnd = 10.dp)).background(p.surface)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = t("Andere quote", "Another quote")) { idx = Quotes.next(all.size, idx) }
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = tr("another_quote")) { idx = Quotes.next(all.size, idx) }
                 .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
                 .drawBehind { drawRect(p.acc, size = Size(3.dp.toPx(), size.height)) }) {
                 androidx.compose.animation.Crossfade(idx.coerceIn(0, all.lastIndex), animationSpec = androidx.compose.animation.core.tween(250), label = "quote") { i ->
@@ -277,6 +281,8 @@ fun dayCheck(ctx: android.content.Context) {
                     }, p.acc)
                 }
             }, verticalAlignment = Alignment.Top) {
+                // 5.5: handgetekende groene cirkel (zie [TabCircle]); het omcirkelde woord wordt tegelijk iets groter
+                val circle = rememberTabCircle()
                 tabs.forEachIndexed { i, label ->
                     val chosen = i == sel
                     Box(Modifier.weight(weights[i]).heightIn(min = 44.dp)
@@ -285,10 +291,15 @@ fun dayCheck(ctx: android.content.Context) {
                         .drawBehind { if (i > 0) { val lh = 16.dp.toPx(); val mid = (size.height - 4.dp.toPx()) / 2f
                             drawRect(p.tabDivider, Offset(0f, mid - lh / 2f), Size(1.dp.toPx(), lh)) } }
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSel(i) }
-                        .semantics { contentDescription = label; stateDescription = if (chosen) t("geselecteerd", "selected") else "" }
+                        .semantics { contentDescription = label; stateDescription = if (chosen) tr("selected") else "" }
                         .padding(top = 10.dp, bottom = 14.dp), contentAlignment = Alignment.Center) {
+                        var tl by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+                        val mine = Ui.circleTab == i
                         Text(label, color = p.tabText, fontSize = fs.sp, fontWeight = if (chosen) FontWeight.Medium else FontWeight.Normal, maxLines = 1, softWrap = false,
-                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = pad.dp))
+                            textAlign = TextAlign.Center, onTextLayout = { tl = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = pad.dp)
+                                .then(if (mine) Modifier.graphicsLayer { scaleX = circle.scale; scaleY = circle.scale } else Modifier)
+                                .then(if (mine) Modifier.drawBehind { tl?.let { drawTabCircle(it, circle, p.green) } } else Modifier)
+                                .then(when (i) { 0 -> Modifier.testTag("tab-dag"); 1 -> Modifier.testTag("tab-habits"); else -> Modifier }))
                     }
                 }
             }
@@ -313,3 +324,56 @@ fun dayCheck(ctx: android.content.Context) {
             rotate(Math.toDegrees(b.r.toDouble()).toFloat(), Offset(b.x, b.y)) { drawRect(b.c, Offset(b.x - b.s / 2, b.y - b.s / 2), Size(b.s, b.s * .6f)) } }
     }
 }
+
+/**
+ * 5.5: handgetekende cirkel om een tabnaam. Eén vloeiende penstreek (±430 ms), ±300 ms zichtbaar, dan vervagen (±220 ms): samen ±1 s.
+ * Het woord wordt tijdens het tekenen iets groter en daarna weer gewoon. Een nieuwe trigger begint netjes opnieuw (geen opstapeling).
+ * Bij "animaties verwijderen" (Android): geen tekenanimatie en geen vergroting, alleen kort de hele cirkel.
+ */
+class TabCircleState { var draw by mutableFloatStateOf(0f); var alpha by mutableFloatStateOf(0f); var scale by mutableFloatStateOf(1f) }
+
+@Composable fun rememberTabCircle(): TabCircleState {
+    val st = remember { TabCircleState() }; val ctx = LocalContext.current
+    val reduced = remember { AndroidSettings.Global.getFloat(ctx.contentResolver, AndroidSettings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    LaunchedEffect(Ui.circleSeq) {
+        if (Ui.circleSeq == 0) return@LaunchedEffect
+        if (reduced) { st.scale = 1f; st.draw = 1f; st.alpha = 1f; kotlinx.coroutines.delay(600); st.alpha = 0f; return@LaunchedEffect }
+        st.draw = 0f; st.alpha = 1f; st.scale = 1f
+        val t0 = withFrameNanos { it }
+        while (true) {
+            val ms = (withFrameNanos { it } - t0) / 1_000_000f
+            val d = (ms / 430f).coerceIn(0f, 1f)
+            st.draw = androidx.compose.animation.core.FastOutSlowInEasing.transform(d)
+            st.scale = 1f + 0.10f * kotlin.math.sin(Math.PI * (ms / 730f).coerceIn(0f, 1f)).toFloat()      // iets groter, daarna terug
+            st.alpha = if (ms < 730f) 1f else (1f - (ms - 730f) / 220f).coerceIn(0f, 1f)
+            if (ms >= 950f) break
+        }
+        st.draw = 0f; st.alpha = 0f; st.scale = 1f
+    }
+    return st
+}
+
+/**
+ * Tekent de licht onregelmatige ovaal om de werkelijke tekstbreedte (gemeten, dus passend in elke taal en op elke schermbreedte).
+ * Bewust smal: weinig ruimte naast het woord, en onder het woord blijft hij ruim boven het streepje van het actieve tabblad.
+ */
+fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTabCircle(tl: androidx.compose.ui.text.TextLayoutResult, st: TabCircleState, color: Color) {
+    if (st.alpha <= 0f || st.draw <= 0f) return
+    val left = tl.getLineLeft(0); val right = tl.getLineRight(0); val top = tl.getLineTop(0); val bottom = tl.getLineBottom(0)
+    val cx = (left + right) / 2f; val cy = (top + bottom) / 2f
+    val rx = (right - left) / 2f + 5.dp.toPx(); val ry = (bottom - top) / 2f + 2.dp.toPx()
+    val path = androidx.compose.ui.graphics.Path(); val n = 64
+    val start = Math.toRadians(-140.0); val sweep = Math.toRadians(380.0)      // iets meer dan rond: de pen sluit met een kleine overlap
+    for (k in 0..n) {
+        val t = k / n.toDouble(); val a = start + sweep * t
+        val wob = 1.0 + 0.035 * kotlin.math.sin(3 * a + 0.6) + 0.05 * t            // licht onregelmatig, aan het eind iets naar buiten
+        val x = cx + (rx * wob * kotlin.math.cos(a)).toFloat(); val y = cy + (ry * wob * kotlin.math.sin(a)).toFloat()
+        if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    val pm = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
+    val part = androidx.compose.ui.graphics.Path(); pm.getSegment(0f, pm.length * st.draw, part, true)
+    drawPath(part, color.copy(alpha = st.alpha), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+    TabCircleDebug.last = androidx.compose.ui.geometry.Rect(cx - rx * 1.09f, cy - ry * 1.09f, cx + rx * 1.09f, cy + ry * 1.09f)
+}
+/** Voor de tests: het laatst getekende kader van de cirkel (in de coördinaten van de tabnaam). */
+object TabCircleDebug { var last: androidx.compose.ui.geometry.Rect? = null }

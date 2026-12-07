@@ -2,6 +2,62 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 5.5 (vijf talen, koppeling op id, Compact/Groot, afvinken in Maand, nieuwe kleuren)
+- Vijf talen: Nederlands, Engels, Duits, Frans en Spaans, ook de quotes. Een nieuwe installatie volgt de taal van de telefoon (anders Engels); de taal kies je in Instellingen met een keuzemenu.
+- Habits en personen:
+  - de koppeling tussen een habit bij een persoon en Habits gaat op id, niet op naam;
+  - kies je bij een persoon een habit uit Habits, dan staat meteen het groene vinkje;
+  - elke standaardhabit heeft een eigen icoon; zelf gekozen iconen blijven staan.
+- Dag:
+  - "Weergave dagplanning" Compact of Groot vervangt Icoongrootte en Tekstgrootte;
+  - lettertype Handgeschreven of Boekstijl (Noto Serif);
+  - naam en icoon staan verticaal in het midden;
+  - de uitleg verschijnt alleen de eerste 5 keer dat je de app opent.
+- Habits: klein icoontje linksonder in elke habit.
+- Habit bewerken: zonder titel, soepele menu's, map voorgeselecteerd bij een persoon, groen plusje in de icoonkiezer.
+- Maand:
+  - afvinken door op een dag te tikken, met een menu bij meer tijden;
+  - handmatig sorteren met slepen;
+  - bij zoeken blijven de kalenders ingeklapt.
+- Inspiratie: vaste achternaamvolgorde voor de bekende personen.
+- Kleuren en animaties:
+  - Hindeloopen blauw (#7895AC), knoppen met witte tekst #55738A;
+  - groen (#2e7b46) bij personen, keuzemenu's en de icoonkiezer;
+  - toevoegknoppen als donker beige plusteken zonder cirkel;
+  - geen indruk-, ripple- of schaalanimaties;
+  - een handgetekende groene cirkel om "Dag" of "Habits" bij toevoegen;
+  - het streepje in het app-icoon is Hindeloopen blauw.
+
+## Versie 5.4 (iconen, groottes in Dag, Herstel standaardinhoud, boekjesknop met vinkje)
+- Instellingen: "Herstel standaardinhoud" helemaal onderaan, met een bevestiging. De bekende personen en hun standaardhabits komen terug, ook als je ze had verwijderd. Eigen personen, eigen habits, voortgang en instellingen blijven bewaard.
+- Iconen bij habits:
+  - kies een icoon links van de naam in Habit bewerken, of kies "Geen icoon";
+  - de habits van de bekende personen hebben een passend icoon;
+  - in Dag staat het icoon links van de naam, zonder rondje. Zonder icoon is er geen lege ruimte.
+- Instellingen: "Icoongrootte" en "Tekstgrootte dagplanning" (Klein/Groot), alleen voor het tabblad Dag. Icoon en tekst schalen samen.
+- Boekjesknop bij een persoon:
+  - het turquoise plusje zet de habit in Habits, maar alleen als hij daar nog niet staat;
+  - een bestaande habit in Habits wordt nooit overschreven;
+  - een vinkje betekent "staat al in je Habits-bibliotheek" en is niet aan te tikken;
+  - verwijder je de habit in Habits, dan komt het plusje terug;
+  - de koppeling gaat op id, niet op naam.
+- Habits: "Habits toevoegen" met de plus rechts, net als de andere toevoegknoppen. De tabnaam Dag licht kort op als je een habit in de planning zet.
+- Habit bewerken:
+  - onbeperkt aantal tijden;
+  - de regel "Zonder tijdstip: geen melding" is weg;
+  - categorie- en mapknop zijn kleiner en altijd in beeld boven Opslaan;
+  - de menu's openen en sluiten vloeiender.
+- Mappen: de kleurkeuze staat links van de mapnaam, ook bij een nieuwe map.
+- Maand:
+  - het filter staat links in het zoekveld;
+  - er is een sorteerknop zoals in de andere tabbladen (standaard "Op kleur");
+  - geen klikanimatie op de kalenders;
+  - vandaag zonder vinkje is iets donkerder beige.
+- Inspiratie:
+  - personen op achternaam bij Naam (A–Z/Z–A);
+  - geen sprong in de lijst na zoeken en toevoegen.
+- Dag: de uitleg "Tik op een kop…" verdwijnt na de eerste vijf gebruiksdagen.
+
 ## Versie 5.3 (Handmatig blijft bewaard, gelijke keuzemenu's, nieuwe Maand)
 - Handmatig sorteren: je eigen volgorde blijft bewaard, ook als je tussendoor op een andere manier sorteert. Kies je weer "Handmatig", dan staat je laatste eigen volgorde terug.
 - Keuzemenu's: categorie (Habit bewerken) en filter (trechter) gebruiken hetzelfde menu als de mapkeuze.

@@ -41,16 +41,16 @@ import java.util.Locale
  */
 
 object Days {
-    private fun loc(lang: String): Locale = Locale.forLanguageTag(if (lang == "en") "en-GB" else "nl-NL")
+    private fun loc(lang: String): Locale = I18n.locale(lang)
     /** "Vandaag", "Gisteren", "Morgen", anders "wo 2 dec" (met jaartal als het niet dit jaar is). */
     fun label(key: String, todayKey: String, lang: String): String {
         val d = LocalDate.parse(key); val t0 = LocalDate.parse(todayKey)
         return when (d) {
-            t0 -> if (lang == "en") "Today" else "Vandaag"
-            t0.minusDays(1) -> if (lang == "en") "Yesterday" else "Gisteren"
-            t0.plusDays(1) -> if (lang == "en") "Tomorrow" else "Morgen"
+            t0 -> trl(lang, "day_today")
+            t0.minusDays(1) -> trl(lang, "yesterday")
+            t0.plusDays(1) -> trl(lang, "tomorrow")
             else -> {
-                val pat = if (lang == "en") "EEE d MMM" else "EEE d MMM"
+                val pat = "EEE d MMM"
                 val s = d.format(DateTimeFormatter.ofPattern(pat, loc(lang))).replace(".", "")
                 if (d.year != t0.year) "$s ${d.year}" else s
             }
@@ -93,20 +93,20 @@ fun selectDay(key: String) { Ui.day = if (key == today()) null else key }
         content = {
             // 5.0: ‹ [Vandaag] ›  — enkele aanhalingshoeken (U+2039/U+203A) als echte tekens, licht en zonder tikanimatie
             Row(verticalAlignment = Alignment.CenterVertically) {
-                DayArrow("\u2039", t("Vorige dag", "Previous day")) { go(Days.shift(sel, -1)) }
+                DayArrow("\u2039", tr("previous_day")) { go(Days.shift(sel, -1)) }
                 // pilvorm zoals de categorielabels (volledig afgeronde uiteinden); raakvlak blijft 48dp hoog, het beige vlak eromheen is compacter
                 Box(Modifier.weight(1f, fill = false).heightIn(min = 48.dp)
-                        .clickable(role = Role.Button, onClickLabel = t("Datum kiezen", "Choose date")) { picking = true }
+                        .clickable(role = Role.Button, onClickLabel = tr("choose_date")) { picking = true }
                         .semantics {
-                            heading(); contentDescription = Days.spoken(sel, lang) + t(", datum kiezen", ", choose date")
+                            heading(); contentDescription = Days.spoken(sel, lang) + tr("choose_date_2")
                             customActions = listOf(
-                                CustomAccessibilityAction(t("Vorige dag", "Previous day")) { go(Days.shift(sel, -1)); true },
-                                CustomAccessibilityAction(t("Volgende dag", "Next day")) { go(Days.shift(sel, 1)); true })
+                                CustomAccessibilityAction(tr("previous_day")) { go(Days.shift(sel, -1)); true },
+                                CustomAccessibilityAction(tr("next_day")) { go(Days.shift(sel, 1)); true })
                         }, contentAlignment = Alignment.Center) {
-                    Text(Days.label(sel, now, lang), color = p.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                    FitText(Days.label(sel, now, lang), 20f, 13f, p.ink, weight = FontWeight.Bold,      // 5.5: lange woorden (Aujourd'hui) worden kleiner, niet afgekapt
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(p.dateBg).padding(horizontal = 14.dp, vertical = 4.dp))
                 }
-                DayArrow("\u203A", t("Volgende dag", "Next day")) { go(Days.shift(sel, 1)) }
+                DayArrow("\u203A", tr("next_day")) { go(Days.shift(sel, 1)) }
             }
             Box { if (!isToday) TodayChip { go(now) } }
             Box { trailing() }
@@ -131,8 +131,8 @@ fun selectDay(key: String) { Ui.day = if (key == today()) null else key }
         DatePickerDialog(onDismissRequest = { picking = false },
             confirmButton = { TextButton(onClick = {
                 st.selectedDateMillis?.let { go(java.time.Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString()) }; picking = false
-            }) { Text(t("Kiezen", "Choose")) } },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text(t("Annuleren", "Cancel")) } }) {
+            }) { Text(tr("choose")) } },
+            dismissButton = { TextButton(onClick = { picking = false }) { Text(tr("cancel")) } }) {
             DatePicker(st, showModeToggle = true)       // jaar en maand kies je snel via de kop van de kiezer
         }
     }
@@ -157,7 +157,7 @@ fun selectDay(key: String) { Ui.day = if (key == today()) null else key }
 /** Kleine ronde knop "↻" (raakvlak 48dp): terug naar vandaag. */
 @Composable private fun TodayChip(onClick: () -> Unit) {
     val p = LocalPal.current
-    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = t("Terug naar vandaag", "Back to today") },
+    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = tr("back_to_today") },
         contentAlignment = Alignment.Center) {
         // 4.9: compact, alleen het ↻-icoon (de tekst staat in de schermlezer)
         Box(Modifier.size(32.dp).clip(CircleShape).background(p.chipBg).border(1.dp, p.acc.copy(alpha = .4f), CircleShape), contentAlignment = Alignment.Center) {

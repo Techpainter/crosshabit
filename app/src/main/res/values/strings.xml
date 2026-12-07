@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- De appnaam is in elke taal hetzelfde. -->
+    <!-- De appnaam is in elke taal hetzelfde. Alle andere teksten staan in src/main/resources/i18n/<taal>.json (5.5). -->
     <string name="app_name" translatable="false">CrossHabit</string>
-    <string name="tasks_title">To-do\'s</string>
-    <string name="tasks_archive">Archive</string>
 </resources>

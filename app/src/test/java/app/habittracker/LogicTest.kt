@@ -266,11 +266,11 @@ class LogicTest {
         val d = db(); val darwin = d.persons.first { it.key == "darwin" }; val h = d.habit(darwin.habitIds.first())!!
         assertFalse("habits van bekende personen staan niet in Habits", h.inLibrary); assertTrue(d.library().none { it.id == h.id })
         assertEquals("aanbevolen", listOf("08:00"), h.times); assertEquals(setOf(1, 2, 3, 4, 5), h.days)
-        val c = d.copyToLibrary(h.id)!!
+        val c = HabitLinks.addToLibrary(d, h.id)!!
         assertNotEquals(h.id, c.id); assertTrue(c.inLibrary); assertFalse(h.inLibrary); assertFalse("niet in de planning", c.active)
         assertEquals("neemt dagen en tijden over", h.times, c.times); assertEquals(h.days, c.days); assertEquals(h.name("nl"), c.name("nl"))
-        assertEquals("bovenaan Ongesorteerd", c.id, d.folderHabits(NEW_FOLDER).first().id); assertEquals(c.id, d.libraryCopyOf(h.id)?.id)
-        assertEquals("tweede keer: geen tweede kopie", c.id, d.copyToLibrary(h.id)!!.id)
+        assertEquals("bovenaan Ongesorteerd", c.id, d.folderHabits(NEW_FOLDER).first().id); assertEquals(c.id, HabitLinks.libraryHabitOf(d, h.id)?.id)
+        assertEquals("tweede keer: geen tweede kopie", c.id, HabitLinks.addToLibrary(d, h.id)!!.id)
         // wijzigen van de een raakt de ander niet
         d.editHabit(c.id, "Diep werk", listOf("09:30"), setOf(1), null, null)
         assertEquals(listOf("08:00"), h.times); assertEquals(h.name("nl"), STD_HABIT_BY_KEY[h.key]!!.name.nl)
@@ -278,12 +278,12 @@ class LogicTest {
         // verwijderen bij de persoon: de kopie blijft; verwijderen van de kopie: de persoon houdt zijn habit
         val r = d.deleteHabit(h.id)!!; assertNotNull(d.habit(c.id)); assertTrue(c.inLibrary); assertFalse(h.id in darwin.habitIds)
         d.undoDelete(r); assertTrue(h.id in darwin.habitIds)
-        d.deleteHabit(c.id); assertNotNull(d.habit(h.id)); assertTrue(h.id in darwin.habitIds); assertNull(d.libraryCopyOf(h.id))
+        d.deleteHabit(c.id); assertNotNull(d.habit(h.id)); assertTrue(h.id in darwin.habitIds); assertNull(HabitLinks.libraryHabitOf(d, h.id))
     }
     @Test fun habitKiezenVanuitPersoon_eigenKopie_HabitsOnveranderd() {
         val d = db(); val darwin = d.persons.first { it.key == "darwin" }
         val inMap = d.library().first { it.folderId != NEW_FOLDER }; val lib = d.library().map { it.id }; val folder = inMap.folderId
-        val k = d.addPersonCopy(darwin.id, inMap.id)!!
+        val k = HabitLinks.addToPerson(d, darwin.id, inMap.id)!!
         assertNotEquals(inMap.id, k.id); assertFalse(k.inLibrary); assertEquals(k.id, darwin.habitIds.last()); assertEquals(inMap.name("nl"), k.name("nl"))
         assertEquals("Habits verandert niet", lib, d.library().map { it.id }); assertEquals(folder, inMap.folderId)
         assertTrue(d.personHasName(darwin.id, inMap.name("nl")))
@@ -293,7 +293,7 @@ class LogicTest {
         // 4.8: dezelfde habit bij een persoon én in Inspiratie (gedeeld object), in de planning en afgevinkt
         val d = db(); val darwin = d.persons.first { it.key == "darwin" }; val h = d.habit(darwin.habitIds.first())!!
         h.inLibrary = true; h.active = true; h.source = "person:${darwin.id}"; d.toggleCheck(h.id, DI)
-        val eigen = d.addPersonCopy(darwin.id, d.library().first().id)!!.also { it.inLibrary = true }      // ook een eigen habit gedeeld
+        val eigen = HabitLinks.addToPerson(d, darwin.id, d.library().first().id)!!.also { it.inLibrary = true }      // ook een eigen habit gedeeld
         d.settings.personCopies = false; d.addMissingDefaults()
         assertTrue(d.settings.personCopies)
         assertTrue("Habits houdt de habit met planning en historie", h.inLibrary && h.active && d.isChecked(h.id, DI)); assertEquals("own", h.source)
@@ -556,7 +556,7 @@ class LogicTest {
         val eigen = d.createHabit("Eigen", null, ALL_DAYS, null); assertEquals(NEW_FOLDER, eigen.folderId)
         val h = d.addHabitForPerson(p.id, "Breien", null)!!
         assertTrue(h.id in p.habitIds); assertFalse(h.active); assertTrue("4.9: niet in Habits", d.folderHabits(NEW_FOLDER).none { it.id == h.id })
-        val c = d.copyToLibrary(h.id)!!; assertEquals("kopie bovenaan Ongesorteerd", c.id, d.folderHabits(NEW_FOLDER).first().id)
+        val c = HabitLinks.addToLibrary(d, h.id)!!; assertEquals("kopie bovenaan Ongesorteerd", c.id, d.folderHabits(NEW_FOLDER).first().id)
     }
 
     /* ---------- 3.3 fase 3: mappen en habitlijst ---------- */
@@ -592,7 +592,8 @@ class LogicTest {
         fun lum(c: androidx.compose.ui.graphics.Color) = c.luminance().toDouble()
         fun ratio(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color): Double { val x = lum(a); val y = lum(b); return (maxOf(x, y) + .05) / (minOf(x, y) + .05) }
         for (p in listOf(LightPal, DarkPal)) {
-            assertTrue(ratio(p.on, p.acc) >= 4.5); assertTrue(ratio(p.on, p.accPressed) >= 4.5); assertTrue(ratio(p.disabledFg, p.disabledBg) >= 4.5)
+            // 5.5: knoppen met witte tekst gebruiken het donkerdere blauw #55738A (wit op #7895AC haalt geen 4,5:1)
+            assertTrue(ratio(p.onBtn, p.accBtn) >= 4.5); assertTrue(ratio(p.disabledFg, p.disabledBg) >= 4.5)
         }
     }
 
@@ -796,5 +797,95 @@ class LogicTest {
         assertEquals("nl-NL", Speech.tag("nl")); assertEquals("en-GB", Speech.tag("en"))
         assertNull(Speech.message(Speech.Outcome.Cancelled, "nl")); assertNotNull(Speech.message(Speech.Outcome.NoMatch, "nl"))
         assertTrue(Speech.unavailable("nl").contains("niet beschikbaar"))
+    }
+
+    @Test fun achternaam_sorteersleutel() {
+        assertEquals("Einstein Albert", surnameKey("Albert Einstein"))
+        assertEquals("Gogh Vincent", surnameKey("Vincent van Gogh"))
+        assertEquals("Vinci Leonardo", surnameKey("Leonardo da Vinci"))
+        assertEquals("King Martin Luther", surnameKey("Martin Luther King Jr."))
+        assertEquals("Oma", surnameKey("Oma")); assertEquals("Socrates", surnameKey("  Socrates "))
+    }
+
+    /* ---------- 5.5: migratie van een gevulde 5.4-dataset ---------- */
+
+    /** Maakt de gegevens zoals 5.4 ze opsloeg: "picked" en "libraryId", Icoongrootte/Tekstgrootte, zonder 5.5-velden. */
+    private fun as54(d: Db, picked: Map<String, String>, dayText: String): JSONObject {
+        val o = Json.writeV2(d)
+        val hs = o.getJSONArray("habits")
+        for (k in 0 until hs.length()) hs.getJSONObject(k).let { h -> picked[h.getString("id")]?.let { h.put("picked", it); h.remove("libraryId") } }
+        o.getJSONObject("settings").apply {
+            listOf("dayView", "dayFont", "introOpens", "monthOrder", "migrated55").forEach { remove(it) }
+            put("iconSize", "small"); put("dayText", dayText)
+        }
+        return o
+    }
+
+    @Test fun migratie54_koppelingenOpId_nietsVerloren_idempotent() {
+        val d = db()
+        val oma = d.addPerson("Oma", emptyList())
+        // 1) gekozen uit Habits in 5.4 (bron "picked") → in 5.5 meteen het vinkje
+        val lezen = d.createHabit("Lezen", null, ALL_DAYS, null)
+        val pLezen = HabitLinks.addToPerson(d, oma.id, lezen.id)!!
+        // 2) met de boekjesknop naar Habits gezet (kopie met origin) → gekoppeld
+        val blok = d.habits.first { it.key == "p.darwin.1" }; val kopie = HabitLinks.addToLibrary(d, blok.id)!!
+        // 3) twee gelijknamige habits in Habits; een eigen habit bij Oma met dezelfde naam maar zonder koppeling → niet koppelen
+        d.createHabit("Breien", null, ALL_DAYS, null); d.createHabit("Breien", null, setOf(1), null)
+        val pBreien = d.addHabitForPerson(oma.id, "Breien", null)!!
+        // 4) een habit in een map, voortgang, verwijderde standaardpersoon, gewijzigde standaardhabit
+        val f = d.addFolder("Buiten")!!; d.setHabitFolder(lezen.id, f.id); d.toggleCheck(lezen.id, "2026-11-30")
+        d.deletePerson(d.persons.first { it.key == "kant" }.id)
+        blok.customName = "Mijn blokken"
+        // 5) iconen: een oud 5.4-icoon (dubbel) en een zelf gekozen icoon
+        val oudKey = OLD_ICONS_54.keys.first { k -> d.habits.any { it.key == k } }
+        val oud = d.habits.first { it.key == oudKey }; oud.icon = OLD_ICONS_54[oudKey]
+        val eigenKey = OLD_ICONS_54.keys.last { k -> k != oudKey && d.habits.any { it.key == k } }
+        val eigen = d.habits.first { it.key == eigenKey }; eigen.icon = "🦄"
+        val nHabits = d.habits.size; val nPersons = d.persons.size
+        val json54 = as54(d, mapOf(pLezen.id to lezen.id), "small")
+
+        val m = Json.readV2(json54)!!; m.addMissingDefaults()
+        assertEquals("niets verloren", nHabits, m.habits.size); assertEquals(nPersons, m.persons.size)
+        assertEquals(lezen.id, HabitLinks.libraryHabitOf(m, pLezen.id)!!.id)
+        assertEquals(kopie.id, HabitLinks.libraryHabitOf(m, blok.id)!!.id)
+        assertNull("gelijke naam is geen koppeling", HabitLinks.libraryHabitOf(m, pBreien.id))
+        assertEquals(HabitLinks.LibraryStatus.NOT_IN_LIBRARY, HabitLinks.getLibraryStatus(m, pBreien.id))
+        assertEquals(f.id, m.habit(lezen.id)!!.folderId); assertTrue(m.isChecked(lezen.id, "2026-11-30"))
+        assertNull(m.persons.firstOrNull { it.key == "kant" }); assertEquals("Mijn blokken", m.habit(blok.id)!!.name("nl"))
+        assertEquals("oud 5.4-icoon wordt het nieuwe", STD_HABIT_BY_KEY[oudKey]!!.emoji, m.habit(oud.id)!!.icon)
+        assertEquals("zelf gekozen icoon blijft", "🦄", m.habit(eigen.id)!!.icon)
+        assertEquals("Tekstgrootte Klein → Compact", "compact", m.settings.dayView); assertEquals("hand", m.settings.dayFont)
+        assertEquals("bestaande gebruiker: geen uitleg", Db.INTRO_OPENS, m.settings.introOpens)
+        assertTrue(m.habits.all { it.pickedFrom == null })
+        // idempotent: nogmaals laden en migreren verandert niets
+        val once = Json.writeV2(m).toString()
+        m.settings.migrated55 = false; m.addMissingDefaults(); assertEquals(once, Json.writeV2(m).toString())
+        val again = Json.readV2(JSONObject(once))!!; again.addMissingDefaults(); assertEquals(once, Json.writeV2(again).toString())
+        // Tekstgrootte Groot in 5.4 → Groot
+        assertEquals("large", Json.readV2(as54(d, emptyMap(), "large"))!!.settings.dayView)
+    }
+
+    @Test fun standaardhabits_hebbenElkEenEigenIcoon() {
+        val icons = STD_HABITS.map { it.emoji }
+        assertTrue(icons.all { it.isNotBlank() })
+        assertEquals("geen dubbele iconen: ${icons.groupBy { it }.filter { it.value.size > 1 }.keys}", icons.size, icons.toSet().size)
+        assertTrue(OLD_ICONS_54.keys.all { it in STD_HABIT_BY_KEY }); assertTrue(OLD_ICONS_54.all { (k, v) -> STD_HABIT_BY_KEY[k]!!.emoji != v })
+        val d = db(); assertTrue(d.habits.filter { it.key in STD_HABIT_BY_KEY }.all { it.icon == STD_HABIT_BY_KEY[it.key]!!.emoji })
+    }
+
+    @Test fun personen55_achternaamSortKey_vastVoorBekendePersonen_heuristiekVoorEigen() {
+        assertEquals(STD_PEOPLE.map { it.key }.toSet(), STD_SORT_KEYS.keys)
+        val d = db(); d.settings.personSort = "az"
+        d.addPerson("Jan de Vries", emptyList()); d.addPerson("Plato", emptyList()); d.addPerson("Martin Luther King Jr.", emptyList()); d.addPerson("oma", emptyList())
+        val names = d.sortedPersons().map { it.name("nl") }
+        fun at(n: String) = names.indexOf(n)
+        assertTrue("van Gogh bij de G", at("Mahatma Gandhi") < at("Vincent van Gogh") && at("Vincent van Gogh") < at("Franz Kafka"))
+        assertTrue("da Vinci bij de V, vóór de Vries", at("Leonardo da Vinci") < at("Jan de Vries") && at("Nikola Tesla") < at("Leonardo da Vinci"))
+        assertTrue("King bij de K, na Kant en Kafka", at("Franz Kafka") < at("Martin Luther King Jr.") && at("Immanuel Kant") < at("Martin Luther King Jr."))
+        assertTrue("één naam blijft zichzelf; hoofdletters tellen niet", at("oma") < at("Plato") && at("Claude Monet") < at("oma"))
+        assertEquals("Dalí: accenten tellen niet mee", at("Roald Dahl") + 1, at("Salvador Dalí"))
+        // een eigen naam bij een bekend persoon: de heuristiek, niet de vaste sleutel
+        d.persons.first { it.key == "einstein" }.customName = "Albert Zweistein"
+        assertEquals("Albert Zweistein", d.sortedPersons().last { it.name("nl").startsWith("Albert") }.name("nl")); assertEquals("Zweistein Albert", d.persons.first { it.key == "einstein" }.sortKey("nl"))
     }
 }

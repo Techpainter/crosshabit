@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -90,7 +91,7 @@ object InspoDrag {
     val keyboard = LocalSoftwareKeyboardController.current; val focusManager = LocalFocusManager.current
     LaunchedEffect(InspoDrag.dragging != null) { if (InspoDrag.dragging != null) { keyboard?.hide(); focusManager.clearFocus() } }   // mappen zichtbaar tijdens slepen
 
-    BigAddBox(t("Nieuwe habits", "New habits"), false, {
+    BigAddBox(tr("add_habits"), false, {
         openQuickAdd { name ->
             if (db.findByName(name) != null) false
             else { db.createInInspiration(name, null, ALL_DAYS, null); Ui.commit(ctx); true }      // bovenaan "Ongesorteerd"
@@ -102,7 +103,7 @@ object InspoDrag {
     LaunchedEffect(query.isEmpty()) { if (query.isEmpty()) InspoDrag.searchOpen.clear() }
     // 5.1: sorteren zit als icoon in de kopregel; de uitleg verschijnt alleen de eerste 5 keer dat je dit scherm opent
     val showHint = remember { DeviceHints.firstOpenings(ctx, "hint-habits") }
-    if (query.isEmpty() && showHint) Muted(t("Lang indrukken en slepen naar een map. Veeg → bewerken, ← verwijderen.", "Press, hold and drag onto a folder. Swipe → edit, ← delete."),
+    if (query.isEmpty() && showHint) Muted(tr("press_hold_and_drag_onto_a"),
         11.sp, Modifier.padding(start = 4.dp, bottom = 8.dp))
 
     // indelen: waar laat je de habit los?
@@ -115,7 +116,7 @@ object InspoDrag {
         val target = InspoDrag.hover; InspoDrag.hover = null; InspoDrag.dragging = null
         if (target != null) {
             db.setHabitFolder(id, target); Ui.commit(ctx)
-            Ui.fb = if (target == NEW_FOLDER) t("Terug naar Ongesorteerd.", "Back to Unsorted.") else t("In de map ${db.folder(target)?.name(db.lang)} gezet.", "Put in folder ${db.folder(target)?.name(db.lang)}.")
+            Ui.fb = if (target == NEW_FOLDER) tr("back_to_unsorted") else tr("put_in_folder_0", db.folder(target)?.name(db.lang))
             true
         } else false
     }
@@ -137,7 +138,7 @@ object InspoDrag {
         val withHits = keys.filter { k -> hits(k).isNotEmpty() }
         val order = InspoDrag.frozen ?: (withHits + keys.filter { it !in withHits })
         LaunchedEffect(InspoDrag.dragging) { InspoDrag.frozen = if (InspoDrag.dragging != null) order else null }
-        if (withHits.isEmpty()) Muted(t("Geen habit gevonden voor \"$query\".", "No habit found for \"$query\"."), 13.sp, Modifier.padding(start = 4.dp, bottom = 8.dp))
+        if (withHits.isEmpty()) Muted(tr("no_habit_found_for_0", query), 13.sp, Modifier.padding(start = 4.dp, bottom = 8.dp))
         for (k in order) key(k) {
             val open = InspoDrag.searchOpen[k] ?: (k in withHits)
             val toggle = { InspoDrag.searchOpen[k] = !open }
@@ -154,14 +155,14 @@ object InspoDrag {
     val p = LocalPal.current; val db = AppStore.db; val keyboard = LocalSoftwareKeyboardController.current
     Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(InspoDrag.query, { InspoDrag.query = it.take(60) }, Modifier.scrollToTopOnFocus().weight(1f), singleLine = true,
-            placeholder = { Text(t("Zoek in je habits", "Search your habits"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            placeholder = { Text(tr("search_your_habits"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             // filter links, tekst in het midden, microfoon rechts (met ✕ ervoor zolang er een zoekterm staat)
             leadingIcon = { FilterButton("insp") },
             trailingIcon = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (InspoDrag.query.isNotEmpty()) Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) { InspoDrag.query = "" }
-                        .semantics { contentDescription = t("Zoekterm wissen", "Clear search") }, contentAlignment = Alignment.Center) { Text("✕", color = p.muted, fontSize = 15.sp) }
-                    SpeechMic(InspoDrag.query, 60, t("Zoek in je habits", "Search your habits")) { InspoDrag.query = it }
+                        .semantics { contentDescription = tr("clear_search") }, contentAlignment = Alignment.Center) { Text("✕", color = p.muted, fontSize = 15.sp) }
+                    SpeechMic(InspoDrag.query, 60, tr("search_your_habits")) { InspoDrag.query = it }
                 }
             },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = false, imeAction = ImeAction.Search),
@@ -171,7 +172,7 @@ object InspoDrag {
         // 5.1: sorteericoon tussen zoekbalk en "Nieuwe map" (zelfde lijnstijl, grootte en kleur)
         SortIcon(db.settings.sort, 26.dp) { db.setHabitSort(it) }
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onNewFolder)
-            .semantics { contentDescription = t("Nieuwe map", "New folder") }, contentAlignment = Alignment.Center) { SvgPaths(FOLDER_PLUS, 26.dp, p.ink) }
+            .semantics { contentDescription = tr("new_folder") }, contentAlignment = Alignment.Center) { SvgPaths(FOLDER_PLUS, 26.dp, p.ink) }
     }
     FilterChip("insp")
 }
@@ -179,18 +180,20 @@ object InspoDrag {
 @Composable private fun NewFolderRow(onDone: () -> Unit) {
     val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db
     var name by remember { mutableStateOf("") }; val focus = remember { FocusRequester() }
+    var color by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { focus.requestFocus() }
     Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(name, { name = it.take(40) }, Modifier.aboveKeyboard().weight(1f).focusRequester(focus), singleLine = true, placeholder = { Text(t("Map naam", "Folder name")) },
-            trailingIcon = { SpeechMic(name, 40, t("Map naam", "Folder name")) { name = it } },
+        PastelPicker(color) { color = it }          // 5.4: kleur links van de mapnaam, ook bij een nieuwe map
+        OutlinedTextField(name, { name = it.take(40) }, Modifier.aboveKeyboard().weight(1f).focusRequester(focus), singleLine = true, placeholder = { Text(tr("folder_name")) },
+            trailingIcon = { SpeechMic(name, 40, tr("folder_name")) { name = it } },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             shape = RoundedCornerShape(10.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line))
         Btn("✓", primary = true, enabled = name.isNotBlank(), modifier = Modifier.padding(start = 6.dp)) {
             val nf = db.addFolder(name)
-            if (nf != null) { Ui.commit(ctx); InspoDrag.justAdded = nf.id; onDone() }                // naar de nieuwe map scrollen
-            else Ui.fb = t("Die map bestaat al (of heet \"Ongesorteerd\").", "That folder already exists (or is called \"Unsorted\").")
+            if (nf != null) { db.setFolderColor(nf.id, color); Ui.commit(ctx); InspoDrag.justAdded = nf.id; onDone() }                // naar de nieuwe map scrollen
+            else Ui.fb = tr("that_folder_already_exists_or_is")
         }
-        Btn(t("Annuleren", "Cancel"), modifier = Modifier.padding(start = 6.dp), onClick = onDone)
+        Btn(tr("cancel"), modifier = Modifier.padding(start = 6.dp), onClick = onDone)
     }
 }
 
@@ -198,13 +201,13 @@ object InspoDrag {
 @Composable private fun SectionHeader(title: String, count: Int, expanded: Boolean, highlighted: Boolean, folderIcon: Boolean, handle: Modifier?,
                                       description: String, color: String? = null, fixed: Boolean = false, onToggle: () -> Unit) {
     val p = LocalPal.current
-    val scale by animateFloatAsState(if (highlighted) 1.03f else 1f, label = "drop")
-    Row(Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }.then(handle ?: Modifier)
+    // 5.5: geen schaalanimatie meer; een map waar je iets op sleept, krijgt alleen een blauwe rand en tint
+    Row(Modifier.fillMaxWidth().then(handle ?: Modifier)
         .clip(RoundedCornerShape(12.dp)).background(if (highlighted) p.acc.copy(alpha = .22f) else (pastel(color, p) ?: p.surface).let { if (fixed) it.copy(alpha = .5f) else it })
         // 4.9: "Ongesorteerd" (vast, niet te verslepen of te vegen) zonder randje; alleen als sleepdoel wel een rand
         .then(if (fixed && !highlighted) Modifier else Modifier.border(if (highlighted) 2.dp else 1.dp, if (highlighted) p.acc else p.line, RoundedCornerShape(12.dp)))
         .clickable(role = Role.Button, onClick = onToggle)
-        .semantics { contentDescription = description; stateDescription = if (expanded) t("uitgeklapt", "expanded") else t("ingeklapt", "collapsed") }
+        .semantics { contentDescription = description; stateDescription = if (expanded) tr("expanded") else tr("collapsed") }
         .padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
         // 4.9.1: bij "Ongesorteerd" (vast, niet te bewerken of te verslepen) zijn kop en mapicoon half doorzichtig; naam, aantal en habits niet
         val dim = if (fixed && !highlighted) .5f else 1f
@@ -230,26 +233,26 @@ object InspoDrag {
         if (renaming) {
             var name by remember { mutableStateOf(f.name(db.lang)) }; var color by remember { mutableStateOf(f.color) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(name, { name = it.take(40) }, Modifier.aboveKeyboard().weight(1f), singleLine = true, label = { Text(t("Map naam", "Folder name")) },
-                    trailingIcon = { SpeechMic(name, 40, t("Map naam", "Folder name")) { name = it } },
-                    shape = RoundedCornerShape(10.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line))
-                // pastelkleur van de map (en haar habits, ook in Te doen); wordt bewaard met ✓
+                // 5.4: pastelkleur van de map (en haar habits, ook in Te doen) links van de naam, in dezelfde rij; wordt bewaard met ✓
                 PastelPicker(color) { color = it }
+                OutlinedTextField(name, { name = it.take(40) }, Modifier.aboveKeyboard().weight(1f), singleLine = true, label = { Text(tr("folder_name")) },
+                    trailingIcon = { SpeechMic(name, 40, tr("folder_name")) { name = it } },
+                    shape = RoundedCornerShape(10.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line))
                 Btn("✓", primary = true, enabled = name.isNotBlank(), modifier = Modifier.padding(start = 2.dp)) {
-                    if (db.renameFolder(f.id, name)) { db.setFolderColor(f.id, color); setRenaming(false); Ui.commit(ctx) } else Ui.fb = t("Die naam bestaat al.", "That name already exists.")
+                    if (db.renameFolder(f.id, name)) { db.setFolderColor(f.id, color); setRenaming(false); Ui.commit(ctx) } else Ui.fb = tr("that_name_already_exists")
                 }
-                Btn(t("Annuleren", "Cancel"), modifier = Modifier.padding(start = 6.dp)) { setRenaming(false) }
+                Btn(tr("cancel"), modifier = Modifier.padding(start = 6.dp)) { setRenaming(false) }
             }
         } else {
-            val header = @Composable { SectionHeader(f.name(db.lang), habits.size, expanded, highlighted, true, handle, t("Map ${f.name(db.lang)}", "Folder ${f.name(db.lang)}"), f.color, f.system, onToggle) }
+            val header = @Composable { SectionHeader(f.name(db.lang), habits.size, expanded, highlighted, true, handle, tr("folder_0_2", f.name(db.lang)), f.color, f.system, onToggle) }
             if (f.system) header()
             else SwipeCard(onEdit = { setRenaming(true) }, onDelete = {
                 val name = f.name(db.lang); db.deleteFolder(f.id); Ui.commit(ctx)
-                Ui.fb = t("Map \"$name\" verwijderd. De habits staan nu in Ongesorteerd.", "Folder \"$name\" deleted. Its habits are now in Unsorted.")
-            }, deleteLabel = t("Verwijder map ${f.name(db.lang)}", "Delete folder ${f.name(db.lang)}")) { header() }
+                Ui.fb = tr("folder_0_deleted_its_habits_are", name)
+            }, deleteLabel = tr("delete_folder_0", f.name(db.lang))) { header() }
         }
         if (expanded && !renaming) Column(Modifier.padding(top = 6.dp, start = 10.dp)) {
-            if (habits.isEmpty()) Muted(if (filter == ALL) t("Nog leeg. Sleep hier een habit naartoe.", "Empty. Drag a habit here.") else t("Geen habits van deze categorie.", "No habits in this category."), 13.sp, Modifier.padding(6.dp))
+            if (habits.isEmpty()) Muted(if (filter == ALL) tr("empty_drag_a_habit_here") else tr("no_habits_in_this_category"), 13.sp, Modifier.padding(6.dp))
             HabitList(habits, searchLabel, dragAt, dropAt, scope, onEdit)
         }
     }
@@ -275,7 +278,7 @@ fun deleteWithUndo(ctx: android.content.Context, scope: CoroutineScope, id: Stri
     Ui.commit(ctx)
     scope.launch {
         Ui.snack.currentSnackbarData?.dismiss()
-        val r = Ui.snack.showSnackbar(t("\"$name\" verwijderd", "\"$name\" deleted"), actionLabel = t("Ongedaan maken", "Undo"), duration = SnackbarDuration.Long)
+        val r = Ui.snack.showSnackbar(tr("0_deleted", name), actionLabel = tr("undo"), duration = SnackbarDuration.Long)
         if (r == SnackbarResult.ActionPerformed && db.canUndoDelete(removed)) { db.undoDelete(removed); Ui.commit(ctx) }     // herstelt ook koppelingen; nooit een tweede exemplaar
     }
 }
@@ -288,6 +291,7 @@ fun deleteWithUndo(ctx: android.content.Context, scope: CoroutineScope, id: Stri
     val ctx = LocalContext.current; val db = AppStore.db
     RoundToggle(h.active, h.name(db.lang)) {
         val on = !h.active; db.setActive(h.id, on, today()); Ui.commit(ctx)
+        if (on) Ui.circle(0)              // 5.5: handgetekende groene cirkel om Dag
         if (on && h.time != null) Ui.askNotifPermission()
     }
 }
@@ -311,17 +315,19 @@ fun deleteWithUndo(ctx: android.content.Context, scope: CoroutineScope, id: Stri
         .windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp), contentAlignment = if (imeOpen) Alignment.TopCenter else Alignment.Center) {
         Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.bg)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }      // tik in het venster sluit niet
+            .semantics { paneTitle = tr("edit_habit") }
             .padding(16.dp)) {
-            Body(t("Habit bewerken", "Edit habit"), 17.sp, FontWeight.Bold, Modifier.padding(bottom = 10.dp))
-            var folder by remember { mutableStateOf(h.folderId) }
+            // 5.5: geen titel "Habit bewerken" meer (meer ruimte); de schermlezer hoort hem nog wel (paneTitle hierboven)
+            // 5.5: bij een habit van een persoon staat de mapkeuze vooraf op de map van de gekoppelde habit in Habits (alleen een voorselectie)
+            var folder by remember { mutableStateOf(if (!h.inLibrary && h.folderId == NEW_FOLDER) HabitLinks.libraryHabitOf(db, h.id)?.folderId ?: h.folderId else h.folderId) }
             var error by remember { mutableStateOf<String?>(null) }
-            HabitForm(h.name(db.lang), h.times, h.days, h.categoryId, h.goal, onCancel = onClose,
-                extra = { FolderDropdown(folder) { folder = it } }, modifier = Modifier.weight(1f, fill = false)) { name, times, days, cat, goal ->
+            HabitForm(h.name(db.lang), h.times, h.days, h.categoryId, h.goal, h.icon, onCancel = onClose,
+                extra = { FolderDropdown(folder) { folder = it } }, modifier = Modifier.weight(1f, fill = false)) { name, times, days, cat, goal, icon ->
                 // 5.2: alleen een nieuwe naam wordt gecontroleerd. Dagen, tijden, Doel, categorie of map aanpassen lukt altijd,
                 // ook als er (uit een eerdere versie) al een tweede habit met dezelfde naam bestaat. Het bijwerken gebeurt altijd op het id van deze habit.
                 val renamed = !name.trim().equals(h.name(db.lang).trim(), ignoreCase = true)
-                if (renamed && db.nameTakenFor(h, name)) { error = t("Er bestaat al een habit met die naam.", "A habit with that name already exists."); return@HabitForm }
-                db.editHabit(h.id, name, times, days, cat, goal); db.setHabitFolder(h.id, folder); Ui.commit(ctx); onClose()
+                if (renamed && db.nameTakenFor(h, name)) { error = tr("a_habit_with_that_name_already"); return@HabitForm }
+                db.editHabit(h.id, name, times, days, cat, goal); db.setHabitIcon(h.id, icon); db.setHabitFolder(h.id, folder); Ui.commit(ctx); onClose()
                 if (h.active && times.isNotEmpty()) Ui.askNotifPermission()
             }
             // de melding staat in het venster zelf (niet onder de donkere laag), zodat je ziet waarom er niet is opgeslagen

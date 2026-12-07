@@ -1,0 +1,6 @@
+• Icons for habits, with icon and text size for Day
+• Restore default content in Settings
+• Book button: plus adds to Habits, check = already there
+• Unlimited times per habit; calmer Edit habit sheet
+• Month: filter inside the search field, sorting, today highlighted
+• People sorted by last name

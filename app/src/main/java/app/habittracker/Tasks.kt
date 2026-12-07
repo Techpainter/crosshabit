@@ -48,9 +48,9 @@ import kotlinx.coroutines.launch
 
 /** Melding bij een ongeldige taak. */
 fun taskProblemText(problem: String?): String? = when (problem) {
-    "empty" -> t("Typ eerst een taak.", "Type a to-do first.")
-    "long" -> t("Een taak mag maximaal $TASK_MAX tekens zijn.", "A to-do can be at most $TASK_MAX characters.")
-    "dup" -> t("Deze taak staat al in je lijst.", "This to-do is already on your list.")
+    "empty" -> tr("type_a_to_do_first")
+    "long" -> tr("a_to_do_can_be_at", TASK_MAX)
+    "dup" -> tr("this_to_do_is_already_on")
     else -> null
 }
 
@@ -64,7 +64,7 @@ fun taskProblemText(problem: String?): String? = when (problem) {
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
         .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onToggle)   // geen tikanimatie
         .semantics(mergeDescendants = true) {
-            heading(); contentDescription = "$title, $badgeDesc"; stateDescription = if (open) t("uitgeklapt", "expanded") else t("ingeklapt", "collapsed")
+            heading(); contentDescription = "$title, $badgeDesc"; stateDescription = if (open) tr("expanded") else tr("collapsed")
             if (actions.isNotEmpty()) customActions = actions
         }
         .padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -86,8 +86,8 @@ fun taskProblemText(problem: String?): String? = when (problem) {
     // kop met rechts het plusje (alleen uitgeklapt); de kop zelf blijft de sleepgreep voor het hele blok
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         val doneCount = tasks.count { it.done }
-        FoldHeader(str(R.string.tasks_title), "$doneCount/${tasks.size}", open, Modifier.weight(1f).then(headerDrag), headerActions,
-            badgeDesc = t("$doneCount van ${tasks.size} gedaan", "$doneCount of ${tasks.size} done")) {
+        FoldHeader(tr("tasks_title"), "$doneCount/${tasks.size}", open, Modifier.weight(1f).then(headerDrag), headerActions,
+            badgeDesc = tr("0_of_1_done", doneCount, tasks.size)) {
             db.settings.tasksOpen = !open; if (open) Ui.taskEdit = null; Ui.commit(ctx)
         }
         // zelfde afstand tot de rand als de vinkrondjes eronder (CheckCard: 8dp), dus precies eronder uitgelijnd
@@ -98,14 +98,14 @@ fun taskProblemText(problem: String?): String? = when (problem) {
             if (Ui.taskEdit == task.id) TaskEditor(task)
             // 4.9: veeg → bewerken, ← verwijderen (zoals bij habits); tik op de tekst blijft ook bewerken
             else Box(rowOuter(task)) { SwipeCard(onEdit = { Ui.taskEdit = task.id }, onDelete = { deleteTask(ctx, task) },
-                deleteLabel = t("Verwijder taak ${task.text}", "Delete to-do ${task.text}")) { CheckCard(task.text, task.done, canCheck = true, style = CardStyle.Task,
+                deleteLabel = tr("delete_to_do_0", task.text)) { CheckCard(task.text, task.done, canCheck = true, style = CardStyle.Task,
                 modifier = rowInner(task).semantics {
                     customActions = buildList {
-                        if (i > 0) add(CustomAccessibilityAction(t("Omhoog verplaatsen", "Move up")) { db.moveTask(task.id, i - 1); Ui.commit(ctx); true })
-                        if (i < tasks.lastIndex) add(CustomAccessibilityAction(t("Omlaag verplaatsen", "Move down")) { db.moveTask(task.id, i + 1); Ui.commit(ctx); true })
+                        if (i > 0) add(CustomAccessibilityAction(tr("move_up")) { db.moveTask(task.id, i - 1); Ui.commit(ctx); true })
+                        if (i < tasks.lastIndex) add(CustomAccessibilityAction(tr("move_down")) { db.moveTask(task.id, i + 1); Ui.commit(ctx); true })
                     }
                 },
-                onNameClick = { Ui.taskEdit = task.id }, nameLabel = t("Bewerken", "Edit"),
+                onNameClick = { Ui.taskEdit = task.id }, nameLabel = tr("edit"),
                 onToggle = { db.toggleTask(task.id) }, onToggled = { Ui.commit(ctx) }) } }
         }
     }
@@ -115,7 +115,7 @@ fun taskProblemText(problem: String?): String? = when (problem) {
         val archived = db.archivedTasks()
         if (archived.isNotEmpty()) {
             val aOpen = db.settings.archiveOpen
-            FoldHeader(str(R.string.tasks_archive), "${archived.size}", aOpen, Modifier.padding(top = 8.dp), icon = ARCHIVE) { db.settings.archiveOpen = !aOpen; Ui.commit(ctx) }
+            FoldHeader(tr("tasks_archive"), "${archived.size}", aOpen, Modifier.padding(top = 8.dp), icon = ARCHIVE) { db.settings.archiveOpen = !aOpen; Ui.commit(ctx) }
             if (aOpen) archived.forEach { task -> key("a:" + task.id) { ArchivedRow(task, today) } }
         }
     }
@@ -125,8 +125,8 @@ fun taskProblemText(problem: String?): String? = when (problem) {
 @Composable private fun AddTaskButton(onClick: () -> Unit) {
     val p = LocalPal.current
     // 5.0: geen tikanimatie (geen ripple, schaal of kleurwisseling); raakvlak blijft 48dp
-    Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
-        .semantics { contentDescription = t("Taak toevoegen", "Add to-do") }, contentAlignment = Alignment.Center) {
+    Box(Modifier.size(DayTokens.of(AppStore.db.settings.dayView).touch.dp).clip(CircleShape).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
+        .semantics { contentDescription = tr("add_to_do") }, contentAlignment = Alignment.Center) {
         Box(Modifier.size(30.dp).clip(CircleShape).border(2.dp, p.acc, CircleShape), contentAlignment = Alignment.Center) {
             Text("+", color = p.chipText, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp)
         }
@@ -140,8 +140,8 @@ fun taskProblemText(problem: String?): String? = when (problem) {
         // klein archiefdoosje met pijl omhoog: terug naar vandaag
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) {
                 db.reactivateTask(task.id, today); Ui.commit(ctx)
-                Ui.fb = t("\"${task.text}\" staat weer bij Taken.", "\"${task.text}\" is back in To-do's.")
-            }.semantics { contentDescription = t("${task.text} terugzetten naar vandaag", "Restore ${task.text} to today") }, contentAlignment = Alignment.Center) {
+                Ui.fb = tr("0_is_back_in_to_do", task.text)
+            }.semantics { contentDescription = tr("restore_0_to_today", task.text) }, contentAlignment = Alignment.Center) {
             SvgPaths(UNARCHIVE, 22.dp, p.chipText, 1.8f)
         }
     }
@@ -168,7 +168,7 @@ fun taskProblemText(problem: String?): String? = when (problem) {
         if (task == null) db.addTask(text, today()) else db.editTask(task.id, text)
         Ui.taskEdit = null; Ui.commit(ctx)
     }
-    val label = if (task == null) t("Nieuwe taak", "New to-do") else t("Taak bewerken", "Edit to-do")
+    val label = if (task == null) tr("new_to_do") else tr("edit_to_do")
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).bringIntoViewRequester(bring).onSizeChanged { size = it }) {
         OutlinedTextField(text, { text = it.replace("\n", " ").take(TASK_MAX); error = null }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
             label = { Text(label) }, isError = error != null,
@@ -176,7 +176,7 @@ fun taskProblemText(problem: String?): String? = when (problem) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SpeechMic(text, TASK_MAX, label) { text = it; error = null }
                     if (task != null) Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { deleteTask(ctx, task) }
-                        .semantics { contentDescription = t("Taak verwijderen", "Delete to-do") }, contentAlignment = Alignment.Center) { SvgPaths(TRASH, 22.dp, p.remove) }
+                        .semantics { contentDescription = tr("delete_to_do") }, contentAlignment = Alignment.Center) { SvgPaths(TRASH, 22.dp, p.remove) }
                 }
             },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
@@ -184,8 +184,8 @@ fun taskProblemText(problem: String?): String? = when (problem) {
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc))
         error?.let { Text(it, color = p.remove, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp, start = 4.dp)) }
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn("✓  " + t("Opslaan", "Save"), primary = true, enabled = text.isNotBlank()) { save() }
-            Btn(t("Annuleren", "Cancel")) { Ui.taskEdit = null }
+            Btn("✓  " + tr("save"), primary = true, enabled = text.isNotBlank()) { save() }
+            Btn(tr("cancel")) { Ui.taskEdit = null }
         }
     }
 }

@@ -1,0 +1,6 @@
+• Vijf talen: Nederlands, Engels, Duits, Frans en Spaans
+• Habits van personen herkend op id; elke standaardhabit een eigen icoon
+• Dag: weergave Compact of Groot, en lettertype Handgeschreven of Boekstijl
+• Maand: afvinken in de kalender en handmatig slepen
+• Hindeloopen blauw, groene accenten en geen klikanimaties
+• Groene cirkel om de tabnaam bij toevoegen aan Dag of Habits
