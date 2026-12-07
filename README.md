@@ -1,25 +1,31 @@
+### English
+
 # CrossHabit
 
 **Cross out habits. Cross your limits.**
 
-CrossHabit is a calm, flexible habit tracker for Android. Plan habits with or without a time,
-tick them off in a handwritten daily list, add one-off to-do's, and get gentle reminders —
-all on your phone, without an account, ads, trackers or internet access.
+CrossHabit is a calm, flexible habit tracker for Android. Schedule habits with or without a set time, check them off in a handwritten-style daily list, add one-off to-dos, and receive gentle reminders. You can also discover and add habits from profiles of 16 well-known people. Everything stays on your phone — no account, ads, trackers, or internet connection required.
 
 <p>
-  <img src="docs/screenshots/today-light.png" width="200" alt="Today">
+  <img src="docs/screenshots/today-light.png" width="200" alt="Day">
+  <img src="docs/screenshots/quotes.png" width="200" alt="Quotes">
+  <img src="docs/screenshots/habits-light.png" width="200" alt="Habits">
   <img src="docs/screenshots/inspiration.png" width="200" alt="Inspiration">
-  <img src="docs/screenshots/people.png" width="200" alt="Inspiration">
   <img src="docs/screenshots/month-overview.png" width="200" alt="Month">
+  <img src="docs/screenshots/settings.png" width="200" alt="Settings">
+  <img src="docs/screenshots/schedule-dark.png" width="200" alt="Schedule in dark mode">
+  <img src="docs/screenshots/habits-dark.png" width="200" alt="Habits in dark mode">
 </p>
 
 ## Features
-- **Day:** today's habits in "Scheduled" and "Unscheduled" groups plus one-off to-do's; drag to reorder, tap to tick off.
+- **Day:** today's habits in "Scheduled" and "Unscheduled" groups plus one-off to-do's; drag to reorder, tap to cross out.
 - **Habits:** your habit library, organised in folders with pastel colours and sorted by name, newest or oldest.
-- **Inspiration:** habits of well-known people (with recommended days and times) and your own people, sorted by name, newest or oldest.
-- **Month:** overview of what you did per day.
+- **Inspiration:** habits of well-known people (with recommended days and times) and your own people, sorted by surname, newest or oldest.
+- **Month:** overview of what you did per day. Also check off habits here.
+- **Languages:** 5 languages: Nederlands, English, Deutsch, Français, Español.
 - **Reminders:** work when the app is closed and after a reboot; "Done", "In 1 hour" and "Cancel" right in the notification.
-- Quotes, dark mode, Dutch and English, voice input, export/import (JSON).
+- **Dark mode:** when you prefer a dark instead of light interface.
+- Quotes, voice input, restore preset settings, change font and size of schedule overview, export/import (JSON).
 
 ## Privacy
 CrossHabit has no internet permission. All data stays on the device (export/import is a file you choose).
@@ -45,5 +51,52 @@ Without a signing key the release APK is built unsigned. Tests (logic and Robole
 ---
 
 ### Nederlands
-CrossHabit is een rustige, flexibele habit tracker voor Android: habits plannen met of zonder tijdstip, afvinken in een
-handgeschreven dagoverzicht, losse taken en zachte herinneringen. Geen account, geen advertenties, geen trackers en geen internet.
+
+# CrossHabit
+
+**Streep gewoontes door. Overschrijd je grenzen.**
+
+CrossHabit is een rustige, flexibele habit tracker voor Android. Plan gewoontes met of zonder vast tijdstip, vink ze af in een dagelijkse lijst in handschrift-stijl, voeg losse taken toe en ontvang zachte herinneringen. Je kunt ook habits ontdekken en toevoegen uit de profielen van bekende mensen. Alles blijft op je telefoon — geen account, advertenties, trackers of internetverbinding nodig.
+
+<p>
+  <img src="docs/screenshots/today-light.png" width="200" alt="Dag">
+  <img src="docs/screenshots/quotes.png" width="200" alt="Citaten">
+  <img src="docs/screenshots/habits-light.png" width="200" alt="Habits">
+  <img src="docs/screenshots/inspiration.png" width="200" alt="Inspiratie">
+  <img src="docs/screenshots/month-overview.png" width="200" alt="Maand">
+  <img src="docs/screenshots/settings.png" width="200" alt="Instellingen">
+  <img src="docs/screenshots/schedule-dark.png" width="200" alt="Planning in donkere modus">
+  <img src="docs/screenshots/habits-dark.png" width="200" alt="Habits in donkere modus">
+</p>
+
+## Functies
+- **Dag:** de gewoontes van vandaag in de groepen "Gepland" en "Ongepland", plus losse taken; sleep om te herschikken, tik om ze door te strepen.
+- **Habits:** je bibliotheek met gewoontes, georganiseerd in mappen met pastelkleuren en gesorteerd op naam, nieuwste of oudste of eigen volgorde.
+- **Inspiratie:** gewoontes van 16 bekende mensen (met aanbevolen dagen en tijden) en je eigen personen, o.a. gesorteerd op achternaam.
+- **Maand:** overzicht van wat je per dag hebt gedaan en ook hier afvinkbaar.
+- **Talen:** 5 talen: Nederlands, English, Deutsch, Français, Español.
+- **Herinneringen:** werken als de app gesloten is en na een herstart; "Klaar", "Over 1 uur" en "Annuleren" direct in de melding.
+- **Donkere modus:** voor als je liever een donkere dan een lichte interface hebt.
+- Citaten, spraakinvoer, vooraf ingestelde instellingen herstellen, verander font en grootte van het dag overzicht, export/import (JSON).
+
+## Privacy
+CrossHabit heeft geen internetrechten. Alle gegevens blijven op het apparaat (export/import is een bestand dat je zelf kiest).
+
+## Bouwen
+Vereisten: JDK 17 of nieuwer, Android SDK 35.
+
+```bash
+./gradlew :app:assembleRelease
+```
+
+Zonder ondertekeningssleutel wordt de release-APK ongetekend gebouwd. Tests (logica en Robolectric UI-tests):
+
+```bash
+./gradlew :app:testDebugUnitTest
+```
+
+## Licentie
+- Code: GNU General Public License v3.0, zie [LICENSE](LICENSE).
+- Lettertype Caveat: SIL Open Font License 1.1, zie [app/src/main/assets/caveat-OFL.txt](app/src/main/assets/caveat-OFL.txt).
+- Versiegeschiedenis (in het Nederlands): [CHANGELOG.md](CHANGELOG.md).
+
