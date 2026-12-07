@@ -592,7 +592,8 @@ class LogicTest {
         fun lum(c: androidx.compose.ui.graphics.Color) = c.luminance().toDouble()
         fun ratio(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color): Double { val x = lum(a); val y = lum(b); return (maxOf(x, y) + .05) / (minOf(x, y) + .05) }
         for (p in listOf(LightPal, DarkPal)) {
-            assertTrue(ratio(p.on, p.acc) >= 4.5); assertTrue(ratio(p.on, p.accPressed) >= 4.5); assertTrue(ratio(p.disabledFg, p.disabledBg) >= 4.5)
+            // 5.5: knoppen met witte tekst gebruiken het donkerdere blauw #55738A (wit op #7895AC haalt geen 4,5:1)
+            assertTrue(ratio(p.onBtn, p.accBtn) >= 4.5); assertTrue(ratio(p.disabledFg, p.disabledBg) >= 4.5)
         }
     }
 

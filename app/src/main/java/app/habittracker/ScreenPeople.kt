@@ -156,8 +156,8 @@ import kotlinx.coroutines.launch
 }
 
 /**
- * Habit bij een persoon (4.9). 5.4: de boekjesknop met een klein turquoise + zet hem in Habits (alleen als hij daar nog niet staat);
- * staat hij al in Habits, dan staat er op dezelfde plek een klein turquoise vinkje: alleen een teken, niet aan te tikken.
+ * Habit bij een persoon (4.9). 5.4: de boekjesknop met een klein groen + zet hem in Habits (alleen als hij daar nog niet staat);
+ * staat hij al in Habits, dan staat er op dezelfde plek een klein groen vinkje: alleen een teken, niet aan te tikken.
  * Uit Habits halen gaat in Habits zelf (veeg ←); dan komt het + vanzelf terug. De habit bij de persoon blijft altijd staan.
  */
 @Composable private fun PersonHabitRow(h: Habit, modifier: Modifier, dragHandle: Modifier, onEdit: () -> Unit, onDelete: () -> Unit) {
@@ -168,6 +168,7 @@ import kotlinx.coroutines.launch
         LibraryToggle(copy != null, addLabel = tr("add_0_to_habits", name), presentLabel = tr("0_is_in_your_habits_library", name)) {
             val n = db.habits.size; HabitLinks.addToLibrary(db, h.id); Ui.commit(ctx)
             // 5.4: geen melding bovenaan (die liet het scherm verspringen); een korte melding onderin. Bestond hij al, dan alleen het vinkje.
+            if (db.habits.size > n) Ui.circle(1)          // 5.5: handgetekende groene cirkel om Habits
             if (db.habits.size > n) scope.launch {
                 Ui.snack.currentSnackbarData?.dismiss()
                 Ui.snack.showSnackbar(tr("habit_added_to_your_habits_library"), duration = SnackbarDuration.Short)
@@ -177,7 +178,7 @@ import kotlinx.coroutines.launch
 }
 
 /**
- * Bibliotheekknop (4.6): boekjes met daaronder een klein turquoise rondje met + (in Habits zetten, aan te tikken).
+ * Bibliotheekknop (4.6): boekjes met daaronder een klein groen rondje met + (in Habits zetten, aan te tikken).
  * 5.4: staat de habit al in Habits, dan op precies dezelfde plek en in dezelfde kleur een vinkje, rustiger (open rondje) en niet aan te tikken:
  * geen tik, geen animatie, geen melding.
  */
@@ -186,7 +187,7 @@ import kotlinx.coroutines.launch
     Box(Modifier.size(48.dp).then(if (inLibrary) Modifier.semantics { contentDescription = presentLabel }
         else Modifier.clip(androidx.compose.foundation.shape.CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onAdd).semantics { contentDescription = addLabel })
         .testTag(if (inLibrary) "boek-vinkje" else "boek-plus"), contentAlignment = Alignment.Center) {
-        val ink = if (inLibrary) p.ink else p.muted; val badge = p.acc; val onBadge = p.on          // turquoise, voor + en vinkje gelijk
+        val ink = if (inLibrary) p.ink else p.muted; val badge = p.green; val onBadge = androidx.compose.ui.graphics.Color.White          // 5.5: groen, voor + en vinkje gelijk
         androidx.compose.foundation.Canvas(Modifier.size(40.dp)) {
             val u = size.minDimension / 24f; val w = 2.4f * u
             fun bar(x0: Float, y0: Float, x1: Float, y1: Float) =

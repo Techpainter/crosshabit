@@ -281,14 +281,8 @@ fun dayCheck(ctx: android.content.Context) {
                     }, p.acc)
                 }
             }, verticalAlignment = Alignment.Top) {
-                // 5.4: kleine, korte vergroting van de tabnaam Dag als er vanuit Habits een habit in de planning komt (snel na elkaar: geen opstapeling)
-                val pulse = remember { androidx.compose.animation.core.Animatable(1f) }
-                LaunchedEffect(Ui.dayPulse) {
-                    if (Ui.dayPulse > 0 && !pulse.isRunning) {
-                        pulse.animateTo(1.12f, androidx.compose.animation.core.tween(110, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-                        pulse.animateTo(1f, androidx.compose.animation.core.tween(170, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
-                    }
-                }
+                // 5.5: handgetekende groene cirkel (zie [TabCircle]); het omcirkelde woord wordt tegelijk iets groter
+                val circle = rememberTabCircle()
                 tabs.forEachIndexed { i, label ->
                     val chosen = i == sel
                     Box(Modifier.weight(weights[i]).heightIn(min = 44.dp)
@@ -299,9 +293,13 @@ fun dayCheck(ctx: android.content.Context) {
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSel(i) }
                         .semantics { contentDescription = label; stateDescription = if (chosen) tr("selected") else "" }
                         .padding(top = 10.dp, bottom = 14.dp), contentAlignment = Alignment.Center) {
+                        var tl by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+                        val mine = Ui.circleTab == i
                         Text(label, color = p.tabText, fontSize = fs.sp, fontWeight = if (chosen) FontWeight.Medium else FontWeight.Normal, maxLines = 1, softWrap = false,
-                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = pad.dp)
-                                .then(if (i == 0) Modifier.graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }.testTag("tab-dag") else Modifier))
+                            textAlign = TextAlign.Center, onTextLayout = { tl = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = pad.dp)
+                                .then(if (mine) Modifier.graphicsLayer { scaleX = circle.scale; scaleY = circle.scale } else Modifier)
+                                .then(if (mine) Modifier.drawBehind { tl?.let { drawTabCircle(it, circle, p.green) } } else Modifier)
+                                .then(when (i) { 0 -> Modifier.testTag("tab-dag"); 1 -> Modifier.testTag("tab-habits"); else -> Modifier }))
                     }
                 }
             }
@@ -326,3 +324,56 @@ fun dayCheck(ctx: android.content.Context) {
             rotate(Math.toDegrees(b.r.toDouble()).toFloat(), Offset(b.x, b.y)) { drawRect(b.c, Offset(b.x - b.s / 2, b.y - b.s / 2), Size(b.s, b.s * .6f)) } }
     }
 }
+
+/**
+ * 5.5: handgetekende cirkel om een tabnaam. Eén vloeiende penstreek (±430 ms), ±300 ms zichtbaar, dan vervagen (±220 ms): samen ±1 s.
+ * Het woord wordt tijdens het tekenen iets groter en daarna weer gewoon. Een nieuwe trigger begint netjes opnieuw (geen opstapeling).
+ * Bij "animaties verwijderen" (Android): geen tekenanimatie en geen vergroting, alleen kort de hele cirkel.
+ */
+class TabCircleState { var draw by mutableFloatStateOf(0f); var alpha by mutableFloatStateOf(0f); var scale by mutableFloatStateOf(1f) }
+
+@Composable fun rememberTabCircle(): TabCircleState {
+    val st = remember { TabCircleState() }; val ctx = LocalContext.current
+    val reduced = remember { AndroidSettings.Global.getFloat(ctx.contentResolver, AndroidSettings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    LaunchedEffect(Ui.circleSeq) {
+        if (Ui.circleSeq == 0) return@LaunchedEffect
+        if (reduced) { st.scale = 1f; st.draw = 1f; st.alpha = 1f; kotlinx.coroutines.delay(600); st.alpha = 0f; return@LaunchedEffect }
+        st.draw = 0f; st.alpha = 1f; st.scale = 1f
+        val t0 = withFrameNanos { it }
+        while (true) {
+            val ms = (withFrameNanos { it } - t0) / 1_000_000f
+            val d = (ms / 430f).coerceIn(0f, 1f)
+            st.draw = androidx.compose.animation.core.FastOutSlowInEasing.transform(d)
+            st.scale = 1f + 0.10f * kotlin.math.sin(Math.PI * (ms / 730f).coerceIn(0f, 1f)).toFloat()      // iets groter, daarna terug
+            st.alpha = if (ms < 730f) 1f else (1f - (ms - 730f) / 220f).coerceIn(0f, 1f)
+            if (ms >= 950f) break
+        }
+        st.draw = 0f; st.alpha = 0f; st.scale = 1f
+    }
+    return st
+}
+
+/**
+ * Tekent de licht onregelmatige ovaal om de werkelijke tekstbreedte (gemeten, dus passend in elke taal en op elke schermbreedte).
+ * Bewust smal: weinig ruimte naast het woord, en onder het woord blijft hij ruim boven het streepje van het actieve tabblad.
+ */
+fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTabCircle(tl: androidx.compose.ui.text.TextLayoutResult, st: TabCircleState, color: Color) {
+    if (st.alpha <= 0f || st.draw <= 0f) return
+    val left = tl.getLineLeft(0); val right = tl.getLineRight(0); val top = tl.getLineTop(0); val bottom = tl.getLineBottom(0)
+    val cx = (left + right) / 2f; val cy = (top + bottom) / 2f
+    val rx = (right - left) / 2f + 5.dp.toPx(); val ry = (bottom - top) / 2f + 2.dp.toPx()
+    val path = androidx.compose.ui.graphics.Path(); val n = 64
+    val start = Math.toRadians(-140.0); val sweep = Math.toRadians(380.0)      // iets meer dan rond: de pen sluit met een kleine overlap
+    for (k in 0..n) {
+        val t = k / n.toDouble(); val a = start + sweep * t
+        val wob = 1.0 + 0.035 * kotlin.math.sin(3 * a + 0.6) + 0.05 * t            // licht onregelmatig, aan het eind iets naar buiten
+        val x = cx + (rx * wob * kotlin.math.cos(a)).toFloat(); val y = cy + (ry * wob * kotlin.math.sin(a)).toFloat()
+        if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    val pm = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
+    val part = androidx.compose.ui.graphics.Path(); pm.getSegment(0f, pm.length * st.draw, part, true)
+    drawPath(part, color.copy(alpha = st.alpha), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+    TabCircleDebug.last = androidx.compose.ui.geometry.Rect(cx - rx * 1.09f, cy - ry * 1.09f, cx + rx * 1.09f, cy + ry * 1.09f)
+}
+/** Voor de tests: het laatst getekende kader van de cirkel (in de coördinaten van de tabnaam). */
+object TabCircleDebug { var last: androidx.compose.ui.geometry.Rect? = null }

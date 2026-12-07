@@ -34,6 +34,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -89,17 +90,26 @@ data class Pal(
     val menuBg: Color = Color(0xFFFAF7F1), val menuLine: Color = Color(0x1F2B2118), val selTint: Color = Color(0xFFECE9E4), val softText: Color = Color(0xFF8C8174),
     /** 5.4: vandaag in de maandkalender zonder afvinking: iets donkerder beige dan de andere dagen. */
     val todayCell: Color = Color(0xFFD3C6B1),
+    /** 5.5: knoppen met witte tekst (Opslaan, gekozen keuzes): een donkerdere tint van Hindeloopen blauw, zodat de tekst goed leesbaar blijft. */
+    val accBtn: Color = Color(0xFF55738A), val onBtn: Color = Color(0xFFFFFFFF),
+    /** 5.5: groen: plusje en vinkje bij personen (Habits-bibliotheek), vinkjes in keuzemenu's, plusje in de icoonkiezer en de handgetekende cirkel. */
+    val green: Color = Color(0xFF2E7B46),
+    /** 5.5: algemene toevoegknoppen (personen en habits toevoegen): alleen een plusteken, donker beige; wit in de donkere modus. */
+    val addPlus: Color = Color(0xFF6A6052),
 )
+/** 5.5: Hindeloopen blauw, de centrale accentkleur (was turquoise): tabbladen, vinkjes en nieuwe tijden in Dag, accenten. */
+val HINDELOOPEN = Color(0xFF7895AC)
 val LightPal = Pal(Color(0xFFF3EDE2), Color(0xFFFFFCF6), Color(0xFF2A241C), Color(0xFF6B6152), Color(0xFFE2D8C6),
-    Color(0xFF0B7A7C), Color(0xFFFFFFFF), Color(0xFF2F7D47), Color(0xFFFFFFFF), Color(0xFFB03F37), Color(0xFFFFFFFF),
-    Color(0xFF096668), Color(0xFFE2D8C6), Color(0xFF5E5446), Color(0x260B7A7C), Color(0xFF096668), Color(0xFFE8E0D2),
-    listOf(Color(0xFF0B7A7C), Color(0xFFF2B134), Color(0xFFE4572E), Color(0xFF7BC47F), Color(0xFF6C8CFF)), dark = false)
+    HINDELOOPEN, Color(0xFFFFFFFF), Color(0xFF2F7D47), Color(0xFFFFFFFF), Color(0xFFB03F37), Color(0xFFFFFFFF),
+    Color(0xFF55738A), Color(0xFFE2D8C6), Color(0xFF5E5446), Color(0x267895AC), HINDELOOPEN, Color(0xFFE8E0D2),
+    listOf(HINDELOOPEN, Color(0xFFF2B134), Color(0xFFE4572E), Color(0xFF7BC47F), Color(0xFF6C8CFF)), dark = false)
 val DarkPal = Pal(Color(0xFF1B1814), Color(0xFF25211B), Color(0xFFEFE8DC), Color(0xFFA99E8D), Color(0xFF3A3329),
-    Color(0xFF3CC4C6), Color(0xFF1B1814), Color(0xFF5FC07C), Color(0xFF1B1814), Color(0xFFE07A70), Color(0xFF1B1814),
-    Color(0xFF2FA8AA), Color(0xFF3A3329), Color(0xFFC9BFAE), Color(0x263CC4C6), Color(0xFF3CC4C6), Color(0xFF2C2721),
-    listOf(Color(0xFF3CC4C6), Color(0xFFF2B134), Color(0xFFE4572E), Color(0xFF7BC47F), Color(0xFF8CA4FF)), dark = true,
+    HINDELOOPEN, Color(0xFF1B1814), Color(0xFF5FC07C), Color(0xFF1B1814), Color(0xFFE07A70), Color(0xFF1B1814),
+    Color(0xFF55738A), Color(0xFF3A3329), Color(0xFFC9BFAE), Color(0x267895AC), HINDELOOPEN, Color(0xFF2C2721),
+    listOf(HINDELOOPEN, Color(0xFFF2B134), Color(0xFFE4572E), Color(0xFF7BC47F), Color(0xFF8CA4FF)), dark = true,
     tabText = Color(0xFFD2C8B7), tabDivider = Color(0xFF4A4237),
-    menuBg = Color(0xFF2A251F), menuLine = Color(0x1FEFE8DC), selTint = Color(0xFF3A352E), softText = Color(0xFF948A7C), todayCell = Color(0xFF4D4539))
+    menuBg = Color(0xFF2A251F), menuLine = Color(0x1FEFE8DC), selTint = Color(0xFF3A352E), softText = Color(0xFF948A7C), todayCell = Color(0xFF4D4539),
+    addPlus = Color(0xFFFFFFFF))
 val LocalPal = staticCompositionLocalOf { LightPal }
 /** Handgeschreven lettertype (Caveat, OFL), meegeleverd: alleen voor habitnamen in Vandaag. */
 val HandFont = FontFamily(Font(R.font.caveat))
@@ -115,7 +125,22 @@ val SerifFont = FontFamily(Font(R.font.noto_serif_regular), Font(R.font.noto_ser
         surface = p.surface, onSurface = p.ink, surfaceVariant = p.surface, onSurfaceVariant = p.muted, outline = p.line,
         surfaceContainer = p.surface, surfaceContainerHigh = p.surface, surfaceContainerHighest = p.surface,
         inverseSurface = p.ink, inverseOnSurface = p.bg, inversePrimary = p.acc)
-    CompositionLocalProvider(LocalPal provides p) { MaterialTheme(colorScheme = scheme, content = content) }
+    CompositionLocalProvider(LocalPal provides p) {
+        MaterialTheme(colorScheme = scheme) {
+            // 5.5: nergens indruk-, ripple- of schaalfeedback bij tikken (centraal, voor de hele app); het resultaat van een tik is meteen zichtbaar
+            @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+            CompositionLocalProvider(androidx.compose.foundation.LocalIndication provides NoIndication,
+                androidx.compose.material3.LocalRippleConfiguration provides null, content = content)
+        }
+    }
+}
+
+/** 5.5: "geen indicatie": een tik tekent niets extra's (geen ripple, geen grijze laag, geen schaal). */
+object NoIndication : androidx.compose.foundation.IndicationNodeFactory {
+    override fun create(interactionSource: androidx.compose.foundation.interaction.InteractionSource): androidx.compose.ui.node.DelegatableNode =
+        object : Modifier.Node() {}
+    override fun equals(other: Any?) = other === this
+    override fun hashCode() = 0
 }
 
 /** Tekst uit de Android-resources (values / values-nl) in de taal van de app, niet die van het systeem. */
@@ -130,8 +155,11 @@ fun langRes(ctx: Context, lang: String): android.content.res.Resources =
 /* ---------------- gedeelde toestand ---------------- */
 
 object Ui {
-    /** 5.4: telt op als er vanuit Habits een habit in de planning komt; de tabnaam Dag licht dan heel kort op. */
-    var dayPulse by mutableIntStateOf(0)
+    /** 5.5: handgetekende groene cirkel om een tabnaam: [circleTab] = welk tabblad (0 = Dag, 1 = Habits), [circleSeq] telt op bij elke trigger. */
+    var circleTab by mutableIntStateOf(0)
+    var circleSeq by mutableIntStateOf(0)
+    /** 5.5: cirkel om Dag (habit vanuit Habits in de planning) of om Habits (habit vanuit een persoon in de bibliotheek). Niet bij gewone navigatie. */
+    fun circle(tab: Int) { circleTab = tab; circleSeq++ }
     var fb by mutableStateOf("")
     /** Zuinige stand van de telefoon (live bijgewerkt via ACTION_POWER_SAVE_MODE_CHANGED). */
     var powerSave by mutableStateOf(false)
@@ -340,8 +368,8 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
     val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     // tekstkleur altijd uit het thema: ook uitgeschakeld en ingedrukt minimaal 4,5:1
-    val bg = when { !enabled -> p.disabledBg; primary && pressed -> p.accPressed; primary -> p.acc; pressed -> p.line; else -> p.surface }
-    val fg = when { !enabled -> p.disabledFg; primary -> p.on; else -> p.ink }
+    val bg = when { !enabled -> p.disabledBg; primary -> p.accBtn; pressed -> p.line; else -> p.surface }
+    val fg = when { !enabled -> p.disabledFg; primary -> p.onBtn; else -> p.ink }
     Box(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(bg)
         .border(1.dp, if (primary && enabled) bg else p.line, RoundedCornerShape(10.dp))
         .clickable(interactionSource = src, indication = null, enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -351,11 +379,11 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
 }
 @Composable fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     val p = LocalPal.current
-    Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).background(if (selected) p.acc else p.surface)
-        .border(1.dp, if (selected) p.acc else p.line, RoundedCornerShape(10.dp))
+    Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).background(if (selected) p.accBtn else p.surface)
+        .border(1.dp, if (selected) p.accBtn else p.line, RoundedCornerShape(10.dp))
         .clickable(role = Role.RadioButton, onClick = onClick).semantics { contentDescription = text + if (selected) ", ${tr("selected_2")}" else "" }
         .padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = if (selected) p.on else p.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, color = if (selected) p.onBtn else p.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 @Composable fun Muted(text: String, size: TextUnit = 13.sp, modifier: Modifier = Modifier) = Text(text, color = LocalPal.current.muted, fontSize = size, modifier = modifier, lineHeight = (size.value * 1.35f).sp)
@@ -417,11 +445,11 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (d in 1..7) {
             val on = d in days
-            Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(8.dp)).background(if (on) p.acc else p.surface)
-                .border(1.dp, if (on) p.acc else p.line, RoundedCornerShape(8.dp))
+            Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(8.dp)).background(if (on) p.accBtn else p.surface)
+                .border(1.dp, if (on) p.accBtn else p.line, RoundedCornerShape(8.dp))
                 .clickable(role = Role.Checkbox) { onChange(if (on) days - d else days + d) }
                 .semantics { contentDescription = letters[d - 1]; stateDescription = if (on) tr("on") else tr("off") }, contentAlignment = Alignment.Center) {
-                Text(letters[d - 1], color = if (on) p.on else p.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(letters[d - 1], color = if (on) p.onBtn else p.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -510,14 +538,11 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
 @Composable fun BigAddBox(title: String, open: Boolean, onOpen: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPal.current
     Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(14.dp)).background(p.surface).border(1.5.dp, p.line, RoundedCornerShape(14.dp))) {
-        // 5.4: tekst links, de ronde turquoise plus rechts (zoals de andere toevoegknoppen); geen tikanimatie
+        // 5.5: tekst links, rechts alleen een donker beige plusteken (wit in de donkere modus), zonder cirkel; geen tikanimatie
         if (!open) Row(Modifier.fillMaxWidth().clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
                 role = Role.Button, onClick = onOpen).semantics(mergeDescendants = true) { }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Body(title, 16.sp, FontWeight.SemiBold, Modifier.weight(1f))
-            Box(Modifier.size(40.dp).clip(CircleShape).background(p.acc), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.size(18.dp)) { val w = 3.2.dp.toPx(); val m = size.height / 2
-                    drawLine(p.on, Offset(0f, m), Offset(size.width, m), w, StrokeCap.Round); drawLine(p.on, Offset(m, 0f), Offset(m, size.height), w, StrokeCap.Round) }
-            }
+            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { PlusMark(20.dp, 3.dp, p.addPlus) }
         } else Column(Modifier.padding(14.dp)) { Body(title, 16.sp, FontWeight.SemiBold, Modifier.padding(bottom = 8.dp)); content() }
     }
 }
@@ -564,8 +589,8 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
             } else if (offset.value != 0f) scope.launch { offset.animateTo(0f, tween(160)) }           // tik op open kaart = dicht
         }
     }) {
-        if (offset.value > 0f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)).background(p.acc).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
-            Text(tr("edit"), color = p.on, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        if (offset.value > 0f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)).background(p.accBtn).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
+            Text(tr("edit"), color = p.onBtn, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         }
         if (offset.value < 0f) Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
             Box(Modifier.fillMaxHeight().width(108.dp).clip(RoundedCornerShape(12.dp)).background(p.remove)
@@ -683,12 +708,12 @@ const val DEFAULT_PERSON_ICON = "🌱"
     }
 }
 
-/** 4.9: geen tikanimatie (ripple) in Habits en Inspiratie; vegen, slepen en tikken werken gewoon. */
-private object NoIndication : androidx.compose.foundation.IndicationNodeFactory {
-    override fun create(interactionSource: androidx.compose.foundation.interaction.InteractionSource): androidx.compose.ui.node.DelegatableNode = object : Modifier.Node() {}
-    override fun equals(other: Any?) = other === this
-    override fun hashCode() = 7
-}
 @Composable fun NoTapAnimation(content: @Composable () -> Unit) {
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.LocalIndication provides NoIndication, content = content)
+}
+
+/** 5.5: het plusteken zelf (zonder cirkel), voor de algemene toevoegknoppen. */
+@Composable fun PlusMark(size: androidx.compose.ui.unit.Dp, stroke: androidx.compose.ui.unit.Dp, color: Color) {
+    Canvas(Modifier.size(size).testTag("plusteken")) { val w = stroke.toPx(); val m = this.size.height / 2
+        drawLine(color, Offset(0f, m), Offset(this.size.width, m), w, StrokeCap.Round); drawLine(color, Offset(m, 0f), Offset(m, this.size.height), w, StrokeCap.Round) }
 }

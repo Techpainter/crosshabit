@@ -101,8 +101,8 @@ fun emojiContext(ctx: android.content.Context, dark: Boolean): android.content.C
     val p = LocalPal.current
     Box(Modifier.size(size)) {
         SvgPaths(FACE_HIGH, size, p.muted)
-        Box(Modifier.align(Alignment.BottomEnd).size(size * 0.46f).clip(CircleShape).background(p.acc), contentAlignment = Alignment.Center) {
-            Text("+", color = p.on, fontSize = (size.value * 0.36f).sp, fontWeight = FontWeight.Bold, lineHeight = (size.value * 0.36f).sp)
+        Box(Modifier.align(Alignment.BottomEnd).size(size * 0.46f).clip(CircleShape).background(p.green), contentAlignment = Alignment.Center) {      // 5.5: groen plusje in de icoonkiezer
+            Text("+", color = androidx.compose.ui.graphics.Color.White, fontSize = (size.value * 0.36f).sp, fontWeight = FontWeight.Bold, lineHeight = (size.value * 0.36f).sp)
         }
     }
 }

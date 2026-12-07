@@ -46,6 +46,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.launch
+import androidx.compose.animation.animateContentSize
 
 /*
  * 5.1: compacte uitklapmenu's in één stijl: de mapkeuze in "Habit bewerken" en het sorteren in Habits en Inspiratie.
@@ -128,7 +129,7 @@ fun Modifier.menuBox(p: Pal): Modifier = this.clip(RoundedCornerShape(12.dp)).ba
         .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = color ?: p.ink, fontSize = 15.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f))
-        if (selected) Box(Modifier.padding(start = 10.dp).testTag("menu-vinkje")) { SvgPaths(CHECK, 20.dp, p.acc, 2.4f) }      // 5.3: iets groter
+        if (selected) Box(Modifier.padding(start = 10.dp).testTag("menu-vinkje")) { SvgPaths(CHECK, 20.dp, p.green, 2.4f) }      // 5.3: iets groter; 5.5: groen
     }
 }
 
@@ -196,7 +197,10 @@ fun choiceNeed(count: Int): Dp = minOf(MENU_ROW * (1 + count.coerceAtLeast(1)) +
     val fit = menuFit(anchor, choiceNeed(items.size), MENU_MIN, allowUp = true)
     val maxW = with(density) { (view.rootView.width - (anchor?.left ?: 0f)).toDp() - 32.dp }.coerceIn(160.dp, 240.dp)
     Box(Modifier.trackAnchor { anchor = it }.bringIntoViewRequester(bring)) {
-        Row(Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(10.dp)).background(bg ?: p.surface).border(1.dp, p.line, RoundedCornerShape(10.dp))
+        // 5.5: een nieuwe keuze (ook "Ongesorteerd") gaat nooit in één frame: kleur, breedte en tekst lopen in ±200 ms over
+        val fill by androidx.compose.animation.animateColorAsState(bg ?: p.surface, androidx.compose.animation.core.tween(200), label = "keuzekleur")
+        Row(Modifier.animateContentSize(androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            .heightIn(min = 36.dp).clip(RoundedCornerShape(10.dp)).background(fill).border(1.dp, p.line, RoundedCornerShape(10.dp))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.DropdownList) {      // 5.3: geen klikanimatie
                 if (fit.tooSmall) scope.launch {
                     // past ook de kleinste hoogte nergens: eerst de knop omhoog schuiven, dan openen
@@ -208,7 +212,9 @@ fun choiceNeed(count: Int): Dp = minOf(MENU_ROW * (1 + count.coerceAtLeast(1)) +
             .semantics { contentDescription = description }
             .padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {      // 5.4: iets kleiner (36dp hoog)
             Muted(prefix, 13.sp); icon?.let { SvgPaths(it, 15.dp, p.muted) }
-            Text(if (icon != null) " $current" else current, color = p.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            androidx.compose.animation.Crossfade(current, animationSpec = androidx.compose.animation.core.tween(200), label = "keuze") { c ->
+                Text(if (icon != null) " $c" else c, color = p.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
             Text(if (open) "  ▴" else "  ▾", color = p.muted, fontSize = 12.sp)
         }
         if (open) ChoicePopup(fit, maxW, pinned, items, selected, searchPlaceholder, emptyText, tag, onDismiss = { open = false }) { onPick(it) }      // 5.4: de keuze geldt meteen; het menu sluit daarna soepel
@@ -316,14 +322,13 @@ fun sortLabel(k: String) = when (k) { "color" -> tr("by_colour"); "az" -> tr("na
     }
 }
 
-/** Ronde groene plusknop (44dp, wit plusje), zonder drukanimatie. */
+/** Toevoegknop (personen en habits toevoegen). 5.5: alleen een donker beige plusteken zonder cirkel (wit in de donkere modus); tikvlak 48dp, geen drukanimatie. */
 @Composable fun RoundAddButton(description: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val p = LocalPal.current
-    Box(modifier.size(44.dp).clip(CircleShape).background(p.acc)
+    Box(modifier.size(48.dp).clip(CircleShape)
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(20.dp)) { val w = 3.5.dp.toPx(); val m = size.height / 2
-            drawLine(p.on, Offset(0f, m), Offset(size.width, m), w, StrokeCap.Round); drawLine(p.on, Offset(m, 0f), Offset(m, size.height), w, StrokeCap.Round) }
+        PlusMark(22.dp, 3.dp, p.addPlus)
     }
 }
 

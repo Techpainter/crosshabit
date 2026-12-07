@@ -19,7 +19,7 @@
         android:pathData="M49,57 A5,5 0 1,0 39,57 A5,5 0 1,0 49,57 M64,57 A5,5 0 1,0 54,57 A5,5 0 1,0 64,57" />
     <!-- Doorstreep-lijn in accentkleur -->
     <path
-        android:strokeColor="#1F9E9A"
+        android:strokeColor="#7895AC"
         android:strokeWidth="4"
         android:strokeLineCap="round"
         android:pathData="M23,57 L85,57" />

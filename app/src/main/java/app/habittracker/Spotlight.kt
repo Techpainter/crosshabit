@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -109,15 +110,11 @@ fun openQuickAdd(onCreate: (String) -> Boolean) {
 @Composable fun AddHabitButton(onClick: () -> Unit) {
     val p = LocalPal.current
     Row(Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(p.surface)
-        .border(1.dp, p.acc.copy(alpha = .5f), RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
+        .border(1.dp, p.line, RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        // 5.4: tekst links, kleine ronde turquoise plus rechts (de plus staat overal rechts van een toevoegactie)
+        // 5.5: tekst links, rechts alleen een donker beige plusteken (wit in de donkere modus), zonder cirkel
         Text(tr("add_a_habit"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        Box(Modifier.size(28.dp).clip(CircleShape).background(p.acc), contentAlignment = Alignment.Center) {
-            androidx.compose.foundation.Canvas(Modifier.size(12.dp)) { val w = 2.4.dp.toPx(); val m = size.height / 2
-                drawLine(p.on, androidx.compose.ui.geometry.Offset(0f, m), androidx.compose.ui.geometry.Offset(size.width, m), w, androidx.compose.ui.graphics.StrokeCap.Round)
-                drawLine(p.on, androidx.compose.ui.geometry.Offset(m, 0f), androidx.compose.ui.geometry.Offset(m, size.height), w, androidx.compose.ui.graphics.StrokeCap.Round) }
-        }
+        Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { PlusMark(16.dp, 2.6.dp, p.addPlus) }
     }
 }
 
@@ -221,11 +218,11 @@ private const val NEW_ROW = "\u0000new"
                     cursorColor = p.acc, focusedPlaceholderColor = p.muted, unfocusedPlaceholderColor = p.muted, focusedContainerColor = p.surface, unfocusedContainerColor = p.surface))
             Spacer(Modifier.width(8.dp))
             val enabled = query.isNotEmpty()
-            Box(Modifier.size(48.dp).clip(CircleShape).background(if (enabled) p.acc else p.disabledBg)
+            Box(Modifier.size(48.dp).clip(CircleShape).background(if (enabled) p.accBtn else p.disabledBg)
                 .clickable(enabled = enabled, role = Role.Button) {
                     when (marked) { null -> Unit; NEW_ROW -> create(query); else -> db.habit(marked)?.let { pick(it) } }
                 }.semantics { contentDescription = tr("add") }, contentAlignment = Alignment.Center) {
-                Text("✓", color = if (enabled) p.on else p.disabledFg, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("✓", color = if (enabled) p.onBtn else p.disabledFg, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -248,8 +245,8 @@ private fun highlight(hit: SpotSearch.Hit, acc: androidx.compose.ui.graphics.Col
             if (h.categoryId != null) Box(Modifier.padding(top = 3.dp)) { CategoryChip(h.categoryId) }
         }
         Spacer(Modifier.width(8.dp))
-        Box(Modifier.size(32.dp).clip(CircleShape).background(if (linked) p.acc else p.chipBg), contentAlignment = Alignment.Center) {
-            Text(if (linked) "✓" else "+", color = if (linked) p.on else p.chipText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.size(32.dp).clip(CircleShape).background(if (linked) p.green else p.chipBg), contentAlignment = Alignment.Center) {
+            Text(if (linked) "✓" else "+", color = if (linked) Color.White else p.chipText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -259,7 +256,7 @@ private fun highlight(hit: SpotSearch.Hit, acc: androidx.compose.ui.graphics.Col
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp))
         .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(name, color = p.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Box(Modifier.size(32.dp).clip(CircleShape).background(p.acc), contentAlignment = Alignment.Center) { Text("✓", color = p.on, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        Box(Modifier.size(32.dp).clip(CircleShape).background(p.green), contentAlignment = Alignment.Center) { Text("✓", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
     }
 }
 

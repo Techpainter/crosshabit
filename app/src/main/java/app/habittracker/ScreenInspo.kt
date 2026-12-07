@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -200,8 +201,8 @@ object InspoDrag {
 @Composable private fun SectionHeader(title: String, count: Int, expanded: Boolean, highlighted: Boolean, folderIcon: Boolean, handle: Modifier?,
                                       description: String, color: String? = null, fixed: Boolean = false, onToggle: () -> Unit) {
     val p = LocalPal.current
-    val scale by animateFloatAsState(if (highlighted) 1.03f else 1f, label = "drop")
-    Row(Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }.then(handle ?: Modifier)
+    // 5.5: geen schaalanimatie meer; een map waar je iets op sleept, krijgt alleen een blauwe rand en tint
+    Row(Modifier.fillMaxWidth().then(handle ?: Modifier)
         .clip(RoundedCornerShape(12.dp)).background(if (highlighted) p.acc.copy(alpha = .22f) else (pastel(color, p) ?: p.surface).let { if (fixed) it.copy(alpha = .5f) else it })
         // 4.9: "Ongesorteerd" (vast, niet te verslepen of te vegen) zonder randje; alleen als sleepdoel wel een rand
         .then(if (fixed && !highlighted) Modifier else Modifier.border(if (highlighted) 2.dp else 1.dp, if (highlighted) p.acc else p.line, RoundedCornerShape(12.dp)))
@@ -290,7 +291,7 @@ fun deleteWithUndo(ctx: android.content.Context, scope: CoroutineScope, id: Stri
     val ctx = LocalContext.current; val db = AppStore.db
     RoundToggle(h.active, h.name(db.lang)) {
         val on = !h.active; db.setActive(h.id, on, today()); Ui.commit(ctx)
-        if (on) Ui.dayPulse++             // 5.4: de tabnaam Dag wordt heel even iets groter
+        if (on) Ui.circle(0)              // 5.5: handgetekende groene cirkel om Dag
         if (on && h.time != null) Ui.askNotifPermission()
     }
 }
@@ -314,9 +315,11 @@ fun deleteWithUndo(ctx: android.content.Context, scope: CoroutineScope, id: Stri
         .windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp), contentAlignment = if (imeOpen) Alignment.TopCenter else Alignment.Center) {
         Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.bg)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }      // tik in het venster sluit niet
+            .semantics { paneTitle = tr("edit_habit") }
             .padding(16.dp)) {
-            Body(tr("edit_habit"), 17.sp, FontWeight.Bold, Modifier.padding(bottom = 10.dp))
-            var folder by remember { mutableStateOf(h.folderId) }
+            // 5.5: geen titel "Habit bewerken" meer (meer ruimte); de schermlezer hoort hem nog wel (paneTitle hierboven)
+            // 5.5: bij een habit van een persoon staat de mapkeuze vooraf op de map van de gekoppelde habit in Habits (alleen een voorselectie)
+            var folder by remember { mutableStateOf(if (!h.inLibrary && h.folderId == NEW_FOLDER) HabitLinks.libraryHabitOf(db, h.id)?.folderId ?: h.folderId else h.folderId) }
             var error by remember { mutableStateOf<String?>(null) }
             HabitForm(h.name(db.lang), h.times, h.days, h.categoryId, h.goal, h.icon, onCancel = onClose,
                 extra = { FolderDropdown(folder) { folder = it } }, modifier = Modifier.weight(1f, fill = false)) { name, times, days, cat, goal, icon ->
