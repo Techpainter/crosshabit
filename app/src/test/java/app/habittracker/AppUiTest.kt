@@ -1836,10 +1836,10 @@ class AppUiTest {
         rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
         rule.onNodeWithContentDescription("Kalender Wandelen").assertExists()
         shot("58-maand-uitgeklapt")
-        // zoeken: alleen de kalenders van de treffers, open; maand en jaar blijven in beeld
+        // zoeken: alleen de treffers; 5.5 (keuze 8): de kalenders blijven ingeklapt; maand en jaar blijven in beeld
         val field = rule.onNode(hasSetTextAction() and hasText("Zoek in je habits"))
         field.performClick(); field.performTextInput("wat"); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
-        rule.onNodeWithContentDescription("Kalender Water drinken").assertExists()
+        rule.onNodeWithText("Water drinken").assertExists(); rule.onNodeWithContentDescription("Kalender Water drinken").assertDoesNotExist()
         rule.onNodeWithText("Mail opruimen").assertDoesNotExist(); rule.onNodeWithContentDescription("Kalender Wandelen").assertDoesNotExist()
         val vp = Ui.viewport!!
         val title = rule.onNodeWithContentDescription("Vorige maand").fetchSemanticsNode().boundsInRoot
@@ -2211,5 +2211,67 @@ class AppUiTest {
         assertEquals(androidx.compose.ui.graphics.Color(0xFF6A6052), LightPal.addPlus); assertEquals(androidx.compose.ui.graphics.Color.White, DarkPal.addPlus)
         val icon = java.io.File("src/main/res/drawable/ic_launcher_foreground.xml").readText()
         assertTrue("streepje door CrossHabit in het app-icoon: #7895AC", "#7895AC" in icon && "#1F9E9A" !in icon)
+    }
+
+    @Test fun habits55_kleinIcoontjeLinksonder_nietKlikbaar_geenRuimteZonderIcoon() {
+        db.setHabitIcon(db.habits.first { it.customName == "Water drinken" }.id, "💧"); AppStore.save()
+        show(); tab("Habits")
+        rule.onAllNodesWithTag("habit-icoontje", useUnmergedTree = true).assertCountEquals(1)          // alleen bij de habit met een icoon
+        val naam = rule.onNodeWithText("Water drinken").performScrollTo().fetchSemanticsNode().boundsInRoot
+        val ic = rule.onAllNodesWithTag("habit-icoontje", useUnmergedTree = true).fetchSemanticsNodes()
+            .map { it.boundsInRoot }.minBy { kotlin.math.abs(it.top - naam.bottom) }
+        assertTrue("linksonder, onder de naam ($ic / $naam)", ic.top >= naam.bottom - 1f && kotlin.math.abs(ic.left - naam.left) < px(2f))
+        assertTrue("klein", ic.height < px(18f))
+        rule.onAllNodesWithTag("habit-icoontje", useUnmergedTree = true).onFirst().assert(SemanticsMatcher.keyNotDefined(androidx.compose.ui.semantics.SemanticsActions.OnClick))
+        shot("82-habits-klein-icoontje")
+    }
+
+    @Test fun maand55_afvinkenInKalender_zoalsInDag_rijBlijftStaan() {
+        val water = db.habits.first { it.customName == "Water drinken" }; val gisteren = LocalDate.parse(today).minusDays(1)
+        db.toggleCheck(water.id, gisteren.toString()); AppStore.save()
+        show(); tab("Maand"); rule.waitForIdle()
+        rule.onNode(hasContentDescription("Water drinken:", substring = true) and hasClickAction()).performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        val d = LocalDate.parse(today).dayOfMonth
+        // vandaag aanvinken: meteen hetzelfde als afvinken in Dag
+        rule.onNodeWithTag("maand-vandaag", useUnmergedTree = true).performClick(); rule.waitForIdle()
+        assertTrue(db.isChecked(water.id, today))
+        rule.onNodeWithTag("maand-dag-$d", useUnmergedTree = true).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "gedaan"))
+        tab("Dag"); rule.onNode(hasContentDescription("Water drinken") and hasClickAction()).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "gedaan"))
+        tab("Maand"); rule.waitForIdle()
+        // alles uitvinken: de rij blijft tijdens deze sessie staan
+        if (gisteren.monthValue == LocalDate.parse(today).monthValue) {
+            rule.onNodeWithTag("maand-dag-${gisteren.dayOfMonth}", useUnmergedTree = true).performClick(); rule.waitForIdle(); assertFalse(db.isChecked(water.id, gisteren.toString()))
+        }
+        rule.onNodeWithTag("maand-dag-$d", useUnmergedTree = true).performClick(); rule.waitForIdle()
+        assertFalse(db.isChecked(water.id, today)); rule.onNodeWithText("Water drinken").assertExists()
+        // een dag in de toekomst is niet aan te tikken
+        if (d < LocalDate.parse(today).lengthOfMonth()) rule.onNodeWithTag("maand-dag-${d + 1}", useUnmergedTree = true).assertDoesNotExist()
+        shot("83-maand-afvinken")
+    }
+
+    @Test fun maand55_meerTijden_menuMetTijden() {
+        val h = db.createHabit("Medicijn", "08:00", ALL_DAYS, null); db.addTime(h.id, "20:00"); db.setActive(h.id, true)
+        db.toggleCheck(h.id, today, "08:00"); AppStore.save()
+        show(); tab("Maand"); rule.waitForIdle()
+        rule.onNode(hasContentDescription("Medicijn:", substring = true) and hasClickAction()).performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        val d = LocalDate.parse(today).dayOfMonth
+        rule.onNodeWithTag("maand-dag-$d", useUnmergedTree = true).performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("maand-tijden").assertExists(); shot("84-maand-tijden")
+        rule.onNode(hasText("20:00") and hasClickAction()).performClick(); rule.waitForIdle()
+        assertTrue(db.isChecked(h.id, today, "20:00")); assertTrue(db.isChecked(h.id, today, "08:00"))
+        rule.onNode(hasText("08:00") and hasClickAction()).performClick(); rule.waitForIdle()
+        assertFalse(db.isChecked(h.id, today, "08:00"))
+    }
+
+    @Test fun maand55_handmatigSlepen_volgordeBlijftBewaard() {
+        val names = listOf("Mail opruimen", "Wandelen", "Water drinken")
+        names.forEach { n -> db.toggleCheck(db.habits.first { it.name("nl") == n }.id, today) }; db.setMonthSort("manual"); AppStore.save()
+        show(); tab("Maand"); rule.waitForIdle()
+        fun order() = names.sortedBy { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
+        val voor = order(); drag1(voor[2], voor[1])
+        val na = order(); assertEquals("onderste één plek omhoog gesleept", listOf(voor[0], voor[2], voor[1]), na)
+        reload(); tab("Habits"); tab("Maand"); rule.waitForIdle()
+        assertEquals("volgorde blijft na herstart", na, order())
+        assertEquals(na, db.sortMonth(db.month(LocalDate.parse(today).withDayOfMonth(1)).filter { it.days.isNotEmpty() }).map { it.name })
     }
 }

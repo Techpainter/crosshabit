@@ -239,3 +239,13 @@ val OLD_ICONS_54: Map<String, String> = mapOf(
     "p.dahl.4" to "🛌",
     "p.kafka.2" to "🚶",
     "p.kafka.3" to "✍️")
+
+/**
+ * 5.5: vaste sorteersleutels (achternaam, dan voornaam) voor de bekende personen. Tussenvoegsels (van, da) tellen niet mee:
+ * "Vincent van Gogh" staat bij de G, "Leonardo da Vinci" bij de V. Een persoon met een eigen naam gebruikt [surnameKey].
+ */
+val STD_SORT_KEYS: Map<String, String> = mapOf(
+    "franklin" to "Franklin Benjamin", "darwin" to "Darwin Charles", "kant" to "Kant Immanuel", "murakami" to "Murakami Haruki",
+    "beethoven" to "Beethoven Ludwig", "vangogh" to "Gogh Vincent", "monet" to "Monet Claude", "davinci" to "Vinci Leonardo",
+    "einstein" to "Einstein Albert", "gandhi" to "Gandhi Mahatma", "tesla" to "Tesla Nikola", "armstrong" to "Armstrong Neil",
+    "dahl" to "Dahl Roald", "dali" to "Dalí Salvador", "kafka" to "Kafka Franz", "babbage" to "Babbage Charles")

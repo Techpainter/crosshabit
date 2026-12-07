@@ -70,7 +70,7 @@ import java.time.LocalDate
     val p = LocalPal.current; val sel = cur == value; val shape = RoundedCornerShape(12.dp)
     Column(modifier.clip(shape).background(if (sel) p.acc.copy(alpha = .10f) else p.surface).border(if (sel) 2.dp else 1.dp, if (sel) p.acc else p.line, shape)
         .clickable(role = Role.RadioButton) { onPick(value) }.semantics { selected = sel }.padding(horizontal = 10.dp, vertical = 6.dp).testTag("lettertype-$value")) {
-        Text(tr("font_sample"), fontFamily = dayFontFamily(value), fontSize = DayTokens.of(AppStore.db.settings.dayView).nameSp.sp, color = p.ink, maxLines = 1, softWrap = false)
+        Text(tr("font_sample"), fontFamily = dayFontFamily(value), fontSize = (DayTokens.of(AppStore.db.settings.dayView).nameSp * dayFontScale(value)).sp, color = p.ink, maxLines = 1, softWrap = false)
         Text(label, fontSize = 12.sp, color = if (sel) p.ink else p.muted, maxLines = 2)
     }
 }

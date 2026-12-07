@@ -423,7 +423,7 @@ enum class CardStyle { Plain, Framed, Task, Archived }
     // 5.5: één set maten voor heel Dag (habits, Ongepland en taken): Weergave dagplanning Compact of Groot
     val d = DayTokens.of(AppStore.db.settings.dayView)
     val task = style == CardStyle.Task || style == CardStyle.Archived
-    val fontSize = (if (task) d.taskSp else d.nameSp).sp
+    val fontSize = ((if (task) d.taskSp else d.nameSp) * dayFontScale(AppStore.db.settings.dayFont)).sp
     val lineSp = fontSize.value + 4
     // 5.5: naam en icoon verticaal gecentreerd in het blokje, op één lijn met het vinkrondje
     Row(modifier.fillMaxWidth().then(frame).padding(start = 12.dp, end = 8.dp, top = d.vpad.dp, bottom = d.vpad.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -495,3 +495,5 @@ data class DayTokens(val nameSp: Float, val taskSp: Float, val iconFactor: Float
 }
 /** 5.5: lettertype van de namen in Dag: handgeschreven of Noto Serif (boekstijl). */
 fun dayFontFamily(font: String) = if (font == "serif") SerifFont else HandFont
+/** 5.5: Noto Serif oogt bij dezelfde grootte groter dan het handschrift (grotere x-hoogte); zo lijken beide even groot. */
+fun dayFontScale(font: String) = if (font == "serif") 0.84f else 1f

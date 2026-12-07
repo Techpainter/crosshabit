@@ -92,6 +92,8 @@ class Person(
 ) {
     private val std get() = key?.let { STD_PERSON_BY_KEY[it] }
     fun name(lang: String) = customName ?: std?.name ?: ""
+    /** 5.5: sorteersleutel op achternaam. Bekende personen (met hun eigen naam) hebben een vaste sleutel; andere namen via [surnameKey]. De zichtbare naam verandert nooit. */
+    fun sortKey(lang: String): String = if (customName == null) std?.key?.let { STD_SORT_KEYS[it] } ?: surnameKey(name(lang)) else surnameKey(name(lang))
     fun about(lang: String) = customAbout ?: std?.about?.of(lang) ?: ""
     fun emoji() = customEmoji ?: std?.emoji ?: ""      // leeg = smiley met plus (nog geen icoon gekozen)
     /** Dagschema, altijd gesorteerd op tijd. Alleen weergave: maakt nooit meldingen. */
@@ -553,8 +555,8 @@ class Db(
     fun sortedPersons(list: List<Person> = persons): List<Person> {
         val coll = java.text.Collator.getInstance(I18n.locale(lang)).apply { strength = java.text.Collator.PRIMARY }
         return when (settings.personSort) {
-            "az" -> list.sortedWith { a, b -> coll.compare(surnameKey(a.name(lang)), surnameKey(b.name(lang))) }        // 5.4: op achternaam
-            "za" -> list.sortedWith { a, b -> coll.compare(surnameKey(b.name(lang)), surnameKey(a.name(lang))) }
+            "az" -> list.sortedWith { a, b -> coll.compare(a.sortKey(lang), b.sortKey(lang)) }        // 5.4: op achternaam
+            "za" -> list.sortedWith { a, b -> coll.compare(b.sortKey(lang), a.sortKey(lang)) }
             "old" -> list.sortedBy { createdFromId(it.id) }
             "manual" -> list                                                   // 5.2: eigen volgorde (zoals gesleept)
             else -> list.sortedByDescending { createdFromId(it.id) }
@@ -569,11 +571,20 @@ class Db(
             "za" -> rows.sortedWith { a, b -> coll.compare(b.name, a.name) }
             "new" -> rows.sortedByDescending { created(it) }
             "old" -> rows.sortedBy { created(it) }
-            "manual" -> rows.sortedBy { r -> habits.indexOfFirst { it.id == r.habitId }.let { if (it < 0) Int.MAX_VALUE else it } }
+            // 5.5: eigen volgorde van Maand (slepen); wat daar (nog) niet in staat, volgt de volgorde in Habits
+            "manual" -> rows.sortedWith(compareBy<MonthRow>({ r -> settings.monthOrder.indexOf(r.habitId).let { if (it < 0) Int.MAX_VALUE else it } },
+                { r -> habits.indexOfFirst { it.id == r.habitId }.let { if (it < 0) Int.MAX_VALUE else it } }))
             else -> rows.groupBy { r -> habit(r.habitId)?.let { habitColor(it) } }.values.flatten()
         }
     }
     fun setMonthSort(k: String) { if (k in MONTH_SORTS) settings.monthSort = k }
+    /** 5.5: handmatig slepen in Maand: [shown] = de zichtbare volgorde; die komt vooraan in de bewaarde volgorde, de rest blijft erachter staan. */
+    fun moveInMonth(shown: List<String>, from: Int, to: Int) {
+        if (from !in shown.indices || to !in shown.indices) return
+        val order = shown.toMutableList(); order.add(to, order.removeAt(from))
+        val rest = settings.monthOrder.filter { it !in order }
+        settings.monthOrder.clear(); settings.monthOrder.addAll(order + rest)
+    }
     /** 4.9: habits in de gekozen volgorde ([Settings.sort]). Gelijke aanmaaktijd (standaardhabits): de bestaande volgorde blijft. */
     fun sortHabits(list: List<Habit>): List<Habit> {
         val coll = java.text.Collator.getInstance(I18n.locale(lang)).apply { strength = java.text.Collator.PRIMARY }

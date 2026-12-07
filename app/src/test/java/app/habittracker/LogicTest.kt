@@ -872,4 +872,20 @@ class LogicTest {
         assertTrue(OLD_ICONS_54.keys.all { it in STD_HABIT_BY_KEY }); assertTrue(OLD_ICONS_54.all { (k, v) -> STD_HABIT_BY_KEY[k]!!.emoji != v })
         val d = db(); assertTrue(d.habits.filter { it.key in STD_HABIT_BY_KEY }.all { it.icon == STD_HABIT_BY_KEY[it.key]!!.emoji })
     }
+
+    @Test fun personen55_achternaamSortKey_vastVoorBekendePersonen_heuristiekVoorEigen() {
+        assertEquals(STD_PEOPLE.map { it.key }.toSet(), STD_SORT_KEYS.keys)
+        val d = db(); d.settings.personSort = "az"
+        d.addPerson("Jan de Vries", emptyList()); d.addPerson("Plato", emptyList()); d.addPerson("Martin Luther King Jr.", emptyList()); d.addPerson("oma", emptyList())
+        val names = d.sortedPersons().map { it.name("nl") }
+        fun at(n: String) = names.indexOf(n)
+        assertTrue("van Gogh bij de G", at("Mahatma Gandhi") < at("Vincent van Gogh") && at("Vincent van Gogh") < at("Franz Kafka"))
+        assertTrue("da Vinci bij de V, vóór de Vries", at("Leonardo da Vinci") < at("Jan de Vries") && at("Nikola Tesla") < at("Leonardo da Vinci"))
+        assertTrue("King bij de K, na Kant en Kafka", at("Franz Kafka") < at("Martin Luther King Jr.") && at("Immanuel Kant") < at("Martin Luther King Jr."))
+        assertTrue("één naam blijft zichzelf; hoofdletters tellen niet", at("oma") < at("Plato") && at("Claude Monet") < at("oma"))
+        assertEquals("Dalí: accenten tellen niet mee", at("Roald Dahl") + 1, at("Salvador Dalí"))
+        // een eigen naam bij een bekend persoon: de heuristiek, niet de vaste sleutel
+        d.persons.first { it.key == "einstein" }.customName = "Albert Zweistein"
+        assertEquals("Albert Zweistein", d.sortedPersons().last { it.name("nl").startsWith("Albert") }.name("nl")); assertEquals("Zweistein Albert", d.persons.first { it.key == "einstein" }.sortKey("nl"))
+    }
 }
