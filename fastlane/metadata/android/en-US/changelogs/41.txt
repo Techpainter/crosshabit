@@ -1,0 +1,4 @@
+• Month: search bar stays at the top when you change category
+• Day: to-dos the same size as habits, swipe buttons as tall as the bar
+• Icons in Day and Month: names neatly aligned
+• Habits: "In Day" for habits in your plan

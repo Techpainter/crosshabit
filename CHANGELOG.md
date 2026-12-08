@@ -2,6 +2,14 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 5.6.2 (UI-aanpassingen en bugfixes)
+- Maand: tijdens zoeken blijven maand en zoekbalk bovenaan bij een andere categorie, ook bij "Nog niets om te tellen"; de zoekopdracht blijft staan.
+- Dag:
+  - een taak is precies even breed en hoog als een habitblokje, in Compact en Groot;
+  - de veegknoppen van een taak zijn precies zo hoog als het blokje.
+- Iconen in Dag en Maand: staat er in een lijst minstens één icoon, dan krijgt elke regel een even breed icoonvak en beginnen alle namen op dezelfde plek; zonder iconen begint de naam helemaal links.
+- Habits: "· In dag" op de inforegel van habits in je planning, bijvoorbeeld "15:00 · elke dag · In dag".
+
 ## Versie 5.6.1 (Archief in Maand, fontkaarten, tijd en dagen in Inspiratie, animatie)
 - Verwijderen:
   - een verwijderde standaardhabit komt niet meer terug na opnieuw openen;
