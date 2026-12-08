@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 @Composable fun PeopleScreen() {
     val ctx = LocalContext.current; val db = AppStore.db; val scope = rememberCoroutineScope()
     var adding by remember { mutableStateOf(false) }
-    var open by Ui.openPerson                                               // één persoon tegelijk open; blijft open bij wisselen van tabblad
+    val open = Ui.openPersons                                               // 5.6: meerdere personen tegelijk open; blijft open bij wisselen van tabblad
     var editing by remember { mutableStateOf<String?>(null) }             // inline: alleen naam en rol
     // 5.1: één compacte kopregel: zoekbalk, sorteericoon en de ronde plusknop (de grote kaart "Persoon toevoegen" is weg)
     var query by rememberSaveable { mutableStateOf("") }
@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
     if (adding) Column(Modifier.padding(bottom = 8.dp)) {
         NameRoleEditor("", "", onCancel = { adding = false }) { name, role ->
             val pr = db.addPerson(name, emptyList()); db.setPersonNameAndRole(pr.id, name, role); Ui.commit(ctx)
-            adding = false; open = pr.id
+            adding = false; if (pr.id !in open) open += pr.id
             Ui.fb = tr("0_is_at_the_top_add", name)
         }
     }
@@ -63,7 +63,7 @@ import kotlinx.coroutines.launch
     // de volgorde komt uit het sorteermenu; 5.2: bij "Handmatig" (en niet tijdens zoeken) versleep je personen zelf
     val reorder: (Int, Int) -> Unit = { from, to -> if (db.settings.personSort == "manual" && q.isEmpty()) { db.movePerson(from, to); Ui.commit(ctx) } }
     ReorderColumn(shown, { it.id }, reorder) { person, _, handle ->
-        PersonCard(person, open == person.id, editing == person.id, if (q.isEmpty()) handle else Modifier, onToggle = { open = if (open == person.id) null else person.id },
+        PersonCard(person, person.id in open, editing == person.id, if (q.isEmpty()) handle else Modifier, onToggle = { if (person.id in open) open.remove(person.id) else open += person.id },
             onEdit = { editing = person.id }, onEditDone = { editing = null }, onDelete = {
             val name = person.name(db.lang); val removed = db.deletePerson(person.id) ?: return@PersonCard; Ui.commit(ctx)
             scope.launch {
@@ -187,7 +187,7 @@ import kotlinx.coroutines.launch
     Box(Modifier.size(48.dp).then(if (inLibrary) Modifier.semantics { contentDescription = presentLabel }
         else Modifier.clip(androidx.compose.foundation.shape.CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onAdd).semantics { contentDescription = addLabel })
         .testTag(if (inLibrary) "boek-vinkje" else "boek-plus"), contentAlignment = Alignment.Center) {
-        val ink = if (inLibrary) p.ink else p.muted; val badge = p.green; val onBadge = androidx.compose.ui.graphics.Color.White          // 5.5: groen, voor + en vinkje gelijk
+        val ink = if (inLibrary) p.ink else p.muted; val badge = p.green; val onBadge = androidx.compose.ui.graphics.Color.White          // 5.5: groen plusje
         androidx.compose.foundation.Canvas(Modifier.size(40.dp)) {
             val u = size.minDimension / 24f; val w = 2.4f * u
             fun bar(x0: Float, y0: Float, x1: Float, y1: Float) =
@@ -195,16 +195,20 @@ import kotlinx.coroutines.launch
             // boven: drie rechtopstaande boeken en één scheve, zoals op een boekenplank
             bar(5f, 1.8f, 5f, 13.5f); bar(9f, 4f, 9f, 13.5f); bar(13f, 2.6f, 13f, 13.5f); bar(16.2f, 3f, 19.4f, 13.5f)
             // eronder, los van de boeken: klein rondje met + (actie) of vinkje (status)
-            val c = androidx.compose.ui.geometry.Offset(12f * u, 19.8f * u)
-            val a = 2.2f * u; val sw = 1.5f * u
+            // 5.6: plusje iets groter; vinkje groter, zonder cirkel, in de kleur van de boeken en wat handgeschreven (licht gebogen, ongelijke halen)
+            val c = androidx.compose.ui.geometry.Offset(12f * u, 19.4f * u)
+            val a = 2.6f * u; val sw = 1.7f * u
             if (!inLibrary) {
-                drawCircle(badge, 4.2f * u, c)
+                drawCircle(badge, 4.6f * u, c)
                 drawLine(onBadge, androidx.compose.ui.geometry.Offset(c.x - a, c.y), androidx.compose.ui.geometry.Offset(c.x + a, c.y), sw, androidx.compose.ui.graphics.StrokeCap.Round)
                 drawLine(onBadge, androidx.compose.ui.geometry.Offset(c.x, c.y - a), androidx.compose.ui.geometry.Offset(c.x, c.y + a), sw, androidx.compose.ui.graphics.StrokeCap.Round)
             } else {
-                drawCircle(badge, 4.2f * u - 0.6f * u, c, style = androidx.compose.ui.graphics.drawscope.Stroke(1.2f * u))
-                drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(c.x - 2.0f * u, c.y + 0.1f * u); lineTo(c.x - 0.6f * u, c.y + 1.5f * u); lineTo(c.x + 2.1f * u, c.y - 1.4f * u) },
-                    badge, style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(c.x - 4.1f * u, c.y - 0.3f * u)
+                    quadraticTo(c.x - 2.7f * u, c.y + 0.9f * u, c.x - 1.4f * u, c.y + 3.0f * u)       // korte haal omlaag, iets doorbuigend
+                    quadraticTo(c.x + 0.6f * u, c.y - 1.6f * u, c.x + 4.6f * u, c.y - 4.0f * u)       // lange haal omhoog, licht gebogen
+                }
+                drawPath(path, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(2.3f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
             }
         }
     }

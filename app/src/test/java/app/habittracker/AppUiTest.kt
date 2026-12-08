@@ -44,7 +44,7 @@ class AppUiTest {
     private val wd get() = LocalDate.now(Reminders.zone).dayOfWeek.value
 
     @Before fun setUp() {
-        Ui.open.clear(); Ui.openPerson.value = null; Ui.overlay = null; Ui.day = null; Ui.taskEdit = null
+        Ui.open.clear(); Ui.openPersons.clear(); Ui.overlay = null; Ui.day = null; Ui.taskEdit = null
         app.getSharedPreferences("habit-tracker", 0).edit().clear().commit(); app.getSharedPreferences("device-ui", 0).edit().clear().commit()
         AppStore.resetForTests(app); db.setLang("nl"); Feedback.init(app)      // 5.5: een nieuwe installatie volgt de taal van het toestel; de tests zijn in het Nederlands
         Ui.filters.keys.toList().forEach { Ui.filters[it] = ALL }; Ui.fb = ""
@@ -2211,6 +2211,26 @@ class AppUiTest {
         shot("80-bewerken-zonder-titel-mapvoorselectie")
         rule.onAllNodesWithText("Annuleren").onLast().performClick(); rule.waitForIdle()
         assertEquals("annuleren verandert niets", NEW_FOLDER, db.habit(k.id)!!.folderId); assertEquals(f.id, water.folderId)
+    }
+
+    @Test fun inspiratie56_meerderePersonenOpen_vinkjeZonderCirkel_mapnaamVolgtTaal() {
+        show(); tab("Inspiratie")
+        rule.onNodeWithText("Charles Darwin").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Immanuel Kant").performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals(setOf(db.persons.first { it.key == "darwin" }.id, db.persons.first { it.key == "kant" }.id), Ui.openPersons.toSet())
+        rule.onNodeWithText("Charles Darwin").performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals(listOf(db.persons.first { it.key == "kant" }.id), Ui.openPersons.toList())
+        rule.onNodeWithText("Charles Darwin").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Zet Speel 's avonds een spelletje in Habits").performScrollTo().performClick(); rule.mainClock.advanceTimeBy(2000); rule.waitForIdle()
+        val v = rule.onAllNodesWithTag("boek-vinkje", useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot
+        assertTrue("aanraakvlak 48dp", v.width >= px(47.5f) && v.height >= px(47.5f))
+        shot("c56-boek-vinkje")
+        // C4: mapkleur wijzigen in het Nederlands, dan naar het Engels: de startmap heet Engels
+        val f = db.folders.first { it.key == "rest" }
+        rule.runOnIdle { db.renameFolder(f.id, f.name("nl")); db.setFolderColor(f.id, PASTELS[3]); db.settings.lang = "en"; Ui.commit(app) }
+        tab("Habits"); rule.waitForIdle()
+        rule.onAllNodesWithText(STD_FOLDERS.first { it.key == "rest" }.name.of("en"), substring = true).onFirst().assertExists()
+        rule.onAllNodesWithText(STD_FOLDERS.first { it.key == "rest" }.name.of("nl")).assertCountEquals(0)
     }
 
     @Test fun cirkel55_omHabitsBijToevoegenVanuitPersoon_nietBijNavigatie() {

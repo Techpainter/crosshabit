@@ -267,6 +267,8 @@ class Db(
     }
     fun addMissingDefaults() {
         if (folders.none { it.system }) folders.add(0, Folder(NEW_FOLDER))
+        // 5.6: startmappen waarvan de vertaalde naam per ongeluk als eigen naam is bewaard, vertalen weer mee (zelf hernoemde blijven)
+        folders.forEach { f -> if (f.name != null && isStdFolderName(f, f.name)) f.name = null }
         habits.forEach { h -> if (h.folderId != null && folder(h.folderId) == null) h.folderId = null }
         for ((key, _) in STD_CATEGORIES) if (categories.none { it.key == key }) categories += Category(stdCategoryId(key), key)
         for (s in STD_HABITS) if (!s.key.startsWith("p.") && habits.none { it.key == s.key }) habits += Habit(stdHabitId(s.key), key = s.key,
@@ -698,7 +700,15 @@ class Db(
     }
     fun renameFolder(id: String, name: String): Boolean {
         val f = folder(id) ?: return false; if (f.system || name.isBlank() || folderNameTaken(name, id)) return false
-        f.name = name.trim(); return true
+        // 5.6 (taalfout sinds 5.4): alleen de kleur wijzigen bewaarde de vertaalde naam van een startmap als eigen naam,
+        // waardoor hij niet meer meevertaalde. Een startmap met (in welke taal ook) zijn eigen standaardnaam houdt dus de vertaalde naam.
+        f.name = if (isStdFolderName(f, name)) null else name.trim(); return true
+    }
+    /** Is dit de standaardnaam (in een van de talen) van deze startmap? */
+    private fun isStdFolderName(f: Folder, name: String?): Boolean {
+        val std = STD_FOLDERS.firstOrNull { it.key == f.key } ?: return false
+        val n = name?.trim()?.lowercase() ?: return false
+        return I18n.LANGS.keys.any { l -> std.name.of(l).trim().lowercase() == n }
     }
     /** Pastelkleur van een map (null = geen). Alleen kleuren uit [PASTELS]; "Ongesorteerd" krijgt geen kleur. */
     fun setFolderColor(id: String, color: String?) {

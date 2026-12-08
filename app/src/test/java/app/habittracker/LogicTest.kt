@@ -947,4 +947,14 @@ class LogicTest {
         assertEquals("00:40", d2.dayTime("2026-10-24", h2.id, "23:00"))
         assertTrue(d2.todaySlots("2026-10-25").any { it.habit.id == h2.id && it.owner == "2026-10-24" })
     }
+
+    @Test fun mappen56_startmapVolgtTaal_ookNaKleurWijzigen_eigenNaamBlijft() {
+        val d = db(); val f = d.folders.first { it.key == "rest" }
+        d.settings.lang = "nl"; val nl = f.name("nl")
+        assertTrue(d.renameFolder(f.id, nl)); d.setFolderColor(f.id, PASTELS[2])           // alleen kleur gewijzigd (naam ongemoeid)
+        assertNull(f.name); assertEquals(f.name("en"), STD_FOLDERS.first { it.key == "rest" }.name.of("en")); assertNotEquals(nl, f.name("en"))
+        f.name = nl; d.addMissingDefaults(); assertNull("oude data hersteld", f.name)          // zo bewaard door 5.4/5.5: hersteld
+        assertTrue(d.renameFolder(f.id, "Mijn rust")); d.addMissingDefaults()
+        assertEquals("Mijn rust", f.name("en"))                                                // zelf hernoemd: blijft
+    }
 }
