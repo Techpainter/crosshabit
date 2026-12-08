@@ -179,6 +179,8 @@ class Settings(var lang: String = "nl", var paused: Boolean = false,
                var introOpens: Int = 0,
                /** 5.5: eigen volgorde in Maand bij "Handmatig" (habit-id's). */
                val monthOrder: MutableList<String> = mutableListOf(),
+               /** 5.6: welke kalenders in Maand zelf zijn uitgeklapt (blijft bewaard na sluiten van de app). Standaard alles ingeklapt. */
+               val monthOpen: MutableSet<String> = linkedSetOf(),
                /** 5.5: eenmalige omzetting (koppelingen met Habits, iconen) is gedaan. */
                var migrated55: Boolean = false,
                /** 5.4: sortering in Maand: "color" (op mapkleur, standaard) of een van [SORTS]. */
@@ -857,12 +859,13 @@ class Db(
     /** days = helemaal gedaan (alle tijdstippen), partial = een deel van de tijdstippen afgevinkt. */
     class MonthRow(val habitId: String, val name: String, val days: Set<Int>, val partial: Set<Int> = emptySet())
     /** Per habit de afgevinkte dagen in deze maand. Gebaseerd op de afvinkingen (historie), dus ook voor verwijderde habits. */
-    fun month(first: LocalDate, filter: String = ALL): List<MonthRow> {
+    fun month(first: LocalDate, filter: String = ALL, keep: Collection<String> = emptyList()): List<MonthRow> {
         val prefix = first.toString().substring(0, 8)          // "2026-12-"
         val inMonth = checks.values.filter { it.date.startsWith(prefix) && (filter == ALL || it.categoryId == filter) }
         val ids = LinkedHashSet<String>()
         habits.filter { it.active && (filter == ALL || it.categoryId == filter) }.forEach { ids += it.id }
         inMonth.forEach { ids += it.habitId }
+        keep.forEach { k -> habit(k)?.takeIf { filter == ALL || it.categoryId == filter }?.let { ids += k } }
         return ids.map { id ->
             val mine = inMonth.filter { it.habitId == id }
             val need = maxOf(1, habit(id)?.times?.size ?: 1)

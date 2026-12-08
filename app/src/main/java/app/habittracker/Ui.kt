@@ -726,3 +726,9 @@ const val DEFAULT_PERSON_ICON = "🌱"
     Text(text, color = color, fontSize = sp.sp, fontWeight = weight, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = modifier,
         onTextLayout = { if (it.hasVisualOverflow && sp > minSp) sp = (sp - 0.5f).coerceAtLeast(minSp) })
 }
+
+/** 5.6: staat "animaties verwijderen" aan op de telefoon? Dan korte of geen animatie. */
+@Composable fun rememberReducedMotion(): Boolean {
+    val ctx = LocalContext.current
+    return remember { android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+}

@@ -1819,14 +1819,15 @@ class AppUiTest {
         assertEquals(db.categories.first { it.key == "work" }.id, Ui.filters["today"])
     }
 
-    @Test fun maand_alleenAfgevinkt_gegroepeerdOpKleur_uitklappen_zoeken() {
+    @Test fun maand_ookZonderAfvinking_gegroepeerdOpKleur_uitklappen_zoeken() {
         val names = listOf("Mail opruimen", "Wandelen", "Water drinken", "Stuur iemand een lief bericht")
         val f = db.addFolder("Buiten")!!; db.setFolderColor(f.id, PASTELS.first())
         val hs = names.map { n -> db.habits.first { it.name("nl") == n } }
         db.setHabitFolder(hs[0].id, f.id); db.setHabitFolder(hs[2].id, f.id)                           // Mail en Water: zelfde kleur
         hs.take(3).forEach { db.toggleCheck(it.id, today) }; AppStore.save()                              // "Stuur iemand…" niet afgevinkt
         show(); tab("Maand"); rule.waitForIdle()
-        rule.onNodeWithText("Stuur iemand een lief bericht").assertDoesNotExist()                        // niets afgevinkt: niet in Maand
+        // 5.6: ook zonder afvinking staat een habit uit je planning in Maand, ingeklapt
+        rule.onNode(hasContentDescription("Stuur iemand een lief bericht:", substring = true) and hasClickAction()).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "ingeklapt"))
         fun top(n: String) = rule.onNodeWithText(n).fetchSemanticsNode().boundsInRoot.top
         val order = names.take(3).sortedBy { top(it) }
         assertEquals("zelfde kleur bij elkaar", 1, kotlin.math.abs(order.indexOf("Mail opruimen") - order.indexOf("Water drinken")))
@@ -1836,10 +1837,10 @@ class AppUiTest {
         rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
         rule.onNodeWithContentDescription("Kalender Wandelen").assertExists()
         shot("58-maand-uitgeklapt")
-        // zoeken: alleen de treffers; 5.5 (keuze 8): de kalenders blijven ingeklapt; maand en jaar blijven in beeld
+        // zoeken: alleen de treffers; 5.6: de gevonden kalenders klappen tijdelijk uit; maand en jaar staan bovenaan
         val field = rule.onNode(hasSetTextAction() and hasText("Zoek in je habits"))
         field.performClick(); field.performTextInput("wat"); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
-        rule.onNodeWithText("Water drinken").assertExists(); rule.onNodeWithContentDescription("Kalender Water drinken").assertDoesNotExist()
+        rule.onNodeWithText("Water drinken").assertExists(); rule.onNodeWithContentDescription("Kalender Water drinken").assertExists()
         rule.onNodeWithText("Mail opruimen").assertDoesNotExist(); rule.onNodeWithContentDescription("Kalender Wandelen").assertDoesNotExist()
         val vp = Ui.viewport!!
         val title = rule.onNodeWithContentDescription("Vorige maand").fetchSemanticsNode().boundsInRoot
@@ -2285,6 +2286,51 @@ class AppUiTest {
         assertTrue(db.isChecked(h.id, today, "20:00")); assertTrue(db.isChecked(h.id, today, "08:00"))
         rule.onNode(hasText("08:00") and hasClickAction()).performClick(); rule.waitForIdle()
         assertFalse(db.isChecked(h.id, today, "08:00"))
+    }
+
+    @Test fun maand56_ingeklapt_allesKnop_zoekenTijdelijk_eigenStandBewaard_bovenaan_icoon() {
+        val water = db.habits.first { it.customName == "Water drinken" }; db.setHabitIcon(water.id, "💧"); AppStore.save()
+        show(); tab("Maand"); rule.waitForIdle()
+        fun row(n: String) = rule.onNode(hasContentDescription("$n:", substring = true) and hasClickAction())
+        fun st(n: String) = row(n).fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+        // eerste gebruik, niets afgevinkt: de habits uit je planning staan er, ingeklapt
+        listOf("Water drinken", "Wandelen", "Mail opruimen").forEach { assertEquals(it, "ingeklapt", st(it)) }
+        assertTrue(rule.onAllNodesWithTag("maand-icoon", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())       // B5: icoon naast de naam
+        val alles = rule.onNodeWithTag("maand-alles")
+        alles.assertContentDescriptionEquals("Alles uitklappen").performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        listOf("Water drinken", "Wandelen", "Mail opruimen").forEach { assertEquals(it, "uitgeklapt", st(it)) }
+        alles.assertContentDescriptionEquals("Alles inklappen"); shot("b56-alles-uit")
+        alles.performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        assertEquals("ingeklapt", st("Wandelen")); alles.assertContentDescriptionEquals("Alles uitklappen")
+        // zelf één openklappen; dat blijft bewaard
+        row("Wandelen").performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        assertEquals("uitgeklapt", st("Wandelen")); alles.assertContentDescriptionEquals("Alles inklappen")
+        assertTrue(db.settings.monthOpen.contains(db.habits.first { it.customName == "Wandelen" }.id))
+        // zoeken: alleen de gevonden habits klappen tijdelijk uit; de knop is gedempt
+        val field = rule.onNode(hasSetTextAction() and hasText("Zoek in je habits"))
+        field.performClick(); field.performTextInput("wa"); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        assertEquals("uitgeklapt", st("Water drinken")); assertEquals("uitgeklapt", st("Wandelen"))
+        rule.onNodeWithText("Mail opruimen").assertDoesNotExist()
+        alles.assertIsNotEnabled()
+        row("Water drinken").performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle(); assertEquals("ingeklapt", st("Water drinken"))
+        rule.onNodeWithContentDescription("Zoekterm wissen").performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        // na wissen: de eigen stand terug
+        assertEquals("ingeklapt", st("Water drinken")); assertEquals("uitgeklapt", st("Wandelen")); assertEquals("ingeklapt", st("Mail opruimen"))
+        // naar beneden scrollen, dan weer op het zoekveld tikken: maandnaam en zoekbalk bovenaan
+        val vp = Ui.viewport!!
+        rule.runOnIdle { kotlinx.coroutines.runBlocking { Ui.scroll!!.scrollTo(Ui.scroll!!.maxValue) } }; rule.waitForIdle()
+        rule.onNode(hasSetTextAction()).performClick(); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
+        fun titleTop() = rule.onNodeWithContentDescription("Vorige maand").fetchSemanticsNode().boundsInRoot.top - vp.top
+        assertTrue("maandnaam bovenaan (${titleTop()})", kotlin.math.abs(titleTop()) < px(12f))
+        // categorie kiezen: maandnaam en zoekbalk blijven bovenaan
+        rule.runOnIdle { kotlinx.coroutines.runBlocking { Ui.scroll!!.scrollTo(Ui.scroll!!.maxValue) } }; rule.waitForIdle()
+        val metCat = db.habits.first { it.active && it.categoryId != null && it.customName != "Wandelen" }
+        rule.runOnIdle { Ui.filters["month"] = metCat.categoryId!! }; rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
+        assertTrue("na categorie bovenaan (${titleTop()})", kotlin.math.abs(titleTop()) < px(12f))
+        assertEquals("categorie klapt niets uit", "ingeklapt", st(metCat.name("nl")))
+        shot("b56-maand")
+        // eigen stand blijft na sluiten van de app
+        reload(); assertEquals(setOf(db.habits.first { it.customName == "Wandelen" }.id), db.settings.monthOpen.toSet())
     }
 
     @Test fun maand55_handmatigSlepen_volgordeBlijftBewaard() {
