@@ -96,7 +96,10 @@ private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeig
     // 5.4: in de gekozen volgorde (standaard "Op kleur")
     // 5.5: een habit die je hier net hebt af- of uitgevinkt, blijft tijdens deze sessie staan (ook als er niets meer is afgevinkt)
     val total = all.sumOf { it.days.size }
-    if (all.isEmpty()) { Muted(tr("nothing_to_count_yet"), 15.sp, Modifier.padding(16.dp)); return }
+    // zolang je zoekt, blijft de zoekbalk bovenaan staan: genoeg ruimte eronder, ook bij weinig of geen treffers
+    // 5.6.2: ook als de gekozen categorie leeg is ("Nog niets om te tellen"): anders schoot de pagina terug en zakte de zoekbalk weg
+    val searchRoom = @Composable { if (q.isNotEmpty() || focused) Spacer(Modifier.height(with(androidx.compose.ui.platform.LocalDensity.current) { (Ui.viewport?.height ?: 0f).toDp() })) }
+    if (all.isEmpty()) { Muted(tr("nothing_to_count_yet"), 15.sp, Modifier.padding(16.dp)); searchRoom(); return }
     Muted((if (off == 0) tr("month_total_so_far", trn("n_times", total), trn("n_days", upto)) else tr("month_total", trn("n_times", total), trn("n_days", upto))),
         13.sp, Modifier.padding(bottom = 8.dp))
     val rows = if (q.isEmpty()) live else live.filter { monthMatches(it.name, q) }
@@ -137,8 +140,7 @@ private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeig
         ArchiveHeader(goneRows.size, aOpen, enabled = q.isEmpty()) { db.settings.monthArchiveOpen = !db.settings.monthArchiveOpen; Ui.commit(ctx) }
         if (aOpen) for (r in goneRows) key("archief:" + r.habitId) { card(r, Modifier) }
     }
-    // zolang je zoekt, blijft de zoekbalk bovenaan staan: genoeg ruimte eronder, ook bij weinig treffers
-    if (q.isNotEmpty() || focused) Spacer(Modifier.height(with(androidx.compose.ui.platform.LocalDensity.current) { (Ui.viewport?.height ?: 0f).toDp() }))
+    searchRoom()
 }
 
 /**

@@ -2684,4 +2684,32 @@ class AppUiTest {
         rule.runOnIdle { db.deleteHabit(copy!!.id); Ui.commit(app) }; rule.waitForIdle()
         rule.onNodeWithText(plan + "  •  In Habits").assertDoesNotExist(); rule.onNodeWithText(plan).assertExists()
     }
+
+    /* ---------- 5.6.2: UI-aanpassingen en bugfixes ---------- */
+
+    /** 5.6.2 punt 1: tijdens zoeken een andere categorie kiezen: zoekbalk en maand blijven bovenaan, ook bij "Nog niets om te tellen"; de zoekopdracht blijft staan. */
+    @Test @Config(qualifiers = "w400dp-h700dp-xhdpi") fun p562_maand_zoekbalkBlijftBovenaan_bijCategoriewissel_ookLeeg() {
+        val first = LocalDate.now(Reminders.zone).withDayOfMonth(1)
+        val empty = db.categories.first { db.month(first, it.id).isEmpty() }; val werk = db.categories.first { it.key == "work" }
+        show(); tab("Maand"); rule.waitForIdle()
+        val field = rule.onNode(hasSetTextAction() and hasText("Zoek in je habits"))
+        field.performClick(); field.performTextInput("a"); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        fun check(what: String) {
+            rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+            val vp = Ui.viewport!!; val title = rule.onNodeWithContentDescription("Vorige maand").fetchSemanticsNode().boundsInRoot
+            assertEquals("$what: maand bovenaan", vp.top, title.top, px(12f))
+            val f = rule.onNode(hasSetTextAction()).fetchSemanticsNode().boundsInRoot
+            assertTrue("$what: zoekbalk direct onder de maand", f.top - vp.top < px(120f))
+            rule.onNode(hasSetTextAction() and hasText("a")).assertExists()                         // zoekopdracht niet gewist
+        }
+        check("zoeken")
+        for ((c, what) in listOf(werk to "Werk", empty to "lege categorie", werk to "terug naar Werk")) {
+            rule.onNodeWithContentDescription("Filter").performClick(); rule.waitForIdle()
+            rule.onAllNodes(hasText(c.name("nl"), substring = true) and hasClickAction()).onLast().performClick(); rule.waitForIdle()
+            assertEquals(c.id, Ui.filters["month"])
+            check(what)
+            if (c == empty) { rule.onNodeWithText("Nog niets om te tellen", substring = true).assertExists(); shot("99-maand-zoeken-leeg") }
+        }
+    }
+
 }
