@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONObject
@@ -33,7 +34,7 @@ object AppStore {
     val dbRaw: Db get() = _db
     var migrationReport: Json.MigrationReport? = null; private set
     /** 5.5: de uitleg in Dag staat er tijdens deze opening van de app (alleen de eerste 5 openingen). */
-    var introThisOpening = false
+    var introThisOpening by mutableStateOf(false)
 
     @Synchronized fun init(ctx: Context) {
         if (prefs != null) return
@@ -55,6 +56,27 @@ object AppStore {
     @Synchronized fun save() {
         prefs?.edit()?.putString(KEY_V2, Json.writeV2(_db).toString())?.putString(KEY_RT, Json.writeRuntime(rt).toString())?.apply()
     }
+    /**
+     * 5.6 (H1): een sleep (habit of groep) of het in- of uitklappen van een groep in Dag. Bij de tweede keer verdwijnt de uitleg
+     * meteen en komt hij niet meer terug (ook niet bij een volgende opening). Telt alleen zolang de uitleg er staat.
+     */
+    fun introAct() {
+        if (!introThisOpening) return
+        val s = _db.settings
+        if (++s.introActs >= Db.INTRO_ACTS) { s.introActs = Db.INTRO_ACTS; s.introOpens = Db.INTRO_OPENS; introThisOpening = false }
+    }
+    /**
+     * 5.6 (F3): "Reset naar standaard": alles weg en opnieuw beginnen zoals bij de eerste installatie: standaardinhoud in de taal van
+     * de telefoon, standaardinstellingen, geen afvinkingen of taken, en de uitleg in Dag weer vanaf het begin (dit telt als eerste opening).
+     * Meldingen: de lopende planning (uitstellen, weggeklikt) wordt gewist; de aanroeper plant daarna opnieuw (zie [Ui.commit]).
+     */
+    @Synchronized fun resetAll() {
+        _db = Db.seeded(I18n.deviceLang(android.content.res.Resources.getSystem().configuration.locales[0]))
+        _db.addMissingDefaults()
+        _db.settings.introOpens = 1; introThisOpening = true
+        rt = Runtime(); migrationReport = null
+        save()
+    }
     fun replaceDb(d: Db) { _db = d; _db.addMissingDefaults() }
     fun bump() { if (Looper.myLooper() == Looper.getMainLooper()) version++ else main.post { version++ } }
     /** Alleen voor tests. */
@@ -72,12 +94,10 @@ object Json {
     fun writeV2(d: Db): JSONObject = JSONObject().apply {
         put("app", "habit-tracker"); put("versie", 2)
         put("categories", JSONArray().apply { d.categories.forEach { c -> put(JSONObject().put("id", c.id).put("key", c.key ?: JSONObject.NULL).put("name", c.customName ?: JSONObject.NULL).put("emoji", c.emoji ?: JSONObject.NULL)) } })
-        put("habits", JSONArray().apply { d.habits.forEach { h -> put(JSONObject().apply {
-            put("id", h.id); put("key", h.key ?: JSONObject.NULL); put("name", h.customName ?: JSONObject.NULL)
-            put("times", JSONArray(h.times)); h.goal?.let { put("goal", it) }; h.startDate?.let { put("start", it) }; if (h.below) put("below", true); if (h.created > 0) put("created", h.created); h.origin?.let { put("origin", it) }; h.icon?.let { put("symbol", it) }; h.libraryHabitId?.let { put("libraryId", it) }; put("days", JSONArray(h.days.sorted())); put("category", h.categoryId ?: JSONObject.NULL)
-            put("active", h.active); put("source", h.source)
-            put("inLibrary", h.inLibrary); h.folderId?.let { put("folder", it) }; h.legacyIcon?.let { put("icon", it) }; h.legacyEmoji?.let { put("emoji", it) }
-        }) } })
+        put("habits", JSONArray().apply { d.habits.forEach { h -> put(habitJson(h)) } })
+        // 5.6.1: verwijderde habits met geschiedenis (Archief in Maand), met hun laatste instellingen en plek bij personen
+        put("archive", JSONArray().apply { d.archive.forEach { a -> put(JSONObject().put("habit", habitJson(a.habit)).put("at", a.at)
+            .put("links", JSONArray().apply { a.links.forEach { (pid, i) -> put(JSONObject().put("person", pid).put("index", i)) } })) } })
         put("checks", JSONArray().apply { d.checks.values.forEach { c -> put(JSONObject().put("habit", c.habitId).put("date", c.date).put("name", c.name).put("time", c.time ?: JSONObject.NULL)
             .put("category", c.categoryId ?: JSONObject.NULL).put("categoryName", c.categoryName ?: JSONObject.NULL)) } })
         put("persons", JSONArray().apply { d.persons.forEach { p -> put(JSONObject().apply {
@@ -89,12 +109,34 @@ object Json {
         put("settings", JSONObject().put("lang", d.settings.lang).put("paused", d.settings.paused).put("customOrder", d.settings.customOrder).put("sort", d.settings.sort).put("personSort", d.settings.personSort).put("foldersSeeded", d.settings.foldersSeeded).put("personCopies", d.settings.personCopies).put("theme", d.settings.theme).put("sound", d.settings.sound).put("goalsFromHints", d.settings.goalsFromHints).put("startDates", d.settings.startDates).put("todayZones", d.settings.todayZones).put("looseExpanded", d.settings.looseExpanded)
             .put("tasksOpen", d.settings.tasksOpen).put("archiveOpen", d.settings.archiveOpen).put("blocks", JSONArray(d.settings.blocks)).put("blocksSeeded", d.settings.blocksSeeded).put("taskSeq", d.settings.taskSeq)
             .put("timedOpen", d.settings.timedOpen).put("untimedOpen", d.settings.untimedOpen).put("rainbow", d.settings.rainbow).put("quotes", d.settings.quotes)
-            .put("dayView", d.settings.dayView).put("dayFont", d.settings.dayFont).put("introOpens", d.settings.introOpens).put("monthOrder", JSONArray(d.settings.monthOrder)).put("migrated55", d.settings.migrated55).put("monthSort", d.settings.monthSort).put("iconsSeeded", d.settings.iconsSeeded)
-            .put("pickedSeeded", d.settings.pickedSeeded).put("removedPeople", JSONArray(d.settings.removedPeople.toList())))
+            .put("dayView", d.settings.dayView).put("dayFont", d.settings.dayFont).put("introOpens", d.settings.introOpens).put("introActs", d.settings.introActs).put("monthOrder", JSONArray(d.settings.monthOrder)).put("monthOpen", JSONArray(d.settings.monthOpen.toList())).put("migrated55", d.settings.migrated55).put("monthSort", d.settings.monthSort).put("iconsSeeded", d.settings.iconsSeeded)
+            .put("pickedSeeded", d.settings.pickedSeeded).put("removedPeople", JSONArray(d.settings.removedPeople.toList()))
+            .put("removedHabits", JSONArray(d.settings.removedHabits.toList())).put("monthArchiveOpen", d.settings.monthArchiveOpen))
         // 4.1: tijd op één dag (de standaardtijd van de habit blijft ongewijzigd)
         put("dayTimes", JSONObject(d.dayTimes as Map<*, *>))
         // 4.0: taken (actief en archief) in één lijst; de volgorde is de volgorde van de actieve taken
         put("tasks", JSONArray().apply { d.tasks.forEach { t -> put(JSONObject().put("id", t.id).put("text", t.text).put("done", t.done).put("status", t.status).put("day", t.day).put("seq", t.seq)) } })
+    }
+
+    private fun habitJson(h: Habit): JSONObject = JSONObject().apply {
+            put("id", h.id); put("key", h.key ?: JSONObject.NULL); put("name", h.customName ?: JSONObject.NULL)
+            put("times", JSONArray(h.times)); h.goal?.let { put("goal", it) }; h.startDate?.let { put("start", it) }; if (h.below) put("below", true); if (h.created > 0) put("created", h.created); h.origin?.let { put("origin", it) }; h.icon?.let { put("symbol", it) }; h.libraryHabitId?.let { put("libraryId", it) }; put("days", JSONArray(h.days.sorted())); put("category", h.categoryId ?: JSONObject.NULL)
+            put("active", h.active); put("source", h.source)
+            put("inLibrary", h.inLibrary); h.folderId?.let { put("folder", it) }; h.legacyIcon?.let { put("icon", it) }; h.legacyEmoji?.let { put("emoji", it) }
+    }
+
+    private fun readHabit(h: JSONObject, d: Db): Habit? {
+            val id = h.str("id")?.takeIf { ID_RE.matches(it) && d.habit(it) == null && d.archive.none { a -> a.habit.id == it } } ?: return null
+            val days = h.optJSONArray("days")?.let { da -> (0 until da.length()).map { da.optInt(it) }.filter { it in 1..7 }.toSet() }?.ifEmpty { null } ?: ALL_DAYS
+            // tijdstippen: vanaf 3.1 een lijst; oudere data had één "time"
+            val times = normTimes(h.optJSONArray("times")?.let { ta -> (0 until ta.length()).map { ta.optString(it) } } ?: listOf(h.str("time")))
+            return Habit(id, h.str("key")?.takeIf { it in STD_HABIT_BY_KEY }, h.str("name"), times, days,
+                h.str("category")?.takeIf { d.category(it) != null }, h.optBoolean("active"), h.str("source") ?: "own", h.str("icon"), h.str("emoji"),
+                // 2.0 had geen "inLibrary": habits van bekende personen staan pas in Inspiratie als ze gepland zijn
+                inLibrary = if (h.has("inLibrary")) h.optBoolean("inLibrary") else !(h.str("key")?.startsWith("p.") == true && !h.optBoolean("active")),
+                goal = h.str("goal"), startDate = h.str("start")?.takeIf { KEY_RE.matches(it) }, below = h.optBoolean("below"),
+                created = if (h.has("created")) h.optLong("created") else createdFromId(id), origin = h.str("origin"),
+                icon = h.str("symbol"), pickedFrom = h.str("picked"), libraryHabitId = h.str("libraryId"))
     }
 
     fun readV2(o: JSONObject): Db? {
@@ -104,19 +146,7 @@ object Json {
             val id = c.str("id") ?: return@let
             if (d.category(id) == null) d.categories += Category(id, c.str("key"), c.str("name"), c.str("emoji"))
         } }
-        o.optJSONArray("habits")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { h ->
-            val id = h.str("id")?.takeIf { ID_RE.matches(it) && d.habit(it) == null } ?: return@let
-            val days = h.optJSONArray("days")?.let { da -> (0 until da.length()).map { da.optInt(it) }.filter { it in 1..7 }.toSet() }?.ifEmpty { null } ?: ALL_DAYS
-            // tijdstippen: vanaf 3.1 een lijst; oudere data had één "time"
-            val times = normTimes(h.optJSONArray("times")?.let { ta -> (0 until ta.length()).map { ta.optString(it) } } ?: listOf(h.str("time")))
-            d.habits += Habit(id, h.str("key")?.takeIf { it in STD_HABIT_BY_KEY }, h.str("name"), times, days,
-                h.str("category")?.takeIf { d.category(it) != null }, h.optBoolean("active"), h.str("source") ?: "own", h.str("icon"), h.str("emoji"),
-                // 2.0 had geen "inLibrary": habits van bekende personen staan pas in Inspiratie als ze gepland zijn
-                inLibrary = if (h.has("inLibrary")) h.optBoolean("inLibrary") else !(h.str("key")?.startsWith("p.") == true && !h.optBoolean("active")),
-                goal = h.str("goal"), startDate = h.str("start")?.takeIf { KEY_RE.matches(it) }, below = h.optBoolean("below"),
-                created = if (h.has("created")) h.optLong("created") else createdFromId(id), origin = h.str("origin"),
-                icon = h.str("symbol"), pickedFrom = h.str("picked"), libraryHabitId = h.str("libraryId"))
-        } }
+        o.optJSONArray("habits")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { h -> readHabit(h, d)?.let { d.habits += it } } }
         // mappen (vanaf v3). Oudere data heeft er geen: habits die vanuit Dagritmes zijn gemaakt en nog nergens staan, komen in de standaardmap (nu "Ongesorteerd").
         val hasFolders = o.has("folders")
         o.optJSONArray("folders")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { f ->
@@ -129,6 +159,13 @@ object Json {
             h.folderId = if (hasFolders) hj.str("folder")?.takeIf { d.folder(it) != null }
                          else if (h.source.startsWith("person:") && h.categoryId == null && !h.active) NEW_FOLDER else null
         }
+        // 5.6.1: Archief (na de mappen, zodat de map van een verwijderde habit bewaard blijft)
+        o.optJSONArray("archive")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { e ->
+            val hj = e.optJSONObject("habit") ?: return@let; val h = readHabit(hj, d) ?: return@let
+            h.folderId = hj.str("folder")?.takeIf { d.folder(it) != null }
+            val links = e.optJSONArray("links")?.let { la -> (0 until la.length()).mapNotNull { la.optJSONObject(it) }.mapNotNull { l -> l.str("person")?.let { it to l.optInt("index") } } } ?: emptyList()
+            d.archive += Archived(h, links, e.optLong("at"))
+        } }
         o.optJSONArray("checks")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { c ->
             val hid = c.str("habit") ?: return@let; val date = c.str("date")?.takeIf { KEY_RE.matches(it) } ?: return@let
             // oude afvinkingen hadden geen tijdstip: die horen bij het (eerste) tijdstip van de habit
@@ -152,13 +189,17 @@ object Json {
             // 5.4: iconen, tekstgrootte in Dag, sortering in Maand en verwijderde standaardpersonen
             // 5.5: één keuze "Weergave dagplanning". Uit 5.4: Tekstgrootte Klein werd Compact, Groot blijft Groot (wie al een keuze had, houdt die)
             d.settings.dayView = when (s.optString("dayView")) { "compact" -> "compact"; "large" -> "large"; else -> if (s.optString("dayText") == "small") "compact" else "large" }
-            d.settings.dayFont = if (s.optString("dayFont") == "serif") "serif" else "hand"
+            d.settings.dayFont = DayFonts.migrate(s.optString("dayFont"))
             d.settings.migrated55 = s.optBoolean("migrated55")
             // bestaande gebruikers (van vóór 5.5) zien de uitleg niet meer
             d.settings.introOpens = if (s.has("introOpens")) s.optInt("introOpens").coerceIn(0, Db.INTRO_OPENS) else Db.INTRO_OPENS
+            d.settings.introActs = s.optInt("introActs").coerceIn(0, Db.INTRO_ACTS)
+            s.optJSONArray("monthOpen")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { ID_RE.matches(it) }?.let { d.settings.monthOpen += it } }
             s.optJSONArray("monthOrder")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { ID_RE.matches(it) }?.let { d.settings.monthOrder += it } }
             d.settings.monthSort = s.optString("monthSort", "color").takeIf { it in MONTH_SORTS } ?: "color"
             d.settings.iconsSeeded = s.optBoolean("iconsSeeded"); d.settings.pickedSeeded = s.optBoolean("pickedSeeded")
+            s.optJSONArray("removedHabits")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { it in STD_HABIT_BY_KEY }?.let { d.settings.removedHabits += it } }
+            d.settings.monthArchiveOpen = s.optBoolean("monthArchiveOpen")
             s.optJSONArray("removedPeople")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { it in STD_PERSON_BY_KEY }?.let { d.settings.removedPeople += it } }
             s.optJSONArray("blocks")?.let { b -> d.setBlocks((0 until b.length()).map { b.optString(it) }) }
         }

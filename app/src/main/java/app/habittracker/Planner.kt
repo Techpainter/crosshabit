@@ -63,14 +63,14 @@ object Planner {
         if (db.settings.paused) return emptyList()
         val out = mutableListOf<Pair<String, Long>>()
         val start = dayKey(from, zone)
-        for (d in 0 until days) {
+        for (d in -1 until days) {                                       // 5.6: gisteren telt mee voor tijden die na middernacht zijn verschoven
             val date = addDaysKey(start, d.toLong()); val wd = db.weekday(date)
             for (h in db.habits) {
                 if (!h.active || wd !in h.days) continue
                 if (cancelKey(date, h.id) in rt.cancelled) continue
                 for (t in h.times) {
                     if (db.isChecked(h.id, date, t)) continue
-                    val at = zonedEpoch(date, db.dayTime(date, h.id, t)!!, zone)       // tijd van die dag (of de standaardtijd)
+                    val at = slotEpoch(date, t, db.dayTime(date, h.id, t)!!, zone)     // tijd van die dag (of de standaardtijd); na middernacht: de dag erna
                     if (at > from) out += h.id to at
                 }
             }
@@ -101,7 +101,7 @@ object Planner {
                 if (!h.active || wd !in h.days || cancelKey(date, h.id) in rt.cancelled) continue
                 for (t in h.times) {
                     if (db.isChecked(h.id, date, t)) continue
-                    val at = zonedEpoch(date, db.dayTime(date, h.id, t)!!, zone)
+                    val at = slotEpoch(date, t, db.dayTime(date, h.id, t)!!, zone)
                     if (at > rt.cursor && at <= now && now - at <= GRACE) out += make(db, h, date, "planned", t)
                 }
             }
@@ -128,6 +128,18 @@ object Planner {
         rt.moved[movedKey(date, habitId, time)] = hmOf(at, zone)            // in Te doen staat tijdelijk de nieuwe tijd
         rt.shown.removeAll { it.habitId == habitId && (time == null || it.time == time) }
         rt.snoozes.removeAll { it.first == key }; rt.snoozes += key to at
+    }
+    /**
+     * 5.6: "Over 1 uur" vanuit een melding van [date]. Valt het nieuwe moment na middernacht (00:00–03:59 de dag erna),
+     * dan wordt het de tijd van die regel voor [date], die daardoor op de volgende dag staat (zelfde regel als zelf een tijd kiezen in Dag).
+     * Anders gewoon uitstellen, zoals altijd.
+     */
+    fun snoozeFrom(db: Db, rt: Runtime, habitId: String, at: Long, time: String?, zone: ZoneId, date: String, today: String = date) {
+        val t = time ?: db.habit(habitId)?.time
+        val hm = hmOf(at, zone)
+        if (t != null && dayKey(at, zone) == addDaysKey(date, 1) && nightCarry(t, hm)) {
+            db.setDayTime(date, habitId, t, hm); clearSlot(rt, habitId, t, date); dismiss(rt, habitId, t)
+        } else snooze(rt, habitId, at, time, zone, today)
     }
     /** Wegvegen of Gedaan: deze melding is weg (zonder tijdstip: alle meldingen van die habit). */
     fun dismiss(rt: Runtime, habitId: String, time: String? = null) { rt.shown.removeAll { it.habitId == habitId && (time == null || it.time == time) } }

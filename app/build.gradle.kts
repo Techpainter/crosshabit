@@ -20,8 +20,8 @@ android {
         applicationId = "app.crosshabit"
         minSdk = 26
         targetSdk = 35
-        versionCode = 38
-        versionName = "5.5"
+        versionCode = 41
+        versionName = "5.6.2"
     }
 
     signingConfigs {

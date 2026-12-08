@@ -1,0 +1,4 @@
+• Maand: zoekbalk blijft bovenaan bij een andere categorie
+• Dag: taken even groot als habits, veegknoppen even hoog als het blokje
+• Iconen in Dag en Maand: namen netjes op één lijn
+• Habits: "In dag" bij habits in je planning

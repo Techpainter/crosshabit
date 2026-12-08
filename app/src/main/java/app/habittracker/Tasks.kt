@@ -62,7 +62,7 @@ fun taskProblemText(problem: String?): String? = when (problem) {
                            icon: List<String>? = null, badgeDesc: String = badge, onToggle: () -> Unit) {
     val p = LocalPal.current
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
-        .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onToggle)   // geen tikanimatie
+        .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button) { AppStore.introAct(); onToggle() }   // geen tikanimatie; 5.6: telt voor de uitleg (H1)
         .semantics(mergeDescendants = true) {
             heading(); contentDescription = "$title, $badgeDesc"; stateDescription = if (open) tr("expanded") else tr("collapsed")
             if (actions.isNotEmpty()) customActions = actions
@@ -71,7 +71,7 @@ fun taskProblemText(problem: String?): String? = when (problem) {
         Text(if (open) "▾" else "▸", color = p.muted, fontSize = 16.sp, modifier = Modifier.width(22.dp))
         // met icoon (Archief): alleen het icoon, de schermlezer zegt de naam
         if (icon != null) SvgPaths(icon, 24.dp, p.ink, 1.9f)
-        else Text(title, color = p.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        else Text(title, color = p.ink, fontSize = DayTokens.of(AppStore.db.settings.dayView).headSp.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         Muted("  $badge", 13.sp)
     }
 }
@@ -91,13 +91,14 @@ fun taskProblemText(problem: String?): String? = when (problem) {
             db.settings.tasksOpen = !open; if (open) Ui.taskEdit = null; Ui.commit(ctx)
         }
         // zelfde afstand tot de rand als de vinkrondjes eronder (CheckCard: 8dp), dus precies eronder uitgelijnd
-        if (open) Box(Modifier.padding(end = 8.dp)) { AddTaskButton { Ui.taskEdit = "new" } }
+        // 5.6: ook zichtbaar als Taken is ingeklapt; tikken klapt Taken dan open en begint een nieuwe taak
+        Box(Modifier.padding(end = 8.dp)) { AddTaskButton { if (!db.settings.tasksOpen) { db.settings.tasksOpen = true; Ui.commit(ctx) }; Ui.taskEdit = "new" } }
     }
     if (open) tasks.forEachIndexed { i, task ->
         key(task.id) {
             if (Ui.taskEdit == task.id) TaskEditor(task)
             // 4.9: veeg → bewerken, ← verwijderen (zoals bij habits); tik op de tekst blijft ook bewerken
-            else Box(rowOuter(task)) { SwipeCard(onEdit = { Ui.taskEdit = task.id }, onDelete = { deleteTask(ctx, task) },
+            else Box(rowOuter(task)) { SwipeCard(onEdit = { Ui.taskEdit = task.id }, onDelete = { deleteTask(ctx, task) }, modifier = Modifier.padding(bottom = 6.dp),
                 deleteLabel = tr("delete_to_do_0", task.text)) { CheckCard(task.text, task.done, canCheck = true, style = CardStyle.Task,
                 modifier = rowInner(task).semantics {
                     customActions = buildList {
@@ -127,9 +128,8 @@ fun taskProblemText(problem: String?): String? = when (problem) {
     // 5.0: geen tikanimatie (geen ripple, schaal of kleurwisseling); raakvlak blijft 48dp
     Box(Modifier.size(DayTokens.of(AppStore.db.settings.dayView).touch.dp).clip(CircleShape).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = tr("add_to_do") }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(30.dp).clip(CircleShape).border(2.dp, p.acc, CircleShape), contentAlignment = Alignment.Center) {
-            Text("+", color = p.chipText, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp)
-        }
+        // 5.6: Hindeloopen-blauw plusje zonder cirkel
+        PlusMark(20.dp, 2.6.dp, p.acc)
     }
 }
 
@@ -170,8 +170,11 @@ fun taskProblemText(problem: String?): String? = when (problem) {
     }
     val label = if (task == null) tr("new_to_do") else tr("edit_to_do")
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).bringIntoViewRequester(bring).onSizeChanged { size = it }) {
+        // 5.6: zelfde lettertype en grootte als de taken zelf; ook het label volgt Compact/Groot
+        val d = DayTokens.of(db.settings.dayView)
         OutlinedTextField(text, { text = it.replace("\n", " ").take(TASK_MAX); error = null }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
-            label = { Text(label) }, isError = error != null,
+            textStyle = androidx.compose.ui.text.TextStyle(fontFamily = dayFontFamily(db.settings.dayFont), fontSize = (d.taskSp * dayFontScale(db.settings.dayFont)).sp, color = p.ink),
+            label = { Text(label, fontSize = d.labelSp.sp) }, isError = error != null,
             trailingIcon = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SpeechMic(text, TASK_MAX, label) { text = it; error = null }

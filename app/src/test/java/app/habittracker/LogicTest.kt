@@ -753,8 +753,13 @@ class LogicTest {
         assertEquals(PASTELS[2], back.folder(f.id)!!.color); assertEquals(PASTELS[2], back.habitColor(back.habit(h.id)!!))
         d.setHabitFolder(h.id, null); assertNull("uit de map = geen kleur", d.habitColor(h))
     }
-    @Test fun pastels_vijftien_duidelijkVerschillend_ookInDonker_leesbaar() {
-        assertEquals(15, PASTELS.size); assertEquals(15, PASTELS.toSet().size)
+    @Test fun pastels_negentien_duidelijkVerschillend_ookInDonker_leesbaar() {
+        assertEquals(19, PASTELS.size); assertEquals(19, PASTELS.toSet().size)
+        // 5.6: de 15 oude tinten blijven geldig (bestaande mapkleuren), plus vier nieuwe
+        assertTrue(PASTELS.containsAll(listOf("F6D6DC", "F8D0C8", "FADCC6", "F3E3C3", "F7EBB5", "E6F0B8", "E3E7CC", "D3ECD9", "C9ECE6", "CFE4F4", "CDD6F4", "D8D2F4", "E0D6F2", "F2D9EC", "E4E1DC")))
+        assertTrue(PASTELS.containsAll(listOf("EBD8C8", "DCEBC5", "C6E5DA", "DCD8E6")))
+        assertEquals("regenboogvolgorde", listOf("F8D0C8", "FADCC6", "EBD8C8", "F3E3C3", "F7EBB5", "E3E7CC", "E6F0B8", "DCEBC5", "D3ECD9", "C6E5DA",
+            "C9ECE6", "CFE4F4", "CDD6F4", "D8D2F4", "DCD8E6", "E0D6F2", "F2D9EC", "F6D6DC", "E4E1DC"), PASTELS)
         fun rl(c: androidx.compose.ui.graphics.Color): Double {
             fun ch(v: Float) = if (v <= 0.03928f) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4)
             return 0.2126 * ch(c.red) + 0.7152 * ch(c.green) + 0.0722 * ch(c.blue)
@@ -887,5 +892,144 @@ class LogicTest {
         // een eigen naam bij een bekend persoon: de heuristiek, niet de vaste sleutel
         d.persons.first { it.key == "einstein" }.customName = "Albert Zweistein"
         assertEquals("Albert Zweistein", d.sortedPersons().last { it.name("nl").startsWith("Albert") }.name("nl")); assertEquals("Zweistein Albert", d.persons.first { it.key == "einstein" }.sortKey("nl"))
+    }
+
+    /* ---------- 5.6: tijden en middernacht ---------- */
+
+    @Test fun tijden56_voorstelNooitDubbel_twintigTijdenKunnen() {
+        val l = mutableListOf("15:00")
+        repeat(24) { l += suggestNextTime(l)!!; assertEquals(l.distinct(), l) }
+        assertEquals(25, normTimes(l).size)
+        assertNull(suggestNextTime(emptyList()))
+        assertEquals("21:30", suggestNextTime(listOf("20:30")))
+        assertEquals("00:00", suggestNextTime(listOf("23:30")))       // voorbij middernacht: het eerstvolgende vrije hele uur
+    }
+    @Test fun middernacht56_eenRegel() {
+        assertTrue(nightCarry("23:00", "00:30")); assertTrue(nightCarry("09:00", "03:59"))
+        assertFalse(nightCarry("09:00", "04:00")); assertFalse(nightCarry("02:00", "03:00")); assertFalse(nightCarry("23:00", "23:30"))
+        assertEquals(at(DI, "00:30"), slotEpoch(MA, "23:00", "00:30", Z)); assertEquals(at(MA, "22:00"), slotEpoch(MA, "23:00", "22:00", Z))
+    }
+    private fun nightDb(): Pair<Db, Habit> { val d = db(); val h = d.createHabit("Avond", "23:00", ALL_DAYS, null); d.setActive(h.id, true); return d to h }
+    @Test fun middernacht56_tijdInDag_naarDeVolgendeDag() {
+        val (d, h) = nightDb()
+        d.setDayTime(MA, h.id, "23:00", "00:30")
+        assertFalse(d.todaySlots(MA).any { it.habit.id == h.id })                   // niet meer op maandag
+        val di = d.todaySlots(DI).filter { it.habit.id == h.id }
+        assertEquals(2, di.size)                                                     // die van maandagnacht én de eigen van dinsdag
+        val carried = di.single { it.owner == MA }; assertEquals(di.first(), carried) // bovenaan (00:30)
+        d.toggleCheck(h.id, carried.dateOn(DI), carried.time)
+        assertTrue(d.isChecked(h.id, MA, "23:00")); assertFalse(d.isChecked(h.id, DI, "23:00"))
+        assertEquals(1, d.progress(DI).first)
+        d.setDayTime(MA, h.id, "23:00", "02:00"); assertTrue(d.todaySlots(DI).any { it.owner == MA })
+        d.setDayTime(MA, h.id, "23:00", "22:15"); assertTrue(d.todaySlots(MA).any { it.habit.id == h.id }); assertFalse(d.todaySlots(DI).any { it.owner == MA })
+        d.setDayTime(MA, h.id, "23:00", "04:00"); assertTrue(d.todaySlots(MA).any { it.habit.id == h.id })
+    }
+    @Test fun middernacht56_meldingVoorVerschovenTijd_dieNacht() {
+        val (d, h) = nightDb(); d.setDayTime(MA, h.id, "23:00", "00:30")
+        assertTrue(Planner.upcoming(d, at(MA, "22:00"), Z).any { it.first == h.id && it.second == at(DI, "00:30") })
+        assertFalse(Planner.upcoming(d, at(MA, "22:00"), Z).any { it.first == h.id && it.second == at(MA, "00:30") })
+        val rt = Runtime(cursor = at(DI, "00:00"))
+        assertEquals(MA, Planner.due(d, rt, at(DI, "00:31"), Z).single { it.habitId == h.id }.date)
+    }
+    @Test fun uitstellen56_rondMiddernacht_deJuisteDag() {
+        for ((pressed, owner) in listOf(at(MA, "23:30") to MA, at(MA, "23:59") to MA, at(DI, "00:10") to MA)) {
+            val (d, h) = nightDb(); val rt = Runtime(cursor = at(MA, "22:00"))
+            Planner.snoozeFrom(d, rt, h.id, pressed + SNOOZE, "23:00", Z, owner, dayKey(pressed, Z))
+            assertFalse("$pressed", d.todaySlots(MA).any { it.habit.id == h.id })
+            assertTrue("$pressed", d.todaySlots(DI).any { it.habit.id == h.id && it.owner == MA })
+            assertEquals(hmOf(pressed + SNOOZE, Z), d.dayTime(MA, h.id, "23:00"))
+        }
+        val (d, h) = nightDb(); val rt = Runtime(cursor = at(MA, "07:00"))             // overdag: gewoon uitstellen, zelfde dag
+        Planner.snoozeFrom(d, rt, h.id, at(MA, "23:00") + SNOOZE - 3_600_000L * 2, "23:00", Z, MA, MA)
+        assertTrue(d.dayTimes.isEmpty()); assertTrue(d.todaySlots(MA).any { it.habit.id == h.id })
+    }
+    @Test fun uitstellen56_schrikkeldagEnZomertijd() {
+        val (d, h) = nightDb()
+        Planner.snoozeFrom(d, Runtime(), h.id, zonedEpoch("2028-02-28", "23:40", Z) + SNOOZE, "23:00", Z, "2028-02-28", "2028-02-28")
+        assertTrue(d.todaySlots("2028-02-29").any { it.habit.id == h.id && it.owner == "2028-02-28" })
+        val (d2, h2) = nightDb()                                                          // nacht van de wintertijd (25 okt 2026)
+        Planner.snoozeFrom(d2, Runtime(), h2.id, zonedEpoch("2026-10-24", "23:40", Z) + SNOOZE, "23:00", Z, "2026-10-24", "2026-10-24")
+        assertEquals("00:40", d2.dayTime("2026-10-24", h2.id, "23:00"))
+        assertTrue(d2.todaySlots("2026-10-25").any { it.habit.id == h2.id && it.owner == "2026-10-24" })
+    }
+
+    @Test fun mappen56_startmapVolgtTaal_ookNaKleurWijzigen_eigenNaamBlijft() {
+        val d = db(); val f = d.folders.first { it.key == "rest" }
+        d.settings.lang = "nl"; val nl = f.name("nl")
+        assertTrue(d.renameFolder(f.id, nl)); d.setFolderColor(f.id, PASTELS[2])           // alleen kleur gewijzigd (naam ongemoeid)
+        assertNull(f.name); assertEquals(f.name("en"), STD_FOLDERS.first { it.key == "rest" }.name.of("en")); assertNotEquals(nl, f.name("en"))
+        f.name = nl; d.addMissingDefaults(); assertNull("oude data hersteld", f.name)          // zo bewaard door 5.4/5.5: hersteld
+        assertTrue(d.renameFolder(f.id, "Mijn rust")); d.addMissingDefaults()
+        assertEquals("Mijn rust", f.name("en"))                                                // zelf hernoemd: blijft
+    }
+
+    /* ---------- 5.6.1: verwijderde habits en het Archief in Maand ---------- */
+
+    private fun reread(d: Db) = Json.readV2(Json.writeV2(d))!!.also { it.addMissingDefaults() }
+
+    @Test fun archief561_verwijderdeStandaardhabit_komtNietTerugNaHerstart_geschiedenisInArchief() {
+        val d = db(); val h = d.library().first { it.key != null }; val other = d.library().first { it.id != h.id }
+        d.setActive(h.id, true); d.toggleCheck(h.id, "2026-12-01"); d.toggleCheck(other.id, "2026-12-02")
+        d.deleteHabit(h.id)
+        val d2 = reread(d)
+        assertNull("komt niet terug in de bibliotheek (oorzaak van het oude probleem)", d2.habit(h.id))
+        assertTrue(d2.library().none { it.key == h.key })
+        assertEquals(listOf(h.id), d2.archivedIds())
+        val rows = d2.month(java.time.LocalDate.of(2026, 12, 1))
+        assertTrue(rows.single { it.habitId == h.id }.archived); assertFalse(rows.single { it.habitId == other.id }.archived)
+        assertEquals("andere habit ongewijzigd", setOf(2), rows.single { it.habitId == other.id }.days)
+    }
+
+    @Test fun archief561_ongedaanMaken_herstelAlles_metAfvinkingen() {
+        val d = db(); val h = d.createHabit("Lezen", "08:00", setOf(1, 3), null).also { d.setActive(it.id, true) }
+        d.toggleCheck(h.id, "2026-12-01", "08:00")
+        val r = d.deleteHabit(h.id)!!; assertTrue(h.id in d.archivedIds())
+        d.undoDelete(r)
+        assertNotNull(d.habit(h.id)); assertTrue(d.habit(h.id)!!.active); assertTrue(d.isChecked(h.id, "2026-12-01", "08:00"))
+        assertTrue("niet meer in het archief", d.archivedIds().isEmpty()); assertTrue(d.archive.isEmpty())
+    }
+
+    @Test fun archief561_herstellen_naHerstart_laatsteInstellingenEnPersoon() {
+        val d = db(); val darwin = d.persons.first { it.key == "darwin" }
+        val h = d.createHabit("Kevers tellen", "07:30", setOf(2, 4), d.categories.first().id); h.goal = "elke week"; h.icon = "🐞"
+        d.linkHabit(darwin.id, h.id); d.toggleCheck(h.id, "2026-11-05", "07:30")
+        val linked = d.person(darwin.id)!!.habitIds.contains(h.id)
+        d.deleteHabit(h.id)
+        val d2 = reread(d)
+        assertNotNull(d2.archived(h.id)); assertEquals("Kevers tellen", d2.archivedName(h.id))
+        val back = d2.restoreArchived(h.id)!!
+        assertEquals(listOf("07:30"), back.times); assertEquals(setOf(2, 4), back.days); assertEquals("elke week", back.goal); assertEquals("🐞", back.icon)
+        assertTrue(back.inLibrary); assertTrue(d2.isChecked(h.id, "2026-11-05", "07:30"))
+        assertEquals(linked, d2.person(darwin.id)!!.habitIds.contains(h.id))
+        assertTrue(d2.archivedIds().isEmpty())
+        assertNotNull("blijft na herstart", reread(d2).habit(h.id))
+    }
+
+    @Test fun archief561_definitiefVerwijderen_geschiedenisWeg_statistiekKlopt_anderenOngewijzigd() {
+        val d = db(); val a = d.createHabit("A", null, ALL_DAYS, null); val b = d.createHabit("B", null, ALL_DAYS, null)
+        d.toggleCheck(a.id, "2026-12-01"); d.toggleCheck(a.id, "2026-12-03"); d.toggleCheck(b.id, "2026-12-01")
+        d.deleteHabit(a.id)
+        val first = java.time.LocalDate.of(2026, 12, 1)
+        assertEquals("archief telt mee", 3, d.month(first).sumOf { it.days.size })
+        d.purgeArchived(a.id)
+        assertTrue(d.archivedIds().isEmpty()); assertTrue(d.checks.values.none { it.habitId == a.id })
+        assertEquals(1, d.month(first).sumOf { it.days.size }); assertTrue(d.isChecked(b.id, "2026-12-01"))
+        assertTrue(reread(d).archivedIds().isEmpty())
+    }
+
+    @Test fun archief561_zonderGeschiedenis_geenArchief_oudeVerwijderingTochHerstelbaar() {
+        val d = db(); val h = d.createHabit("Nooit gedaan", null, ALL_DAYS, null)
+        d.deleteHabit(h.id); assertTrue(d.archivedIds().isEmpty()); assertTrue(d.archive.isEmpty())
+        // vóór 5.6.1 verwijderd: alleen de afvinkingen bestaan nog
+        d.checks["2026-10-01|oud1|"] = Check("oud1", "2026-10-01", "Oude habit", null, null)
+        assertEquals(listOf("oud1"), d.archivedIds())
+        val back = d.restoreArchived("oud1")!!; assertEquals("Oude habit", back.name("nl")); assertTrue(back.inLibrary)
+        assertTrue(d.isChecked("oud1", "2026-10-01"))
+    }
+
+    @Test fun archief561_alleenNaamWijzigen() {
+        val d = db(); val h = d.createHabit("Wandelen", "12:00", setOf(1), null)
+        assertTrue(d.renameHabit(h.id, "  Buiten lopen ")); assertEquals("Buiten lopen", h.name("nl"))
+        assertEquals(listOf("12:00"), h.times); assertEquals(setOf(1), h.days); assertFalse(d.renameHabit(h.id, "  "))
     }
 }

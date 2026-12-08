@@ -126,7 +126,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     if (Ui.taskEdit != null && Ui.taskEdit != "new" && db.task(Ui.taskEdit)?.active != true) Ui.taskEdit = null     // taak intussen gearchiveerd of weg
 
     val parts = db.todayParts(date, filter).let { pt ->          // na "Over 1 uur" of een eigen tijd voor die dag staat de regel op zijn nieuwe tijd
-        Db.TodayParts(pt.untimed, pt.timed.sortedBy { Planner.shownTime(rt, date, it.habit.id, it.time, db) }) }
+        Db.TodayParts(pt.untimed, pt.timed.sortedBy { Planner.shownTime(rt, it.dateOn(date), it.habit.id, it.time, db) }) }
     val list = parts.all; val (done, total) = db.progress(date, filter)     // per tijdstip één regel; alleen habits
     // één regel: filtertrechter (met chip zolang er een filter actief is), dan de voortgangsbalk, rechts de voortgang in cijfers
     Row(Modifier.padding(bottom = if (past || future) 6.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -170,7 +170,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
             val released = withTimeoutOrNull(3000L) { waitForUpOrCancellation(); true }
             if (released == null) {                                   // 3 seconden vastgehouden
                 val db = AppStore.db; db.settings.rainbow = !db.settings.rainbow; Ui.commit(ctx); Feedback.haptic(view)
-                Ui.fb = if (db.settings.rainbow) tr("rainbow_mode_on") else tr("rainbow_mode_off")
+                Ui.say(if (db.settings.rainbow) tr("rainbow_mode_on") else tr("rainbow_mode_off"), 2000)      // 5.6: 2 seconden
                 waitForUpOrCancellation()
             }
         }
@@ -230,7 +230,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
         return idx to y
     }
     fun placeBlock(b: String, idx: Int) {
-        val others = visible.filter { it != b }; db.moveBlocks(others.toMutableList().apply { add(idx.coerceIn(0, size), b) }); Ui.commit(ctx); Feedback.haptic(view)
+        val others = visible.filter { it != b }; db.moveBlocks(others.toMutableList().apply { add(idx.coerceIn(0, size), b) }); AppStore.introAct(); Ui.commit(ctx); Feedback.haptic(view)
     }
     fun reset() { dragId = null; target = null; Ui.dragTarget = null }
     /** Begin van een sleep: [rect] = vaste plek van het item, [calc] = de neerzetberekening. */
@@ -280,7 +280,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
         val k = sl.id; val ids = parts.untimed.map { it.id }; val i = ids.indexOf(k)
         fun place(to: Int) {                                          // to = index tussen de andere regels
             val others = parts.untimed.filter { it.id != k }
-            db.placeToday(sl.habit.id, others.getOrNull(to)?.habit?.id, others.getOrNull(to - 1)?.habit?.id); Ui.commit(ctx); Feedback.haptic(view)
+            db.placeToday(sl.habit.id, others.getOrNull(to)?.habit?.id, others.getOrNull(to - 1)?.habit?.id); AppStore.introAct(); Ui.commit(ctx); Feedback.haptic(view)
         }
         val tName = tr("without_time")
         Box(Modifier.zIndex(if (dragId == k) 1f else 0f).onGloballyPositioned { rows[k] = it.fullRect() }
@@ -290,7 +290,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                 if (i < ids.lastIndex) add(CustomAccessibilityAction(tr("move_down")) { place(i + 1); true })
                 addAll(blockActions("untimed", tName))
             } }
-        ) { Box(Modifier.lifted(k) { rows[k] }) { TodayCard(sl, date, canCheck, framed = true) { toggled(sl, it) } } }
+        ) { Box(Modifier.lifted(k) { rows[k] }) { TodayCard(sl, date, canCheck, framed = true, iconSlot = parts.untimed.any { !it.habit.icon.isNullOrEmpty() }) { toggled(sl, it) } } }
     }
 
     Box(Modifier.fillMaxWidth().onGloballyPositioned { origin = it.positionInRoot() }
@@ -311,7 +311,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                     val inner = Modifier.fillMaxWidth().lifted("block:$b") { blockRects[b] }
                     /** Kop van een habitgroep: inklapbaar, met voortgang rechts van de naam; lang indrukken = hele groep verslepen. */
                     @Composable fun GroupHeader(title: String, slots: List<Slot>, open: Boolean, drag: Modifier, onToggle: () -> Unit) {
-                        val n = slots.count { db.isChecked(it.habit.id, date, it.time) }
+                        val n = slots.count { db.isChecked(it.habit.id, it.dateOn(date), it.time) }
                         FoldHeader(title, "$n/${slots.size}", open, drag, blockActions(b, title), badgeDesc = tr("0_of_1_done", n, slots.size), onToggle = onToggle)
                     }
                     when (b) {
@@ -322,9 +322,10 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                                 GroupHeader(tr("scheduled"), parts.timed, open, Modifier) { db.settings.timedOpen = !open; Ui.commit(ctx) }
                                 if (open) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.surface).border(1.5.dp, p.acc.copy(alpha = .4f), RoundedCornerShape(16.dp))
                                     .semantics { contentDescription = tr("habits_with_a_time"); customActions = blockActions(b, tr("with_time")) }) {
+                                    val timedSlot = parts.timed.any { !it.habit.icon.isNullOrEmpty() }       // 5.6.2: één besluit voor de hele groep
                                     parts.timed.forEachIndexed { i, sl ->
                                         if (i > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(0.5.dp).background(p.line))
-                                        key(sl.id) { TodayCard(sl, date, canCheck, framed = false) { toggled(sl, it) } }
+                                        key(sl.id) { TodayCard(sl, date, canCheck, framed = false, iconSlot = timedSlot) { toggled(sl, it) } }
                                     }
                                 }
                             }
@@ -354,22 +355,23 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     }
 }
 
-@Composable private fun TodayCard(slot: Slot, date: String, canCheck: Boolean, framed: Boolean, onToggled: (Boolean) -> Unit) {
+@Composable private fun TodayCard(slot: Slot, screenDate: String, canCheck: Boolean, framed: Boolean, iconSlot: Boolean, onToggled: (Boolean) -> Unit) {
     val p = LocalPal.current; val ctx = LocalContext.current
+    val date = slot.dateOn(screenDate)          // 5.6: een regel van gisteren na middernacht hoort bij gisteren
     val h = slot.habit; val time = slot.time
     val db = AppStore.db; val done = db.isChecked(h.id, date, time); val name = h.name(db.lang)
     val shownTime = Planner.shownTime(AppStore.rt, date, h.id, time, db); val moved = shownTime != time
     // nu aan de beurt: tijd binnen het huidige uur, alleen vandaag en alleen zolang hij niet gedaan is (elk uur bijgewerkt)
     val clock = Ui.clock
     val nowHour = remember(clock) { java.time.LocalTime.now(Reminders.zone).hour }
-    val current = !done && shownTime != null && date == today() && shownTime.take(2).toIntOrNull() == nowHour
-    CheckCard(name, done, canCheck, if (framed) CardStyle.Framed else CardStyle.Plain, bold = current, tint = pastel(db.habitColor(h), p), icon = h.icon,     // kleur van de map
+    val current = !done && shownTime != null && screenDate == today() && shownTime.take(2).toIntOrNull() == nowHour
+    CheckCard(name, done, canCheck, if (framed) CardStyle.Framed else CardStyle.Plain, bold = current, tint = pastel(db.habitColor(h), p), icon = h.icon, iconSlot = iconSlot,     // kleur van de map
         state = if (current) tr("due_now") else null,
         onToggle = { db.toggleCheck(h.id, date, time) }, onToggled = onToggled) {
         // tijdstip rechts uitgelijnd, op één regel; het vinkje staat helemaal rechts
         // tijdstip rechts; vandaag en later direct tikbaar: de tijdkiezer verandert alleen de tijd van deze dag (Inspiratie blijft gelijk)
         if (time != null) {
-            val canEdit = date >= today()
+            val canEdit = screenDate >= today()
             val label = tr("change_time_0", shownTime) + if (moved) tr("usually_0", time) else ""
             Box(Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
                 .then(if (canEdit) Modifier.clickable(role = Role.Button, onClickLabel = tr("change")) {
@@ -396,7 +398,7 @@ enum class CardStyle { Plain, Framed, Task, Archived }
  * [onNameClick] maakt de naam tikbaar (taak bewerken); [onToggle] = null: alleen tonen (Archief).
  */
 @Composable fun CheckCard(name: String, done: Boolean, canCheck: Boolean, style: CardStyle, bold: Boolean = false, state: String? = null, tint: Color? = null, icon: String? = null,
-                          modifier: Modifier = Modifier, onNameClick: (() -> Unit)? = null, nameLabel: String? = null,
+                          iconSlot: Boolean = false, modifier: Modifier = Modifier, onNameClick: (() -> Unit)? = null, nameLabel: String? = null,
                           onToggle: (() -> Boolean)?, onToggled: (Boolean) -> Unit = {}, middle: @Composable RowScope.() -> Unit = {}) {
     val p = LocalPal.current; val ctx = LocalContext.current; val view = LocalView.current
     val strike = remember { Animatable(if (done) 1f else 0f) }
@@ -418,7 +420,9 @@ enum class CardStyle { Plain, Framed, Task, Archived }
     // taken: precies dezelfde kaart als habits (zelfde vlak p.surface, rand en vorm), alleen iets kleinere letters
     val frame = when (style) {
         CardStyle.Plain -> if (tint != null) Modifier.background(tint) else Modifier            // in het kader met tijden: een gekleurde band
-        CardStyle.Framed, CardStyle.Task, CardStyle.Archived -> Modifier.padding(bottom = 6.dp).clip(shape).background(tint ?: p.surface).border(1.dp, p.line, shape)
+        CardStyle.Framed, CardStyle.Archived -> Modifier.padding(bottom = 6.dp).clip(shape).background(tint ?: p.surface).border(1.dp, p.line, shape)
+        // 5.6.2: bij een taak staat de ruimte eronder buiten de veegkaart (Tasks.kt), zodat Bewerken/Verwijderen precies even hoog zijn als het blokje
+        CardStyle.Task -> Modifier.clip(shape).background(tint ?: p.surface).border(1.dp, p.line, shape)
     }
     // 5.5: één set maten voor heel Dag (habits, Ongepland en taken): Weergave dagplanning Compact of Groot
     val d = DayTokens.of(AppStore.db.settings.dayView)
@@ -426,13 +430,15 @@ enum class CardStyle { Plain, Framed, Task, Archived }
     val fontSize = ((if (task) d.taskSp else d.nameSp) * dayFontScale(AppStore.db.settings.dayFont)).sp
     val lineSp = fontSize.value + 4
     // 5.5: naam en icoon verticaal gecentreerd in het blokje, op één lijn met het vinkrondje
-    Row(modifier.fillMaxWidth().then(frame).padding(start = 12.dp, end = 8.dp, top = d.vpad.dp, bottom = d.vpad.dp), verticalAlignment = Alignment.CenterVertically) {
-        // 5.4: icoon direct links van de naam, zonder rondje of vlak. Geen icoon = geen lege ruimte.
-        if (!icon.isNullOrEmpty()) {
-            val emojiSp = fontSize.value * d.iconFactor
-            Box(Modifier.padding(end = 6.dp).alpha(if (done) .55f else 1f).testTag("dag-icoon"), contentAlignment = Alignment.Center) {
-                Text(Emoji.show(icon, ""), fontSize = emojiSp.sp, lineHeight = emojiSp.sp, maxLines = 1, softWrap = false)
-            }
+    // 5.6.2: een taak is precies even hoog als een habitblokje (dat heeft rechts een tikvlak van 48dp voor de tijd), ook in Compact
+    Row(modifier.fillMaxWidth().then(frame).testTag("dag-kaart").padding(start = 12.dp, end = 8.dp, top = d.vpad.dp, bottom = d.vpad.dp)
+        .then(if (style == CardStyle.Task) Modifier.heightIn(min = 48.dp) else Modifier), verticalAlignment = Alignment.CenterVertically) {
+        // 5.4: icoon direct links van de naam, zonder rondje of vlak.
+        // 5.6.2: heeft minstens één habit in deze groep een icoon ([iconSlot]), dan krijgt elke regel een even breed icoonvak en beginnen alle namen op dezelfde x.
+        // Heeft geen enkele habit in de groep een icoon, dan is er geen lege ruimte.
+        val emojiSp = fontSize.value * d.iconFactor
+        IconSlot(icon, iconSlot, emojiSp, Modifier.padding(end = 6.dp).alpha(if (done) .55f else 1f).then(if (icon.isNullOrEmpty()) Modifier else Modifier.testTag("dag-icoon")), "dag-icoonvak") {
+            Text(Emoji.show(icon!!, ""), fontSize = emojiSp.sp, lineHeight = emojiSp.sp, maxLines = 1, softWrap = false)
         }
         Text(name, fontFamily = dayFontFamily(AppStore.db.settings.dayFont), fontSize = fontSize, lineHeight = lineSp.sp, color = if (done) p.muted else p.ink,
             fontWeight = if (bold) FontWeight.Bold else null,
@@ -486,14 +492,14 @@ enum class CardStyle { Plain, Framed, Task, Archived }
  * Compact = meer op het scherm, nog goed leesbaar; Groot = een bescheiden vergroting (iets kleiner dan Groot in 5.4).
  * Het icoon is altijd een vaste verhouding van de letters, zodat icoon en tekst nooit uit verhouding raken (ook in Ongepland en bij taken).
  */
-data class DayTokens(val nameSp: Float, val taskSp: Float, val iconFactor: Float, val vpad: Int, val touch: Int, val check: Int, val tick: Int, val timeSp: Float) {
+data class DayTokens(val nameSp: Float, val taskSp: Float, val iconFactor: Float, val vpad: Int, val touch: Int, val check: Int, val tick: Int, val timeSp: Float, val headSp: Float, val labelSp: Float) {
     companion object {
-        val COMPACT = DayTokens(nameSp = 20f, taskSp = 18f, iconFactor = 0.78f, vpad = 1, touch = 44, check = 24, tick = 17, timeSp = 13f)
-        val LARGE = DayTokens(nameSp = 24f, taskSp = 21f, iconFactor = 0.8f, vpad = 4, touch = 48, check = 29, tick = 21, timeSp = 14f)
+        // 5.6: taken hebben dezelfde tekstgrootte als habits (taskSp = nameSp); handschrift in Groot iets groter (24 → 26)
+        val COMPACT = DayTokens(nameSp = 20f, taskSp = 20f, iconFactor = 0.78f, vpad = 1, touch = 44, check = 24, tick = 17, timeSp = 13f, headSp = 18f, labelSp = 14f)
+        val LARGE = DayTokens(nameSp = 26f, taskSp = 26f, iconFactor = 0.78f, vpad = 4, touch = 48, check = 29, tick = 21, timeSp = 14f, headSp = 20f, labelSp = 16f)
         fun of(view: String) = if (view == "large") LARGE else COMPACT
     }
 }
-/** 5.5: lettertype van de namen in Dag: handgeschreven of Noto Serif (boekstijl). */
-fun dayFontFamily(font: String) = if (font == "serif") SerifFont else HandFont
-/** 5.5: Noto Serif oogt bij dezelfde grootte groter dan het handschrift (grotere x-hoogte); zo lijken beide even groot. */
-fun dayFontScale(font: String) = if (font == "serif") 0.84f else 1f
+/** Lettertype en schaal van de namen in Dag (zie [DayFonts]). */
+fun dayFontFamily(font: String) = DayFonts.family(font)
+fun dayFontScale(font: String) = DayFonts.scale(font)

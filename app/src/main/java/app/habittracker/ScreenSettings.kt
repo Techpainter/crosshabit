@@ -22,8 +22,15 @@ import androidx.compose.runtime.*
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import kotlinx.coroutines.launch
-import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -53,10 +60,7 @@ import java.time.LocalDate
         }
         Muted(tr("only_for_the_day_tab"), 12.sp, Modifier.padding(top = 4.dp))
         Body(tr("day_planner_font"), 15.sp, FontWeight.SemiBold, Modifier.padding(top = 14.dp, bottom = 6.dp))
-        Row(Modifier.testTag("lettertype"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FontChoice(tr("font_handwritten"), "hand", db.settings.dayFont, Modifier.weight(1f)) { db.settings.dayFont = it; Ui.commit(ctx) }
-            FontChoice(tr("font_serif"), "serif", db.settings.dayFont, Modifier.weight(1f)) { db.settings.dayFont = it; Ui.commit(ctx) }
-        }
+        FontCards(db.settings.dayFont, db.settings.dayView) { db.settings.dayFont = it; Ui.commit(ctx) }
     }
     Card {
         Heading(tr("language"))
@@ -65,27 +69,71 @@ import java.time.LocalDate
     NotificationsCard(); DataCard(); RestoreCard()
 }
 
-/** 5.5: lettertypekeuze met een live voorbeeldwoord (in de gekozen taal), op de tekstgrootte van Dag; de gekozen optie heeft een blauwe rand. */
-@Composable private fun FontChoice(label: String, value: String, cur: String, modifier: Modifier, onPick: (String) -> Unit) {
-    val p = LocalPal.current; val sel = cur == value; val shape = RoundedCornerShape(12.dp)
-    Column(modifier.clip(shape).background(if (sel) p.acc.copy(alpha = .10f) else p.surface).border(if (sel) 2.dp else 1.dp, if (sel) p.acc else p.line, shape)
-        .clickable(role = Role.RadioButton) { onPick(value) }.semantics { selected = sel }.padding(horizontal = 10.dp, vertical = 6.dp).testTag("lettertype-$value")) {
-        Text(tr("font_sample"), fontFamily = dayFontFamily(value), fontSize = (DayTokens.of(AppStore.db.settings.dayView).nameSp * dayFontScale(value)).sp, color = p.ink, maxLines = 1, softWrap = false)
-        Text(label, fontSize = 12.sp, color = if (sel) p.ink else p.muted, maxLines = 2)
+/**
+ * 5.6.1: twee gelijke fontkaarten naast elkaar (in elke taal): even breed, vaste hoogte, zelfde vorm en rand; alleen de tekst verschilt.
+ * Rij 1: het voorbeeldwoord in het lettertype en de grootte van Dag (Groot = groter woord, de kaart blijft even groot). Rij 2: de naam.
+ * Beide rijen staan in beide kaarten op precies dezelfde hoogte, gecentreerd. De namen hebben in beide kaarten dezelfde grootte.
+ * De tekstgrootte wordt in één keer berekend (geen stapjes of vertraging); past iets niet, dan wordt het kleiner tot een vaste ondergrens.
+ */
+@Composable private fun FontCards(cur: String, view: String, onPick: (String) -> Unit) {
+    val p = LocalPal.current; val measurer = androidx.compose.ui.text.rememberTextMeasurer(); val density = androidx.compose.ui.platform.LocalDensity.current
+    val fonts = listOf(DayFonts.HAND to tr("font_handwritten"), DayFonts.STANDARD to tr("font_standard"))
+    val sample = tr("font_sample"); val name = DayTokens.of(view).nameSp
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag("lettertype")) {
+        val gap = 8.dp; val pad = 12.dp
+        val inner = with(density) { ((maxWidth - gap) / 2 - pad * 2).toPx() }.toInt().coerceAtLeast(1)
+        fun fits(text: String, sp: Float, family: androidx.compose.ui.text.font.FontFamily?, weight: FontWeight? = null) =
+            measurer.measure(text, androidx.compose.ui.text.TextStyle(fontSize = sp.sp, fontFamily = family, fontWeight = weight), maxLines = 1, softWrap = false).size.width <= inner
+        fun fit(max: Float, min: Float, ok: (Float) -> Boolean): Float { var sp = max; while (sp > min && !ok(sp)) sp -= 0.5f; return sp.coerceAtLeast(min) }
+        // namen: één grootte voor beide kaarten
+        val labelSp = fit(13f, 10f) { sp -> fonts.all { (_, l) -> fits(l, sp, null, FontWeight.SemiBold) } }
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            fonts.forEach { (value, label) ->
+                val sel = cur == value; val shape = RoundedCornerShape(12.dp)
+                val fam = dayFontFamily(value); val max = name * dayFontScale(value)
+                val sampleSp = fit(max, max * .6f) { fits(sample, it, fam) }
+                Column(Modifier.weight(1f).height(FONT_CARD_H).clip(shape).background(p.surface).border(if (sel) 2.dp else 1.dp, if (sel) p.acc else p.line, shape)
+                    .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.RadioButton) { onPick(value) }
+                    .semantics(mergeDescendants = true) { selected = sel }.padding(horizontal = pad).testTag("lettertype-$value"),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.Center) {
+                        Text(sample, color = p.ink, fontSize = sampleSp.sp, fontFamily = fam, maxLines = 1, softWrap = false, style = FONT_CARD_TEXT, textAlign = TextAlign.Center,
+                            modifier = Modifier.testTag("lettertype-voorbeeld-$value"))
+                    }
+                    Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.Center) {
+                        Text(label, color = if (sel) p.ink else p.muted, fontSize = labelSp.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, style = FONT_CARD_TEXT,
+                            textAlign = TextAlign.Center, modifier = Modifier.testTag("lettertype-naam-$value"))
+                    }
+                }
+            }
+        }
     }
 }
+private val FONT_CARD_H = 66.dp
+/** Zelfde regelhoogte en verticale centrering voor beide lettertypen (geen extra lettertype-ruimte boven of onder). */
+private val FONT_CARD_TEXT = androidx.compose.ui.text.TextStyle(
+    lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both),
+    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false))
 
 /**
  * 5.4: helemaal onderaan: de oorspronkelijke bekende personen en hun habits terugzetten. Eerst een bevestiging.
  * Eigen personen en habits, Habits, planning, afvinkingen, categorieën, mappen en instellingen blijven zoals ze zijn.
+ * 5.6: kop "Herstel en reset", met daaronder "Reset naar standaard": alles wissen en opnieuw beginnen zoals bij het eerste gebruik.
  */
 @Composable private fun RestoreCard() {
-    val ctx = LocalContext.current; val db = AppStore.db
+    val ctx = LocalContext.current; val db = AppStore.db; val p = LocalPal.current
     var ask by remember { mutableStateOf(false) }
+    var askReset by remember { mutableStateOf(false) }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) try { ctx.contentResolver.openOutputStream(uri)?.use { it.write(Json.exportText(AppStore.dbRaw).toByteArray()) }; Ui.fb = tr("export_saved") }
+        catch (e: Exception) { Ui.fb = tr("saving_failed") }
+    }
     Card {
         Heading(tr("default_content"))
         Muted(tr("regret_changes_to_the_well_known"), 12.sp, Modifier.padding(bottom = 8.dp))
         Btn(tr("restore_default_content")) { ask = true }
+        Muted(tr("reset_explain"), 12.sp, Modifier.padding(top = 14.dp, bottom = 8.dp))
+        Btn(tr("reset_to_default"), modifier = Modifier.testTag("reset-knop")) { askReset = true }
     }
     if (ask) AlertDialog(onDismissRequest = { ask = false },
         title = { Text(tr("restore_default_content_2")) },
@@ -93,6 +141,34 @@ import java.time.LocalDate
         confirmButton = { TextButton(onClick = { db.restoreDefaults(); Ui.commit(ctx); ask = false
             Ui.fb = tr("default_content_restored_your_own_content") }) { Text(tr("restore")) } },
         dismissButton = { TextButton(onClick = { ask = false }) { Text(tr("cancel")) } })
+    // Annuleren is de veilige keuze (ook terugknop en tikken naast het venster); Resetten staat in rood.
+    if (askReset) AlertDialog(onDismissRequest = { askReset = false },
+        icon = { WarningSign(40.dp) },
+        title = { Text(tr("reset_title"), textAlign = TextAlign.Center) },
+        text = { Text(tr("reset_body")) },
+        confirmButton = { TextButton(onClick = {
+            askReset = false
+            AppStore.resetAll(); Ui.resetState(); Ui.commit(ctx)
+            Ui.fb = tr("reset_done")          // na de reset: in de (nieuwe) taal van de telefoon
+        }, colors = ButtonDefaults.textButtonColors(contentColor = p.remove), modifier = Modifier.testTag("reset-ja")) { Text(tr("reset_button"), fontWeight = FontWeight.SemiBold) } },
+        dismissButton = {
+            TextButton(onClick = { askReset = false }) { Text(tr("cancel")) }
+            TextButton(onClick = { exporter.launch("crosshabit-" + LocalDate.now() + ".json") }) { Text(tr("export_first")) }
+        })
+}
+
+/** 5.6: geel waarschuwingsbord met uitroepteken (vector, geen emoji). */
+@Composable fun WarningSign(size: Dp) {
+    val desc = tr("warning")
+    Canvas(Modifier.size(size).semantics { contentDescription = desc }) {
+        val w = this.size.width; val h = this.size.height
+        val tri = Path().apply { moveTo(w * .5f, h * .06f); lineTo(w * .97f, h * .90f); lineTo(w * .03f, h * .90f); close() }
+        drawPath(tri, Color(0xFFF2C230))
+        drawPath(tri, Color(0xFFF2C230), style = Stroke(w * .08f, join = StrokeJoin.Round))
+        drawPath(tri, Color(0xFF6B5310), style = Stroke(w * .025f, join = StrokeJoin.Round))
+        drawLine(Color(0xFF2A241C), Offset(w * .5f, h * .34f), Offset(w * .5f, h * .62f), w * .09f, StrokeCap.Round)
+        drawCircle(Color(0xFF2A241C), w * .055f, Offset(w * .5f, h * .77f))
+    }
 }
 private operator fun <T> List<T>.component5() = this[4]
 
@@ -155,9 +231,7 @@ private operator fun <T> List<T>.component5() = this[4]
                 val name = c.name(db.lang); val removed = db.deleteCategory(c.id, null) ?: return@SwipeCard
                 Ui.resetFilters(c.id); Ui.commit(ctx)
                 scope.launch {
-                    Ui.snack.currentSnackbarData?.dismiss()
-                    if (Ui.snack.showSnackbar(tr("category_0_deleted_its_habits_now", name),
-                            tr("undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) { db.undoDeleteCategory(removed); Ui.commit(ctx) }
+                    if (Ui.toast(tr("category_0_deleted_its_habits_now", name), tr("undo"))) { db.undoDeleteCategory(removed); Ui.commit(ctx) }
                 }
             }, modifier = Modifier.padding(vertical = 3.dp), deleteLabel = tr("delete_category_0", c.name(db.lang))) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp))

@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.style.TextAlign
@@ -128,6 +129,9 @@ fun dayCheck(ctx: android.content.Context) {
     val p = LocalPal.current; val ctx = LocalContext.current
     Ui.scope = rememberCoroutineScope()
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    Ui.a11y = LocalAccessibilityManager.current
+    // 5.6: na "Reset naar standaard" opnieuw beginnen zoals bij het eerste gebruik: Dag, bovenaan, niets open
+    LaunchedEffect(Ui.resetSeq) { if (Ui.resetSeq > 0) { tab = 0; Ui.scroll?.scrollTo(0) } }
     var confetti by remember { mutableIntStateOf(0) }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Ui.commit(ctx) }
     LaunchedEffect(Unit) { Ui.askNotifPermission = { if (Build.VERSION.SDK_INT >= 33 && !Reminders.canPost(ctx)) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) } }
@@ -144,8 +148,7 @@ fun dayCheck(ctx: android.content.Context) {
             .then(if (Ui.overlay != null) Modifier.clearAndSetSemantics { } else Modifier).verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 14.dp)) {
             Header(settingsOpen = tab == 4, onSettings = { tab = 4; Ui.fb = ""; Ui.openSwipe = null }) { if (tab != 0) { tab = 0; Ui.openSwipe = null } }; Quote()
             TabRow(tabs, tab) { tab = it; Ui.fb = ""; Ui.openSwipe = null }
-            if (Ui.fb.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(10.dp)).background(p.surface).padding(horizontal = 10.dp, vertical = 6.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite }) { Body(Ui.fb, 13.sp) }
+            Melding()
             when (tab) { 0 -> TodayScreen { confetti++ }; 1 -> NoTapAnimation { InspoScreen() }; 2 -> NoTapAnimation { PeopleScreen() }; 3 -> MonthScreen(); else -> SettingsScreen() }
             Spacer(Modifier.height(if (Ui.bottomBar != null) 150.dp else 80.dp)); Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
@@ -160,9 +163,31 @@ fun dayCheck(ctx: android.content.Context) {
         // 5.4: een melding onderin mag een venster dat opengaat (toevoegen, bewerken) niet bedekken
         LaunchedEffect(Ui.overlay != null) { if (Ui.overlay != null) Ui.snack.currentSnackbarData?.dismiss() }
         SnackbarHost(Ui.snack, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (Ui.bottomBar != null) 70.dp else 0.dp).padding(12.dp)) {
-            Snackbar(it, containerColor = p.ink, contentColor = p.bg, actionColor = p.acc)
+            Snackbar(it, shape = RoundedCornerShape(16.dp), containerColor = p.ink, contentColor = p.bg, actionColor = p.acc)      // 5.6: rondere hoekjes
         }
         if (confetti > 0) Confetti(confetti)
+    }
+}
+
+/**
+ * 5.6: de centrale melding onder de tabbladen (toegevoegd, verwijderd, hersteld, regenboogstand …). Fadet in terwijl de inhoud eronder
+ * met hetzelfde veereffect als de quote ruimte maakt, en fadet na de ingestelde duur weer weg terwijl alles soepel terugschuift.
+ * Een nieuwe melding start de timer opnieuw. Met "animaties uit" (Android) verschijnt en verdwijnt hij zonder animatie.
+ */
+@Composable private fun Melding() {
+    val p = LocalPal.current; val reduced = rememberReducedMotion()
+    var last by remember { mutableStateOf("") }
+    if (Ui.fb.isNotEmpty()) last = Ui.fb
+    LaunchedEffect(Ui.fbSeq) { if (Ui.fb.isNotEmpty()) { kotlinx.coroutines.delay(Ui.showMs(Ui.fbMs)); Ui.fb = "" } }
+    androidx.compose.animation.AnimatedVisibility(Ui.fb.isNotEmpty(),
+        enter = if (reduced) androidx.compose.animation.EnterTransition.None else
+            androidx.compose.animation.expandVertically(androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 380f), expandFrom = Alignment.Top) +
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
+        exit = if (reduced) androidx.compose.animation.ExitTransition.None else
+            androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 380f), shrinkTowards = Alignment.Top) +
+            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(220))) {
+        Box(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(10.dp)).background(p.surface).padding(horizontal = 10.dp, vertical = 6.dp)
+            .testTag("melding").semantics { liveRegion = LiveRegionMode.Polite }) { Body(last, 13.sp) }
     }
 }
 

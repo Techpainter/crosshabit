@@ -113,8 +113,18 @@ val DarkPal = Pal(Color(0xFF1B1814), Color(0xFF25211B), Color(0xFFEFE8DC), Color
 val LocalPal = staticCompositionLocalOf { LightPal }
 /** Handgeschreven lettertype (Caveat, OFL), meegeleverd: alleen voor habitnamen in Vandaag. */
 val HandFont = FontFamily(Font(R.font.caveat))
-/** 5.5: Boekstijl – Noto Serif (meegeleverd, Latijnse tekens incl. accenten, ß, ñ, ¿ en ¡). */
-val SerifFont = FontFamily(Font(R.font.noto_serif_regular), Font(R.font.noto_serif_bold, FontWeight.Bold))
+/**
+ * 5.6: de twee lettertypen van de dagplanning, met per lettertype een schaalfactor op deze ene plek.
+ * "standard" is het lettertype van de rest van de app (het standaardlettertype van Android, meestal Roboto); er komt geen lettertypebestand bij.
+ * Roboto heeft een veel grotere x-hoogte dan het handschrift (Caveat), dus bij dezelfde sp-waarde oogt het groter; met 0,76 lijken ze even groot (gemeten op de x-hoogte in de screenshots).
+ */
+object DayFonts {
+    const val HAND = "hand"; const val STANDARD = "standard"
+    fun family(font: String): FontFamily = if (font == STANDARD) FontFamily.Default else HandFont
+    fun scale(font: String): Float = if (font == STANDARD) 0.76f else 1f
+    /** Oude keuzes ("serif" uit 5.5) worden het standaardlettertype; alles wat onbekend is: handschrift. */
+    fun migrate(stored: String?): String = when (stored) { STANDARD, "serif" -> STANDARD; else -> HAND }
+}
 
 @Composable fun AppTheme(content: @Composable () -> Unit) {
     val sys = androidx.compose.foundation.isSystemInDarkTheme()      // donkere modus van Android (ook als de zuinige stand die aanzet)
@@ -160,7 +170,39 @@ object Ui {
     var circleSeq by mutableIntStateOf(0)
     /** 5.5: cirkel om Dag (habit vanuit Habits in de planning) of om Habits (habit vanuit een persoon in de bibliotheek). Niet bij gewone navigatie. */
     fun circle(tab: Int) { circleTab = tab; circleSeq++ }
-    var fb by mutableStateOf("")
+    /**
+     * 5.6: één centrale melding onder de tabbladen. Elke nieuwe tekst start de timer opnieuw (de vorige verdwijnt niet te vroeg en
+     * valt er niet overheen); na [fbMs] fadet hij weg en schuift de rest soepel terug. Lege tekst = meteen weg.
+     */
+    private var fbText by mutableStateOf("")
+    var fbSeq by mutableIntStateOf(0); private set
+    var fbMs = FB_MS; private set
+    var fb: String get() = fbText
+        set(v) { fbText = v; fbMs = FB_MS; fbSeq++ }
+    /** Melding met een eigen duur (regenboogstand: 2 s). */
+    fun say(text: String, ms: Long) { fb = text; fbMs = ms }
+    const val FB_MS = 3000L
+    /** Toegankelijkheid: met TalkBack e.d. langer zichtbaar (aanbevolen duur van Android). Gezet door het hoofdscherm. */
+    var a11y: androidx.compose.ui.platform.AccessibilityManager? = null
+    fun showMs(ms: Long, controls: Boolean = false) = a11y?.calculateRecommendedTimeoutMillis(ms, containsIcons = false, containsText = true, containsControls = controls) ?: ms
+    /**
+     * 5.6: melding onderin (met eventueel "Ongedaan maken"): een nieuwe vervangt de vorige meteen, en hij blijft [ms] staan.
+     * Geeft true als op de actie is getikt.
+     */
+    suspend fun toast(text: String, action: String? = null, ms: Long = FB_MS): Boolean = kotlinx.coroutines.coroutineScope {
+        snack.currentSnackbarData?.dismiss()
+        val timer = launch { kotlinx.coroutines.delay(showMs(ms, action != null)); snack.currentSnackbarData?.takeIf { it.visuals.message == text }?.dismiss() }
+        val r = snack.showSnackbar(text, action, duration = SnackbarDuration.Indefinite)
+        timer.cancel(); r == SnackbarResult.ActionPerformed
+    }
+    /** 5.6: verhoogt bij "Reset naar standaard": het hoofdscherm gaat dan terug naar Dag, zoals bij het eerste gebruik. */
+    var resetSeq by mutableIntStateOf(0)
+    /** 5.6 (F3): schermtoestand terug naar het begin (filters, open personen en categorieën, gekozen dag, open venster of balk). */
+    fun resetState() {
+        filters.keys.toList().forEach { filters[it] = ALL }; openPersons.clear(); open.clear()
+        day = null; openSwipe = null; taskEdit = null; overlay = null; bottomBar = null; fb = ""
+        snack.currentSnackbarData?.dismiss(); resetSeq++
+    }
     /** Zuinige stand van de telefoon (live bijgewerkt via ACTION_POWER_SAVE_MODE_CHANGED). */
     var powerSave by mutableStateOf(false)
     /** Donkere modus van Android zelf (Instellingen > Display > Donker thema), bijgewerkt door AppTheme. */
@@ -174,7 +216,8 @@ object Ui {
     /** Categoriefilter per tabblad (ALL = "Alles"). */
     val filters = mutableStateMapOf("today" to ALL, "insp" to ALL, "month" to ALL)
     /** Welke persoon in Dagritmes opengeklapt is (blijft bewaard bij wisselen van tabblad). */
-    val openPerson = mutableStateOf<String?>(null)
+    /** 5.6: welke personen in Inspiratie zijn uitgeklapt; meerdere tegelijk, elk los in en uit te klappen. */
+    val openPersons = mutableStateListOf<String>()
     /** Welke categorieën in Inspiratie opengeklapt zijn. */
     val open = mutableStateMapOf<String, Boolean>()
     /** Scrollpositie van het hoofdscherm (om bij een bewerkpagina bovenaan te beginnen). */
@@ -278,7 +321,8 @@ fun pastelName(hex: String): String = when (hex) {
     "F6D6DC" -> tr("pink"); "F8D0C8" -> tr("coral"); "FADCC6" -> tr("peach"); "F3E3C3" -> tr("sand")
     "F7EBB5" -> tr("yellow"); "E6F0B8" -> tr("lime"); "E3E7CC" -> tr("sage"); "D3ECD9" -> tr("mint")
     "C9ECE6" -> tr("aqua"); "CFE4F4" -> tr("blue"); "CDD6F4" -> tr("cornflower"); "D8D2F4" -> tr("lavender")
-    "E0D6F2" -> tr("lilac"); "F2D9EC" -> tr("orchid"); "E4E1DC" -> tr("stone"); else -> hex
+    "E0D6F2" -> tr("lilac"); "F2D9EC" -> tr("orchid"); "E4E1DC" -> tr("stone")
+    "EBD8C8" -> tr("latte"); "DCEBC5" -> tr("pistachio"); "C6E5DA" -> tr("seafoam"); "DCD8E6" -> tr("lilac_grey"); else -> hex
 }
 /** Achtergrond van een habitkaart: de kleur van zijn map, anders het gewone kaartvlak. */
 @Composable fun habitBg(h: Habit): Color { val p = LocalPal.current; return pastel(AppStore.db.habitColor(h), p) ?: p.surface }
@@ -507,8 +551,7 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
                 }
             }
             SmallChip("+ " + tr("time"), tr("add_time")) {
-                val last = times.lastOrNull()?.let { val m = (toMin(it) + 60).coerceAtMost(23 * 60 + 59); "%02d:%02d".format(m / 60, m % 60) }
-                pickTime(ctx, last) { nv -> setTimes(times + nv) }
+                pickTime(ctx, suggestNextTime(times)) { nv -> setTimes(times + nv) }
             }
         }
         // 5.4: de regel "Zonder tijdstip: geen melding." is weg (meer ruimte voor categorie en map)
@@ -552,7 +595,12 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
  * Alleen een duidelijk horizontale beweging telt (minstens 2,5x zo horizontaal als verticaal, met minimale afstand);
  * begon de beweging verticaal, dan is het scrollen. Een open kaart sluit bij scrollen of bij aanraken van een andere kaart.
  */
-@Composable fun SwipeCard(onEdit: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier, deleteLabel: String? = null, content: @Composable () -> Unit) {
+/*
+ * 5.6.1: [onEdit] of [onDelete] null = die veegrichting doet niets. Met [editButton] toont vegen naar rechts eerst een knop met die tekst
+ * (bijv. "Herstellen" in het Archief van Maand); pas een tik erop voert [onEdit] uit. Zonder [editButton] opent vegen naar rechts meteen het bewerken.
+ */
+@Composable fun SwipeCard(onEdit: (() -> Unit)?, onDelete: (() -> Unit)?, modifier: Modifier = Modifier, deleteLabel: String? = null,
+                          editButton: String? = null, editLabel: String? = null, content: @Composable () -> Unit) {
     val p = LocalPal.current; val scope = rememberCoroutineScope(); val density = LocalDensity.current
     val me = remember { newId("sw") }
     val offset = remember { Animatable(0f) }
@@ -578,23 +626,31 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
                     if (abs(dy) > slop) break                                  // verticaal begonnen: scrollen
                     if (abs(dx) > slop * 2f && abs(dx) > 2.5f * abs(dy)) dragging = true
                 }
-                if (dragging) { ch.consume(); x = (x + d.x).coerceIn(-reveal * 1.3f, width * 0.6f); val v = x; scope.launch { offset.snapTo(v) } }
+                if (dragging) { ch.consume(); x = (x + d.x).coerceIn(if (onDeleteNow != null) -reveal * 1.3f else 0f, if (onEditNow == null) 0f else if (editButton != null) reveal * 1.3f else width * 0.6f)
+                    val v = x; scope.launch { offset.snapTo(v) } }
             }
             if (dragging) scope.launch {
                 when {
-                    x < -reveal * 0.5f -> { offset.animateTo(-reveal, tween(160)); Ui.openSwipe = me }       // open: knop "Verwijderen" zichtbaar
-                    x > 0.35f * width -> { offset.animateTo(0f, tween(160)); onEditNow() }
+                    x < -reveal * 0.5f && onDeleteNow != null -> { offset.animateTo(-reveal, tween(160)); Ui.openSwipe = me }       // open: knop "Verwijderen" zichtbaar
+                    editButton != null && x > reveal * 0.5f && onEditNow != null -> { offset.animateTo(reveal, tween(160)); Ui.openSwipe = me }   // open: knop links
+                    editButton == null && x > 0.35f * width && onEditNow != null -> { offset.animateTo(0f, tween(160)); onEditNow?.invoke() }
                     else -> offset.animateTo(0f, tween(160))
                 }
             } else if (offset.value != 0f) scope.launch { offset.animateTo(0f, tween(160)) }           // tik op open kaart = dicht
         }
     }) {
-        if (offset.value > 0f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)).background(p.accBtn).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
+        if (offset.value > 0f && editButton != null) Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxHeight().width(108.dp).clip(RoundedCornerShape(12.dp)).background(p.accBtn)
+                .clickable(role = Role.Button) { scope.launch { offset.snapTo(0f) }; Ui.openSwipe = null; onEditNow?.invoke() }
+                .semantics { contentDescription = editLabel ?: editButton }, contentAlignment = Alignment.Center) {
+                Text(editButton, color = p.onBtn, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            }
+        } else if (offset.value > 0f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)).background(p.accBtn).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
             Text(tr("edit"), color = p.onBtn, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         }
         if (offset.value < 0f) Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
             Box(Modifier.fillMaxHeight().width(108.dp).clip(RoundedCornerShape(12.dp)).background(p.remove)
-                .clickable(role = Role.Button) { scope.launch { offset.snapTo(0f) }; Ui.openSwipe = null; onDeleteNow() }
+                .clickable(role = Role.Button) { scope.launch { offset.snapTo(0f) }; Ui.openSwipe = null; onDeleteNow?.invoke() }
                 .semantics { contentDescription = deleteLabel ?: tr("delete") }, contentAlignment = Alignment.Center) {
                 Text(tr("delete"), color = p.onRemove, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             }
@@ -722,8 +778,14 @@ const val DEFAULT_PERSON_ICON = "🌱"
  * 5.5: tekst op één regel die nooit wordt afgekapt: past hij niet (lange woorden in DE/FR/ES, smal scherm, grote systeemletters),
  * dan wordt hij stapsgewijs iets kleiner, tot [minSp]. Pas daarna (uitzonderlijk) een beletselteken.
  */
-@Composable fun FitText(text: String, maxSp: Float, minSp: Float, color: Color, modifier: Modifier = Modifier, weight: FontWeight? = null) {
-    var sp by remember(text, maxSp) { mutableFloatStateOf(maxSp) }
-    Text(text, color = color, fontSize = sp.sp, fontWeight = weight, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = modifier,
+@Composable fun FitText(text: String, maxSp: Float, minSp: Float, color: Color, modifier: Modifier = Modifier, weight: FontWeight? = null, family: FontFamily? = null) {
+    var sp by remember(text, maxSp, family) { mutableFloatStateOf(maxSp) }
+    Text(text, color = color, fontSize = sp.sp, fontWeight = weight, fontFamily = family, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = modifier,
         onTextLayout = { if (it.hasVisualOverflow && sp > minSp) sp = (sp - 0.5f).coerceAtLeast(minSp) })
+}
+
+/** 5.6: staat "animaties verwijderen" aan op de telefoon? Dan korte of geen animatie. */
+@Composable fun rememberReducedMotion(): Boolean {
+    val ctx = LocalContext.current
+    return remember { android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
 }

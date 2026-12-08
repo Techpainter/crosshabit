@@ -2,6 +2,52 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 5.6.2 (UI-aanpassingen en bugfixes)
+- Maand: tijdens zoeken blijven maand en zoekbalk bovenaan bij een andere categorie, ook bij "Nog niets om te tellen"; de zoekopdracht blijft staan.
+- Dag:
+  - een taak is precies even breed en hoog als een habitblokje, in Compact en Groot;
+  - de veegknoppen van een taak zijn precies zo hoog als het blokje.
+- Iconen in Dag en Maand: staat er in een lijst minstens één icoon, dan krijgt elke regel een even breed icoonvak en beginnen alle namen op dezelfde plek; zonder iconen begint de naam helemaal links.
+- Habits: "· In dag" op de inforegel van habits in je planning, bijvoorbeeld "15:00 · elke dag · In dag".
+
+## Versie 5.6.1 (Archief in Maand, fontkaarten, tijd en dagen in Inspiratie, animatie)
+- Verwijderen:
+  - een verwijderde standaardhabit komt niet meer terug na opnieuw openen;
+  - verwijderde habits met afvinkingen staan in Maand onderaan in "Archief (n)", standaard dicht.
+- Vegen in Maand:
+  - actief: rechts alleen de naam wijzigen, links niets;
+  - Archief: rechts "Herstellen", links "Verwijderen", met ongedaan maken voordat de geschiedenis wordt gewist.
+- Fontkaarten in Instellingen: even groot met een vaste hoogte, voorbeeldwoord en naam exact uitgelijnd; bij Groot wordt alleen het woord groter.
+- Inspiratie:
+  - tijd en dagen blijven staan, met "• In Habits" als de habit in Habits staat;
+  - nieuwe animatie van plusje naar vinkje bij toevoegen.
+
+## Versie 5.6 (laatste puntjes: Maand, middernacht, lettertype, reset, meldingen)
+- Dag en Habit bewerken:
+  - onbeperkt tijden per habit;
+  - een tijd tussen 00:00 en 03:59 en een uur uitstellen na middernacht gaan naar de volgende dag;
+  - de uitleg verdwijnt bij de 5e opening of de 2e keer slepen of in-/uitklappen.
+- Maand:
+  - kalenders standaard ingeklapt, eigen stand bewaard;
+  - zoeken klapt de gevonden habits tijdelijk open;
+  - knop om alles in of uit te klappen;
+  - terug naar boven bij zoeken of categorie;
+  - icoon voor de naam.
+- Inspiratie:
+  - meerdere personen tegelijk open;
+  - handgeschreven vinkje zonder cirkel en een groter plusje;
+  - standaardmappen volgen weer de taal.
+- Lettertype "Standaard" (Roboto, het lettertype van de app) vervangt Noto Serif, even groot als het handschrift; Taken volgen Compact/Groot.
+- Blauw plusje bij Taken zonder cirkel, ook als Taken ingeklapt is.
+- Instellingen:
+  - 19 mapkleuren;
+  - kop "Herstel en reset";
+  - nieuwe knop "Reset naar standaard" met waarschuwing (Annuleren, Eerst exporteren, Resetten).
+- Meldingen:
+  - fade in en uit, met een veereffect;
+  - 3 seconden, de regenboogmelding 2 seconden;
+  - rondere hoekjes onderin.
+
 ## Versie 5.5 (vijf talen, koppeling op id, Compact/Groot, afvinken in Maand, nieuwe kleuren)
 - Vijf talen: Nederlands, Engels, Duits, Frans en Spaans, ook de quotes. Een nieuwe installatie volgt de taal van de telefoon (anders Engels); de taal kies je in Instellingen met een keuzemenu.
 - Habits en personen:

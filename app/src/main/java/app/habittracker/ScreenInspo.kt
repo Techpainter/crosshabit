@@ -267,7 +267,7 @@ object InspoDrag {
     val ids = habits.map { it.id }
     ReorderColumn(habits, { it.id }, { from, to -> if (manual) { db.moveWithin(ids, from, to); Ui.commit(ctx) } }, dragAt, dropAt) { h, _, dragHandle ->
         HabitRow(h, Modifier.padding(bottom = 6.dp), dragHandle, onEdit = { onEdit(h.id) }, onDelete = { deleteWithUndo(ctx, scope, h.id) },
-            subline = searchLabel?.let { "📁 $it · " + planLabel(h, db.lang) }) { PlanToggle(h) }
+            subline = searchLabel?.let { "📁 $it · " + planLabel(h, db.lang) }, inDay = true) { PlanToggle(h) }
     }
 }
 
@@ -277,9 +277,7 @@ fun deleteWithUndo(ctx: android.content.Context, scope: CoroutineScope, id: Stri
     val removed = db.deleteHabit(id) ?: return
     Ui.commit(ctx)
     scope.launch {
-        Ui.snack.currentSnackbarData?.dismiss()
-        val r = Ui.snack.showSnackbar(tr("0_deleted", name), actionLabel = tr("undo"), duration = SnackbarDuration.Long)
-        if (r == SnackbarResult.ActionPerformed && db.canUndoDelete(removed)) { db.undoDelete(removed); Ui.commit(ctx) }     // herstelt ook koppelingen; nooit een tweede exemplaar
+        if (Ui.toast(tr("0_deleted", name), tr("undo")) && db.canUndoDelete(removed)) { db.undoDelete(removed); Ui.commit(ctx) }     // herstelt ook koppelingen; nooit een tweede exemplaar
     }
 }
 

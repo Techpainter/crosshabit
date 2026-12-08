@@ -133,7 +133,7 @@ class ActionReceiver : BroadcastReceiver() {
         when (intent.action) {
             Reminders.ACTION_DONE -> { if (db.habit(id) != null && !db.isChecked(id, date, time)) db.toggleCheck(id, date, time); Planner.dismiss(rt, id, time) }
             // eenmalig een uur later; de standaardtijd van de habit verandert nooit
-            Reminders.ACTION_SNOOZE -> Planner.snooze(rt, id, now + SNOOZE, time, Reminders.zone, today)
+            Reminders.ACTION_SNOOZE -> Planner.snoozeFrom(db, rt, id, now + SNOOZE, time, Reminders.zone, date, today)
             Reminders.ACTION_CANCEL -> { Planner.cancelDay(rt, id, date); cancelHabit(ctx, id) }
             Reminders.ACTION_DISMISS -> Planner.dismiss(rt, id, time)
         }

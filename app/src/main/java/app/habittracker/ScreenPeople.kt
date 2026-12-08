@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 @Composable fun PeopleScreen() {
     val ctx = LocalContext.current; val db = AppStore.db; val scope = rememberCoroutineScope()
     var adding by remember { mutableStateOf(false) }
-    var open by Ui.openPerson                                               // één persoon tegelijk open; blijft open bij wisselen van tabblad
+    val open = Ui.openPersons                                               // 5.6: meerdere personen tegelijk open; blijft open bij wisselen van tabblad
     var editing by remember { mutableStateOf<String?>(null) }             // inline: alleen naam en rol
     // 5.1: één compacte kopregel: zoekbalk, sorteericoon en de ronde plusknop (de grote kaart "Persoon toevoegen" is weg)
     var query by rememberSaveable { mutableStateOf("") }
@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
     if (adding) Column(Modifier.padding(bottom = 8.dp)) {
         NameRoleEditor("", "", onCancel = { adding = false }) { name, role ->
             val pr = db.addPerson(name, emptyList()); db.setPersonNameAndRole(pr.id, name, role); Ui.commit(ctx)
-            adding = false; open = pr.id
+            adding = false; if (pr.id !in open) open += pr.id
             Ui.fb = tr("0_is_at_the_top_add", name)
         }
     }
@@ -63,12 +63,11 @@ import kotlinx.coroutines.launch
     // de volgorde komt uit het sorteermenu; 5.2: bij "Handmatig" (en niet tijdens zoeken) versleep je personen zelf
     val reorder: (Int, Int) -> Unit = { from, to -> if (db.settings.personSort == "manual" && q.isEmpty()) { db.movePerson(from, to); Ui.commit(ctx) } }
     ReorderColumn(shown, { it.id }, reorder) { person, _, handle ->
-        PersonCard(person, open == person.id, editing == person.id, if (q.isEmpty()) handle else Modifier, onToggle = { open = if (open == person.id) null else person.id },
+        PersonCard(person, person.id in open, editing == person.id, if (q.isEmpty()) handle else Modifier, onToggle = { if (person.id in open) open.remove(person.id) else open += person.id },
             onEdit = { editing = person.id }, onEditDone = { editing = null }, onDelete = {
             val name = person.name(db.lang); val removed = db.deletePerson(person.id) ?: return@PersonCard; Ui.commit(ctx)
             scope.launch {
-                Ui.snack.currentSnackbarData?.dismiss()
-                if (Ui.snack.showSnackbar(tr("0_deleted_2", name), tr("undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
+                if (Ui.toast(tr("0_deleted_2", name), tr("undo"))) {
                     db.undoDeletePerson(removed); Ui.commit(ctx)
                 }
             }
@@ -137,9 +136,7 @@ import kotlinx.coroutines.launch
                     PersonHabitRow(h, Modifier.padding(bottom = 6.dp), dragHandle, onEdit = { editHabit = h.id }) {
                         val removed = db.deleteHabit(h.id) ?: return@PersonHabitRow; Ui.commit(ctx)
                         scope.launch {
-                            Ui.snack.currentSnackbarData?.dismiss()
-                            if (Ui.snack.showSnackbar(tr("0_deleted_from_1", h.name(db.lang), person.name(db.lang)),
-                                    tr("undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed && db.canUndoDelete(removed)) {
+                            if (Ui.toast(tr("0_deleted_from_1", h.name(db.lang), person.name(db.lang)), tr("undo")) && db.canUndoDelete(removed)) {
                                 db.undoDelete(removed); Ui.commit(ctx)
                             }
                         }
@@ -164,51 +161,101 @@ import kotlinx.coroutines.launch
     val ctx = LocalContext.current; val db = AppStore.db; val name = h.name(db.lang); val scope = rememberCoroutineScope()
     val copy = HabitLinks.libraryHabitOf(db, h.id)
     HabitRow(h, modifier, dragHandle, bg = LocalPal.current.bg, showPlan = false, onEdit = onEdit, onDelete = onDelete, deleteLabel = tr("delete_0", name),
-        subline = when { copy?.active == true -> tr("on_your_schedule"); copy != null -> tr("in_habits"); else -> planLabel(h, db.lang) }) {
+        // 5.6.1: tijd en dagen blijven altijd staan; staat de habit in Habits, dan rechts daarvan "•  In Habits" (alleen een status, geen knop)
+        subline = planLabel(h, db.lang) + if (copy != null) "  •  " + tr("in_habits") else "") {
         LibraryToggle(copy != null, addLabel = tr("add_0_to_habits", name), presentLabel = tr("0_is_in_your_habits_library", name)) {
             val n = db.habits.size; HabitLinks.addToLibrary(db, h.id); Ui.commit(ctx)
             // 5.4: geen melding bovenaan (die liet het scherm verspringen); een korte melding onderin. Bestond hij al, dan alleen het vinkje.
             if (db.habits.size > n) Ui.circle(1)          // 5.5: handgetekende groene cirkel om Habits
             if (db.habits.size > n) scope.launch {
-                Ui.snack.currentSnackbarData?.dismiss()
-                Ui.snack.showSnackbar(tr("habit_added_to_your_habits_library"), duration = SnackbarDuration.Short)
+                Ui.toast(tr("habit_added_to_your_habits_library"))
             }
         }
     }
 }
 
 /**
- * Bibliotheekknop (4.6): boekjes met daaronder een klein groen rondje met + (in Habits zetten, aan te tikken).
- * 5.4: staat de habit al in Habits, dan op precies dezelfde plek en in dezelfde kleur een vinkje, rustiger (open rondje) en niet aan te tikken:
- * geen tik, geen animatie, geen melding.
+ * Bibliotheekknop (4.6): boekjes met rechtsonder een groen rondje met + (in Habits zetten, aan te tikken).
+ * 5.6.1 (ontwerp van Rik): na een tik verandert het plusje met een korte, rustige animatie in een vinkje: een boogje draait om het rondje,
+ * het rondje kleurt naar de kleur van de boeken, achter de boeken verschijnt een zacht rondje en er springen kort een paar streepjes weg.
+ * Daarna (en als de habit al in Habits stond): boeken op een zacht rondje met een donker rondje met vinkje, zonder streepjes.
+ * Niet aan te tikken als hij al in Habits staat. Met "animaties uit" (Android) meteen de eindstand.
  */
 @Composable fun LibraryToggle(inLibrary: Boolean, addLabel: String, presentLabel: String, onAdd: () -> Unit) {
-    val p = LocalPal.current
+    val p = LocalPal.current; val reduce = rememberReducedMotion()
+    val t = remember { androidx.compose.animation.core.Animatable(if (inLibrary) 1f else 0f) }
+    LaunchedEffect(inLibrary) {
+        if (!inLibrary) t.snapTo(0f)
+        else if (t.value < 1f) { if (reduce) t.snapTo(1f) else t.animateTo(1f, androidx.compose.animation.core.tween(LIB_ANIM_MS, easing = androidx.compose.animation.core.LinearEasing)) }
+    }
     Box(Modifier.size(48.dp).then(if (inLibrary) Modifier.semantics { contentDescription = presentLabel }
         else Modifier.clip(androidx.compose.foundation.shape.CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onAdd).semantics { contentDescription = addLabel })
         .testTag(if (inLibrary) "boek-vinkje" else "boek-plus"), contentAlignment = Alignment.Center) {
-        val ink = if (inLibrary) p.ink else p.muted; val badge = p.green; val onBadge = androidx.compose.ui.graphics.Color.White          // 5.5: groen, voor + en vinkje gelijk
-        androidx.compose.foundation.Canvas(Modifier.size(40.dp)) {
-            val u = size.minDimension / 24f; val w = 2.4f * u
-            fun bar(x0: Float, y0: Float, x1: Float, y1: Float) =
-                drawLine(ink, androidx.compose.ui.geometry.Offset(x0 * u, y0 * u), androidx.compose.ui.geometry.Offset(x1 * u, y1 * u), w, androidx.compose.ui.graphics.StrokeCap.Round)
-            // boven: drie rechtopstaande boeken en één scheve, zoals op een boekenplank
-            bar(5f, 1.8f, 5f, 13.5f); bar(9f, 4f, 9f, 13.5f); bar(13f, 2.6f, 13f, 13.5f); bar(16.2f, 3f, 19.4f, 13.5f)
-            // eronder, los van de boeken: klein rondje met + (actie) of vinkje (status)
-            val c = androidx.compose.ui.geometry.Offset(12f * u, 19.8f * u)
-            val a = 2.2f * u; val sw = 1.5f * u
-            if (!inLibrary) {
-                drawCircle(badge, 4.2f * u, c)
-                drawLine(onBadge, androidx.compose.ui.geometry.Offset(c.x - a, c.y), androidx.compose.ui.geometry.Offset(c.x + a, c.y), sw, androidx.compose.ui.graphics.StrokeCap.Round)
-                drawLine(onBadge, androidx.compose.ui.geometry.Offset(c.x, c.y - a), androidx.compose.ui.geometry.Offset(c.x, c.y + a), sw, androidx.compose.ui.graphics.StrokeCap.Round)
-            } else {
-                drawCircle(badge, 4.2f * u - 0.6f * u, c, style = androidx.compose.ui.graphics.drawscope.Stroke(1.2f * u))
-                drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(c.x - 2.0f * u, c.y + 0.1f * u); lineTo(c.x - 0.6f * u, c.y + 1.5f * u); lineTo(c.x + 2.1f * u, c.y - 1.4f * u) },
-                    badge, style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        val ink = p.ink; val green = p.green; val onBadge = if (p.dark) p.bg else androidx.compose.ui.graphics.Color.White
+        val halo = androidx.compose.ui.graphics.lerp(p.bg, green, if (p.dark) .28f else .16f)
+        androidx.compose.foundation.Canvas(Modifier.size(40.dp).testTag("boek-anim")) {
+            val k = t.value; val u = size.minDimension / 24f
+            fun seg(a: Float, b: Float) = ((k - a) / (b - a)).coerceIn(0f, 1f)
+            fun ease(x: Float) = 1f - (1f - x) * (1f - x) * (1f - x)
+            fun o(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x * u, y * u)
+            val round = androidx.compose.ui.graphics.StrokeCap.Round
+            // zacht rondje achter de boeken (veert iets na)
+            val hs = ease(seg(.35f, .75f)); val hb = hs + .06f * kotlin.math.sin(Math.PI * seg(.55f, .9f)).toFloat()
+            if (hs > 0f) drawCircle(halo.copy(alpha = hs), 11.2f * u * hb, o(11.5f, 11.8f))
+            // drie boeken: twee rechtop, één scheef (met een dun streepje op de rug)
+            val bw = 3.2f * u
+            fun book(x0: Float, y0: Float, x1: Float, y1: Float) {
+                drawLine(ink, o(x0, y0), o(x1, y1), bw, round)
+            }
+            book(6.2f, 7.2f, 6.2f, 17.2f); book(10.4f, 4.6f, 10.4f, 17.2f); book(14.4f, 7.4f, 15.6f, 16.0f)
+            val stripe = if (p.dark) p.bg.copy(alpha = .55f) else androidx.compose.ui.graphics.Color.White.copy(alpha = .75f)
+            drawLine(stripe, o(5.6f, 9.2f), o(6.8f, 9.2f), .5f * u, round); drawLine(stripe, o(9.8f, 6.8f), o(11.0f, 6.8f), .5f * u, round)
+            drawLine(stripe, o(5.6f, 15.6f), o(6.8f, 15.6f), .5f * u, round)
+            // rondje rechtsonder: groen met + → (boogje) → donker met vinkje; even groter in het midden van de animatie
+            val c = o(17.2f, 17.4f); val pop = 1f + .14f * kotlin.math.sin(Math.PI * seg(.25f, .6f)).toFloat()
+            val r = 4.9f * u * pop
+            // groen → licht saliegroen (tussenstap) → kleur van de boeken
+            val sage = androidx.compose.ui.graphics.lerp(green, p.bg, .55f)
+            val col = if (k < .45f) androidx.compose.ui.graphics.lerp(green, sage, ease(seg(.08f, .4f))) else androidx.compose.ui.graphics.lerp(sage, ink, ease(seg(.45f, .75f)))
+            // een dunne rand in de achtergrondkleur maakt het rondje los van de boeken
+            drawCircle(p.bg, r + .9f * u, c); drawCircle(col, r, c)
+            val arc = seg(.05f, .5f)
+            if (arc > 0f && arc < 1f) drawArc(ink.copy(alpha = .35f * (1f - arc)), -90f, 300f * ease(arc), false,
+                androidx.compose.ui.geometry.Offset(c.x - r - 2.2f * u, c.y - r - 2.2f * u), androidx.compose.ui.geometry.Size((r + 2.2f * u) * 2, (r + 2.2f * u) * 2),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(.8f * u, cap = round))
+            val plus = 1f - seg(0f, .3f)
+            if (plus > 0f) {
+                val a = 2.5f * u * pop; val sw = 1.6f * u
+                drawLine(onBadge.copy(alpha = plus), androidx.compose.ui.geometry.Offset(c.x - a, c.y), androidx.compose.ui.geometry.Offset(c.x + a, c.y), sw, round)
+                drawLine(onBadge.copy(alpha = plus), androidx.compose.ui.geometry.Offset(c.x, c.y - a), androidx.compose.ui.geometry.Offset(c.x, c.y + a), sw, round)
+            }
+            val chk = ease(seg(.2f, .55f))
+            if (chk > 0f) {
+                val p0 = androidx.compose.ui.geometry.Offset(c.x - 2.4f * u * pop, c.y + .1f * u); val p1 = androidx.compose.ui.geometry.Offset(c.x - .7f * u * pop, c.y + 1.9f * u * pop)
+                val p2 = androidx.compose.ui.geometry.Offset(c.x + 2.6f * u * pop, c.y - 1.9f * u * pop)
+                val first = .35f
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(p0.x, p0.y)
+                    if (chk <= first) { val f = chk / first; lineTo(p0.x + (p1.x - p0.x) * f, p0.y + (p1.y - p0.y) * f) }
+                    else { lineTo(p1.x, p1.y); val f = (chk - first) / (1f - first); lineTo(p1.x + (p2.x - p1.x) * f, p1.y + (p2.y - p1.y) * f) }
+                }
+                drawPath(path, onBadge, style = androidx.compose.ui.graphics.drawscope.Stroke(1.6f * u, cap = round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            }
+            // streepjes: alleen tijdens de animatie (springen naar buiten en verdwijnen)
+            val burst = seg(.55f, 1f)
+            if (burst > 0f && burst < 1f) {
+                val alpha = if (burst < .4f) 1f else 1f - (burst - .4f) / .6f
+                for (deg in listOf(-40f, 0f, 40f, 80f, 120f)) {
+                    val rad = Math.toRadians(deg.toDouble()); val cx = kotlin.math.cos(rad).toFloat(); val cy = kotlin.math.sin(rad).toFloat()
+                    val d0 = r + (1.6f + 2.2f * ease(burst)) * u; val d1 = d0 + 1.9f * u
+                    drawLine(green.copy(alpha = alpha), androidx.compose.ui.geometry.Offset(c.x + cx * d0, c.y + cy * d0), androidx.compose.ui.geometry.Offset(c.x + cx * d1, c.y + cy * d1), .9f * u, round)
+                }
             }
         }
     }
 }
+/** Duur van de animatie plus → vinkje bij toevoegen aan Habits. */
+const val LIB_ANIM_MS = 900
 
 /** Zoekt in naam en omschrijving, zonder op hoofdletters of accenten te letten. */
 fun personMatches(pr: Person, q: String, lang: String): Boolean {
