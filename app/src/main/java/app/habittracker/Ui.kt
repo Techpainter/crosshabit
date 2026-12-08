@@ -113,8 +113,18 @@ val DarkPal = Pal(Color(0xFF1B1814), Color(0xFF25211B), Color(0xFFEFE8DC), Color
 val LocalPal = staticCompositionLocalOf { LightPal }
 /** Handgeschreven lettertype (Caveat, OFL), meegeleverd: alleen voor habitnamen in Vandaag. */
 val HandFont = FontFamily(Font(R.font.caveat))
-/** 5.5: Boekstijl – Noto Serif (meegeleverd, Latijnse tekens incl. accenten, ß, ñ, ¿ en ¡). */
-val SerifFont = FontFamily(Font(R.font.noto_serif_regular), Font(R.font.noto_serif_bold, FontWeight.Bold))
+/**
+ * 5.6: de twee lettertypen van de dagplanning, met per lettertype een schaalfactor op deze ene plek.
+ * "standard" is het lettertype van de rest van de app (het standaardlettertype van Android, meestal Roboto); er komt geen lettertypebestand bij.
+ * Roboto heeft een veel grotere x-hoogte dan het handschrift (Caveat), dus bij dezelfde sp-waarde oogt het groter; met 0,76 lijken ze even groot (gemeten op de x-hoogte in de screenshots).
+ */
+object DayFonts {
+    const val HAND = "hand"; const val STANDARD = "standard"
+    fun family(font: String): FontFamily = if (font == STANDARD) FontFamily.Default else HandFont
+    fun scale(font: String): Float = if (font == STANDARD) 0.76f else 1f
+    /** Oude keuzes ("serif" uit 5.5) worden het standaardlettertype; alles wat onbekend is: handschrift. */
+    fun migrate(stored: String?): String = when (stored) { STANDARD, "serif" -> STANDARD; else -> HAND }
+}
 
 @Composable fun AppTheme(content: @Composable () -> Unit) {
     val sys = androidx.compose.foundation.isSystemInDarkTheme()      // donkere modus van Android (ook als de zuinige stand die aanzet)
@@ -722,9 +732,9 @@ const val DEFAULT_PERSON_ICON = "🌱"
  * 5.5: tekst op één regel die nooit wordt afgekapt: past hij niet (lange woorden in DE/FR/ES, smal scherm, grote systeemletters),
  * dan wordt hij stapsgewijs iets kleiner, tot [minSp]. Pas daarna (uitzonderlijk) een beletselteken.
  */
-@Composable fun FitText(text: String, maxSp: Float, minSp: Float, color: Color, modifier: Modifier = Modifier, weight: FontWeight? = null) {
-    var sp by remember(text, maxSp) { mutableFloatStateOf(maxSp) }
-    Text(text, color = color, fontSize = sp.sp, fontWeight = weight, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = modifier,
+@Composable fun FitText(text: String, maxSp: Float, minSp: Float, color: Color, modifier: Modifier = Modifier, weight: FontWeight? = null, family: FontFamily? = null) {
+    var sp by remember(text, maxSp, family) { mutableFloatStateOf(maxSp) }
+    Text(text, color = color, fontSize = sp.sp, fontWeight = weight, fontFamily = family, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = modifier,
         onTextLayout = { if (it.hasVisualOverflow && sp > minSp) sp = (sp - 0.5f).coerceAtLeast(minSp) })
 }
 

@@ -658,9 +658,7 @@ class AppUiTest {
         rule.onNodeWithText("Taken").performScrollTo().performClick(); rule.waitForIdle()
         assertFalse(db.settings.tasksOpen); rule.onNode(hasContentDescription("Archief", substring = true) and hasClickAction()).assertDoesNotExist(); rule.onNodeWithText("Gisteren open").assertDoesNotExist()
         assertTrue(db.settings.archiveOpen)
-        // ingeklapt: geen plusje (ook geen lege ruimte); uitklappen en dan het plusje
-        rule.onNodeWithContentDescription("Taak toevoegen").assertDoesNotExist()
-        rule.onNodeWithText("Taken").performScrollTo().performClick(); rule.waitForIdle()
+        // 5.6: ook ingeklapt staat het plusje er; tikken klapt Taken open en begint een nieuwe taak
         rule.onNodeWithContentDescription("Taak toevoegen").performScrollTo().performClick(); rule.waitForIdle()
         assertTrue(db.settings.tasksOpen); rule.onNode(hasSetTextAction() and hasText("Nieuwe taak")).assertIsFocused()
         rule.onNodeWithText("Annuleren").performClick(); rule.waitForIdle()
@@ -707,7 +705,7 @@ class AppUiTest {
         assertEquals("achtergrond taak = achtergrond habit", bg("Water drinken"), bg("Bellen"))
         val untimedBottom = rule.onNodeWithText("Stuur iemand een lief bericht").fetchSemanticsNode().boundsInRoot.bottom
         rule.onNodeWithText("Taken").performClick(); rule.waitForIdle()
-        rule.onNodeWithContentDescription("Taak toevoegen").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Taak toevoegen").assertExists()                                 // 5.6: ook ingeklapt
         assertTrue(top("Taken") > untimedBottom)
         shot("20-taken-plus")
     }
@@ -1865,7 +1863,7 @@ class AppUiTest {
         val eigenBijDarwin = db.addHabitForPerson(darwin.id, "Kevers tellen", null)!!
         val wandelen = db.habits.first { it.customName == "Wandelen" }; db.toggleCheck(wandelen.id, today)
         val kopie = HabitLinks.addToLibrary(db, blok.id)!!                                                     // kopie in Habits met de eigen gegevens
-        db.settings.dayView = "large"; db.settings.dayFont = "serif"; db.settings.theme = "dark"
+        db.settings.dayView = "large"; db.settings.dayFont = "standard"; db.settings.theme = "dark"
         val f = db.addFolder("Buiten")!!; val aantalHabits = db.library().size
         AppStore.save(); AppStore.resetForTests(app)
         // verwijderde bekende persoon blijft weg na herladen (pas terug na Herstel)
@@ -1890,7 +1888,7 @@ class AppUiTest {
             assertTrue("voortgang blijft", db.isChecked(wandelen.id, today))
             assertEquals("kopie in Habits blijft zoals hij was", "Mijn blokken", db.habit(kopie.id)!!.name("nl")); assertEquals(listOf("10:00"), db.habit(kopie.id)!!.times)
             assertEquals(aantalHabits, db.library().size); assertNotNull(db.userFolders().firstOrNull { it.id == f.id })
-            assertEquals("large", db.settings.dayView); assertEquals("serif", db.settings.dayFont); assertEquals("dark", db.settings.theme)
+            assertEquals("large", db.settings.dayView); assertEquals("standard", db.settings.dayFont); assertEquals("dark", db.settings.theme)
             assertTrue(db.settings.removedPeople.isEmpty())
             assertEquals("ids uniek", db.habits.size, db.habits.map { it.id }.toSet().size)
         }
@@ -2007,15 +2005,15 @@ class AppUiTest {
         val task = rule.onNodeWithText("Water drinken").fetchSemanticsNode().boundsInRoot
         return Triple(i.height, row.height, task.height)
     }
-    /** 5.5: Weergave dagplanning (Compact/Groot) × lettertype (Handgeschreven/Noto Serif): vier combinaties, alleen Dag verandert. */
+    /** 5.5: Weergave dagplanning (Compact/Groot) × lettertype (Handgeschreven/Standaard): vier combinaties, alleen Dag verandert. */
     @Test fun d_weergaveEnLettertype_vierCombinaties_proportioneel_alleenDag() {
         show()
         rule.onNodeWithTag("dag-icoon").assertExists()
         assertEquals("nieuwe installatie: Compact", "compact", db.settings.dayView); assertEquals("hand", db.settings.dayFont)
         val gh = sizes("large", "hand"); shot("64a-dag-groot-handgeschreven")
-        val gs = sizes("large", "serif"); shot("64b-dag-groot-serif")
+        val gs = sizes("large", "standard"); shot("64b-dag-groot-standaard")
         val ch = sizes("compact", "hand"); shot("64c-dag-compact-handgeschreven")
-        val cs = sizes("compact", "serif"); shot("64d-dag-compact-serif")
+        val cs = sizes("compact", "standard"); shot("64d-dag-compact-standaard")
         println("SIZES gh=$gh gs=$gs ch=$ch cs=$cs")
         assertTrue("Compact: kleiner icoon en lagere regel ($gh / $ch)", ch.first < gh.first && ch.second < gh.second && cs.second < gs.second)
         assertTrue("Groot blijft bescheiden: icoon niet groter dan de tekstregel", gh.first <= gh.third * 1.05f)
@@ -2027,7 +2025,7 @@ class AppUiTest {
         // andere tabbladen veranderen niet
         db.settings.dayView = "large"; db.settings.dayFont = "hand"; rule.runOnUiThread { Ui.commit(app) }; rule.waitForIdle()
         tab("Habits"); val h1 = rule.onAllNodesWithText("Water drinken").onFirst().fetchSemanticsNode().boundsInRoot.height
-        db.settings.dayView = "compact"; db.settings.dayFont = "serif"; rule.runOnUiThread { Ui.commit(app) }; rule.waitForIdle()
+        db.settings.dayView = "compact"; db.settings.dayFont = "standard"; rule.runOnUiThread { Ui.commit(app) }; rule.waitForIdle()
         val h2 = rule.onAllNodesWithText("Water drinken").onFirst().fetchSemanticsNode().boundsInRoot.height
         assertEquals("Habits ongewijzigd", h1, h2, 0.5f)
         // keuzes in Instellingen, onder Licht/Donker/Auto; de oude losse groottes zijn weg
@@ -2043,6 +2041,37 @@ class AppUiTest {
         assertEquals("large", db.settings.dayView); assertEquals("hand", db.settings.dayFont)
         rule.onNodeWithTag("lettertype").performScrollTo(); shot("65-instellingen-weergave-lettertype")
         reload(); assertEquals("large", db.settings.dayView); assertEquals("hand", db.settings.dayFont)
+    }
+
+    @Test fun de56_lettertypeKnoppenGelijk_geenBoekstijl_takenZoalsHabits_plusjeOokIngeklapt() {
+        show()
+        // E1/E2: taaktekst = habittekst, in beide richtingen meteen mee
+        rule.runOnIdle { db.addTask("Brood halen", today); Ui.commit(app) }; rule.waitForIdle()
+        fun h(n: String): Float { val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            rule.onNodeWithText(n).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(l); return l.first().layoutInput.style.fontSize.value }
+        for (v in listOf("large", "compact", "large")) {
+            rule.runOnIdle { db.settings.dayView = v; Ui.commit(app) }; rule.waitForIdle()
+            assertEquals("taak even groot als habit ($v)", h("Water drinken"), h("Brood halen"), 0.01f)
+        }
+        // E3: plusje zonder cirkel; ook zichtbaar als Taken is ingeklapt; tikken klapt open met een nieuwe taak
+        rule.onNode(hasContentDescription("Taken", substring = true) and hasClickAction() and hasStateDescription("uitgeklapt")).performClick(); rule.waitForIdle()
+        assertFalse(db.settings.tasksOpen); rule.onNodeWithText("Brood halen").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Taak toevoegen").assertExists().performClick(); rule.waitForIdle()
+        assertTrue(db.settings.tasksOpen); rule.onNode(hasSetTextAction() and hasText("Nieuwe taak", substring = true)).assertExists()
+        // D3: twee even grote knoppen, zonder "Boekstijl"
+        tab("Instellingen"); rule.onNodeWithTag("lettertype").performScrollTo()
+        val a = rule.onNodeWithTag("lettertype-hand").fetchSemanticsNode().boundsInRoot; val b = rule.onNodeWithTag("lettertype-standard").fetchSemanticsNode().boundsInRoot
+        assertEquals(a.width, b.width, 1f); assertEquals(a.height, b.height, 1f)
+        rule.onNodeWithText("Standaard").assertExists(); rule.onAllNodesWithText("Boekstijl", substring = true).assertCountEquals(0)
+        for (l in I18n.LANGS.keys) assertFalse(l, I18n.table(l).values.any { it.contains("Noto", true) || it.contains("Boekstijl", true) || it.contains("serif", true) })
+        rule.onNodeWithTag("lettertype-standard").performClick(); rule.waitForIdle(); assertEquals("standard", db.settings.dayFont)
+        shot("d56-lettertype")
+    }
+    @Test fun d56_oudeBoekstijlKeuze_wordtStandaard() {
+        db.settings.dayFont = "standard"; AppStore.save()
+        val o = Json.writeV2(db); o.getJSONObject("settings").put("dayFont", "serif")                // zoals 5.5 het bewaarde
+        assertEquals("standard", Json.readV2(o)!!.settings.dayFont)
+        assertEquals("hand", DayFonts.migrate("iets")); assertEquals("standard", DayFonts.migrate("serif"))
     }
 
     @Test fun e_inspiratie_zoeken_persoonOpenen_toevoegen_geenSprong_zoektermBlijft() {

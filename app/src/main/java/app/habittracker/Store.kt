@@ -152,7 +152,7 @@ object Json {
             // 5.4: iconen, tekstgrootte in Dag, sortering in Maand en verwijderde standaardpersonen
             // 5.5: één keuze "Weergave dagplanning". Uit 5.4: Tekstgrootte Klein werd Compact, Groot blijft Groot (wie al een keuze had, houdt die)
             d.settings.dayView = when (s.optString("dayView")) { "compact" -> "compact"; "large" -> "large"; else -> if (s.optString("dayText") == "small") "compact" else "large" }
-            d.settings.dayFont = if (s.optString("dayFont") == "serif") "serif" else "hand"
+            d.settings.dayFont = DayFonts.migrate(s.optString("dayFont"))
             d.settings.migrated55 = s.optBoolean("migrated55")
             // bestaande gebruikers (van vóór 5.5) zien de uitleg niet meer
             d.settings.introOpens = if (s.has("introOpens")) s.optInt("introOpens").coerceIn(0, Db.INTRO_OPENS) else Db.INTRO_OPENS

@@ -173,7 +173,7 @@ class Settings(var lang: String = "nl", var paused: Boolean = false,
                var quotes: Boolean = false,          // 4.5: quote-blok alleen na tik op de aanhalingstekens bovenaan
                /** 5.5: weergave dagplanning: "compact" (standaard bij een nieuwe installatie) of "large" (vervangt Icoongrootte en Tekstgrootte uit 5.4). */
                var dayView: String = "compact",
-               /** 5.5: lettertype van de dagplanning: "hand" (handgeschreven, standaard) of "serif" (Noto Serif). */
+               /** Lettertype van de dagplanning: "hand" (handgeschreven, standaard) of "standard" (5.6: het lettertype van de rest van de app; vervangt Noto Serif). */
                var dayFont: String = "hand",
                /** 5.5: aantal keer dat de app is geopend, voor de uitleg in Dag (alleen de eerste 5 openingen). */
                var introOpens: Int = 0,

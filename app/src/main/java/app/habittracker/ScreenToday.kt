@@ -487,14 +487,14 @@ enum class CardStyle { Plain, Framed, Task, Archived }
  * Compact = meer op het scherm, nog goed leesbaar; Groot = een bescheiden vergroting (iets kleiner dan Groot in 5.4).
  * Het icoon is altijd een vaste verhouding van de letters, zodat icoon en tekst nooit uit verhouding raken (ook in Ongepland en bij taken).
  */
-data class DayTokens(val nameSp: Float, val taskSp: Float, val iconFactor: Float, val vpad: Int, val touch: Int, val check: Int, val tick: Int, val timeSp: Float) {
+data class DayTokens(val nameSp: Float, val taskSp: Float, val iconFactor: Float, val vpad: Int, val touch: Int, val check: Int, val tick: Int, val timeSp: Float, val headSp: Float, val labelSp: Float) {
     companion object {
-        val COMPACT = DayTokens(nameSp = 20f, taskSp = 18f, iconFactor = 0.78f, vpad = 1, touch = 44, check = 24, tick = 17, timeSp = 13f)
-        val LARGE = DayTokens(nameSp = 24f, taskSp = 21f, iconFactor = 0.8f, vpad = 4, touch = 48, check = 29, tick = 21, timeSp = 14f)
+        // 5.6: taken hebben dezelfde tekstgrootte als habits (taskSp = nameSp); handschrift in Groot iets groter (24 → 26)
+        val COMPACT = DayTokens(nameSp = 20f, taskSp = 20f, iconFactor = 0.78f, vpad = 1, touch = 44, check = 24, tick = 17, timeSp = 13f, headSp = 18f, labelSp = 14f)
+        val LARGE = DayTokens(nameSp = 26f, taskSp = 26f, iconFactor = 0.78f, vpad = 4, touch = 48, check = 29, tick = 21, timeSp = 14f, headSp = 20f, labelSp = 16f)
         fun of(view: String) = if (view == "large") LARGE else COMPACT
     }
 }
-/** 5.5: lettertype van de namen in Dag: handgeschreven of Noto Serif (boekstijl). */
-fun dayFontFamily(font: String) = if (font == "serif") SerifFont else HandFont
-/** 5.5: Noto Serif oogt bij dezelfde grootte groter dan het handschrift (grotere x-hoogte); zo lijken beide even groot. */
-fun dayFontScale(font: String) = if (font == "serif") 0.84f else 1f
+/** Lettertype en schaal van de namen in Dag (zie [DayFonts]). */
+fun dayFontFamily(font: String) = DayFonts.family(font)
+fun dayFontScale(font: String) = DayFonts.scale(font)

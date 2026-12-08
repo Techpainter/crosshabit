@@ -53,9 +53,9 @@ import java.time.LocalDate
         }
         Muted(tr("only_for_the_day_tab"), 12.sp, Modifier.padding(top = 4.dp))
         Body(tr("day_planner_font"), 15.sp, FontWeight.SemiBold, Modifier.padding(top = 14.dp, bottom = 6.dp))
-        Row(Modifier.testTag("lettertype"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FontChoice(tr("font_handwritten"), "hand", db.settings.dayFont, Modifier.weight(1f)) { db.settings.dayFont = it; Ui.commit(ctx) }
-            FontChoice(tr("font_serif"), "serif", db.settings.dayFont, Modifier.weight(1f)) { db.settings.dayFont = it; Ui.commit(ctx) }
+        Row(Modifier.testTag("lettertype").height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FontChoice(tr("font_handwritten"), DayFonts.HAND, db.settings.dayFont, Modifier.weight(1f).fillMaxHeight()) { db.settings.dayFont = it; Ui.commit(ctx) }
+            FontChoice(tr("font_standard"), DayFonts.STANDARD, db.settings.dayFont, Modifier.weight(1f).fillMaxHeight()) { db.settings.dayFont = it; Ui.commit(ctx) }
         }
     }
     Card {
@@ -70,8 +70,10 @@ import java.time.LocalDate
     val p = LocalPal.current; val sel = cur == value; val shape = RoundedCornerShape(12.dp)
     Column(modifier.clip(shape).background(if (sel) p.acc.copy(alpha = .10f) else p.surface).border(if (sel) 2.dp else 1.dp, if (sel) p.acc else p.line, shape)
         .clickable(role = Role.RadioButton) { onPick(value) }.semantics { selected = sel }.padding(horizontal = 10.dp, vertical = 6.dp).testTag("lettertype-$value")) {
-        Text(tr("font_sample"), fontFamily = dayFontFamily(value), fontSize = (DayTokens.of(AppStore.db.settings.dayView).nameSp * dayFontScale(value)).sp, color = p.ink, maxLines = 1, softWrap = false)
-        Text(label, fontSize = 12.sp, color = if (sel) p.ink else p.muted, maxLines = 2)
+        // 5.6: tekst past altijd in de knop (alle talen, Compact en Groot): zo nodig kleiner
+        val sp = DayTokens.of(AppStore.db.settings.dayView).nameSp * dayFontScale(value)
+        FitText(tr("font_sample"), sp, sp * .6f, p.ink, Modifier.fillMaxWidth(), family = dayFontFamily(value))
+        FitText(label, 13f, 10f, if (sel) p.ink else p.muted, Modifier.fillMaxWidth())
     }
 }
 
