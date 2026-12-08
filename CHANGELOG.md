@@ -2,6 +2,18 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 5.6.1 (Archief in Maand, fontkaarten, tijd en dagen in Inspiratie, animatie)
+- Verwijderen:
+  - een verwijderde standaardhabit komt niet meer terug na opnieuw openen;
+  - verwijderde habits met afvinkingen staan in Maand onderaan in "Archief (n)", standaard dicht.
+- Vegen in Maand:
+  - actief: rechts alleen de naam wijzigen, links niets;
+  - Archief: rechts "Herstellen", links "Verwijderen", met ongedaan maken voordat de geschiedenis wordt gewist.
+- Fontkaarten in Instellingen: even groot met een vaste hoogte, voorbeeldwoord en naam exact uitgelijnd; bij Groot wordt alleen het woord groter.
+- Inspiratie:
+  - tijd en dagen blijven staan, met "• In Habits" als de habit in Habits staat;
+  - nieuwe animatie van plusje naar vinkje bij toevoegen.
+
 ## Versie 5.6 (laatste puntjes: Maand, middernacht, lettertype, reset, meldingen)
 - Dag en Habit bewerken:
   - onbeperkt tijden per habit;
