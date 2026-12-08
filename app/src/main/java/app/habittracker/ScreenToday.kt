@@ -427,7 +427,9 @@ enum class CardStyle { Plain, Framed, Task, Archived }
     val fontSize = ((if (task) d.taskSp else d.nameSp) * dayFontScale(AppStore.db.settings.dayFont)).sp
     val lineSp = fontSize.value + 4
     // 5.5: naam en icoon verticaal gecentreerd in het blokje, op één lijn met het vinkrondje
-    Row(modifier.fillMaxWidth().then(frame).padding(start = 12.dp, end = 8.dp, top = d.vpad.dp, bottom = d.vpad.dp), verticalAlignment = Alignment.CenterVertically) {
+    // 5.6.2: een taak is precies even hoog als een habitblokje (dat heeft rechts een tikvlak van 48dp voor de tijd), ook in Compact
+    Row(modifier.fillMaxWidth().then(frame).testTag("dag-kaart").padding(start = 12.dp, end = 8.dp, top = d.vpad.dp, bottom = d.vpad.dp)
+        .then(if (style == CardStyle.Task) Modifier.heightIn(min = 48.dp) else Modifier), verticalAlignment = Alignment.CenterVertically) {
         // 5.4: icoon direct links van de naam, zonder rondje of vlak. Geen icoon = geen lege ruimte.
         if (!icon.isNullOrEmpty()) {
             val emojiSp = fontSize.value * d.iconFactor
