@@ -1303,14 +1303,15 @@ class AppUiTest {
         show(); rule.onNodeWithContentDescription("Instellingen").performClick(); rule.waitForIdle()
         rule.onNodeWithText("dezelfde naam", substring = true).assertDoesNotExist()
     }
-    @Test fun inspiratie_charlesBabbage_metHabits_opJePlanning() {
+    /** 5.6.1: ook gepland in Dag: tijd en dagen blijven staan, met "•  In Habits" erachter (vertaald). */
+    @Test fun inspiratie_charlesBabbage_metHabits_tijdEnDagenBlijven() {
         val b = db.persons.first { it.key == "babbage" }; assertEquals(3, b.habitIds.size)
         val h = db.habit(b.habitIds[2])!!; assertEquals(setOf(6), h.days); assertEquals(listOf("20:00"), h.times)
         HabitLinks.addToLibrary(db, h.id)!!.let { db.setActive(it.id, true) }; AppStore.save()
         show(); tab("Inspiratie"); rule.onNodeWithText("Charles Babbage").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Op je planning").performScrollTo().assertExists(); rule.onNodeWithText("In Habits · op je planning").assertDoesNotExist()
+        rule.onNodeWithText(planLabel(h, "nl") + "  •  In Habits").performScrollTo().assertExists()
         db.setLang("en"); AppStore.bump(); rule.waitForIdle()
-        rule.onNodeWithText("On your schedule").assertExists()
+        rule.onNodeWithText(planLabel(h, "en") + "  •  In Habits").assertExists()
     }
 
     /* ---------- 5.0 ---------- */
@@ -2651,5 +2652,36 @@ class AppUiTest {
             if (l == "nl") shot("95-fontkaarten-$view")
         }
         rule.runOnIdle { db.setLang("nl"); Ui.commit(app) }
+    }
+
+    /** 5.6.1 punt 3 en animatie: tijd en dagen blijven; "•  In Habits" alleen als hij in Habits staat en is geen knop; plusje → vinkje met animatie. */
+    @Test fun inspiratie561_tijdDagenBlijven_labelInHabits_animatiePlusNaarVinkje() {
+        val darwin = db.persons.first { it.key == "darwin" }; val h = db.habit(darwin.habitIds.first())!!
+        val plan = planLabel(h, "nl"); assertTrue("heeft tijd", h.times.isNotEmpty())
+        show(); tab("Inspiratie"); rule.onNodeWithText("Charles Darwin").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText(plan).performScrollTo().assertExists()
+        rule.onNodeWithText(plan + "  •  In Habits").assertDoesNotExist()
+        val plus = rule.onAllNodesWithTag("boek-plus").onFirst()
+        rule.mainClock.autoAdvance = false
+        plus.performClick(); rule.mainClock.advanceTimeBy(32)
+        fun crop(name: String) {
+            val bmp = Bitmap.createBitmap(rule.activity.window.decorView.width, rule.activity.window.decorView.height, Bitmap.Config.ARGB_8888)
+            rule.activity.window.decorView.draw(android.graphics.Canvas(bmp))
+            val r = rule.onAllNodesWithTag("boek-anim", useUnmergedTree = true).onFirst().fetchSemanticsNode().boundsInRoot
+            val pad = 20; val x = (r.left.toInt() - pad).coerceAtLeast(0); val y = (r.top.toInt() - pad).coerceAtLeast(0)
+            val c = Bitmap.createBitmap(bmp, x, y, (r.width.toInt() + 2 * pad).coerceAtMost(bmp.width - x), (r.height.toInt() + 2 * pad).coerceAtMost(bmp.height - y))
+            File(out, "$name.png").outputStream().use { c.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        crop("96-boek-0")
+        rule.mainClock.advanceTimeBy(LIB_ANIM_MS * 4L / 10); crop("96-boek-1")
+        rule.mainClock.advanceTimeBy(LIB_ANIM_MS * 3L / 10); crop("96-boek-2")
+        rule.mainClock.advanceTimeBy(LIB_ANIM_MS.toLong()); crop("96-boek-3")
+        rule.mainClock.autoAdvance = true; rule.waitForIdle()
+        val copy = HabitLinks.libraryHabitOf(db, h.id); assertNotNull("in Habits", copy)
+        rule.onNodeWithText(plan + "  •  In Habits").performScrollTo().assertExists()
+        rule.onNodeWithText(plan + "  •  In Habits").assertHasNoClickAction()
+        // uit Habits halen: label weg, tijd en dagen blijven
+        rule.runOnIdle { db.deleteHabit(copy!!.id); Ui.commit(app) }; rule.waitForIdle()
+        rule.onNodeWithText(plan + "  •  In Habits").assertDoesNotExist(); rule.onNodeWithText(plan).assertExists()
     }
 }
