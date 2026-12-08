@@ -62,7 +62,7 @@ fun taskProblemText(problem: String?): String? = when (problem) {
                            icon: List<String>? = null, badgeDesc: String = badge, onToggle: () -> Unit) {
     val p = LocalPal.current
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
-        .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onToggle)   // geen tikanimatie
+        .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button) { AppStore.introAct(); onToggle() }   // geen tikanimatie; 5.6: telt voor de uitleg (H1)
         .semantics(mergeDescendants = true) {
             heading(); contentDescription = "$title, $badgeDesc"; stateDescription = if (open) tr("expanded") else tr("collapsed")
             if (actions.isNotEmpty()) customActions = actions

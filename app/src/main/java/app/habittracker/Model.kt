@@ -177,6 +177,8 @@ class Settings(var lang: String = "nl", var paused: Boolean = false,
                var dayFont: String = "hand",
                /** 5.5: aantal keer dat de app is geopend, voor de uitleg in Dag (alleen de eerste 5 openingen). */
                var introOpens: Int = 0,
+               /** 5.6: hoe vaak je in Dag een habit of groep hebt gesleept of een groep hebt in- of uitgeklapt terwijl de uitleg er stond. Bij 2 verdwijnt de uitleg definitief. */
+               var introActs: Int = 0,
                /** 5.5: eigen volgorde in Maand bij "Handmatig" (habit-id's). */
                val monthOrder: MutableList<String> = mutableListOf(),
                /** 5.6: welke kalenders in Maand zelf zijn uitgeklapt (blijft bewaard na sluiten van de app). Standaard alles ingeklapt. */
@@ -197,8 +199,9 @@ val MONTH_SORTS = listOf("color") + SORTS
 
 val BLOCKS = listOf("timed", "untimed", "tasks")
 /** 4.3: pastelkleuren voor mappen (hex, zonder #). */
-val PASTELS = listOf("F6D6DC", "F8D0C8", "FADCC6", "F3E3C3", "F7EBB5", "E6F0B8", "E3E7CC", "D3ECD9",
-                     "C9ECE6", "CFE4F4", "CDD6F4", "D8D2F4", "E0D6F2", "F2D9EC", "E4E1DC")
+/** 5.6: 19 tinten in regenboogvolgorde (vier nieuwe: EBD8C8, DCEBC5, C6E5DA, DCD8E6). Bestaande keuzes blijven geldig. */
+val PASTELS = listOf("F8D0C8", "FADCC6", "EBD8C8", "F3E3C3", "F7EBB5", "E3E7CC", "E6F0B8", "DCEBC5", "D3ECD9", "C6E5DA",
+                     "C9ECE6", "CFE4F4", "CDD6F4", "D8D2F4", "DCD8E6", "E0D6F2", "F2D9EC", "F6D6DC", "E4E1DC")
 const val TASK_MAX = 100
 
 /**
@@ -263,6 +266,7 @@ class Db(
         /** Nieuwe, lege database met standaardcategorieën, -suggesties (inactief) en bekende personen. */
         fun seeded(lang: String = "nl"): Db = Db().apply { settings.lang = lang; addMissingDefaults() }
         /** 5.5: aantal app-openingen waarin de uitleg in Dag nog staat. */
+        const val INTRO_ACTS = 2
         const val INTRO_OPENS = 5      // 5.5: nieuwe installatie in de taal van het toestel
     }
     fun addMissingDefaults() {

@@ -7,6 +7,8 @@ import android.app.NotificationManager
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsActions
+import kotlinx.coroutines.launch
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.luminance
@@ -2446,5 +2448,115 @@ class AppUiTest {
             walkAllScreens(lang, "donker")
         }
         assertTrue(Ui.isDark())
+    }
+
+    /* ---------- 5.6 F/G/H: kleuren, herstel en reset, meldingen, uitleg ---------- */
+
+    /** 5.6 F2/F3: kop "Herstel en reset"; reset met geel waarschuwingsbord, Annuleren / Eerst exporteren / Resetten; daarna alles als bij het eerste gebruik. */
+    @Test fun f56_resetNaarStandaard_waarschuwing_allesTerug_ookUitlegEnTaal() {
+        val wandelen = db.habits.first { it.customName == "Wandelen" }; db.toggleCheck(wandelen.id, today)
+        db.settings.dayView = "large"; db.settings.dayFont = "standard"; db.settings.theme = "dark"; db.settings.rainbow = true
+        db.settings.introOpens = Db.INTRO_OPENS; db.settings.introActs = 2; db.settings.monthOpen += wandelen.id
+        db.addFolder("Buiten"); db.addPerson("Oma", emptyList()); AppStore.save(); AppStore.resetForTests(app)
+        assertFalse(AppStore.introThisOpening)
+        show(); tab("Instellingen")
+        rule.onNodeWithText("Herstel en reset").performScrollTo().assertExists()
+        rule.onNodeWithTag("reset-knop").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Alles terugzetten naar standaard?").assertExists()
+        rule.onNodeWithContentDescription("Waarschuwing").assertExists()
+        rule.onNodeWithText("niet ongedaan", substring = true).assertExists()
+        rule.onNodeWithText("Eerst exporteren").assertExists(); rule.onNodeWithText("Resetten").assertExists()
+        shot("80-reset-waarschuwing")
+        rule.onNodeWithText("Annuleren").performClick(); rule.waitForIdle()
+        assertNotNull("Annuleren doet niets", db.habits.firstOrNull { it.customName == "Wandelen" }); assertEquals("dark", db.settings.theme)
+        rule.onNodeWithTag("reset-knop").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("reset-ja").performClick(); rule.waitForIdle()
+        fun check(opening: Int) {
+            val d = AppStore.dbRaw
+            assertNull("eigen habits weg", d.habits.firstOrNull { it.customName == "Wandelen" || it.customName == "Mail opruimen" })
+            assertTrue("geen afvinkingen", d.habits.none { d.isChecked(it.id, today) })
+            assertNull("eigen map weg", d.userFolders().firstOrNull { it.name == "Buiten" }); assertEquals(Db.seeded("en").userFolders().size, d.userFolders().size); assertNull(d.persons.firstOrNull { it.name("nl") == "Oma" })
+            val fresh = Db.seeded("en")
+            assertEquals(fresh.settings.dayView, d.settings.dayView); assertEquals(fresh.settings.dayFont, d.settings.dayFont)
+            assertEquals(fresh.settings.theme, d.settings.theme); assertFalse(d.settings.rainbow); assertTrue(d.settings.monthOpen.isEmpty())
+            assertEquals("taal volgt de telefoon (Robolectric: Engels)", I18n.deviceLang(android.content.res.Resources.getSystem().configuration.locales[0]), d.lang)
+            assertEquals("uitleg weer vanaf het begin", opening, d.settings.introOpens); assertEquals(0, d.settings.introActs); assertTrue(AppStore.introThisOpening)
+            assertEquals("evenveel standaardpersonen als bij een nieuwe installatie", fresh.persons.size, d.persons.size)
+        }
+        check(1)
+        rule.onNodeWithText("Restore and reset").assertDoesNotExist()          // niet meer in Instellingen, maar in Dag (zie de uitleg hieronder)
+        rule.onNodeWithText("Everything has been reset to default.").assertExists()
+        rule.onNodeWithText("Tap a header", substring = true).assertExists()
+        shot("81-na-reset")
+        reload(); check(2)
+    }
+
+    /** 5.6 F1/F4: 19 tinten met een naam in elke taal; "je Habits" is weg uit de hersteltekst; kop "Herstel en reset". */
+    @Test fun f56_pastelnamen_herstelTekst_kop() {
+        for (l in I18n.LANGS.keys) {
+            db.setLang(l)
+            PASTELS.forEach { assertNotEquals("naam voor $it ($l)", it, pastelName(it)) }
+            assertEquals(PASTELS.size, PASTELS.map { pastelName(it) }.toSet().size)
+        }
+        val heads = mapOf("nl" to "Herstel en reset", "en" to "Restore and reset", "de" to "Wiederherstellen und zurücksetzen", "fr" to "Restaurer et réinitialiser", "es" to "Restaurar y restablecer")
+        val gone = mapOf("nl" to "je Habits", "en" to "your Habits", "de" to "deine Habits", "fr" to "tes Habitudes", "es" to "tus Hábitos")
+        for (l in I18n.LANGS.keys) {
+            assertEquals(heads[l], trl(l, "default_content"))
+            val t = trl(l, "the_original_people_in_inspiration_and")
+            assertFalse("$l: ${gone[l]} weg", gone[l]!! in t); assertFalse("$l: geen dubbele komma", ", ," in t || ",," in t)
+        }
+        db.setLang("nl")
+    }
+
+    /** Toestand wijzigen met stilstaande klok: daarna meteen doorgeven aan Compose (zoals een tik dat doet). */
+    private fun now(block: () -> Unit) { rule.runOnIdle(block); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); rule.waitForIdle() }
+
+    /** 5.6 G: één melding onder de tabbladen: 3 s (regenboog 2 s), een nieuwe melding start de tijd opnieuw; onderin ook 3 s. */
+    @Test fun g56_meldingen_duurEnNieuweMeldingStartOpnieuw() {
+        show(); rule.waitForIdle(); rule.mainClock.autoAdvance = false
+        now { Ui.fb = "Eerste" }; rule.mainClock.advanceTimeBy(2000)
+        rule.onNodeWithText("Eerste").assertExists()
+        now { Ui.fb = "Tweede" }; rule.mainClock.advanceTimeBy(2000)
+        rule.onNodeWithText("Eerste").assertDoesNotExist(); rule.onNodeWithText("Tweede").assertExists()       // vervangen, niet over elkaar
+        rule.mainClock.advanceTimeBy(1500); rule.onNodeWithText("Tweede").assertExists()                      // na 3,5 s sinds de eerste: nog zichtbaar
+        rule.mainClock.advanceTimeBy(1500); assertEquals("", Ui.fb)
+        rule.mainClock.advanceTimeBy(1000); rule.onNodeWithTag("melding").assertDoesNotExist()
+        now { Ui.say("Regenboog aan", 2000) }; rule.mainClock.advanceTimeBy(1500)
+        rule.onNodeWithText("Regenboog aan").assertExists()
+        rule.mainClock.advanceTimeBy(1500); assertEquals("regenboogmelding na 2 s weg", "", Ui.fb)
+        // melding onderin (bijv. "toegevoegd aan je Habits"): 3 seconden
+        now { Ui.scope!!.launch { Ui.toast("Toegevoegd") } }; rule.mainClock.advanceTimeBy(1000)
+        assertEquals("Toegevoegd", Ui.snack.currentSnackbarData?.visuals?.message)
+        rule.mainClock.advanceTimeBy(1500); assertNotNull(Ui.snack.currentSnackbarData)
+        rule.mainClock.advanceTimeBy(1000); assertNull("na 3 s weg", Ui.snack.currentSnackbarData)
+        rule.mainClock.autoAdvance = true
+    }
+
+    /** 5.6 H1: de uitleg in Dag verdwijnt definitief bij de tweede keer slepen of in-/uitklappen van een groep. */
+    @Test fun h56_uitleg_wegNaTweedeInklappen_blijftWeg() {
+        show()
+        val hint = "Tik op een kop"
+        rule.onNodeWithText(hint, substring = true).assertExists()
+        rule.onNodeWithText("Gepland", substring = true).performClick(); rule.waitForIdle()
+        assertEquals(1, db.settings.introActs); rule.onNodeWithText(hint, substring = true).assertExists()
+        rule.onNodeWithText("Gepland", substring = true).performClick(); rule.waitForIdle()
+        rule.onNodeWithText(hint, substring = true).assertDoesNotExist()
+        assertEquals(Db.INTRO_ACTS, db.settings.introActs); assertEquals(Db.INTRO_OPENS, db.settings.introOpens)
+        reload(); assertFalse("ook na opnieuw openen weg", AppStore.introThisOpening)
+        rule.onNodeWithText(hint, substring = true).assertDoesNotExist()
+    }
+
+    /** 5.6 H1: slepen telt ook mee (hier via de toegankelijkheidsactie "groep omhoog/omlaag", dezelfde verplaatsing als slepen). */
+    @Test fun h56_uitleg_slepenTeltMee_tellerBewaard() {
+        show()
+        val hint = "Tik op een kop"
+        val header = rule.onNodeWithText("Gepland", substring = true)
+        val action = header.fetchSemanticsNode().config[SemanticsActions.CustomActions].first { "omlaag" in it.label }
+        rule.runOnIdle { action.action() }; rule.waitForIdle()
+        assertEquals(1, db.settings.introActs)
+        reload(); assertEquals("teller bewaard", 1, db.settings.introActs); assertTrue(AppStore.introThisOpening)
+        rule.onNodeWithText(hint, substring = true).assertExists()
+        rule.onNodeWithText("Gepland", substring = true).performClick(); rule.waitForIdle()
+        rule.onNodeWithText(hint, substring = true).assertDoesNotExist()
     }
 }

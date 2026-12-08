@@ -277,9 +277,7 @@ fun deleteWithUndo(ctx: android.content.Context, scope: CoroutineScope, id: Stri
     val removed = db.deleteHabit(id) ?: return
     Ui.commit(ctx)
     scope.launch {
-        Ui.snack.currentSnackbarData?.dismiss()
-        val r = Ui.snack.showSnackbar(tr("0_deleted", name), actionLabel = tr("undo"), duration = SnackbarDuration.Long)
-        if (r == SnackbarResult.ActionPerformed && db.canUndoDelete(removed)) { db.undoDelete(removed); Ui.commit(ctx) }     // herstelt ook koppelingen; nooit een tweede exemplaar
+        if (Ui.toast(tr("0_deleted", name), tr("undo")) && db.canUndoDelete(removed)) { db.undoDelete(removed); Ui.commit(ctx) }     // herstelt ook koppelingen; nooit een tweede exemplaar
     }
 }
 

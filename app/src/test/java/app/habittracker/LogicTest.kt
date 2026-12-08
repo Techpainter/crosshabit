@@ -753,8 +753,13 @@ class LogicTest {
         assertEquals(PASTELS[2], back.folder(f.id)!!.color); assertEquals(PASTELS[2], back.habitColor(back.habit(h.id)!!))
         d.setHabitFolder(h.id, null); assertNull("uit de map = geen kleur", d.habitColor(h))
     }
-    @Test fun pastels_vijftien_duidelijkVerschillend_ookInDonker_leesbaar() {
-        assertEquals(15, PASTELS.size); assertEquals(15, PASTELS.toSet().size)
+    @Test fun pastels_negentien_duidelijkVerschillend_ookInDonker_leesbaar() {
+        assertEquals(19, PASTELS.size); assertEquals(19, PASTELS.toSet().size)
+        // 5.6: de 15 oude tinten blijven geldig (bestaande mapkleuren), plus vier nieuwe
+        assertTrue(PASTELS.containsAll(listOf("F6D6DC", "F8D0C8", "FADCC6", "F3E3C3", "F7EBB5", "E6F0B8", "E3E7CC", "D3ECD9", "C9ECE6", "CFE4F4", "CDD6F4", "D8D2F4", "E0D6F2", "F2D9EC", "E4E1DC")))
+        assertTrue(PASTELS.containsAll(listOf("EBD8C8", "DCEBC5", "C6E5DA", "DCD8E6")))
+        assertEquals("regenboogvolgorde", listOf("F8D0C8", "FADCC6", "EBD8C8", "F3E3C3", "F7EBB5", "E3E7CC", "E6F0B8", "DCEBC5", "D3ECD9", "C6E5DA",
+            "C9ECE6", "CFE4F4", "CDD6F4", "D8D2F4", "DCD8E6", "E0D6F2", "F2D9EC", "F6D6DC", "E4E1DC"), PASTELS)
         fun rl(c: androidx.compose.ui.graphics.Color): Double {
             fun ch(v: Float) = if (v <= 0.03928f) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4)
             return 0.2126 * ch(c.red) + 0.7152 * ch(c.green) + 0.0722 * ch(c.blue)

@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONObject
@@ -33,7 +34,7 @@ object AppStore {
     val dbRaw: Db get() = _db
     var migrationReport: Json.MigrationReport? = null; private set
     /** 5.5: de uitleg in Dag staat er tijdens deze opening van de app (alleen de eerste 5 openingen). */
-    var introThisOpening = false
+    var introThisOpening by mutableStateOf(false)
 
     @Synchronized fun init(ctx: Context) {
         if (prefs != null) return
@@ -54,6 +55,27 @@ object AppStore {
     }
     @Synchronized fun save() {
         prefs?.edit()?.putString(KEY_V2, Json.writeV2(_db).toString())?.putString(KEY_RT, Json.writeRuntime(rt).toString())?.apply()
+    }
+    /**
+     * 5.6 (H1): een sleep (habit of groep) of het in- of uitklappen van een groep in Dag. Bij de tweede keer verdwijnt de uitleg
+     * meteen en komt hij niet meer terug (ook niet bij een volgende opening). Telt alleen zolang de uitleg er staat.
+     */
+    fun introAct() {
+        if (!introThisOpening) return
+        val s = _db.settings
+        if (++s.introActs >= Db.INTRO_ACTS) { s.introActs = Db.INTRO_ACTS; s.introOpens = Db.INTRO_OPENS; introThisOpening = false }
+    }
+    /**
+     * 5.6 (F3): "Reset naar standaard": alles weg en opnieuw beginnen zoals bij de eerste installatie: standaardinhoud in de taal van
+     * de telefoon, standaardinstellingen, geen afvinkingen of taken, en de uitleg in Dag weer vanaf het begin (dit telt als eerste opening).
+     * Meldingen: de lopende planning (uitstellen, weggeklikt) wordt gewist; de aanroeper plant daarna opnieuw (zie [Ui.commit]).
+     */
+    @Synchronized fun resetAll() {
+        _db = Db.seeded(I18n.deviceLang(android.content.res.Resources.getSystem().configuration.locales[0]))
+        _db.addMissingDefaults()
+        _db.settings.introOpens = 1; introThisOpening = true
+        rt = Runtime(); migrationReport = null
+        save()
     }
     fun replaceDb(d: Db) { _db = d; _db.addMissingDefaults() }
     fun bump() { if (Looper.myLooper() == Looper.getMainLooper()) version++ else main.post { version++ } }
@@ -89,7 +111,7 @@ object Json {
         put("settings", JSONObject().put("lang", d.settings.lang).put("paused", d.settings.paused).put("customOrder", d.settings.customOrder).put("sort", d.settings.sort).put("personSort", d.settings.personSort).put("foldersSeeded", d.settings.foldersSeeded).put("personCopies", d.settings.personCopies).put("theme", d.settings.theme).put("sound", d.settings.sound).put("goalsFromHints", d.settings.goalsFromHints).put("startDates", d.settings.startDates).put("todayZones", d.settings.todayZones).put("looseExpanded", d.settings.looseExpanded)
             .put("tasksOpen", d.settings.tasksOpen).put("archiveOpen", d.settings.archiveOpen).put("blocks", JSONArray(d.settings.blocks)).put("blocksSeeded", d.settings.blocksSeeded).put("taskSeq", d.settings.taskSeq)
             .put("timedOpen", d.settings.timedOpen).put("untimedOpen", d.settings.untimedOpen).put("rainbow", d.settings.rainbow).put("quotes", d.settings.quotes)
-            .put("dayView", d.settings.dayView).put("dayFont", d.settings.dayFont).put("introOpens", d.settings.introOpens).put("monthOrder", JSONArray(d.settings.monthOrder)).put("monthOpen", JSONArray(d.settings.monthOpen.toList())).put("migrated55", d.settings.migrated55).put("monthSort", d.settings.monthSort).put("iconsSeeded", d.settings.iconsSeeded)
+            .put("dayView", d.settings.dayView).put("dayFont", d.settings.dayFont).put("introOpens", d.settings.introOpens).put("introActs", d.settings.introActs).put("monthOrder", JSONArray(d.settings.monthOrder)).put("monthOpen", JSONArray(d.settings.monthOpen.toList())).put("migrated55", d.settings.migrated55).put("monthSort", d.settings.monthSort).put("iconsSeeded", d.settings.iconsSeeded)
             .put("pickedSeeded", d.settings.pickedSeeded).put("removedPeople", JSONArray(d.settings.removedPeople.toList())))
         // 4.1: tijd op één dag (de standaardtijd van de habit blijft ongewijzigd)
         put("dayTimes", JSONObject(d.dayTimes as Map<*, *>))
@@ -156,6 +178,7 @@ object Json {
             d.settings.migrated55 = s.optBoolean("migrated55")
             // bestaande gebruikers (van vóór 5.5) zien de uitleg niet meer
             d.settings.introOpens = if (s.has("introOpens")) s.optInt("introOpens").coerceIn(0, Db.INTRO_OPENS) else Db.INTRO_OPENS
+            d.settings.introActs = s.optInt("introActs").coerceIn(0, Db.INTRO_ACTS)
             s.optJSONArray("monthOpen")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { ID_RE.matches(it) }?.let { d.settings.monthOpen += it } }
             s.optJSONArray("monthOrder")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { ID_RE.matches(it) }?.let { d.settings.monthOrder += it } }
             d.settings.monthSort = s.optString("monthSort", "color").takeIf { it in MONTH_SORTS } ?: "color"

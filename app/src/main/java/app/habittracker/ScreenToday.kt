@@ -170,7 +170,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
             val released = withTimeoutOrNull(3000L) { waitForUpOrCancellation(); true }
             if (released == null) {                                   // 3 seconden vastgehouden
                 val db = AppStore.db; db.settings.rainbow = !db.settings.rainbow; Ui.commit(ctx); Feedback.haptic(view)
-                Ui.fb = if (db.settings.rainbow) tr("rainbow_mode_on") else tr("rainbow_mode_off")
+                Ui.say(if (db.settings.rainbow) tr("rainbow_mode_on") else tr("rainbow_mode_off"), 2000)      // 5.6: 2 seconden
                 waitForUpOrCancellation()
             }
         }
@@ -230,7 +230,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
         return idx to y
     }
     fun placeBlock(b: String, idx: Int) {
-        val others = visible.filter { it != b }; db.moveBlocks(others.toMutableList().apply { add(idx.coerceIn(0, size), b) }); Ui.commit(ctx); Feedback.haptic(view)
+        val others = visible.filter { it != b }; db.moveBlocks(others.toMutableList().apply { add(idx.coerceIn(0, size), b) }); AppStore.introAct(); Ui.commit(ctx); Feedback.haptic(view)
     }
     fun reset() { dragId = null; target = null; Ui.dragTarget = null }
     /** Begin van een sleep: [rect] = vaste plek van het item, [calc] = de neerzetberekening. */
@@ -280,7 +280,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
         val k = sl.id; val ids = parts.untimed.map { it.id }; val i = ids.indexOf(k)
         fun place(to: Int) {                                          // to = index tussen de andere regels
             val others = parts.untimed.filter { it.id != k }
-            db.placeToday(sl.habit.id, others.getOrNull(to)?.habit?.id, others.getOrNull(to - 1)?.habit?.id); Ui.commit(ctx); Feedback.haptic(view)
+            db.placeToday(sl.habit.id, others.getOrNull(to)?.habit?.id, others.getOrNull(to - 1)?.habit?.id); AppStore.introAct(); Ui.commit(ctx); Feedback.haptic(view)
         }
         val tName = tr("without_time")
         Box(Modifier.zIndex(if (dragId == k) 1f else 0f).onGloballyPositioned { rows[k] = it.fullRect() }

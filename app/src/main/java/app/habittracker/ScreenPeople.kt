@@ -67,8 +67,7 @@ import kotlinx.coroutines.launch
             onEdit = { editing = person.id }, onEditDone = { editing = null }, onDelete = {
             val name = person.name(db.lang); val removed = db.deletePerson(person.id) ?: return@PersonCard; Ui.commit(ctx)
             scope.launch {
-                Ui.snack.currentSnackbarData?.dismiss()
-                if (Ui.snack.showSnackbar(tr("0_deleted_2", name), tr("undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
+                if (Ui.toast(tr("0_deleted_2", name), tr("undo"))) {
                     db.undoDeletePerson(removed); Ui.commit(ctx)
                 }
             }
@@ -137,9 +136,7 @@ import kotlinx.coroutines.launch
                     PersonHabitRow(h, Modifier.padding(bottom = 6.dp), dragHandle, onEdit = { editHabit = h.id }) {
                         val removed = db.deleteHabit(h.id) ?: return@PersonHabitRow; Ui.commit(ctx)
                         scope.launch {
-                            Ui.snack.currentSnackbarData?.dismiss()
-                            if (Ui.snack.showSnackbar(tr("0_deleted_from_1", h.name(db.lang), person.name(db.lang)),
-                                    tr("undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed && db.canUndoDelete(removed)) {
+                            if (Ui.toast(tr("0_deleted_from_1", h.name(db.lang), person.name(db.lang)), tr("undo")) && db.canUndoDelete(removed)) {
                                 db.undoDelete(removed); Ui.commit(ctx)
                             }
                         }
@@ -170,8 +167,7 @@ import kotlinx.coroutines.launch
             // 5.4: geen melding bovenaan (die liet het scherm verspringen); een korte melding onderin. Bestond hij al, dan alleen het vinkje.
             if (db.habits.size > n) Ui.circle(1)          // 5.5: handgetekende groene cirkel om Habits
             if (db.habits.size > n) scope.launch {
-                Ui.snack.currentSnackbarData?.dismiss()
-                Ui.snack.showSnackbar(tr("habit_added_to_your_habits_library"), duration = SnackbarDuration.Short)
+                Ui.toast(tr("habit_added_to_your_habits_library"))
             }
         }
     }

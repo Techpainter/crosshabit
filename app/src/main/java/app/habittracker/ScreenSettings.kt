@@ -22,8 +22,15 @@ import androidx.compose.runtime.*
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import kotlinx.coroutines.launch
-import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -80,14 +87,22 @@ import java.time.LocalDate
 /**
  * 5.4: helemaal onderaan: de oorspronkelijke bekende personen en hun habits terugzetten. Eerst een bevestiging.
  * Eigen personen en habits, Habits, planning, afvinkingen, categorieën, mappen en instellingen blijven zoals ze zijn.
+ * 5.6: kop "Herstel en reset", met daaronder "Reset naar standaard": alles wissen en opnieuw beginnen zoals bij het eerste gebruik.
  */
 @Composable private fun RestoreCard() {
-    val ctx = LocalContext.current; val db = AppStore.db
+    val ctx = LocalContext.current; val db = AppStore.db; val p = LocalPal.current
     var ask by remember { mutableStateOf(false) }
+    var askReset by remember { mutableStateOf(false) }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) try { ctx.contentResolver.openOutputStream(uri)?.use { it.write(Json.exportText(AppStore.dbRaw).toByteArray()) }; Ui.fb = tr("export_saved") }
+        catch (e: Exception) { Ui.fb = tr("saving_failed") }
+    }
     Card {
         Heading(tr("default_content"))
         Muted(tr("regret_changes_to_the_well_known"), 12.sp, Modifier.padding(bottom = 8.dp))
         Btn(tr("restore_default_content")) { ask = true }
+        Muted(tr("reset_explain"), 12.sp, Modifier.padding(top = 14.dp, bottom = 8.dp))
+        Btn(tr("reset_to_default"), modifier = Modifier.testTag("reset-knop")) { askReset = true }
     }
     if (ask) AlertDialog(onDismissRequest = { ask = false },
         title = { Text(tr("restore_default_content_2")) },
@@ -95,6 +110,34 @@ import java.time.LocalDate
         confirmButton = { TextButton(onClick = { db.restoreDefaults(); Ui.commit(ctx); ask = false
             Ui.fb = tr("default_content_restored_your_own_content") }) { Text(tr("restore")) } },
         dismissButton = { TextButton(onClick = { ask = false }) { Text(tr("cancel")) } })
+    // Annuleren is de veilige keuze (ook terugknop en tikken naast het venster); Resetten staat in rood.
+    if (askReset) AlertDialog(onDismissRequest = { askReset = false },
+        icon = { WarningSign(40.dp) },
+        title = { Text(tr("reset_title"), textAlign = TextAlign.Center) },
+        text = { Text(tr("reset_body")) },
+        confirmButton = { TextButton(onClick = {
+            askReset = false
+            AppStore.resetAll(); Ui.resetState(); Ui.commit(ctx)
+            Ui.fb = tr("reset_done")          // na de reset: in de (nieuwe) taal van de telefoon
+        }, colors = ButtonDefaults.textButtonColors(contentColor = p.remove), modifier = Modifier.testTag("reset-ja")) { Text(tr("reset_button"), fontWeight = FontWeight.SemiBold) } },
+        dismissButton = {
+            TextButton(onClick = { askReset = false }) { Text(tr("cancel")) }
+            TextButton(onClick = { exporter.launch("crosshabit-" + LocalDate.now() + ".json") }) { Text(tr("export_first")) }
+        })
+}
+
+/** 5.6: geel waarschuwingsbord met uitroepteken (vector, geen emoji). */
+@Composable fun WarningSign(size: Dp) {
+    val desc = tr("warning")
+    Canvas(Modifier.size(size).semantics { contentDescription = desc }) {
+        val w = this.size.width; val h = this.size.height
+        val tri = Path().apply { moveTo(w * .5f, h * .06f); lineTo(w * .97f, h * .90f); lineTo(w * .03f, h * .90f); close() }
+        drawPath(tri, Color(0xFFF2C230))
+        drawPath(tri, Color(0xFFF2C230), style = Stroke(w * .08f, join = StrokeJoin.Round))
+        drawPath(tri, Color(0xFF6B5310), style = Stroke(w * .025f, join = StrokeJoin.Round))
+        drawLine(Color(0xFF2A241C), Offset(w * .5f, h * .34f), Offset(w * .5f, h * .62f), w * .09f, StrokeCap.Round)
+        drawCircle(Color(0xFF2A241C), w * .055f, Offset(w * .5f, h * .77f))
+    }
 }
 private operator fun <T> List<T>.component5() = this[4]
 
@@ -157,9 +200,7 @@ private operator fun <T> List<T>.component5() = this[4]
                 val name = c.name(db.lang); val removed = db.deleteCategory(c.id, null) ?: return@SwipeCard
                 Ui.resetFilters(c.id); Ui.commit(ctx)
                 scope.launch {
-                    Ui.snack.currentSnackbarData?.dismiss()
-                    if (Ui.snack.showSnackbar(tr("category_0_deleted_its_habits_now", name),
-                            tr("undo"), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) { db.undoDeleteCategory(removed); Ui.commit(ctx) }
+                    if (Ui.toast(tr("category_0_deleted_its_habits_now", name), tr("undo"))) { db.undoDeleteCategory(removed); Ui.commit(ctx) }
                 }
             }, modifier = Modifier.padding(vertical = 3.dp), deleteLabel = tr("delete_category_0", c.name(db.lang))) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp))

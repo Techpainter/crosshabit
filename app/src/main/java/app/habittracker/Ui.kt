@@ -170,7 +170,39 @@ object Ui {
     var circleSeq by mutableIntStateOf(0)
     /** 5.5: cirkel om Dag (habit vanuit Habits in de planning) of om Habits (habit vanuit een persoon in de bibliotheek). Niet bij gewone navigatie. */
     fun circle(tab: Int) { circleTab = tab; circleSeq++ }
-    var fb by mutableStateOf("")
+    /**
+     * 5.6: één centrale melding onder de tabbladen. Elke nieuwe tekst start de timer opnieuw (de vorige verdwijnt niet te vroeg en
+     * valt er niet overheen); na [fbMs] fadet hij weg en schuift de rest soepel terug. Lege tekst = meteen weg.
+     */
+    private var fbText by mutableStateOf("")
+    var fbSeq by mutableIntStateOf(0); private set
+    var fbMs = FB_MS; private set
+    var fb: String get() = fbText
+        set(v) { fbText = v; fbMs = FB_MS; fbSeq++ }
+    /** Melding met een eigen duur (regenboogstand: 2 s). */
+    fun say(text: String, ms: Long) { fb = text; fbMs = ms }
+    const val FB_MS = 3000L
+    /** Toegankelijkheid: met TalkBack e.d. langer zichtbaar (aanbevolen duur van Android). Gezet door het hoofdscherm. */
+    var a11y: androidx.compose.ui.platform.AccessibilityManager? = null
+    fun showMs(ms: Long, controls: Boolean = false) = a11y?.calculateRecommendedTimeoutMillis(ms, containsIcons = false, containsText = true, containsControls = controls) ?: ms
+    /**
+     * 5.6: melding onderin (met eventueel "Ongedaan maken"): een nieuwe vervangt de vorige meteen, en hij blijft [ms] staan.
+     * Geeft true als op de actie is getikt.
+     */
+    suspend fun toast(text: String, action: String? = null, ms: Long = FB_MS): Boolean = kotlinx.coroutines.coroutineScope {
+        snack.currentSnackbarData?.dismiss()
+        val timer = launch { kotlinx.coroutines.delay(showMs(ms, action != null)); snack.currentSnackbarData?.takeIf { it.visuals.message == text }?.dismiss() }
+        val r = snack.showSnackbar(text, action, duration = SnackbarDuration.Indefinite)
+        timer.cancel(); r == SnackbarResult.ActionPerformed
+    }
+    /** 5.6: verhoogt bij "Reset naar standaard": het hoofdscherm gaat dan terug naar Dag, zoals bij het eerste gebruik. */
+    var resetSeq by mutableIntStateOf(0)
+    /** 5.6 (F3): schermtoestand terug naar het begin (filters, open personen en categorieën, gekozen dag, open venster of balk). */
+    fun resetState() {
+        filters.keys.toList().forEach { filters[it] = ALL }; openPersons.clear(); open.clear()
+        day = null; openSwipe = null; taskEdit = null; overlay = null; bottomBar = null; fb = ""
+        snack.currentSnackbarData?.dismiss(); resetSeq++
+    }
     /** Zuinige stand van de telefoon (live bijgewerkt via ACTION_POWER_SAVE_MODE_CHANGED). */
     var powerSave by mutableStateOf(false)
     /** Donkere modus van Android zelf (Instellingen > Display > Donker thema), bijgewerkt door AppTheme. */
@@ -289,7 +321,8 @@ fun pastelName(hex: String): String = when (hex) {
     "F6D6DC" -> tr("pink"); "F8D0C8" -> tr("coral"); "FADCC6" -> tr("peach"); "F3E3C3" -> tr("sand")
     "F7EBB5" -> tr("yellow"); "E6F0B8" -> tr("lime"); "E3E7CC" -> tr("sage"); "D3ECD9" -> tr("mint")
     "C9ECE6" -> tr("aqua"); "CFE4F4" -> tr("blue"); "CDD6F4" -> tr("cornflower"); "D8D2F4" -> tr("lavender")
-    "E0D6F2" -> tr("lilac"); "F2D9EC" -> tr("orchid"); "E4E1DC" -> tr("stone"); else -> hex
+    "E0D6F2" -> tr("lilac"); "F2D9EC" -> tr("orchid"); "E4E1DC" -> tr("stone")
+    "EBD8C8" -> tr("latte"); "DCEBC5" -> tr("pistachio"); "C6E5DA" -> tr("seafoam"); "DCD8E6" -> tr("lilac_grey"); else -> hex
 }
 /** Achtergrond van een habitkaart: de kleur van zijn map, anders het gewone kaartvlak. */
 @Composable fun habitBg(h: Habit): Color { val p = LocalPal.current; return pastel(AppStore.db.habitColor(h), p) ?: p.surface }
