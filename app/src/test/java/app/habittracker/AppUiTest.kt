@@ -2625,4 +2625,31 @@ class AppUiTest {
         assertEquals("Inbox leeg", db.habit(m.id)!!.name("nl")); assertEquals(times, db.habit(m.id)!!.times); assertEquals(days, db.habit(m.id)!!.days)
         rule.onNodeWithText("Inbox leeg").assertExists()
     }
+
+    /** 5.6.1 punt 2: twee gelijke fontkaarten met vaste hoogte; voorbeeldwoorden en namen exact op één lijn; Groot = groter woord, zelfde kaart. Alle talen. */
+    @Test fun font561_kaartenGelijk_vasteHoogte_uitgelijnd_alleTalen() {
+        show(); tab("Instellingen")
+        fun b(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        fun size(tag: String): Float { val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(l); return l.first().layoutInput.style.fontSize.value }
+        var compactH = 0f; var compactSample = 0f
+        for (view in listOf("compact", "large")) for (l in I18n.LANGS.keys) {
+            rule.runOnIdle { db.settings.dayView = view; db.setLang(l); Ui.commit(app) }; rule.waitForIdle()
+            rule.onNodeWithTag("lettertype").performScrollTo()
+            val h = b("lettertype-hand"); val st = b("lettertype-standard")
+            assertEquals("$l $view: even breed", h.width, st.width, 1f); assertEquals("$l $view: even hoog", h.height, st.height, 1f)
+            assertEquals("$l $view: naast elkaar", h.top, st.top, 1f); assertTrue(h.right <= st.left)
+            val sh = b("lettertype-voorbeeld-hand"); val ss = b("lettertype-voorbeeld-standard")
+            assertEquals("$l $view: voorbeeldwoorden op één hoogte", sh.center.y, ss.center.y, 1f)
+            val nh = b("lettertype-naam-hand"); val ns = b("lettertype-naam-standard")
+            assertEquals("$l $view: namen op één hoogte", nh.center.y, ns.center.y, 1f)
+            assertEquals("$l $view: namen even groot", size("lettertype-naam-hand"), size("lettertype-naam-standard"), 0.01f)
+            for ((card, t) in listOf(h to sh, h to nh, st to ss, st to ns)) assertTrue("$l $view: tekst past in de kaart", t.left >= card.left - 1f && t.right <= card.right + 1f && t.top >= card.top - 1f && t.bottom <= card.bottom + 1f)
+            assertEquals("$l $view: gecentreerd", h.center.x, nh.center.x, 2f)
+            if (view == "compact") { compactH = h.height; if (l == "nl") compactSample = size("lettertype-voorbeeld-hand") }
+            else { assertEquals("$l: kaart blijft even groot bij Groot", compactH, h.height, 0.5f); if (l == "nl") assertTrue("Groot: groter woord", size("lettertype-voorbeeld-hand") > compactSample) }
+            if (l == "nl") shot("95-fontkaarten-$view")
+        }
+        rule.runOnIdle { db.setLang("nl"); Ui.commit(app) }
+    }
 }

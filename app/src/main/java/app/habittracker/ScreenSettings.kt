@@ -60,10 +60,7 @@ import java.time.LocalDate
         }
         Muted(tr("only_for_the_day_tab"), 12.sp, Modifier.padding(top = 4.dp))
         Body(tr("day_planner_font"), 15.sp, FontWeight.SemiBold, Modifier.padding(top = 14.dp, bottom = 6.dp))
-        Row(Modifier.testTag("lettertype").height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FontChoice(tr("font_handwritten"), DayFonts.HAND, db.settings.dayFont, Modifier.weight(1f).fillMaxHeight()) { db.settings.dayFont = it; Ui.commit(ctx) }
-            FontChoice(tr("font_standard"), DayFonts.STANDARD, db.settings.dayFont, Modifier.weight(1f).fillMaxHeight()) { db.settings.dayFont = it; Ui.commit(ctx) }
-        }
+        FontCards(db.settings.dayFont, db.settings.dayView) { db.settings.dayFont = it; Ui.commit(ctx) }
     }
     Card {
         Heading(tr("language"))
@@ -72,17 +69,51 @@ import java.time.LocalDate
     NotificationsCard(); DataCard(); RestoreCard()
 }
 
-/** 5.5: lettertypekeuze met een live voorbeeldwoord (in de gekozen taal), op de tekstgrootte van Dag; de gekozen optie heeft een blauwe rand. */
-@Composable private fun FontChoice(label: String, value: String, cur: String, modifier: Modifier, onPick: (String) -> Unit) {
-    val p = LocalPal.current; val sel = cur == value; val shape = RoundedCornerShape(12.dp)
-    Column(modifier.clip(shape).background(if (sel) p.acc.copy(alpha = .10f) else p.surface).border(if (sel) 2.dp else 1.dp, if (sel) p.acc else p.line, shape)
-        .clickable(role = Role.RadioButton) { onPick(value) }.semantics { selected = sel }.padding(horizontal = 10.dp, vertical = 6.dp).testTag("lettertype-$value")) {
-        // 5.6: tekst past altijd in de knop (alle talen, Compact en Groot): zo nodig kleiner
-        val sp = DayTokens.of(AppStore.db.settings.dayView).nameSp * dayFontScale(value)
-        FitText(tr("font_sample"), sp, sp * .6f, p.ink, Modifier.fillMaxWidth(), family = dayFontFamily(value))
-        FitText(label, 13f, 10f, if (sel) p.ink else p.muted, Modifier.fillMaxWidth())
+/**
+ * 5.6.1: twee gelijke fontkaarten naast elkaar (in elke taal): even breed, vaste hoogte, zelfde vorm en rand; alleen de tekst verschilt.
+ * Rij 1: het voorbeeldwoord in het lettertype en de grootte van Dag (Groot = groter woord, de kaart blijft even groot). Rij 2: de naam.
+ * Beide rijen staan in beide kaarten op precies dezelfde hoogte, gecentreerd. De namen hebben in beide kaarten dezelfde grootte.
+ * De tekstgrootte wordt in één keer berekend (geen stapjes of vertraging); past iets niet, dan wordt het kleiner tot een vaste ondergrens.
+ */
+@Composable private fun FontCards(cur: String, view: String, onPick: (String) -> Unit) {
+    val p = LocalPal.current; val measurer = androidx.compose.ui.text.rememberTextMeasurer(); val density = androidx.compose.ui.platform.LocalDensity.current
+    val fonts = listOf(DayFonts.HAND to tr("font_handwritten"), DayFonts.STANDARD to tr("font_standard"))
+    val sample = tr("font_sample"); val name = DayTokens.of(view).nameSp
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag("lettertype")) {
+        val gap = 8.dp; val pad = 12.dp
+        val inner = with(density) { ((maxWidth - gap) / 2 - pad * 2).toPx() }.toInt().coerceAtLeast(1)
+        fun fits(text: String, sp: Float, family: androidx.compose.ui.text.font.FontFamily?, weight: FontWeight? = null) =
+            measurer.measure(text, androidx.compose.ui.text.TextStyle(fontSize = sp.sp, fontFamily = family, fontWeight = weight), maxLines = 1, softWrap = false).size.width <= inner
+        fun fit(max: Float, min: Float, ok: (Float) -> Boolean): Float { var sp = max; while (sp > min && !ok(sp)) sp -= 0.5f; return sp.coerceAtLeast(min) }
+        // namen: één grootte voor beide kaarten
+        val labelSp = fit(13f, 10f) { sp -> fonts.all { (_, l) -> fits(l, sp, null, FontWeight.SemiBold) } }
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            fonts.forEach { (value, label) ->
+                val sel = cur == value; val shape = RoundedCornerShape(12.dp)
+                val fam = dayFontFamily(value); val max = name * dayFontScale(value)
+                val sampleSp = fit(max, max * .6f) { fits(sample, it, fam) }
+                Column(Modifier.weight(1f).height(FONT_CARD_H).clip(shape).background(p.surface).border(if (sel) 2.dp else 1.dp, if (sel) p.acc else p.line, shape)
+                    .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.RadioButton) { onPick(value) }
+                    .semantics(mergeDescendants = true) { selected = sel }.padding(horizontal = pad).testTag("lettertype-$value"),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.Center) {
+                        Text(sample, color = p.ink, fontSize = sampleSp.sp, fontFamily = fam, maxLines = 1, softWrap = false, style = FONT_CARD_TEXT, textAlign = TextAlign.Center,
+                            modifier = Modifier.testTag("lettertype-voorbeeld-$value"))
+                    }
+                    Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.Center) {
+                        Text(label, color = if (sel) p.ink else p.muted, fontSize = labelSp.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, style = FONT_CARD_TEXT,
+                            textAlign = TextAlign.Center, modifier = Modifier.testTag("lettertype-naam-$value"))
+                    }
+                }
+            }
+        }
     }
 }
+private val FONT_CARD_H = 66.dp
+/** Zelfde regelhoogte en verticale centrering voor beide lettertypen (geen extra lettertype-ruimte boven of onder). */
+private val FONT_CARD_TEXT = androidx.compose.ui.text.TextStyle(
+    lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both),
+    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false))
 
 /**
  * 5.4: helemaal onderaan: de oorspronkelijke bekende personen en hun habits terugzetten. Eerst een bevestiging.
