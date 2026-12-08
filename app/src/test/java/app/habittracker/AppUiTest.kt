@@ -1942,9 +1942,10 @@ class AppUiTest {
         val naam = rule.onNodeWithText("Stuur iemand een lief bericht").fetchSemanticsNode().boundsInRoot
         assertTrue("icoon links van de naam", icon.right <= naam.left + 1f && naam.left - icon.right < px(12f))
         assertTrue("5.5: verticaal gecentreerd met de naam ($icon / $naam)", kotlin.math.abs(icon.center.y - naam.center.y) < px(2f) && icon.height <= naam.height + 1f)
-        // zonder icoon begint de naam op dezelfde plek als het icoon (geen lege ruimte)
-        val water = rule.onNodeWithText("Water drinken").fetchSemanticsNode().boundsInRoot
-        assertTrue("geen gereserveerde ruimte (${water.left} vs ${icon.left})", kotlin.math.abs(water.left - icon.left) < px(2f))
+        // 5.6.2: in een groep zonder enig icoon (Gepland) begint de naam op de plek van het icoon (geen lege ruimte);
+        // in de groep met een icoon (Ongepland) begint "Water drinken" (zonder icoon) op dezelfde x als de naam met icoon (zie p562_icoonvak…)
+        val mail = rule.onNodeWithText("Mail opruimen").fetchSemanticsNode().boundsInRoot
+        assertTrue("geen gereserveerde ruimte (${mail.left} vs ${icon.left})", kotlin.math.abs(mail.left - icon.left) < px(2f))
         shot("62-dag-iconen")
     }
 
@@ -2706,6 +2707,50 @@ class AppUiTest {
             shot("97-taak-veeg-$view")
             rule.runOnIdle { Ui.openSwipe = "dicht" }; rule.waitForIdle()
         }
+    }
+
+    private fun leftOf(text: String) = rule.onAllNodes(hasText(text), useUnmergedTree = true).onFirst().fetchSemanticsNode().boundsInRoot.left
+
+    /** 5.6.2 punt 3 (Dag): per groep één besluit. Met een icoon in de groep beginnen alle namen op dezelfde x; zonder icoon helemaal links. Direct bijgewerkt, Compact en Groot. */
+    @Test fun p562_icoonvak_dag_perGroep_dynamisch_compactEnGroot() {
+        val mail = db.habits.first { it.customName == "Mail opruimen" }; val lief = db.habits.first { it.key == "s11" }
+        show()
+        for (view in listOf("compact", "large")) {
+            rule.runOnIdle { db.settings.dayView = view; db.setHabitIcon(mail.id, null); Ui.commit(app) }; rule.waitForIdle()
+            // Ongepland: "Stuur iemand…" heeft een icoon, "Water drinken" niet → zelfde x, één leeg vak
+            assertEquals("$view: namen op één lijn", leftOf("Stuur iemand een lief bericht"), leftOf("Water drinken"), 1f)
+            assertEquals("$view: één leeg icoonvak", 1, rule.onAllNodesWithTag("dag-icoonvak", useUnmergedTree = true).fetchSemanticsNodes().size)
+            val icon = rule.onNodeWithTag("dag-icoon").fetchSemanticsNode().boundsInRoot
+            // Gepland: geen enkel icoon → geen ruimte, de naam begint waar een icoon zou beginnen
+            assertEquals("$view: Gepland zonder ruimte", icon.left, leftOf("Mail opruimen"), px(2f)); assertEquals(leftOf("Mail opruimen"), leftOf("Wandelen"), 1f)
+            shot("98-icoonvak-dag-$view")
+            // icoon erbij in Gepland: direct een vak voor beide regels
+            rule.runOnIdle { db.setHabitIcon(mail.id, "📧"); Ui.commit(app) }; rule.waitForIdle()
+            assertEquals("$view: Wandelen schuift mee", leftOf("Mail opruimen"), leftOf("Wandelen"), 1f)
+            assertTrue("$view: nu met vak", leftOf("Wandelen") > icon.left + px(8f))
+            // icoon weg in Ongepland: geen vak meer, namen helemaal links
+            rule.runOnIdle { db.setHabitIcon(lief.id, null); Ui.commit(app) }; rule.waitForIdle()
+            assertEquals("$view: Ongepland zonder ruimte", icon.left, leftOf("Water drinken"), px(2f))
+            assertEquals(leftOf("Water drinken"), leftOf("Stuur iemand een lief bericht"), 1f)
+            rule.runOnIdle { db.setHabitIcon(lief.id, "💌"); Ui.commit(app) }; rule.waitForIdle()
+        }
+    }
+
+    /** 5.6.2 punt 3 (Maand): één besluit voor de hele lijst; dynamisch. */
+    @Test fun p562_icoonvak_maand_heleLijst_dynamisch() {
+        val lief = db.habits.first { it.key == "s11" }; assertNotNull(lief.icon)
+        show(); tab("Maand"); rule.waitForIdle()
+        val names = listOf("Mail opruimen", "Wandelen", "Water drinken", "Stuur iemand een lief bericht")
+        val withIcon = names.map { leftOf(it) }
+        withIcon.forEach { assertEquals("alle namen op één x: $withIcon", withIcon[0], it, 1f) }
+        val icon = rule.onNodeWithTag("maand-icoon", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("namen rechts van het icoonvak", withIcon[0] >= icon.right)
+        shot("98-icoonvak-maand")
+        rule.runOnIdle { db.setHabitIcon(lief.id, null); Ui.commit(app) }; rule.waitForIdle()
+        val without = names.map { leftOf(it) }
+        without.forEach { assertEquals(without[0], it, 1f) }
+        assertEquals("geen icoon in de lijst: helemaal links", icon.left, without[0], px(2f))
+        assertEquals(0, rule.onAllNodesWithTag("maand-icoonvak", useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
     /** 5.6.2 punt 1: tijdens zoeken een andere categorie kiezen: zoekbalk en maand blijven bovenaan, ook bij "Nog niets om te tellen"; de zoekopdracht blijft staan. */

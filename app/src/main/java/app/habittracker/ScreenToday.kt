@@ -290,7 +290,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                 if (i < ids.lastIndex) add(CustomAccessibilityAction(tr("move_down")) { place(i + 1); true })
                 addAll(blockActions("untimed", tName))
             } }
-        ) { Box(Modifier.lifted(k) { rows[k] }) { TodayCard(sl, date, canCheck, framed = true) { toggled(sl, it) } } }
+        ) { Box(Modifier.lifted(k) { rows[k] }) { TodayCard(sl, date, canCheck, framed = true, iconSlot = parts.untimed.any { !it.habit.icon.isNullOrEmpty() }) { toggled(sl, it) } } }
     }
 
     Box(Modifier.fillMaxWidth().onGloballyPositioned { origin = it.positionInRoot() }
@@ -322,9 +322,10 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                                 GroupHeader(tr("scheduled"), parts.timed, open, Modifier) { db.settings.timedOpen = !open; Ui.commit(ctx) }
                                 if (open) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.surface).border(1.5.dp, p.acc.copy(alpha = .4f), RoundedCornerShape(16.dp))
                                     .semantics { contentDescription = tr("habits_with_a_time"); customActions = blockActions(b, tr("with_time")) }) {
+                                    val timedSlot = parts.timed.any { !it.habit.icon.isNullOrEmpty() }       // 5.6.2: één besluit voor de hele groep
                                     parts.timed.forEachIndexed { i, sl ->
                                         if (i > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(0.5.dp).background(p.line))
-                                        key(sl.id) { TodayCard(sl, date, canCheck, framed = false) { toggled(sl, it) } }
+                                        key(sl.id) { TodayCard(sl, date, canCheck, framed = false, iconSlot = timedSlot) { toggled(sl, it) } }
                                     }
                                 }
                             }
@@ -354,7 +355,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     }
 }
 
-@Composable private fun TodayCard(slot: Slot, screenDate: String, canCheck: Boolean, framed: Boolean, onToggled: (Boolean) -> Unit) {
+@Composable private fun TodayCard(slot: Slot, screenDate: String, canCheck: Boolean, framed: Boolean, iconSlot: Boolean, onToggled: (Boolean) -> Unit) {
     val p = LocalPal.current; val ctx = LocalContext.current
     val date = slot.dateOn(screenDate)          // 5.6: een regel van gisteren na middernacht hoort bij gisteren
     val h = slot.habit; val time = slot.time
@@ -364,7 +365,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     val clock = Ui.clock
     val nowHour = remember(clock) { java.time.LocalTime.now(Reminders.zone).hour }
     val current = !done && shownTime != null && screenDate == today() && shownTime.take(2).toIntOrNull() == nowHour
-    CheckCard(name, done, canCheck, if (framed) CardStyle.Framed else CardStyle.Plain, bold = current, tint = pastel(db.habitColor(h), p), icon = h.icon,     // kleur van de map
+    CheckCard(name, done, canCheck, if (framed) CardStyle.Framed else CardStyle.Plain, bold = current, tint = pastel(db.habitColor(h), p), icon = h.icon, iconSlot = iconSlot,     // kleur van de map
         state = if (current) tr("due_now") else null,
         onToggle = { db.toggleCheck(h.id, date, time) }, onToggled = onToggled) {
         // tijdstip rechts uitgelijnd, op één regel; het vinkje staat helemaal rechts
@@ -397,7 +398,7 @@ enum class CardStyle { Plain, Framed, Task, Archived }
  * [onNameClick] maakt de naam tikbaar (taak bewerken); [onToggle] = null: alleen tonen (Archief).
  */
 @Composable fun CheckCard(name: String, done: Boolean, canCheck: Boolean, style: CardStyle, bold: Boolean = false, state: String? = null, tint: Color? = null, icon: String? = null,
-                          modifier: Modifier = Modifier, onNameClick: (() -> Unit)? = null, nameLabel: String? = null,
+                          iconSlot: Boolean = false, modifier: Modifier = Modifier, onNameClick: (() -> Unit)? = null, nameLabel: String? = null,
                           onToggle: (() -> Boolean)?, onToggled: (Boolean) -> Unit = {}, middle: @Composable RowScope.() -> Unit = {}) {
     val p = LocalPal.current; val ctx = LocalContext.current; val view = LocalView.current
     val strike = remember { Animatable(if (done) 1f else 0f) }
@@ -432,12 +433,12 @@ enum class CardStyle { Plain, Framed, Task, Archived }
     // 5.6.2: een taak is precies even hoog als een habitblokje (dat heeft rechts een tikvlak van 48dp voor de tijd), ook in Compact
     Row(modifier.fillMaxWidth().then(frame).testTag("dag-kaart").padding(start = 12.dp, end = 8.dp, top = d.vpad.dp, bottom = d.vpad.dp)
         .then(if (style == CardStyle.Task) Modifier.heightIn(min = 48.dp) else Modifier), verticalAlignment = Alignment.CenterVertically) {
-        // 5.4: icoon direct links van de naam, zonder rondje of vlak. Geen icoon = geen lege ruimte.
-        if (!icon.isNullOrEmpty()) {
-            val emojiSp = fontSize.value * d.iconFactor
-            Box(Modifier.padding(end = 6.dp).alpha(if (done) .55f else 1f).testTag("dag-icoon"), contentAlignment = Alignment.Center) {
-                Text(Emoji.show(icon, ""), fontSize = emojiSp.sp, lineHeight = emojiSp.sp, maxLines = 1, softWrap = false)
-            }
+        // 5.4: icoon direct links van de naam, zonder rondje of vlak.
+        // 5.6.2: heeft minstens één habit in deze groep een icoon ([iconSlot]), dan krijgt elke regel een even breed icoonvak en beginnen alle namen op dezelfde x.
+        // Heeft geen enkele habit in de groep een icoon, dan is er geen lege ruimte.
+        val emojiSp = fontSize.value * d.iconFactor
+        IconSlot(icon, iconSlot, emojiSp, Modifier.padding(end = 6.dp).alpha(if (done) .55f else 1f).then(if (icon.isNullOrEmpty()) Modifier else Modifier.testTag("dag-icoon")), "dag-icoonvak") {
+            Text(Emoji.show(icon!!, ""), fontSize = emojiSp.sp, lineHeight = emojiSp.sp, maxLines = 1, softWrap = false)
         }
         Text(name, fontFamily = dayFontFamily(AppStore.db.settings.dayFont), fontSize = fontSize, lineHeight = lineSp.sp, color = if (done) p.muted else p.ink,
             fontWeight = if (bold) FontWeight.Bold else null,

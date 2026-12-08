@@ -108,6 +108,9 @@ private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeig
     val lead = first.dayOfWeek.value - 1
     val letters = dayLetters(db.lang).map { it.lowercase() }
     var renaming by remember { mutableStateOf<String?>(null) }; var renameText by remember { mutableStateOf("") }
+    // 5.6.2: icoonvak per lijst (actieve habits en Archief apart): heeft er minstens één een icoon, dan beginnen alle namen op dezelfde x
+    val liveSlot = rows.any { !db.habit(it.habitId)?.icon.isNullOrEmpty() }
+    val goneSlot = goneRows.any { !db.archived(it.habitId)?.habit?.icon.isNullOrEmpty() }
     @Composable fun card(r: Db.MonthRow, handle: Modifier) {
         // 5.6: eigen stand (bewaard), behalve tijdens zoeken: dan zijn de gevonden habits uitgeklapt
         val id = r.habitId
@@ -117,12 +120,12 @@ private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeig
             if (db.renameHabit(id, renameText)) { renaming = null; Ui.commit(ctx) } }) { renaming = null }; return }
         if (r.archived) SwipeCard(onEdit = { restoreFromArchive(ctx, id) }, onDelete = { purgeWithUndo(ctx, id, r.name) },
             editButton = tr("restore"), editLabel = tr("restore_0", r.name), deleteLabel = tr("delete_0", r.name), modifier = Modifier.padding(bottom = 8.dp).testTag("archief-$id")) {
-            MonthCard(r, null, db.archived(id)?.habit?.icon, open, upto, n, lead, letters, today = if (off == 0) now.dayOfMonth else 0, first = first, handle = handle) {
+            MonthCard(r, null, db.archived(id)?.habit?.icon, goneSlot, open, upto, n, lead, letters, today = if (off == 0) now.dayOfMonth else 0, first = first, handle = handle) {
                 if (q.isNotEmpty()) { if (id in searchClosed) searchClosed.remove(id) else searchClosed.add(id) }
                 else { if (id in db.settings.monthOpen) db.settings.monthOpen.remove(id) else db.settings.monthOpen.add(id); Ui.commit(ctx) }
             }
         } else SwipeCard(onEdit = { renaming = id; renameText = r.name }, onDelete = null, modifier = Modifier.padding(bottom = 8.dp).testTag("maand-$id")) {
-        MonthCard(r, db.habit(id)?.let { db.habitColor(it) }?.let { pastel(it, p) }, db.habit(id)?.icon, open, upto, n, lead, letters, today = if (off == 0) now.dayOfMonth else 0,
+        MonthCard(r, db.habit(id)?.let { db.habitColor(it) }?.let { pastel(it, p) }, db.habit(id)?.icon, liveSlot, open, upto, n, lead, letters, today = if (off == 0) now.dayOfMonth else 0,
             first = first, handle = handle) {
             if (q.isNotEmpty()) { if (id in searchClosed) searchClosed.remove(id) else searchClosed.add(id) }
             else { if (id in db.settings.monthOpen) db.settings.monthOpen.remove(id) else db.settings.monthOpen.add(id); Ui.commit(ctx) }
@@ -227,7 +230,7 @@ fun monthMatches(name: String, q: String): Boolean {
  * 5.3: één habit in Maand: een uitklapbare balk in de kleur van de map (zonder mapkleur: rustig beige) met naam en telling.
  * De kalender klapt open op dezelfde manier als het quotevak. In de kalender heeft alleen een afgevinkte dag de kleur van de map.
  */
-@Composable private fun MonthCard(r: Db.MonthRow, tint: androidx.compose.ui.graphics.Color?, icon: String?, open: Boolean, upto: Int, n: Int, lead: Int, letters: List<String>, today: Int,
+@Composable private fun MonthCard(r: Db.MonthRow, tint: androidx.compose.ui.graphics.Color?, icon: String?, iconSlot: Boolean, open: Boolean, upto: Int, n: Int, lead: Int, letters: List<String>, today: Int,
                                   first: LocalDate, handle: Modifier, onToggle: () -> Unit) {
     val p = LocalPal.current; val db = AppStore.db; val ctx = androidx.compose.ui.platform.LocalContext.current; val view = androidx.compose.ui.platform.LocalView.current
     val habit = db.habit(r.habitId)
@@ -248,7 +251,8 @@ fun monthMatches(name: String, q: String): Boolean {
                 stateDescription = if (open) tr("expanded") else tr("collapsed") }
             .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             // 5.6: het icoon van de habit staat naast de naam
-            icon?.takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 15.sp, modifier = Modifier.padding(end = 6.dp).testTag("maand-icoon").clearAndSetSemantics { }) }
+            // 5.6.2: met een icoon in de lijst een vast icoonvak voor elke regel (zie IconSlot)
+            IconSlot(icon, iconSlot, 15f, Modifier.padding(end = 6.dp).then(if (icon.isNullOrEmpty()) Modifier else Modifier.testTag("maand-icoon")).clearAndSetSemantics { }, "maand-icoonvak") { Text(icon!!, fontSize = 15.sp) }
             Body(r.name, 15.sp, FontWeight.SemiBold, Modifier.weight(1f).padding(end = 12.dp))
             Body("${r.days.size}×", 15.sp, FontWeight.Bold); Muted("  ${(r.days.size * 100f / upto).roundToInt()}%", 12.sp)
             Text(if (open) "▴" else "▾", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp))

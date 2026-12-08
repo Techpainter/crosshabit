@@ -54,3 +54,19 @@ import androidx.compose.ui.unit.sp
         deleteLabel = deleteLabel ?: tr("delete_0", name)) { content() }
     else Box(modifier) { content() }
 }
+
+/**
+ * 5.6.2: icoon vóór een naam in een lijst (Dag en Maand). [slot] = minstens één habit in deze lijst heeft een icoon:
+ * dan krijgt elke regel een vak van dezelfde breedte (ook zonder icoon), zodat alle namen op dezelfde x beginnen.
+ * Heeft geen enkele habit een icoon, dan is er geen vak en begint de naam helemaal links.
+ */
+@Composable fun IconSlot(icon: String?, slot: Boolean, sizeSp: Float, modifier: Modifier = Modifier, emptyTag: String = "icoonvak", content: @Composable () -> Unit) {
+    val has = !icon.isNullOrEmpty()
+    if (!has && !slot) return
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer(); val density = androidx.compose.ui.platform.LocalDensity.current
+    // vaste breedte: een gewone emoji in dezelfde grootte (alle iconen zijn emoji en dus ongeveer even breed)
+    val w = androidx.compose.runtime.remember(sizeSp, density) { with(density) { measurer.measure("😀", androidx.compose.ui.text.TextStyle(fontSize = sizeSp.sp), softWrap = false, maxLines = 1).size.width.toDp() } }
+    Box(modifier.then(if (slot) Modifier.width(w) else Modifier).then(if (has) Modifier else Modifier.testTag(emptyTag)), contentAlignment = Alignment.Center) {
+        if (has) Box(Modifier.wrapContentWidth(unbounded = true)) { content() }
+    }
+}
