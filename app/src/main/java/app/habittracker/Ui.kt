@@ -507,8 +507,7 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
                 }
             }
             SmallChip("+ " + tr("time"), tr("add_time")) {
-                val last = times.lastOrNull()?.let { val m = (toMin(it) + 60).coerceAtMost(23 * 60 + 59); "%02d:%02d".format(m / 60, m % 60) }
-                pickTime(ctx, last) { nv -> setTimes(times + nv) }
+                pickTime(ctx, suggestNextTime(times)) { nv -> setTimes(times + nv) }
             }
         }
         // 5.4: de regel "Zonder tijdstip: geen melding." is weg (meer ruimte voor categorie en map)

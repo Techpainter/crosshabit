@@ -888,4 +888,63 @@ class LogicTest {
         d.persons.first { it.key == "einstein" }.customName = "Albert Zweistein"
         assertEquals("Albert Zweistein", d.sortedPersons().last { it.name("nl").startsWith("Albert") }.name("nl")); assertEquals("Zweistein Albert", d.persons.first { it.key == "einstein" }.sortKey("nl"))
     }
+
+    /* ---------- 5.6: tijden en middernacht ---------- */
+
+    @Test fun tijden56_voorstelNooitDubbel_twintigTijdenKunnen() {
+        val l = mutableListOf("15:00")
+        repeat(24) { l += suggestNextTime(l)!!; assertEquals(l.distinct(), l) }
+        assertEquals(25, normTimes(l).size)
+        assertNull(suggestNextTime(emptyList()))
+        assertEquals("21:30", suggestNextTime(listOf("20:30")))
+        assertEquals("00:00", suggestNextTime(listOf("23:30")))       // voorbij middernacht: het eerstvolgende vrije hele uur
+    }
+    @Test fun middernacht56_eenRegel() {
+        assertTrue(nightCarry("23:00", "00:30")); assertTrue(nightCarry("09:00", "03:59"))
+        assertFalse(nightCarry("09:00", "04:00")); assertFalse(nightCarry("02:00", "03:00")); assertFalse(nightCarry("23:00", "23:30"))
+        assertEquals(at(DI, "00:30"), slotEpoch(MA, "23:00", "00:30", Z)); assertEquals(at(MA, "22:00"), slotEpoch(MA, "23:00", "22:00", Z))
+    }
+    private fun nightDb(): Pair<Db, Habit> { val d = db(); val h = d.createHabit("Avond", "23:00", ALL_DAYS, null); d.setActive(h.id, true); return d to h }
+    @Test fun middernacht56_tijdInDag_naarDeVolgendeDag() {
+        val (d, h) = nightDb()
+        d.setDayTime(MA, h.id, "23:00", "00:30")
+        assertFalse(d.todaySlots(MA).any { it.habit.id == h.id })                   // niet meer op maandag
+        val di = d.todaySlots(DI).filter { it.habit.id == h.id }
+        assertEquals(2, di.size)                                                     // die van maandagnacht én de eigen van dinsdag
+        val carried = di.single { it.owner == MA }; assertEquals(di.first(), carried) // bovenaan (00:30)
+        d.toggleCheck(h.id, carried.dateOn(DI), carried.time)
+        assertTrue(d.isChecked(h.id, MA, "23:00")); assertFalse(d.isChecked(h.id, DI, "23:00"))
+        assertEquals(1, d.progress(DI).first)
+        d.setDayTime(MA, h.id, "23:00", "02:00"); assertTrue(d.todaySlots(DI).any { it.owner == MA })
+        d.setDayTime(MA, h.id, "23:00", "22:15"); assertTrue(d.todaySlots(MA).any { it.habit.id == h.id }); assertFalse(d.todaySlots(DI).any { it.owner == MA })
+        d.setDayTime(MA, h.id, "23:00", "04:00"); assertTrue(d.todaySlots(MA).any { it.habit.id == h.id })
+    }
+    @Test fun middernacht56_meldingVoorVerschovenTijd_dieNacht() {
+        val (d, h) = nightDb(); d.setDayTime(MA, h.id, "23:00", "00:30")
+        assertTrue(Planner.upcoming(d, at(MA, "22:00"), Z).any { it.first == h.id && it.second == at(DI, "00:30") })
+        assertFalse(Planner.upcoming(d, at(MA, "22:00"), Z).any { it.first == h.id && it.second == at(MA, "00:30") })
+        val rt = Runtime(cursor = at(DI, "00:00"))
+        assertEquals(MA, Planner.due(d, rt, at(DI, "00:31"), Z).single { it.habitId == h.id }.date)
+    }
+    @Test fun uitstellen56_rondMiddernacht_deJuisteDag() {
+        for ((pressed, owner) in listOf(at(MA, "23:30") to MA, at(MA, "23:59") to MA, at(DI, "00:10") to MA)) {
+            val (d, h) = nightDb(); val rt = Runtime(cursor = at(MA, "22:00"))
+            Planner.snoozeFrom(d, rt, h.id, pressed + SNOOZE, "23:00", Z, owner, dayKey(pressed, Z))
+            assertFalse("$pressed", d.todaySlots(MA).any { it.habit.id == h.id })
+            assertTrue("$pressed", d.todaySlots(DI).any { it.habit.id == h.id && it.owner == MA })
+            assertEquals(hmOf(pressed + SNOOZE, Z), d.dayTime(MA, h.id, "23:00"))
+        }
+        val (d, h) = nightDb(); val rt = Runtime(cursor = at(MA, "07:00"))             // overdag: gewoon uitstellen, zelfde dag
+        Planner.snoozeFrom(d, rt, h.id, at(MA, "23:00") + SNOOZE - 3_600_000L * 2, "23:00", Z, MA, MA)
+        assertTrue(d.dayTimes.isEmpty()); assertTrue(d.todaySlots(MA).any { it.habit.id == h.id })
+    }
+    @Test fun uitstellen56_schrikkeldagEnZomertijd() {
+        val (d, h) = nightDb()
+        Planner.snoozeFrom(d, Runtime(), h.id, zonedEpoch("2028-02-28", "23:40", Z) + SNOOZE, "23:00", Z, "2028-02-28", "2028-02-28")
+        assertTrue(d.todaySlots("2028-02-29").any { it.habit.id == h.id && it.owner == "2028-02-28" })
+        val (d2, h2) = nightDb()                                                          // nacht van de wintertijd (25 okt 2026)
+        Planner.snoozeFrom(d2, Runtime(), h2.id, zonedEpoch("2026-10-24", "23:40", Z) + SNOOZE, "23:00", Z, "2026-10-24", "2026-10-24")
+        assertEquals("00:40", d2.dayTime("2026-10-24", h2.id, "23:00"))
+        assertTrue(d2.todaySlots("2026-10-25").any { it.habit.id == h2.id && it.owner == "2026-10-24" })
+    }
 }

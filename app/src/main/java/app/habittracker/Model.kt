@@ -76,8 +76,42 @@ class Check(val habitId: String, val date: String, val name: String, val categor
 }
 fun checkKey(date: String, habitId: String, time: String?) = "$date|$habitId|${time ?: ""}"
 /** Eén regel in Vandaag: een habit op één tijdstip (of zonder tijdstip). */
-class Slot(val habit: Habit, val time: String?) { val id get() = "${habit.id}|${time ?: ""}" }
+/**
+ * Eén regel in Dag. [owner] is alleen gezet bij een regel van gisteren die na middernacht valt (5.6):
+ * die staat vandaag in Dag, maar afvinken en de tijd horen bij [owner].
+ */
+class Slot(val habit: Habit, val time: String?, val owner: String? = null) {
+    val id get() = "${habit.id}|${time ?: ""}" + (owner?.let { "|$it" } ?: "")
+    fun dateOn(date: String) = owner ?: date
+}
+/** 5.6: tijden vóór 04:00 horen bij de nacht. */
+const val NIGHT_END = 4 * 60
+/**
+ * 5.6 (één regel voor A2 en A3): een tijdstip dat normaal overdag of 's avonds valt (vanaf 04:00) en voor één dag
+ * naar 00:00–03:59 is verschoven, ligt na middernacht en komt dus op de volgende dag te staan.
+ */
+fun nightCarry(std: String?, shown: String?): Boolean =
+    std != null && shown != null && HM_RE.matches(std) && HM_RE.matches(shown) && toMin(std) >= NIGHT_END && toMin(shown) < NIGHT_END
+/** Moment van een regel: de getoonde tijd op zijn eigen dag, of op de dag erna als hij na middernacht is verschoven. */
+fun slotEpoch(date: String, std: String, shown: String, zone: java.time.ZoneId): Long =
+    zonedEpoch(if (nightCarry(std, shown)) addDaysKey(date, 1) else date, shown, zone)
 fun normTimes(t: Collection<String?>) = t.filterNotNull().filter { HM_RE.matches(it) }.distinct().sorted()
+/**
+ * 5.6: voorstel voor "+ Tijd": een uur na de laatste tijd, maar nooit een tijd die er al is.
+ * Vroeger werd het voorstel na 23:59 steeds 23:59 (al aanwezig), waardoor er na een stuk of negen tijden niets meer bij kwam.
+ * Is het uur erna bezet of voorbij middernacht, dan het eerstvolgende vrije hele uur (rondom), dan halve uren, dan elke minuut.
+ */
+fun suggestNextTime(times: Collection<String>): String? {
+    if (times.isEmpty()) return null
+    val used = times.map { toMin(it) }.toSet(); val last = used.max()
+    fun hm(m: Int) = "%02d:%02d".format(m / 60, m % 60)
+    if (last + 60 < 24 * 60 && last + 60 !in used) return hm(last + 60)
+    for (step in listOf(60, 30, 15, 5, 1)) {
+        val start = (last / step + 1) * step
+        for (k in 0 until 24 * 60 / step) { val m = (start + k * step) % (24 * 60); if (m % step == 0 && m !in used) return hm(m) }
+    }
+    return null
+}
 
 class Line(val time: String, val text: String)
 
@@ -356,8 +390,12 @@ class Db(
             val ts = if (scheduled) h.times.ifEmpty { listOf(null) }
                      else checks.values.filter { it.habitId == h.id && it.date == date }.map { it.time }.distinct().sortedBy { it ?: "" }
             ts.map { Slot(h, it) }
-        }
-        return TodayParts(base.filter { it.time == null }, base.filter { it.time != null }.sortedBy { it.time })
+        }.filter { !nightCarry(it.time, dayTime(date, it.habit.id, it.time)) }      // 5.6: na middernacht verschoven = morgen
+        // 5.6: regels van gisteren die na middernacht zijn verschoven, staan vandaag (afvinken telt voor gisteren)
+        val prev = addDaysKey(date, -1)
+        val carried = planned(prev, filter).flatMap { h -> h.times.map { Slot(h, it, prev) } }
+            .filter { h0 -> h0.habit.active && weekday(prev) in h0.habit.days && (h0.habit.startDate == null || prev >= h0.habit.startDate!!) && nightCarry(h0.time, dayTime(prev, h0.habit.id, h0.time)) }
+        return TodayParts(base.filter { it.time == null }, (base.filter { it.time != null } + carried).sortedBy { dayTime(it.dateOn(date), it.habit.id, it.time) })
     }
     fun todaySlots(date: String, filter: String = ALL): List<Slot> = todayParts(date, filter).all
     /** Geplande habits op deze dag in de eigen volgorde. */
@@ -471,7 +509,7 @@ class Db(
     /** Tijdstip toevoegen vanuit Vandaag (klokje met plus). */
     fun addTime(id: String, time: String) { habit(id)?.let { it.times = normTimes(it.times + time) } }
     fun progress(date: String, filter: String = ALL): Pair<Int, Int> {
-        val l = todaySlots(date, filter); return l.count { isChecked(it.habit.id, date, it.time) } to l.size
+        val l = todaySlots(date, filter); return l.count { isChecked(it.habit.id, it.dateOn(date), it.time) } to l.size
     }
     /** Afvinken of terugdraaien, per tijdstip. Wijzigt nooit de habit zelf. */
     fun toggleCheck(habitId: String, date: String, time: String? = habit(habitId)?.time): Boolean {

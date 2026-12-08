@@ -126,7 +126,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     if (Ui.taskEdit != null && Ui.taskEdit != "new" && db.task(Ui.taskEdit)?.active != true) Ui.taskEdit = null     // taak intussen gearchiveerd of weg
 
     val parts = db.todayParts(date, filter).let { pt ->          // na "Over 1 uur" of een eigen tijd voor die dag staat de regel op zijn nieuwe tijd
-        Db.TodayParts(pt.untimed, pt.timed.sortedBy { Planner.shownTime(rt, date, it.habit.id, it.time, db) }) }
+        Db.TodayParts(pt.untimed, pt.timed.sortedBy { Planner.shownTime(rt, it.dateOn(date), it.habit.id, it.time, db) }) }
     val list = parts.all; val (done, total) = db.progress(date, filter)     // per tijdstip één regel; alleen habits
     // één regel: filtertrechter (met chip zolang er een filter actief is), dan de voortgangsbalk, rechts de voortgang in cijfers
     Row(Modifier.padding(bottom = if (past || future) 6.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -311,7 +311,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                     val inner = Modifier.fillMaxWidth().lifted("block:$b") { blockRects[b] }
                     /** Kop van een habitgroep: inklapbaar, met voortgang rechts van de naam; lang indrukken = hele groep verslepen. */
                     @Composable fun GroupHeader(title: String, slots: List<Slot>, open: Boolean, drag: Modifier, onToggle: () -> Unit) {
-                        val n = slots.count { db.isChecked(it.habit.id, date, it.time) }
+                        val n = slots.count { db.isChecked(it.habit.id, it.dateOn(date), it.time) }
                         FoldHeader(title, "$n/${slots.size}", open, drag, blockActions(b, title), badgeDesc = tr("0_of_1_done", n, slots.size), onToggle = onToggle)
                     }
                     when (b) {
@@ -354,22 +354,23 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     }
 }
 
-@Composable private fun TodayCard(slot: Slot, date: String, canCheck: Boolean, framed: Boolean, onToggled: (Boolean) -> Unit) {
+@Composable private fun TodayCard(slot: Slot, screenDate: String, canCheck: Boolean, framed: Boolean, onToggled: (Boolean) -> Unit) {
     val p = LocalPal.current; val ctx = LocalContext.current
+    val date = slot.dateOn(screenDate)          // 5.6: een regel van gisteren na middernacht hoort bij gisteren
     val h = slot.habit; val time = slot.time
     val db = AppStore.db; val done = db.isChecked(h.id, date, time); val name = h.name(db.lang)
     val shownTime = Planner.shownTime(AppStore.rt, date, h.id, time, db); val moved = shownTime != time
     // nu aan de beurt: tijd binnen het huidige uur, alleen vandaag en alleen zolang hij niet gedaan is (elk uur bijgewerkt)
     val clock = Ui.clock
     val nowHour = remember(clock) { java.time.LocalTime.now(Reminders.zone).hour }
-    val current = !done && shownTime != null && date == today() && shownTime.take(2).toIntOrNull() == nowHour
+    val current = !done && shownTime != null && screenDate == today() && shownTime.take(2).toIntOrNull() == nowHour
     CheckCard(name, done, canCheck, if (framed) CardStyle.Framed else CardStyle.Plain, bold = current, tint = pastel(db.habitColor(h), p), icon = h.icon,     // kleur van de map
         state = if (current) tr("due_now") else null,
         onToggle = { db.toggleCheck(h.id, date, time) }, onToggled = onToggled) {
         // tijdstip rechts uitgelijnd, op één regel; het vinkje staat helemaal rechts
         // tijdstip rechts; vandaag en later direct tikbaar: de tijdkiezer verandert alleen de tijd van deze dag (Inspiratie blijft gelijk)
         if (time != null) {
-            val canEdit = date >= today()
+            val canEdit = screenDate >= today()
             val label = tr("change_time_0", shownTime) + if (moved) tr("usually_0", time) else ""
             Box(Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
                 .then(if (canEdit) Modifier.clickable(role = Role.Button, onClickLabel = tr("change")) {

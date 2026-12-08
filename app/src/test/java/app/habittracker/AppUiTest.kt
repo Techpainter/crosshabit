@@ -2090,6 +2090,30 @@ class AppUiTest {
     }
     private fun show2Edit() { tab("Habits"); editVia("Water drinken", "Habits") }
 
+    @Test fun a56_twintigPlusTijden_voorstelOvernemen_scrollen_bewerkenOpElkePlek() {
+        val water = db.habits.first { it.customName == "Water drinken" }
+        db.editHabit(water.id, "Water drinken", listOf("15:00"), water.days, water.categoryId, water.goal); AppStore.save()
+        show(); editVia("Water drinken", "Habits")
+        // steeds het voorstel van de klok overnemen (vroeger: na 23:59 kwam er niets meer bij)
+        repeat(21) {
+            rule.onNodeWithContentDescription("Tijd toevoegen").performScrollTo().performClick(); rule.waitForIdle()
+            (org.robolectric.shadows.ShadowDialog.getLatestDialog() as android.app.TimePickerDialog).getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); rule.waitForIdle()
+        }
+        val alle = rule.onAllNodes(hasContentDescription("Tijdstip ", substring = true) and hasContentDescription("wijzigen", substring = true)).fetchSemanticsNodes()
+        assertEquals("22 tijden", 22, alle.size)
+        rule.onNodeWithContentDescription("Tijdstip 23:00 wijzigen").performScrollTo().assertIsDisplayed()    // onderaan de lijst
+        rule.onNodeWithContentDescription("Tijdstip 00:00 wijzigen").performScrollTo().performClick(); rule.waitForIdle()
+        (org.robolectric.shadows.ShadowDialog.getLatestDialog() as android.app.TimePickerDialog).apply { updateTime(6, 45); getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick() }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Tijdstip 23:00 weghalen").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Tijdstip 12:00 weghalen").performScrollTo().performClick(); rule.waitForIdle()
+        shot("a56-tijden")
+        rule.onAllNodesWithText("✓  Opslaan").onLast().performScrollTo().performClick(); rule.waitForIdle()
+        val t = db.habit(water.id)!!.times
+        assertEquals(20, t.size); assertTrue("06:45" in t); assertFalse("00:00" in t); assertFalse("23:00" in t); assertFalse("12:00" in t)
+        reload(); assertEquals(t, db.habit(water.id)!!.times)
+    }
+
     @Test fun g_vandaagZonderVinkje_ietsDonkerderBeige_metVinkjeMapkleur() {
         val water = db.habits.first { it.customName == "Water drinken" }; val wandelen = db.habits.first { it.customName == "Wandelen" }
         val gisteren = LocalDate.parse(today).minusDays(1).toString()
