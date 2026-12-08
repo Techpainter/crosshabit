@@ -71,6 +71,9 @@ class Habit(
 }
 
 /** Afvinking: per datum, met momentopname van naam en categorie (blijft ook als de habit later verandert). */
+/** 5.6.1: een verwijderde habit met zijn laatste instellingen en de personen waar hij bij stond ([links]: persoon-id en plek). */
+class Archived(val habit: Habit, val links: List<Pair<String, Int>>, val at: Long)
+
 class Check(val habitId: String, val date: String, val name: String, val categoryId: String?, val categoryName: String?, val time: String? = null) {
     val key get() = checkKey(date, habitId, time)
 }
@@ -192,7 +195,11 @@ class Settings(var lang: String = "nl", var paused: Boolean = false,
                /** 5.4: habits die al vóór 5.4 bij een persoon uit Habits waren gekozen, hebben eenmalig hun bron gekregen. */
                var pickedSeeded: Boolean = false,
                /** 5.4: verwijderde standaardpersonen (sleutels); die komen pas terug met "Herstel standaardinhoud". */
-               val removedPeople: MutableSet<String> = mutableSetOf())
+               val removedPeople: MutableSet<String> = mutableSetOf(),
+               /** 5.6.1: verwijderde standaardhabits (sleutels): die komen niet vanzelf terug bij het opnieuw openen van de app. */
+               val removedHabits: MutableSet<String> = mutableSetOf(),
+               /** 5.6.1: de groep "Archief" onderaan Maand is uitgeklapt (standaard dicht). */
+               var monthArchiveOpen: Boolean = false)
 
 /** 5.4: sorteerkeuzes in Maand: eerst "op kleur", dan dezelfde als in de andere tabbladen. */
 val MONTH_SORTS = listOf("color") + SORTS
@@ -248,6 +255,8 @@ class Db(
      * De standaardtijd van de habit (Inspiratie) verandert nooit; een andere dag gebruikt weer de standaardtijd.
      */
     val dayTimes: MutableMap<String, String> = linkedMapOf(),
+    /** 5.6.1: verwijderde habits met afvinkgeschiedenis (nieuwste eerst): zichtbaar in de groep Archief in Maand, te herstellen of definitief te verwijderen. */
+    val archive: MutableList<Archived> = mutableListOf(),
 ) {
     fun folder(id: String?) = folders.firstOrNull { it.id == id }
     val lang get() = settings.lang
@@ -275,7 +284,9 @@ class Db(
         folders.forEach { f -> if (f.name != null && isStdFolderName(f, f.name)) f.name = null }
         habits.forEach { h -> if (h.folderId != null && folder(h.folderId) == null) h.folderId = null }
         for ((key, _) in STD_CATEGORIES) if (categories.none { it.key == key }) categories += Category(stdCategoryId(key), key)
-        for (s in STD_HABITS) if (!s.key.startsWith("p.") && habits.none { it.key == s.key }) habits += Habit(stdHabitId(s.key), key = s.key,
+        // 5.6.1: een verwijderde standaardhabit komt niet terug (vroeger wel, met hetzelfde id: dan hingen ook zijn oude afvinkingen er weer aan)
+        archive.removeAll { a -> habits.any { it.id == a.habit.id } }
+        for (s in STD_HABITS) if (!s.key.startsWith("p.") && s.key !in settings.removedHabits && habits.none { it.key == s.key } && archive.none { it.habit.key == s.key }) habits += Habit(stdHabitId(s.key), key = s.key,
             categoryId = categories.firstOrNull { it.key == s.categoryKey }?.id, source = "standard", inLibrary = !s.key.startsWith("p."), goal = s.hint.of(lang),
             icon = if (settings.iconsSeeded) s.emoji else null)
         if (!settings.goalsFromHints) {          // 3.7: de kleine tekst bij standaardhabits wordt een echt Doel (zichtbaar en te bewerken)
@@ -788,6 +799,10 @@ class Db(
         val h = habits.removeAt(i)
         val links = persons.mapNotNull { p -> p.habitIds.indexOf(id).takeIf { it >= 0 }?.let { p.id to it } }
         persons.forEach { it.habitIds.remove(id) }
+        // 5.6.1: met afvinkgeschiedenis: bewaren voor het Archief in Maand (herstellen kan, met de laatste instellingen)
+        archive.removeAll { it.habit.id == id }
+        if (checks.values.any { it.habitId == id }) archive.add(0, Archived(h, links, System.currentTimeMillis()))
+        if (h.key != null && STD_HABITS.any { it.key == h.key && !it.key.startsWith("p.") } && habits.none { it.key == h.key }) settings.removedHabits += h.key!!
         // 5.5: de verwijzing bij de persoon blijft staan maar is "verlopen" (de habit bestaat niet meer): het plusje komt terug
         return Removed(i, h, links, habits.filter { !it.inLibrary && it.libraryHabitId == id }.map { it.id })          // afvinkgeschiedenis blijft staan
     }
@@ -795,8 +810,57 @@ class Db(
     fun canUndoDelete(r: Removed): Boolean = habit(r.habit.id) == null && !(r.habit.inLibrary &&
         r.linkedFrom.any { phId -> habit(phId)?.libraryHabitId.let { it != null && it != r.habit.id && habit(it) != null } })
     fun undoDelete(r: Removed) {
+        archive.removeAll { it.habit.id == r.habit.id }; r.habit.key?.let { settings.removedHabits -= it }
         habits.add(r.index.coerceAtMost(habits.size), r.habit)
         r.links.forEach { (pid, idx) -> person(pid)?.habitIds?.let { if (r.habit.id !in it) it.add(idx.coerceAtMost(it.size), r.habit.id) } }
+    }
+
+    /* ---------------- 5.6.1: Archief (verwijderde habits met geschiedenis) ---------------- */
+
+    /**
+     * Verwijderde habits met afvinkgeschiedenis, nieuwste eerst. Ook afvinkingen van habits die vóór 5.6.1 zijn verwijderd (alleen de
+     * afvinkingen bestaan nog) tellen mee. Nooit habits die (weer) in de bibliotheek, Dag of planning staan.
+     */
+    fun archivedIds(): List<String> {
+        val withChecks = checks.values.mapTo(HashSet()) { it.habitId }
+        val out = LinkedHashSet<String>()
+        archive.forEach { if (habit(it.habit.id) == null && it.habit.id in withChecks) out += it.habit.id }
+        checks.values.sortedByDescending { it.date }.forEach { if (habit(it.habitId) == null) out += it.habitId }
+        return out.toList()
+    }
+    fun archived(id: String) = archive.firstOrNull { it.habit.id == id }
+    fun archivedName(id: String): String = archived(id)?.habit?.name(lang) ?: checks.values.filter { it.habitId == id }.maxByOrNull { it.date }?.name ?: ""
+    fun archivedCategory(id: String): String? = archived(id)?.habit?.categoryId ?: checks.values.filter { it.habitId == id }.maxByOrNull { it.date }?.categoryId
+
+    /**
+     * Herstellen vanuit het Archief: de habit staat weer in de bibliotheek met zijn volledige geschiedenis en laatste instellingen
+     * (ook zijn plek bij personen). Een habit die alleen nog als afvinkingen bestond, krijgt de naam en categorie van zijn laatste afvinking.
+     */
+    fun restoreArchived(id: String): Habit? {
+        if (habit(id) != null || checks.values.none { it.habitId == id }) return null
+        val a = archived(id)
+        val h = a?.habit ?: Habit(id, customName = archivedName(id), categoryId = archivedCategory(id), folderId = NEW_FOLDER, inLibrary = true, created = System.currentTimeMillis())
+        if (h.categoryId != null && category(h.categoryId) == null) h.categoryId = null
+        if (h.folderId != null && folder(h.folderId) == null) h.folderId = NEW_FOLDER
+        archive.removeAll { it.habit.id == id }; h.key?.let { settings.removedHabits -= it }
+        habits.add(h)
+        a?.links?.forEach { (pid, idx) -> person(pid)?.habitIds?.let { if (id !in it) it.add(idx.coerceAtMost(it.size), id) } }
+        return h
+    }
+    /** Definitief verwijderen uit het Archief: de habit en al zijn afvinkingen zijn weg (pas na het verlopen van "Ongedaan maken"). */
+    fun purgeArchived(id: String) {
+        if (habit(id) != null) return                       // intussen hersteld
+        archive.removeAll { it.habit.id == id }
+        checks.entries.removeAll { it.value.habitId == id }
+        dayTimes.keys.removeAll { it.split('|').getOrNull(1) == id }
+        settings.monthOrder.remove(id); settings.monthOpen.remove(id)
+    }
+    /** 5.6.1: alleen de naam wijzigen (vegen in Maand). Dagen, tijden, categorie en map blijven zoals ze zijn. */
+    fun renameHabit(id: String, name: String): Boolean {
+        val h = habit(id) ?: return false; val n = name.trim(); if (n.isEmpty()) return false
+        val std = STD_HABIT_BY_KEY[h.key]
+        h.customName = if (std != null && n in std.name.all()) null else n
+        return true
     }
 
     /* ---------------- Dagritmes ---------------- */
@@ -871,20 +935,26 @@ class Db(
     /* ---------------- Maand ---------------- */
 
     /** days = helemaal gedaan (alle tijdstippen), partial = een deel van de tijdstippen afgevinkt. */
-    class MonthRow(val habitId: String, val name: String, val days: Set<Int>, val partial: Set<Int> = emptySet())
+    class MonthRow(val habitId: String, val name: String, val days: Set<Int>, val partial: Set<Int> = emptySet(), val archived: Boolean = false)
     /** Per habit de afgevinkte dagen in deze maand. Gebaseerd op de afvinkingen (historie), dus ook voor verwijderde habits. */
     fun month(first: LocalDate, filter: String = ALL, keep: Collection<String> = emptyList()): List<MonthRow> {
         val prefix = first.toString().substring(0, 8)          // "2026-12-"
         val inMonth = checks.values.filter { it.date.startsWith(prefix) && (filter == ALL || it.categoryId == filter) }
         val ids = LinkedHashSet<String>()
         habits.filter { it.active && (filter == ALL || it.categoryId == filter) }.forEach { ids += it.id }
-        inMonth.forEach { ids += it.habitId }
+        inMonth.forEach { if (habit(it.habitId) != null) ids += it.habitId }
         keep.forEach { k -> habit(k)?.takeIf { filter == ALL || it.categoryId == filter }?.let { ids += k } }
+        // 5.6.1: verwijderde habits met geschiedenis staan in het Archief (onderaan), ook zonder afvinking in deze maand
+        val gone = archivedIds().filter { filter == ALL || archivedCategory(it) == filter || inMonth.any { c -> c.habitId == it } }
         return ids.map { id ->
             val mine = inMonth.filter { it.habitId == id }
             val need = maxOf(1, habit(id)?.times?.size ?: 1)
             val perDay = mine.groupBy { it.date.substring(8).toInt() }.mapValues { it.value.size }
             MonthRow(id, habit(id)?.name(lang) ?: mine.maxByOrNull { it.date }?.name ?: "", perDay.filter { it.value >= need }.keys, perDay.filter { it.value < need }.keys)
+        } + gone.map { id ->
+            val perDay = inMonth.filter { it.habitId == id }.groupBy { it.date.substring(8).toInt() }.mapValues { it.value.size }
+            val need = maxOf(1, archived(id)?.habit?.times?.size ?: 1)
+            MonthRow(id, archivedName(id), perDay.filter { it.value >= need }.keys, perDay.filter { it.value < need }.keys, archived = true)
         }
     }
 }

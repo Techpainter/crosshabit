@@ -2559,4 +2559,70 @@ class AppUiTest {
         rule.onNodeWithText("Gepland", substring = true).performClick(); rule.waitForIdle()
         rule.onNodeWithText(hint, substring = true).assertDoesNotExist()
     }
+
+    /* ---------- 5.6.1: verwijderde habits, Archief in Maand, vegen ---------- */
+
+    private fun deleteInHabits(name: String) {
+        tab("Habits"); rule.onNodeWithText(name).performScrollTo().performTouchInput { swipeLeft(startX = centerX, endX = centerX - 700f) }; rule.waitForIdle()
+        rule.onNodeWithContentDescription("Verwijder $name").performClick(); rule.waitForIdle()
+    }
+    private fun expireToast() { rule.mainClock.advanceTimeBy(3600); rule.waitForIdle() }
+
+    @Test fun archief561_verwijderen_ongedaan_archiefInMaand_herstellen_definitief() {
+        val w = db.habits.first { it.customName == "Wandelen" }; db.toggleCheck(w.id, today, w.time); AppStore.save()
+        show()
+        deleteInHabits("Wandelen")
+        assertNull(db.habit(w.id))
+        rule.onNodeWithText("Ongedaan maken").performClick(); rule.waitForIdle()
+        assertNotNull("ongedaan: terug", db.habit(w.id)); assertTrue(db.isChecked(w.id, today, w.time)); assertTrue(db.habit(w.id)!!.active)
+        deleteInHabits("Wandelen"); expireToast()
+        reload()
+        assertNull("niet meer in Habits/Dag", db.habit(w.id)); rule.onNodeWithText("Wandelen").assertDoesNotExist()
+        tab("Dag"); rule.onNodeWithText("Wandelen").assertDoesNotExist()
+        tab("Maand")
+        rule.onNodeWithTag("maand-archief").performScrollTo().assertExists()
+        rule.onNodeWithText("Archief (1)").assertExists()
+        rule.onNodeWithText("Wandelen").assertDoesNotExist()                     // standaard dicht
+        rule.onNodeWithTag("maand-archief").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Wandelen").performScrollTo().assertExists(); shot("90-maand-archief")
+        // vegen naar rechts: eerst de knop, niets hersteld
+        rule.onNodeWithText("Wandelen").performTouchInput { swipeRight(startX = centerX - 200f, endX = centerX + 200f) }; rule.waitForIdle()
+        assertNull("een veeg alleen herstelt niets", db.habit(w.id)); shot("91-maand-herstellen")
+        rule.onNodeWithContentDescription("Wandelen herstellen").performClick(); rule.waitForIdle()
+        assertNotNull(db.habit(w.id)); assertTrue(db.habit(w.id)!!.inLibrary); assertTrue("geschiedenis terug", db.isChecked(w.id, today, w.time))
+        rule.onNodeWithText("Archief", substring = true).assertDoesNotExist()   // geen lege groep
+        reload(); assertNotNull(db.habit(w.id))
+        // opnieuw verwijderen, dan definitief verwijderen in Maand
+        deleteInHabits("Wandelen"); expireToast(); tab("Maand")
+        rule.onNodeWithText("Wandelen").performScrollTo().performTouchInput { swipeLeft(startX = centerX + 200f, endX = centerX - 300f) }; rule.waitForIdle()
+        assertTrue("een veeg alleen wist niets", w.id in db.archivedIds()); shot("92-maand-verwijderen")
+        rule.onNodeWithContentDescription("Verwijder Wandelen").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Wandelen").assertDoesNotExist()
+        assertTrue("geschiedenis nog niet gewist", db.checks.values.any { it.habitId == w.id })
+        rule.onNodeWithText("Ongedaan maken").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Wandelen").performScrollTo().assertExists()
+        rule.onNodeWithText("Wandelen").performTouchInput { swipeLeft(startX = centerX + 200f, endX = centerX - 300f) }; rule.waitForIdle()
+        rule.onNodeWithContentDescription("Verwijder Wandelen").performClick(); expireToast()
+        assertTrue("definitief weg", db.checks.values.none { it.habitId == w.id }); assertTrue(db.archivedIds().isEmpty())
+        rule.onNodeWithText("Archief", substring = true).assertDoesNotExist()
+        reload(); assertTrue(db.archivedIds().isEmpty())
+        assertNotNull("andere habits ongewijzigd", db.habits.firstOrNull { it.customName == "Mail opruimen" && it.active })
+    }
+
+    @Test fun archief561_actieveHabitInMaand_rechtsAlleenNaam_linksNiets() {
+        val m = db.habits.first { it.customName == "Mail opruimen" }; val times = m.times; val days = m.days
+        show(); tab("Maand")
+        rule.onNodeWithText("Mail opruimen").performScrollTo().performTouchInput { swipeLeft(startX = centerX + 200f, endX = centerX - 300f) }; rule.waitForIdle()
+        rule.onNodeWithContentDescription("Verwijder Mail opruimen").assertDoesNotExist(); assertNotNull(db.habit(m.id))
+        rule.onNodeWithText("Mail opruimen").performTouchInput { swipeRight(startX = centerX - 200f, endX = centerX + 300f) }; rule.waitForIdle()
+        rule.onNodeWithTag("maand-naam").assertExists(); shot("93-maand-naam")
+        rule.onNodeWithTag("maand-naam").performTextReplacement("Inbox leeg")
+        rule.onNodeWithText("Annuleren").performClick(); rule.waitForIdle()
+        assertEquals("annuleren verandert niets", "Mail opruimen", db.habit(m.id)!!.name("nl"))
+        rule.onNodeWithText("Mail opruimen").performTouchInput { swipeRight(startX = centerX - 200f, endX = centerX + 300f) }; rule.waitForIdle()
+        rule.onNodeWithTag("maand-naam").performTextReplacement("Inbox leeg")
+        rule.onNodeWithText("Opslaan").performClick(); rule.waitForIdle()
+        assertEquals("Inbox leeg", db.habit(m.id)!!.name("nl")); assertEquals(times, db.habit(m.id)!!.times); assertEquals(days, db.habit(m.id)!!.days)
+        rule.onNodeWithText("Inbox leeg").assertExists()
+    }
 }

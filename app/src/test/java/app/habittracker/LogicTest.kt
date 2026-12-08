@@ -962,4 +962,74 @@ class LogicTest {
         assertTrue(d.renameFolder(f.id, "Mijn rust")); d.addMissingDefaults()
         assertEquals("Mijn rust", f.name("en"))                                                // zelf hernoemd: blijft
     }
+
+    /* ---------- 5.6.1: verwijderde habits en het Archief in Maand ---------- */
+
+    private fun reread(d: Db) = Json.readV2(Json.writeV2(d))!!.also { it.addMissingDefaults() }
+
+    @Test fun archief561_verwijderdeStandaardhabit_komtNietTerugNaHerstart_geschiedenisInArchief() {
+        val d = db(); val h = d.library().first { it.key != null }; val other = d.library().first { it.id != h.id }
+        d.setActive(h.id, true); d.toggleCheck(h.id, "2026-12-01"); d.toggleCheck(other.id, "2026-12-02")
+        d.deleteHabit(h.id)
+        val d2 = reread(d)
+        assertNull("komt niet terug in de bibliotheek (oorzaak van het oude probleem)", d2.habit(h.id))
+        assertTrue(d2.library().none { it.key == h.key })
+        assertEquals(listOf(h.id), d2.archivedIds())
+        val rows = d2.month(java.time.LocalDate.of(2026, 12, 1))
+        assertTrue(rows.single { it.habitId == h.id }.archived); assertFalse(rows.single { it.habitId == other.id }.archived)
+        assertEquals("andere habit ongewijzigd", setOf(2), rows.single { it.habitId == other.id }.days)
+    }
+
+    @Test fun archief561_ongedaanMaken_herstelAlles_metAfvinkingen() {
+        val d = db(); val h = d.createHabit("Lezen", "08:00", setOf(1, 3), null).also { d.setActive(it.id, true) }
+        d.toggleCheck(h.id, "2026-12-01", "08:00")
+        val r = d.deleteHabit(h.id)!!; assertTrue(h.id in d.archivedIds())
+        d.undoDelete(r)
+        assertNotNull(d.habit(h.id)); assertTrue(d.habit(h.id)!!.active); assertTrue(d.isChecked(h.id, "2026-12-01", "08:00"))
+        assertTrue("niet meer in het archief", d.archivedIds().isEmpty()); assertTrue(d.archive.isEmpty())
+    }
+
+    @Test fun archief561_herstellen_naHerstart_laatsteInstellingenEnPersoon() {
+        val d = db(); val darwin = d.persons.first { it.key == "darwin" }
+        val h = d.createHabit("Kevers tellen", "07:30", setOf(2, 4), d.categories.first().id); h.goal = "elke week"; h.icon = "🐞"
+        d.linkHabit(darwin.id, h.id); d.toggleCheck(h.id, "2026-11-05", "07:30")
+        val linked = d.person(darwin.id)!!.habitIds.contains(h.id)
+        d.deleteHabit(h.id)
+        val d2 = reread(d)
+        assertNotNull(d2.archived(h.id)); assertEquals("Kevers tellen", d2.archivedName(h.id))
+        val back = d2.restoreArchived(h.id)!!
+        assertEquals(listOf("07:30"), back.times); assertEquals(setOf(2, 4), back.days); assertEquals("elke week", back.goal); assertEquals("🐞", back.icon)
+        assertTrue(back.inLibrary); assertTrue(d2.isChecked(h.id, "2026-11-05", "07:30"))
+        assertEquals(linked, d2.person(darwin.id)!!.habitIds.contains(h.id))
+        assertTrue(d2.archivedIds().isEmpty())
+        assertNotNull("blijft na herstart", reread(d2).habit(h.id))
+    }
+
+    @Test fun archief561_definitiefVerwijderen_geschiedenisWeg_statistiekKlopt_anderenOngewijzigd() {
+        val d = db(); val a = d.createHabit("A", null, ALL_DAYS, null); val b = d.createHabit("B", null, ALL_DAYS, null)
+        d.toggleCheck(a.id, "2026-12-01"); d.toggleCheck(a.id, "2026-12-03"); d.toggleCheck(b.id, "2026-12-01")
+        d.deleteHabit(a.id)
+        val first = java.time.LocalDate.of(2026, 12, 1)
+        assertEquals("archief telt mee", 3, d.month(first).sumOf { it.days.size })
+        d.purgeArchived(a.id)
+        assertTrue(d.archivedIds().isEmpty()); assertTrue(d.checks.values.none { it.habitId == a.id })
+        assertEquals(1, d.month(first).sumOf { it.days.size }); assertTrue(d.isChecked(b.id, "2026-12-01"))
+        assertTrue(reread(d).archivedIds().isEmpty())
+    }
+
+    @Test fun archief561_zonderGeschiedenis_geenArchief_oudeVerwijderingTochHerstelbaar() {
+        val d = db(); val h = d.createHabit("Nooit gedaan", null, ALL_DAYS, null)
+        d.deleteHabit(h.id); assertTrue(d.archivedIds().isEmpty()); assertTrue(d.archive.isEmpty())
+        // vóór 5.6.1 verwijderd: alleen de afvinkingen bestaan nog
+        d.checks["2026-10-01|oud1|"] = Check("oud1", "2026-10-01", "Oude habit", null, null)
+        assertEquals(listOf("oud1"), d.archivedIds())
+        val back = d.restoreArchived("oud1")!!; assertEquals("Oude habit", back.name("nl")); assertTrue(back.inLibrary)
+        assertTrue(d.isChecked("oud1", "2026-10-01"))
+    }
+
+    @Test fun archief561_alleenNaamWijzigen() {
+        val d = db(); val h = d.createHabit("Wandelen", "12:00", setOf(1), null)
+        assertTrue(d.renameHabit(h.id, "  Buiten lopen ")); assertEquals("Buiten lopen", h.name("nl"))
+        assertEquals(listOf("12:00"), h.times); assertEquals(setOf(1), h.days); assertFalse(d.renameHabit(h.id, "  "))
+    }
 }

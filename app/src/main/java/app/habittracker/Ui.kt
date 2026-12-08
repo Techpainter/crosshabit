@@ -595,7 +595,12 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
  * Alleen een duidelijk horizontale beweging telt (minstens 2,5x zo horizontaal als verticaal, met minimale afstand);
  * begon de beweging verticaal, dan is het scrollen. Een open kaart sluit bij scrollen of bij aanraken van een andere kaart.
  */
-@Composable fun SwipeCard(onEdit: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier, deleteLabel: String? = null, content: @Composable () -> Unit) {
+/*
+ * 5.6.1: [onEdit] of [onDelete] null = die veegrichting doet niets. Met [editButton] toont vegen naar rechts eerst een knop met die tekst
+ * (bijv. "Herstellen" in het Archief van Maand); pas een tik erop voert [onEdit] uit. Zonder [editButton] opent vegen naar rechts meteen het bewerken.
+ */
+@Composable fun SwipeCard(onEdit: (() -> Unit)?, onDelete: (() -> Unit)?, modifier: Modifier = Modifier, deleteLabel: String? = null,
+                          editButton: String? = null, editLabel: String? = null, content: @Composable () -> Unit) {
     val p = LocalPal.current; val scope = rememberCoroutineScope(); val density = LocalDensity.current
     val me = remember { newId("sw") }
     val offset = remember { Animatable(0f) }
@@ -621,23 +626,31 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
                     if (abs(dy) > slop) break                                  // verticaal begonnen: scrollen
                     if (abs(dx) > slop * 2f && abs(dx) > 2.5f * abs(dy)) dragging = true
                 }
-                if (dragging) { ch.consume(); x = (x + d.x).coerceIn(-reveal * 1.3f, width * 0.6f); val v = x; scope.launch { offset.snapTo(v) } }
+                if (dragging) { ch.consume(); x = (x + d.x).coerceIn(if (onDeleteNow != null) -reveal * 1.3f else 0f, if (onEditNow == null) 0f else if (editButton != null) reveal * 1.3f else width * 0.6f)
+                    val v = x; scope.launch { offset.snapTo(v) } }
             }
             if (dragging) scope.launch {
                 when {
-                    x < -reveal * 0.5f -> { offset.animateTo(-reveal, tween(160)); Ui.openSwipe = me }       // open: knop "Verwijderen" zichtbaar
-                    x > 0.35f * width -> { offset.animateTo(0f, tween(160)); onEditNow() }
+                    x < -reveal * 0.5f && onDeleteNow != null -> { offset.animateTo(-reveal, tween(160)); Ui.openSwipe = me }       // open: knop "Verwijderen" zichtbaar
+                    editButton != null && x > reveal * 0.5f && onEditNow != null -> { offset.animateTo(reveal, tween(160)); Ui.openSwipe = me }   // open: knop links
+                    editButton == null && x > 0.35f * width && onEditNow != null -> { offset.animateTo(0f, tween(160)); onEditNow?.invoke() }
                     else -> offset.animateTo(0f, tween(160))
                 }
             } else if (offset.value != 0f) scope.launch { offset.animateTo(0f, tween(160)) }           // tik op open kaart = dicht
         }
     }) {
-        if (offset.value > 0f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)).background(p.accBtn).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
+        if (offset.value > 0f && editButton != null) Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxHeight().width(108.dp).clip(RoundedCornerShape(12.dp)).background(p.accBtn)
+                .clickable(role = Role.Button) { scope.launch { offset.snapTo(0f) }; Ui.openSwipe = null; onEditNow?.invoke() }
+                .semantics { contentDescription = editLabel ?: editButton }, contentAlignment = Alignment.Center) {
+                Text(editButton, color = p.onBtn, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            }
+        } else if (offset.value > 0f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)).background(p.accBtn).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
             Text(tr("edit"), color = p.onBtn, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         }
         if (offset.value < 0f) Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
             Box(Modifier.fillMaxHeight().width(108.dp).clip(RoundedCornerShape(12.dp)).background(p.remove)
-                .clickable(role = Role.Button) { scope.launch { offset.snapTo(0f) }; Ui.openSwipe = null; onDeleteNow() }
+                .clickable(role = Role.Button) { scope.launch { offset.snapTo(0f) }; Ui.openSwipe = null; onDeleteNow?.invoke() }
                 .semantics { contentDescription = deleteLabel ?: tr("delete") }, contentAlignment = Alignment.Center) {
                 Text(tr("delete"), color = p.onRemove, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             }
