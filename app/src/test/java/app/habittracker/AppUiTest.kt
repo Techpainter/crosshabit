@@ -2778,4 +2778,52 @@ class AppUiTest {
         }
     }
 
+    private fun infolines() = rule.onAllNodesWithTag("habit-infoline", useUnmergedTree = true).fetchSemanticsNodes().map { n ->
+        val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>(); n.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(l); l.first() }
+
+    /** 5.6.2 punt 5: in de tab Habits "· In dag" achter tijd en dagen, alleen bij habits in je planning; zelfde letter en kleur; direct bijgewerkt. */
+    @Test fun p562_habits_labelInDag_alleenInPlanning_zelfdeStijl() {
+        val wandelen = db.habits.first { it.customName == "Wandelen" }
+        show(); tab("Habits"); rule.waitForIdle()
+        val label = (listOf("12:30", "elke dag", "In dag")).joinToString("\u00A0· ") { it.replace(' ', '\u00A0') }
+        assertEquals("12:30 · elke dag · In dag", label.replace('\u00A0', ' '))
+        rule.onNodeWithText(label, useUnmergedTree = true).performScrollTo().assertExists()
+        // zelfde stijl als de gewone inforegel
+        val lay = infolines().first { it.layoutInput.text.text == label }
+        // een habit buiten je planning: gewone regel zonder label, en precies dezelfde letter en kleur
+        val los = db.habits.first { it.customName == "Mail opruimen" }; rule.runOnIdle { db.setActive(los.id, false); Ui.commit(app) }; rule.waitForIdle()
+        val plainNode = rule.onAllNodes(hasText(planLabel(los, "nl")), useUnmergedTree = true).onFirst().fetchSemanticsNode()
+        val pl = mutableListOf<androidx.compose.ui.text.TextLayoutResult>(); plainNode.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(pl)
+        assertEquals(pl.first().layoutInput.style.fontSize, lay.layoutInput.style.fontSize); assertEquals(pl.first().layoutInput.style.color, lay.layoutInput.style.color)
+        assertEquals(pl.first().layoutInput.style.fontWeight, lay.layoutInput.style.fontWeight)
+        assertTrue("geen label buiten de planning", infolines().none { it.layoutInput.text.text.startsWith(planLabel(los, "nl").replace(' ', '\u00A0')) })
+        // uit de planning halen: label direct weg; terugzetten: direct terug
+        rule.runOnIdle { db.setActive(wandelen.id, false); Ui.commit(app) }; rule.waitForIdle()
+        rule.onNodeWithText(label, useUnmergedTree = true).assertDoesNotExist(); rule.onAllNodes(hasText("12:30 · elke dag"), useUnmergedTree = true).onFirst().assertExists()
+        rule.runOnIdle { db.setActive(wandelen.id, true); Ui.commit(app) }; rule.waitForIdle()
+        rule.onNodeWithText(label, useUnmergedTree = true).assertExists()
+        shot("99-habits-in-dag")
+    }
+
+    /** 5.6.2 punt 5: op een smal scherm loopt de regel netjes door, alleen na een middenpunt en zonder afkappen (vijf talen). */
+    @Test @Config(qualifiers = "w320dp-h2600dp-xhdpi") fun p562_habits_labelInDag_smalScherm_netjesDoorlopen() {
+        val wandelen = db.habits.first { it.customName == "Wandelen" }; wandelen.days = setOf(1, 2, 3, 4, 6); AppStore.save()
+        org.robolectric.RuntimeEnvironment.setFontScale(1.3f)          // grotere systeemletters: zo moet de regel zeker doorlopen
+        show(); tab("Habits"); rule.waitForIdle()
+        for (l in I18n.LANGS.keys) {
+            rule.runOnIdle { db.setLang(l); Ui.commit(app) }; rule.waitForIdle()
+            val lines = infolines(); assertTrue("$l: labels", lines.isNotEmpty())
+            var wrapped = false
+            for (t in lines) {
+                val txt = t.layoutInput.text.text
+                assertTrue("$l: eindigt op het label ($txt)", txt.endsWith(trl(l, "in_day").replace(' ', '\u00A0')))
+                assertFalse("$l: niet afgekapt ($txt)", t.isLineEllipsized(t.lineCount - 1) || t.didOverflowHeight || t.getLineEnd(t.lineCount - 1) < txt.length)
+                for (k in 0 until t.lineCount) assertTrue("$l: binnen de kaart ($txt)", t.getLineRight(k) <= t.layoutInput.constraints.maxWidth + 0.5f)
+                for (k in 0 until t.lineCount - 1) { wrapped = true
+                    assertTrue("$l: alleen na een middenpunt afbreken ($txt)", txt.substring(0, t.getLineEnd(k)).trimEnd().endsWith("·")) }
+            }
+            if (l == "nl") { assertTrue("op 320dp met grotere letters loopt minstens één regel door", wrapped); shot("99-habits-in-dag-smal") }
+        }
+        rule.runOnIdle { db.setLang("nl"); Ui.commit(app) }
+    }
 }
