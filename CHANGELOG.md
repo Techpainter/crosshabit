@@ -2,6 +2,32 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 5.6 (laatste puntjes: Maand, middernacht, lettertype, reset, meldingen)
+- Dag en Habit bewerken:
+  - onbeperkt tijden per habit;
+  - een tijd tussen 00:00 en 03:59 en een uur uitstellen na middernacht gaan naar de volgende dag;
+  - de uitleg verdwijnt bij de 5e opening of de 2e keer slepen of in-/uitklappen.
+- Maand:
+  - kalenders standaard ingeklapt, eigen stand bewaard;
+  - zoeken klapt de gevonden habits tijdelijk open;
+  - knop om alles in of uit te klappen;
+  - terug naar boven bij zoeken of categorie;
+  - icoon voor de naam.
+- Inspiratie:
+  - meerdere personen tegelijk open;
+  - handgeschreven vinkje zonder cirkel en een groter plusje;
+  - standaardmappen volgen weer de taal.
+- Lettertype "Standaard" (Roboto, het lettertype van de app) vervangt Noto Serif, even groot als het handschrift; Taken volgen Compact/Groot.
+- Blauw plusje bij Taken zonder cirkel, ook als Taken ingeklapt is.
+- Instellingen:
+  - 19 mapkleuren;
+  - kop "Herstel en reset";
+  - nieuwe knop "Reset naar standaard" met waarschuwing (Annuleren, Eerst exporteren, Resetten).
+- Meldingen:
+  - fade in en uit, met een veereffect;
+  - 3 seconden, de regenboogmelding 2 seconden;
+  - rondere hoekjes onderin.
+
 ## Versie 5.5 (vijf talen, koppeling op id, Compact/Groot, afvinken in Maand, nieuwe kleuren)
 - Vijf talen: Nederlands, Engels, Duits, Frans en Spaans, ook de quotes. Een nieuwe installatie volgt de taal van de telefoon (anders Engels); de taal kies je in Instellingen met een keuzemenu.
 - Habits en personen:
