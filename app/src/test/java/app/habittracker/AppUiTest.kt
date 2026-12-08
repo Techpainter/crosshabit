@@ -2687,6 +2687,27 @@ class AppUiTest {
 
     /* ---------- 5.6.2: UI-aanpassingen en bugfixes ---------- */
 
+    private fun dagKaart(text: String) = rule.onAllNodes(hasTestTag("dag-kaart") and hasAnyDescendant(hasText(text)), useUnmergedTree = true).onFirst().fetchSemanticsNode().boundsInRoot
+
+    /** 5.6.2 punt 2 en 4: taakblokje precies even breed en hoog als een habitblokje (Compact en Groot); Verwijderen precies even hoog als het blokje. */
+    @Test fun p562_taakEvenGrootAlsHabit_veegknopVolleHoogte() {
+        db.addTask("Bellen", today); db.settings.tasksOpen = true; AppStore.save()
+        show()
+        for (view in listOf("compact", "large")) {
+            rule.runOnIdle { db.settings.dayView = view; Ui.commit(app) }; rule.waitForIdle()
+            rule.onNodeWithText("Bellen").performScrollTo()
+            val h = dagKaart("Water drinken"); val t = dagKaart("Bellen")
+            assertEquals("$view: even hoog", h.height, t.height, 0.5f)
+            assertEquals("$view: even breed", h.width, t.width, 0.5f); assertEquals("$view: zelfde links", h.left, t.left, 0.5f)
+            rule.onNodeWithText("Bellen").performTouchInput { swipeLeft(startX = centerX, endX = centerX - 400f) }; rule.waitForIdle()
+            val del = rule.onNodeWithContentDescription(tr("delete_to_do_0", "Bellen")).fetchSemanticsNode().boundsInRoot
+            val bar = dagKaart("Bellen")
+            assertEquals("$view: knop zo hoog als het blokje", bar.height, del.height, 0.5f); assertEquals("$view: zelfde bovenkant", bar.top, del.top, 0.5f)
+            shot("97-taak-veeg-$view")
+            rule.runOnIdle { Ui.openSwipe = "dicht" }; rule.waitForIdle()
+        }
+    }
+
     /** 5.6.2 punt 1: tijdens zoeken een andere categorie kiezen: zoekbalk en maand blijven bovenaan, ook bij "Nog niets om te tellen"; de zoekopdracht blijft staan. */
     @Test @Config(qualifiers = "w400dp-h700dp-xhdpi") fun p562_maand_zoekbalkBlijftBovenaan_bijCategoriewissel_ookLeeg() {
         val first = LocalDate.now(Reminders.zone).withDayOfMonth(1)

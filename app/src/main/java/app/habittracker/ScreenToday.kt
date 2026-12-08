@@ -419,7 +419,9 @@ enum class CardStyle { Plain, Framed, Task, Archived }
     // taken: precies dezelfde kaart als habits (zelfde vlak p.surface, rand en vorm), alleen iets kleinere letters
     val frame = when (style) {
         CardStyle.Plain -> if (tint != null) Modifier.background(tint) else Modifier            // in het kader met tijden: een gekleurde band
-        CardStyle.Framed, CardStyle.Task, CardStyle.Archived -> Modifier.padding(bottom = 6.dp).clip(shape).background(tint ?: p.surface).border(1.dp, p.line, shape)
+        CardStyle.Framed, CardStyle.Archived -> Modifier.padding(bottom = 6.dp).clip(shape).background(tint ?: p.surface).border(1.dp, p.line, shape)
+        // 5.6.2: bij een taak staat de ruimte eronder buiten de veegkaart (Tasks.kt), zodat Bewerken/Verwijderen precies even hoog zijn als het blokje
+        CardStyle.Task -> Modifier.clip(shape).background(tint ?: p.surface).border(1.dp, p.line, shape)
     }
     // 5.5: één set maten voor heel Dag (habits, Ongepland en taken): Weergave dagplanning Compact of Groot
     val d = DayTokens.of(AppStore.db.settings.dayView)

@@ -98,7 +98,7 @@ fun taskProblemText(problem: String?): String? = when (problem) {
         key(task.id) {
             if (Ui.taskEdit == task.id) TaskEditor(task)
             // 4.9: veeg → bewerken, ← verwijderen (zoals bij habits); tik op de tekst blijft ook bewerken
-            else Box(rowOuter(task)) { SwipeCard(onEdit = { Ui.taskEdit = task.id }, onDelete = { deleteTask(ctx, task) },
+            else Box(rowOuter(task)) { SwipeCard(onEdit = { Ui.taskEdit = task.id }, onDelete = { deleteTask(ctx, task) }, modifier = Modifier.padding(bottom = 6.dp),
                 deleteLabel = tr("delete_to_do_0", task.text)) { CheckCard(task.text, task.done, canCheck = true, style = CardStyle.Task,
                 modifier = rowInner(task).semantics {
                     customActions = buildList {
