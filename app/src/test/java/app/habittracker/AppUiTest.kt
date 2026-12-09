@@ -2067,7 +2067,8 @@ class AppUiTest {
         val a = rule.onNodeWithTag("lettertype-hand").fetchSemanticsNode().boundsInRoot; val b = rule.onNodeWithTag("lettertype-standard").fetchSemanticsNode().boundsInRoot
         assertEquals(a.width, b.width, 1f); assertEquals(a.height, b.height, 1f)
         rule.onNodeWithText("Standaard").assertExists(); rule.onAllNodesWithText("Boekstijl", substring = true).assertCountEquals(0)
-        for (l in I18n.LANGS.keys) assertFalse(l, I18n.table(l).values.any { it.contains("Noto", true) || it.contains("Boekstijl", true) || it.contains("serif", true) })
+        val oldFont = Regex("\\b(noto|boekstijl|serif)\\b", RegexOption.IGNORE_CASE)      // als los woord: het Spaanse "anoto" telt niet
+        for (l in I18n.LANGS.keys) assertFalse(l, I18n.table(l).values.any { oldFont.containsMatchIn(it) })
         rule.onNodeWithTag("lettertype-standard").performClick(); rule.waitForIdle(); assertEquals("standard", db.settings.dayFont)
         shot("d56-lettertype")
     }
@@ -2785,8 +2786,8 @@ class AppUiTest {
     @Test fun p562_habits_labelInDag_alleenInPlanning_zelfdeStijl() {
         val wandelen = db.habits.first { it.customName == "Wandelen" }
         show(); tab("Habits"); rule.waitForIdle()
-        val label = (listOf("12:30", "elke dag", "In dag")).joinToString("\u00A0· ") { it.replace(' ', '\u00A0') }
-        assertEquals("12:30 · elke dag · In dag", label.replace('\u00A0', ' '))
+        val label = (listOf("12:30", "elke dag", "In Dag")).joinToString("\u00A0· ") { it.replace(' ', '\u00A0') }
+        assertEquals("12:30 · elke dag · In Dag", label.replace('\u00A0', ' '))
         rule.onNodeWithText(label, useUnmergedTree = true).performScrollTo().assertExists()
         // zelfde stijl als de gewone inforegel
         val lay = infolines().first { it.layoutInput.text.text == label }
