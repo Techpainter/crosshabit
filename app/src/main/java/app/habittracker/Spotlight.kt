@@ -1,5 +1,7 @@
 package app.habittracker
 
+import androidx.compose.ui.platform.testTag
+import kotlinx.coroutines.launch
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
@@ -161,7 +163,12 @@ private const val NEW_ROW = "\u0000new"
         best != null && best.clear -> best.id
         else -> NEW_ROW
     }
-    fun confirm() { view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY) }
+    // 5.7 (gelijk aan web): bij toevoegen lopen beige streepjes uit het ✓-knopje (zoals bij de groene plus in Habits)
+    val burst = remember { androidx.compose.animation.core.Animatable(1f) }; val calm = rememberReducedMotion(); val rayScope = rememberCoroutineScope()
+    fun confirm() {
+        if (!calm) rayScope.launch { burst.snapTo(0f); burst.animateTo(1f, androidx.compose.animation.core.tween(520, easing = androidx.compose.animation.core.LinearEasing)) }
+        view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY)
+    }
     fun pick(h: Habit) {
         if (isLinked(h.id)) { status = tr("0_is_already_linked", h.name(db.lang)); return }
         onPick(h); confirm(); flash = h.id; q = ""; status = tr("0_added", h.name(db.lang))
@@ -218,10 +225,10 @@ private const val NEW_ROW = "\u0000new"
                     cursorColor = p.acc, focusedPlaceholderColor = p.muted, unfocusedPlaceholderColor = p.muted, focusedContainerColor = p.surface, unfocusedContainerColor = p.surface))
             Spacer(Modifier.width(8.dp))
             val enabled = query.isNotEmpty()
-            Box(Modifier.size(48.dp).clip(CircleShape).background(if (enabled) p.accBtn else p.disabledBg)
+            Box(Modifier.size(48.dp).rays(burst.value, p.disabledFg, r0 = 27.dp, r1 = 38.dp).clip(CircleShape).background(if (enabled) p.accBtn else p.disabledBg)
                 .clickable(enabled = enabled, role = Role.Button) {
                     when (marked) { null -> Unit; NEW_ROW -> create(query); else -> db.habit(marked)?.let { pick(it) } }
-                }.semantics { contentDescription = tr("add") }, contentAlignment = Alignment.Center) {
+                }.semantics { contentDescription = tr("add") }.testTag("spot-vinkje"), contentAlignment = Alignment.Center) {
                 Text("✓", color = if (enabled) p.onBtn else p.disabledFg, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             }
         }

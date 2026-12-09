@@ -252,7 +252,7 @@ fun dayCheck(ctx: android.content.Context) {
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = tr("another_quote")) { idx = Quotes.next(all.size, idx) }
                 .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
                 .drawBehind { drawRect(p.acc, size = Size(3.dp.toPx(), size.height)) }) {
-                androidx.compose.animation.Crossfade(idx.coerceIn(0, all.lastIndex), animationSpec = androidx.compose.animation.core.tween(250), label = "quote") { i ->
+                androidx.compose.animation.Crossfade(idx.coerceIn(0, all.lastIndex), animationSpec = androidx.compose.animation.core.tween(700), label = "quote") { i ->      // 5.7: rustiger wisselen (gelijk aan web)
                     val q = all[i]
                     Column(Modifier.fillMaxSize().padding(start = 15.dp, end = 12.dp, top = 5.dp, bottom = 4.dp), verticalArrangement = Arrangement.Center) {
                         Text("\u201C" + q.text(lang) + "\u201D", style = quoteStyle, color = p.ink)

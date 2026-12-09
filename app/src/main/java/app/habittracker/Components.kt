@@ -35,8 +35,9 @@ import androidx.compose.ui.unit.sp
             .border(if (h.active) 2.5.dp else 1.dp, if (h.active) p.acc.copy(alpha = .7f) else p.line, RoundedCornerShape(12.dp))      // 5.3: dikkere rand = staat in je planning
             .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Body(name, 15.sp, FontWeight.SemiBold)
-                h.goal?.takeIf { it.isNotBlank() }?.let { Text(it, color = p.muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                // 5.7: naam en doel altijd volledig (geen afkappen); lange teksten lopen door op meer regels; de naam is groter dan het doel
+                Body(name, 16.sp, FontWeight.SemiBold)
+                h.goal?.takeIf { it.isNotBlank() }?.let { Text(it, color = p.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(vertical = 3.dp).testTag("habit-doel")) }
                 val plain = subline ?: if (showPlan) planLabel(h, db.lang) else null
                 // 5.6.2: in de tab Habits achter tijd en dagen "· In dag" als de habit in je planning (Dag) staat. Op een smal scherm loopt de regel netjes door:
                 // binnen een onderdeel wordt niet afgebroken (harde spaties), alleen na een middenpunt.
@@ -46,9 +47,10 @@ import androidx.compose.ui.unit.sp
                 // 5.5: in de tab Habits linksonder een klein, rustig icoontje naast tijd en dagen (alleen om te zien, niet aan te tikken; geen icoon = geen ruimte)
                 val small = h.icon?.takeIf { showPlan && it.isNotEmpty() }
                 if (!line.isNullOrEmpty() || small != null) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (small != null) Text(Emoji.show(small, ""), fontSize = 11.sp, lineHeight = 12.sp, maxLines = 1, softWrap = false,
-                        modifier = Modifier.padding(end = 5.dp).alpha(.85f).testTag("habit-icoontje").clearAndSetSemantics { })
-                    if (!line.isNullOrEmpty()) Text(line, color = p.muted, fontSize = 12.sp, maxLines = if (dayTag != null) 3 else 1, softWrap = dayTag != null, overflow = TextOverflow.Ellipsis,
+                    // 5.7: icoontje groter (16), met dezelfde regelhoogte als de inforegel, zodat niets verspringt
+                    if (small != null) Text(Emoji.show(small, ""), fontSize = 16.sp, lineHeight = 20.sp, maxLines = 1, softWrap = false,
+                        modifier = Modifier.padding(end = 6.dp).testTag("habit-icoontje").clearAndSetSemantics { })
+                    if (!line.isNullOrEmpty()) Text(line, color = p.muted, fontSize = 12.sp, lineHeight = 20.sp,
                         modifier = if (dayTag != null) Modifier.testTag("habit-infoline") else Modifier)
                 }
             }

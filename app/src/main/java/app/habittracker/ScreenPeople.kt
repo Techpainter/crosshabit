@@ -1,5 +1,12 @@
 package app.habittracker
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.background
@@ -40,16 +47,23 @@ import kotlinx.coroutines.launch
     // 5.1: één compacte kopregel: zoekbalk, sorteericoon en de ronde plusknop (de grote kaart "Persoon toevoegen" is weg)
     var query by rememberSaveable { mutableStateOf("") }
     var searchFocused by remember { mutableStateOf(false) }
+    // 5.7: bij zoeken staan de gevonden personen open; wat je dan dichtklapt onthouden we tot de zoekvraag verandert
+    val foldedInSearch = remember { mutableStateListOf<String>() }
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        PeopleSearch(query, { searchFocused = it }, Modifier.weight(1f)) { query = it }
+        PeopleSearch(query, { searchFocused = it }, Modifier.weight(1f)) { query = it; foldedInSearch.clear() }
         SortIcon(db.settings.personSort) { db.setPersonSort(it) }
-        RoundAddButton(tr("add_a_person")) { adding = true }
+        // 5.7: gevulde beige cirkel (40 dp, tikvlak 48) met persoon-plus; opent alleen het formulier, opslaan pas bij Bevestigen
+        val p = LocalPal.current
+        Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { adding = true }
+            .semantics { contentDescription = tr("new_person") }.testTag("nieuwe-persoon"), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(p.dateBg), contentAlignment = Alignment.Center) { SvgPaths(USER_PLUS, 20.dp, p.ink) }
+        }
     }
     // nieuwe persoon: dezelfde compacte rij als bewerken, direct onder de kopregel; daarna habits in de kaart zelf
     if (adding) Column(Modifier.padding(bottom = 8.dp)) {
-        NameRoleEditor("", "", onCancel = { adding = false }) { name, role ->
+        NameRoleEditor("", "", keepOpen = true, onCancel = { adding = false }) { name, role ->
             val pr = db.addPerson(name, emptyList()); db.setPersonNameAndRole(pr.id, name, role); Ui.commit(ctx)
-            adding = false; if (pr.id !in open) open += pr.id
+            if (pr.id !in open) open += pr.id
             Ui.fb = tr("0_is_at_the_top_add", name)
         }
     }
@@ -63,7 +77,13 @@ import kotlinx.coroutines.launch
     // de volgorde komt uit het sorteermenu; 5.2: bij "Handmatig" (en niet tijdens zoeken) versleep je personen zelf
     val reorder: (Int, Int) -> Unit = { from, to -> if (db.settings.personSort == "manual" && q.isEmpty()) { db.movePerson(from, to); Ui.commit(ctx) } }
     ReorderColumn(shown, { it.id }, reorder) { person, _, handle ->
-        PersonCard(person, person.id in open, editing == person.id, if (q.isEmpty()) handle else Modifier, onToggle = { if (person.id in open) open.remove(person.id) else open += person.id },
+        PersonCard(person, if (q.isNotEmpty()) person.id !in foldedInSearch else person.id in open, editing == person.id, if (q.isEmpty()) handle else Modifier, onToggle = {
+                when {
+                    q.isNotEmpty() -> if (person.id in foldedInSearch) foldedInSearch.remove(person.id) else foldedInSearch += person.id
+                    person.id in open -> open.remove(person.id)
+                    else -> open += person.id
+                }
+            },
             onEdit = { editing = person.id }, onEditDone = { editing = null }, onDelete = {
             val name = person.name(db.lang); val removed = db.deletePerson(person.id) ?: return@PersonCard; Ui.commit(ctx)
             scope.launch {
@@ -80,25 +100,55 @@ import kotlinx.coroutines.launch
     }
 }
 
-/** Compacte bewerking van alleen naam en rol, met ✓ (bevestigen) en Annuleren. Ook voor een nieuwe persoon. */
-@Composable private fun NameRoleEditor(initName: String, initRole: String, onCancel: () -> Unit, onSave: (String, String) -> Unit) {
+/**
+ * Compacte bewerking van alleen naam en rol, met ✓ Bevestigen en Annuleren. Ook voor een nieuwe persoon ([keepOpen]: na opslaan
+ * blijft het formulier open en leeg, met de cursor in Naam, voor de volgende persoon).
+ * 5.7 (gelijk aan web): Enter in Naam → Rol (alleen als er een naam staat), Enter in Rol = bevestigen.
+ * Bevestigen is #7895AC met donkere tekst zolang een van de velden geselecteerd is, anders donker beige.
+ */
+@Composable private fun NameRoleEditor(initName: String, initRole: String, keepOpen: Boolean = false, onCancel: () -> Unit, onSave: (String, String) -> Unit) {
     val p = LocalPal.current
     var name by remember { mutableStateOf(initName) }; var role by remember { mutableStateOf(initRole) }
+    var nameFocus by remember { mutableStateOf(false) }; var roleFocus by remember { mutableStateOf(false) }
+    val nameReq = remember { FocusRequester() }; val roleReq = remember { FocusRequester() }
+    if (keepOpen) LaunchedEffect(Unit) { runCatching { nameReq.requestFocus() } }
+    fun save() {
+        val n = name.trim(); if (n.isEmpty()) { runCatching { nameReq.requestFocus() }; return }
+        onSave(n, role.trim())
+        if (keepOpen) { name = ""; role = ""; runCatching { nameReq.requestFocus() } }
+    }
     val field = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line)
-    val caps = KeyboardOptions(capitalization = KeyboardCapitalization.Words)
     Column(Modifier.fillMaxWidth()) {
-        OutlinedTextField(name, { name = it.take(60) }, Modifier.aboveKeyboard().fillMaxWidth(), singleLine = true, label = { Text(tr("name")) }, keyboardOptions = caps,
+        OutlinedTextField(name, { name = it.take(60) }, Modifier.aboveKeyboard().fillMaxWidth().focusRequester(nameReq).onFocusChanged { nameFocus = it.isFocused }.testTag("persoon-naam"),
+            singleLine = true, label = { Text(tr("name")) },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+            keyboardActions = KeyboardActions(onNext = { if (name.isNotBlank()) runCatching { roleReq.requestFocus() } }),
             trailingIcon = { SpeechMic(name, 60, tr("name")) { name = it } },
             shape = RoundedCornerShape(10.dp), colors = field)
-        OutlinedTextField(role, { role = it.take(60) }, Modifier.aboveKeyboard().fillMaxWidth().padding(top = 6.dp), singleLine = true, label = { Text(tr("role")) },
-            placeholder = { Text(tr("for_example_composer")) }, trailingIcon = { SpeechMic(role, 60, tr("role")) { role = it } }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        OutlinedTextField(role, { role = it.take(60) }, Modifier.aboveKeyboard().fillMaxWidth().padding(top = 6.dp).focusRequester(roleReq).onFocusChanged { roleFocus = it.isFocused }.testTag("persoon-rol"),
+            singleLine = true, label = { Text(tr("role")) },
+            placeholder = { Text(tr("for_example_composer")) }, trailingIcon = { SpeechMic(role, 60, tr("role")) { role = it } },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { save() }),
             shape = RoundedCornerShape(10.dp), colors = field)
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn("✓  " + tr("confirm"), primary = true, enabled = name.isNotBlank(), modifier = Modifier.weight(1f)) { onSave(name.trim(), role.trim()) }
+            val focused = nameFocus || roleFocus
+            val bg = if (focused) CONFIRM_FOCUS_BG else p.disabledBg; val fg = if (focused) CONFIRM_FOCUS_FG else p.disabledFg
+            // geen focus afpakken bij tikken: dan blijft het toetsenbord staan (focusProperties) en de kleur wisselt zonder overgang
+            Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(bg).border(1.dp, if (focused) bg else p.line, RoundedCornerShape(10.dp))
+                .focusProperties { canFocus = false }
+                .clickable(role = Role.Button) { save() }.semantics { if (name.isBlank()) disabled() }.testTag("persoon-bevestigen")
+                .padding(horizontal = 14.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+                Text("✓  " + tr("confirm"), color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            }
             Btn(tr("cancel"), modifier = Modifier.weight(1f), onClick = onCancel)
         }
     }
 }
+
+/** Bevestigen in het personenformulier zolang een veld geselecteerd is (contrast ±5:1). */
+val CONFIRM_FOCUS_BG = androidx.compose.ui.graphics.Color(0xFF7895AC)
+val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
 
 @Composable private fun PersonCard(person: Person, isOpen: Boolean, isEditing: Boolean, handle: Modifier, onToggle: () -> Unit, onEdit: () -> Unit, onEditDone: () -> Unit, onDelete: () -> Unit) {
     val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db
@@ -162,7 +212,8 @@ import kotlinx.coroutines.launch
     val copy = HabitLinks.libraryHabitOf(db, h.id)
     HabitRow(h, modifier, dragHandle, bg = LocalPal.current.bg, showPlan = false, onEdit = onEdit, onDelete = onDelete, deleteLabel = tr("delete_0", name),
         // 5.6.1: tijd en dagen blijven altijd staan; staat de habit in Habits, dan rechts daarvan "•  In Habits" (alleen een status, geen knop)
-        subline = planLabel(h, db.lang) + if (copy != null) "  •  " + tr("in_habits") else "") {
+        // 5.7: hetzelfde kleine middenpunt als tussen tijd en dagen; geen losse scheidingstekens als er geen planning is
+        subline = listOf(planLabel(h, db.lang), if (copy != null) tr("in_habits") else "").filter { it.isNotEmpty() }.joinToString(" · ")) {
         LibraryToggle(copy != null, addLabel = tr("add_0_to_habits", name), presentLabel = tr("0_is_in_your_habits_library", name)) {
             val n = db.habits.size; HabitLinks.addToLibrary(db, h.id); Ui.commit(ctx)
             // 5.4: geen melding bovenaan (die liet het scherm verspringen); een korte melding onderin. Bestond hij al, dan alleen het vinkje.
