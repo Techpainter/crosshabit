@@ -111,7 +111,9 @@ object Json {
             .put("timedOpen", d.settings.timedOpen).put("untimedOpen", d.settings.untimedOpen).put("rainbow", d.settings.rainbow).put("quotes", d.settings.quotes)
             .put("dayView", d.settings.dayView).put("dayFont", d.settings.dayFont).put("introOpens", d.settings.introOpens).put("introActs", d.settings.introActs).put("monthOrder", JSONArray(d.settings.monthOrder)).put("monthOpen", JSONArray(d.settings.monthOpen.toList())).put("migrated55", d.settings.migrated55).put("monthSort", d.settings.monthSort).put("iconsSeeded", d.settings.iconsSeeded)
             .put("pickedSeeded", d.settings.pickedSeeded).put("removedPeople", JSONArray(d.settings.removedPeople.toList()))
-            .put("removedHabits", JSONArray(d.settings.removedHabits.toList())).put("monthArchiveOpen", d.settings.monthArchiveOpen))
+            .put("removedHabits", JSONArray(d.settings.removedHabits.toList())).put("monthArchiveOpen", d.settings.monthArchiveOpen)
+            // 12-2026: alleen als hij aan staat (zoals in de web-app), zodat een export van vóór 12-2026 ongewijzigd terugkomt
+            .apply { if (d.settings.people1226) put("people1226", true) })
         // 4.1: tijd op één dag (de standaardtijd van de habit blijft ongewijzigd)
         put("dayTimes", JSONObject(d.dayTimes as Map<*, *>))
         // 4.0: taken (actief en archief) in één lijst; de volgorde is de volgorde van de actieve taken
@@ -127,7 +129,8 @@ object Json {
 
     private fun readHabit(h: JSONObject, d: Db): Habit? {
             val id = h.str("id")?.takeIf { ID_RE.matches(it) && d.habit(it) == null && d.archive.none { a -> a.habit.id == it } } ?: return null
-            val days = h.optJSONArray("days")?.let { da -> (0 until da.length()).map { da.optInt(it) }.filter { it in 1..7 }.toSet() }?.ifEmpty { null } ?: ALL_DAYS
+            // 12-2026: een lege lijst betekent "geen dagen gekozen" (inspiratiehabits zonder vaste planning); geen lijst of alleen ongeldige waarden: elke dag
+            val days = h.optJSONArray("days")?.let { da -> (0 until da.length()).map { da.optInt(it) }.filter { it in 1..7 }.toSet().takeIf { it.isNotEmpty() || da.length() == 0 } } ?: ALL_DAYS
             // tijdstippen: vanaf 3.1 een lijst; oudere data had één "time"
             val times = normTimes(h.optJSONArray("times")?.let { ta -> (0 until ta.length()).map { ta.optString(it) } } ?: listOf(h.str("time")))
             return Habit(id, h.str("key")?.takeIf { it in STD_HABIT_BY_KEY }, h.str("name"), times, days,
@@ -199,7 +202,7 @@ object Json {
             d.settings.monthSort = s.optString("monthSort", "color").takeIf { it in MONTH_SORTS } ?: "color"
             d.settings.iconsSeeded = s.optBoolean("iconsSeeded"); d.settings.pickedSeeded = s.optBoolean("pickedSeeded")
             s.optJSONArray("removedHabits")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { it in STD_HABIT_BY_KEY }?.let { d.settings.removedHabits += it } }
-            d.settings.monthArchiveOpen = s.optBoolean("monthArchiveOpen")
+            d.settings.monthArchiveOpen = s.optBoolean("monthArchiveOpen"); d.settings.people1226 = s.optBoolean("people1226")
             s.optJSONArray("removedPeople")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { it in STD_PERSON_BY_KEY }?.let { d.settings.removedPeople += it } }
             s.optJSONArray("blocks")?.let { b -> d.setBlocks((0 until b.length()).map { b.optString(it) }) }
         }

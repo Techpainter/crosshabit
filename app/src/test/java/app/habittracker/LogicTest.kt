@@ -265,7 +265,7 @@ class LogicTest {
     @Test fun boekjesPlus_maaktZelfstandigeKopieInHabits_metAanbevolenTijden() {
         val d = db(); val darwin = d.persons.first { it.key == "darwin" }; val h = d.habit(darwin.habitIds.first())!!
         assertFalse("habits van bekende personen staan niet in Habits", h.inLibrary); assertTrue(d.library().none { it.id == h.id })
-        assertEquals("aanbevolen", listOf("08:00"), h.times); assertEquals(setOf(1, 2, 3, 4, 5), h.days)
+        assertEquals("aanbevolen", listOf("08:00"), h.times); assertEquals(ALL_DAYS, h.days)
         val c = HabitLinks.addToLibrary(d, h.id)!!
         assertNotEquals(h.id, c.id); assertTrue(c.inLibrary); assertFalse(h.inLibrary); assertFalse("niet in de planning", c.active)
         assertEquals("neemt dagen en tijden over", h.times, c.times); assertEquals(h.days, c.days); assertEquals(h.name("nl"), c.name("nl"))
@@ -309,9 +309,14 @@ class LogicTest {
     @Test fun aanbevolenTijden_bijBekendePersonen() {
         val d = db()
         fun of(person: String, key: String) = d.persons.first { it.key == person }.habitIds.map { d.habit(it)!! }.first { it.key == key }
-        assertEquals(listOf("06:00"), of("beethoven", "p.beethoven.1").times); assertTrue(of("beethoven", "p.beethoven.3").times.isEmpty())
-        assertEquals(setOf(7), of("vangogh", "p.vangogh.2").days); assertEquals(listOf("10:00", "16:00"), of("monet", "p.monet.3").times)
-        assertEquals("powernap bij Darwin", listOf("15:00"), of("darwin", "s06").times)
+        // 12-2026: alleen historisch onderbouwde dagen en tijden; de rest heeft geen dagen en geen tijd
+        assertTrue(of("beethoven", "p.beethoven.1").times.isEmpty()); assertEquals(emptySet<Int>(), of("beethoven", "p.beethoven.1").days)
+        assertEquals(listOf("05:00"), of("beethoven", "p.beethoven.4").times); assertEquals(emptySet<Int>(), of("beethoven", "p.beethoven.4").days)
+        assertEquals(emptySet<Int>(), of("vangogh", "p.vangogh.2").days); assertTrue(of("monet", "p.monet.3").times.isEmpty())
+        assertEquals(ALL_DAYS, of("monet", "p.monet.1").days); assertTrue(of("monet", "p.monet.1").times.isEmpty())
+        assertEquals(setOf(1), of("gandhi", "p.gandhi.3").days); assertEquals(setOf(6), of("babbage", "p.babbage.3").days)
+        assertEquals(listOf("22:30"), of("kafka", "p.kafka.3").times); assertEquals(emptySet<Int>(), of("kafka", "p.kafka.3").days)
+        assertEquals("middagrust bij Darwin", listOf("15:00"), of("darwin", "p.darwin.3").times); assertEquals(ALL_DAYS, of("darwin", "p.darwin.3").days)
         assertTrue("de powernap in Habits blijft zonder tijd", d.library().first { it.key == "s06" }.times.isEmpty())
         assertTrue(d.persons.filter { it.key != null }.all { p -> p.habitIds.all { d.habit(it)?.inLibrary == false } })
         // een al aangepaste habit krijgt bij de eenmalige stap geen aanbevolen tijden
@@ -326,10 +331,12 @@ class LogicTest {
     }
     @Test fun daliEnKafka_metDagschemaEnHabits_powernap() {
         val d = db()
-        for (k in listOf("dali", "kafka")) {
-            val pr = d.persons.first { it.key == k }; assertEquals(3, pr.habitIds.size)
-            assertTrue(pr.lines("nl").size >= 5); assertTrue(pr.habitIds.all { d.habit(it)?.inLibrary == false })
+        for ((k, n) in listOf("dali" to 13, "kafka" to 3)) {
+            val pr = d.persons.first { it.key == k }; assertEquals(n, pr.habitIds.size)
+            assertTrue(pr.habitIds.all { d.habit(it)?.inLibrary == false })
         }
+        // 12-2026: Dalí heeft geen betrouwbaar vast schema meer (geen dagschema met tijden); Kafka wel
+        assertTrue(d.persons.first { it.key == "dali" }.lines("nl").isEmpty()); assertTrue(d.persons.first { it.key == "kafka" }.lines("nl").size >= 5)
         assertEquals("Salvador Dalí", d.persons.first { it.key == "dali" }.name("nl"))
         assertEquals("Doe een powernap", d.habits.first { it.key == "s06" }.name("nl"))
         // bestaande gebruikers krijgen ze er ook bij
@@ -612,13 +619,13 @@ class LogicTest {
 
     @Test fun migratie_startdatumEersteAfvinking_standaardtekstWordtDoel_taalWisseltMee() {
         val d = db(); val h = d.createHabit("Lezen", null, ALL_DAYS, null); h.active = true; d.toggleCheck(h.id, DI)
-        val s03 = d.habits.first { it.key == "s03" }; assertEquals("Een paar bladzijden op de bank is genoeg.", s03.goal)
+        val s03 = d.habits.first { it.key == "s03" }; assertEquals(STD_HABIT_BY_KEY["s03"]!!.hint.nl, s03.goal)
         val json = Json.writeV2(d); json.getJSONObject("settings").remove("startDates"); json.getJSONObject("settings").remove("goalsFromHints")
         val arr = json.getJSONArray("habits"); for (i in 0 until arr.length()) arr.getJSONObject(i).remove("goal")
         val back = Json.readV2(json)!!.also { it.addMissingDefaults() }
-        assertEquals(DI, back.habit(h.id)!!.startDate); assertEquals("Een paar bladzijden op de bank is genoeg.", back.habit(s03.id)!!.goal)
+        assertEquals(DI, back.habit(h.id)!!.startDate); assertEquals(STD_HABIT_BY_KEY["s03"]!!.hint.nl, back.habit(s03.id)!!.goal)
         val w01 = back.habits.first { it.key == "w01" }; w01.goal = "Eigen doel"
-        back.setLang("en"); assertEquals("A few pages on the sofa is enough.", back.habit(s03.id)!!.goal); assertEquals("Eigen doel", w01.goal)
+        back.setLang("en"); assertEquals(I18n.table("en")["c_a_few_pages_on_the_sofa"], back.habit(s03.id)!!.goal); assertEquals("Eigen doel", w01.goal)
     }
 
     @Test fun dagLabel_vandaagGisterenMorgen_kortMetJaar() {

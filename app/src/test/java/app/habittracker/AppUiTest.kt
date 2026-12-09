@@ -244,9 +244,9 @@ class AppUiTest {
 
     @Test fun dagritmes_persoonBlijftOpenNaWisselenVanTabblad() {
         show(); tab("Inspiratie"); rule.onNodeWithText("Franz Kafka").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Doe tien minuten oefeningen bij het open raam").assertExists()
+        rule.onNodeWithText("Doe lichte oefeningen bij een open raam").assertExists()
         tab("Dag"); rule.waitForIdle(); tab("Habits"); rule.waitForIdle(); tab("Inspiratie"); rule.waitForIdle()
-        rule.onNodeWithText("Doe tien minuten oefeningen bij het open raam").assertExists()
+        rule.onNodeWithText("Doe lichte oefeningen bij een open raam").assertExists()
     }
 
     /** 4.9: verwijderen van een kopie in Habits: de persoon houdt zijn eigen habit, weer met boekjes +. */
@@ -254,11 +254,11 @@ class AppUiTest {
         val darwin = db.persons.first { it.key == "darwin" }; val blok = db.habit(darwin.habitIds.first())!!
         val kopie = HabitLinks.addToLibrary(db, blok.id)!!; AppStore.save()
         show(); tab("Habits")
-        rule.onNodeWithText("Werk in blokken van 90 minuten").performScrollTo().performTouchInput { swipeLeft(startX = centerX, endX = centerX - 700f) }; rule.waitForIdle()
-        rule.onNodeWithContentDescription("Verwijder Werk in blokken van 90 minuten").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Werk in ongestoorde blokken met volledige aandacht").performScrollTo().performTouchInput { swipeLeft(startX = centerX, endX = centerX - 700f) }; rule.waitForIdle()
+        rule.onNodeWithContentDescription("Verwijder Werk in ongestoorde blokken met volledige aandacht").performClick(); rule.waitForIdle()
         assertNull(db.habit(kopie.id)); assertNotNull(db.habit(blok.id)); assertTrue(blok.id in darwin.habitIds)
         tab("Inspiratie"); rule.onNodeWithText("Charles Darwin").performClick(); rule.waitForIdle()
-        rule.onNodeWithContentDescription("Zet Werk in blokken van 90 minuten in Habits").performScrollTo().assertExists()
+        rule.onNodeWithContentDescription("Zet Werk in ongestoorde blokken met volledige aandacht in Habits").performScrollTo().assertExists()
     }
 
     /** Habit toevoegen vanuit een persoon: kiezen in de lijst zet hem bovenaan Ongesorteerd. */
@@ -275,7 +275,7 @@ class AppUiTest {
     @Test fun engels_groenePlus_zetInSchema() {
         db.setLang("en"); AppStore.save()
         show(); tab("Inspiration"); rule.onNodeWithText("Charles Darwin").performClick(); rule.waitForIdle()
-        rule.onNodeWithContentDescription("Add Work in blocks of 90 minutes to Habits").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Add Work in undisturbed blocks with full attention to Habits").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Habit added to your Habits library.").assertExists()          // 5.4: korte melding onderin
         assertTrue(rule.onAllNodesWithText("In Habits", substring = true).fetchSemanticsNodes().isNotEmpty())
         rule.onAllNodesWithText("on Today", substring = true).assertCountEquals(0)
@@ -288,9 +288,9 @@ class AppUiTest {
         val blok = db.habits.first { it.key == "p.darwin.1" }; assertFalse(blok.inLibrary)
         rule.onNodeWithText("08:00", substring = true).assertExists()                              // aanbevolen tijd staat bij de habit
         rule.onNodeWithText("Brieven lezen").assertDoesNotExist()                                   // 4.9: geen dagschema meer
-        rule.onNodeWithContentDescription("Zet Werk in blokken van 90 minuten in Habits").performScrollTo(); shot("28-dagritmes-boekjes")
-        rule.onNodeWithContentDescription("Zet Werk in blokken van 90 minuten in Habits").performClick()
-        rule.onNodeWithContentDescription("Werk in blokken van 90 minuten staat in je Habits-bibliotheek").assertExists()      // 5.4: zelfde boekjes, nu met vinkje
+        rule.onNodeWithContentDescription("Zet Werk in ongestoorde blokken met volledige aandacht in Habits").performScrollTo(); shot("28-dagritmes-boekjes")
+        rule.onNodeWithContentDescription("Zet Werk in ongestoorde blokken met volledige aandacht in Habits").performClick()
+        rule.onNodeWithContentDescription("Werk in ongestoorde blokken met volledige aandacht staat in je Habits-bibliotheek").assertExists()      // 5.4: zelfde boekjes, nu met vinkje
         val kopie = HabitLinks.libraryHabitOf(db, blok.id)!!; assertFalse(blok.inLibrary); assertFalse("niet in de planning", kopie.active); assertEquals(listOf("08:00"), kopie.times)
         // Spotlight-zoeker: schermvullend, kop van de persoon niet zichtbaar
         rule.onNodeWithText("Habit toevoegen").performClick()
@@ -337,8 +337,8 @@ class AppUiTest {
         rule.onNodeWithText("✓  Bevestigen").performClick(); rule.waitForIdle()
         assertEquals("Bioloog", darwin.about("nl")); assertEquals("Charles Darwin", darwin.name("nl"))
         db.setPersonEmoji(darwin.id, "🦉"); assertEquals("🦉", darwin.emoji())
-        tab("Habits"); rule.onNodeWithText("Werk in blokken van 90 minuten").assertExists(); rule.onNodeWithText("Kevers verzamelen").assertDoesNotExist()
-        tab("Dag"); rule.onNodeWithText("Werk in blokken van 90 minuten").assertDoesNotExist()
+        tab("Habits"); rule.onNodeWithText("Werk in ongestoorde blokken met volledige aandacht").assertExists(); rule.onNodeWithText("Kevers verzamelen").assertDoesNotExist()
+        tab("Dag"); rule.onNodeWithText("Werk in ongestoorde blokken met volledige aandacht").assertDoesNotExist()
     }
 
     @Test fun instellingen_categorieenTaalPauze() {
@@ -539,11 +539,11 @@ class AppUiTest {
 
     @Test fun standaardhabit_hintIsDoelInBewerkscherm() {
         val s03 = db.habits.first { it.key == "s03" }
-        assertEquals("Een paar bladzijden op de bank is genoeg.", s03.goal)
+        assertEquals("Even helemaal opgaan in een ander verhaal.", s03.goal)
         show(); tab("Habits")
         rule.onNode(hasSetTextAction() and hasText("Zoek in je habits")).performTextInput("Lees een boek"); rule.waitForIdle()
         rule.onAllNodesWithText("Lees een boek").onLast().performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }
-        rule.onNode(hasSetTextAction() and hasText("Een paar bladzijden op de bank is genoeg.")).assertExists()
+        rule.onNode(hasSetTextAction() and hasText("Even helemaal opgaan in een ander verhaal.")).assertExists()
     }
 
     @Config(qualifiers = "w300dp-h800dp", fontScale = 1.6f)      // smal toestel met grote letters: geen plek naast de datum
@@ -1136,7 +1136,7 @@ class AppUiTest {
     private fun opslaanZichtbaar(name: String) {
         val h = db.habits.first { it.key == "s03" }; var closed = false
         rule.setContent { AppTheme { EditHabitLayer(h) { closed = true } } }
-        rule.onNode(hasSetTextAction() and hasText("Een paar bladzijden op de bank is genoeg.")).performClick()
+        rule.onNode(hasSetTextAction() and hasText("Even helemaal opgaan in een ander verhaal.")).performClick()
         rule.onNodeWithContentDescription("Inspreken: Naam").assertExists(); rule.onNodeWithContentDescription("Inspreken: Doel").assertExists()
         rule.onNodeWithText("✓  Opslaan").assertIsDisplayed(); rule.onNodeWithText("Annuleren").assertIsDisplayed()
         val b = rule.onNodeWithText("✓  Opslaan").fetchSemanticsNode().boundsInRoot
@@ -1322,8 +1322,9 @@ class AppUiTest {
     }
     /** 5.6.1: ook gepland in Dag: tijd en dagen blijven staan, met "•  In Habits" erachter (vertaald). */
     @Test fun inspiratie_charlesBabbage_metHabits_tijdEnDagenBlijven() {
-        val b = db.persons.first { it.key == "babbage" }; assertEquals(3, b.habitIds.size)
-        val h = db.habit(b.habitIds[2])!!; assertEquals(setOf(6), h.days); assertEquals(listOf("20:00"), h.times)
+        // 12-2026: 14 habits; de zaterdagavond (p.babbage.3) heeft alleen een dag, geen tijd
+        val b = db.persons.first { it.key == "babbage" }; assertEquals(14, b.habitIds.size)
+        val h = db.habit(b.habitIds.first { db.habit(it)?.key == "p.babbage.3" })!!; assertEquals(setOf(6), h.days); assertEquals(emptyList<String>(), h.times)
         HabitLinks.addToLibrary(db, h.id)!!.let { db.setActive(it.id, true) }; AppStore.save()
         show(); tab("Inspiratie"); rule.onNodeWithText("Charles Babbage").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText(planLabel(h, "nl") + " · In Habits").performScrollTo().assertExists()
@@ -1336,11 +1337,11 @@ class AppUiTest {
     @Test fun habitUitPersonen_opslaanZonderWijzigingEnMetAndereTijden() {
         val darwin = db.persons.first { it.key == "darwin" }; val k = HabitLinks.addToLibrary(db, darwin.habitIds.first())!!; AppStore.save()
         show(); tab("Habits")
-        fun edit() { rule.onNodeWithText("Werk in blokken van 90 minuten").performScrollTo().performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }; rule.waitForIdle() }
+        fun edit() { rule.onNodeWithText("Werk in ongestoorde blokken met volledige aandacht").performScrollTo().performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }; rule.waitForIdle() }
         edit(); rule.onNode(editPane).assertExists()
         rule.onAllNodesWithText("✓  Opslaan").onLast().performClick(); rule.waitForIdle()
         rule.onNode(editPane).assertDoesNotExist(); rule.onNodeWithText("bestaat al", substring = true).assertDoesNotExist()
-        assertEquals(1, db.library().count { it.name("nl") == "Werk in blokken van 90 minuten" })          // geen tweede kopie
+        assertEquals(1, db.library().count { it.name("nl") == "Werk in ongestoorde blokken met volledige aandacht" })          // geen tweede kopie
         // andere dagen: werkt ook, alleen de kopie verandert
         edit(); rule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "aan")).onFirst().performClick()      // maandag uit
         rule.onAllNodesWithText("✓  Opslaan").onLast().performClick(); rule.waitForIdle()
@@ -1901,7 +1902,7 @@ class AppUiTest {
             assertNotNull("Kant terug", k); assertEquals("Charles Darwin", d.name("nl"))
             assertEquals(STD_PERSON_BY_KEY["kant"]!!.habitKeys, k!!.habitIds.mapNotNull { db.habit(it)?.key })
             val b = db.habit(d.habitIds.first { db.habit(it)?.key == "p.darwin.1" })!!
-            assertEquals("Werk in blokken van 90 minuten", b.name("nl")); assertEquals(STD_HABIT_BY_KEY["p.darwin.1"]!!.emoji, b.icon); assertEquals(listOf("08:00"), b.times)
+            assertEquals("Werk in ongestoorde blokken met volledige aandacht", b.name("nl")); assertEquals(STD_HABIT_BY_KEY["p.darwin.1"]!!.emoji, b.icon); assertEquals(listOf("08:00"), b.times)
             assertTrue("verwijderde standaardhabit terug", d.habitIds.any { db.habit(it)?.key == "p.darwin.2" })
             assertEquals("standaard eerst, eigen habit eronder", eigenBijDarwin.id, d.habitIds.last()); assertNotNull(db.habit(eigenBijDarwin.id))
             assertNotNull(db.persons.firstOrNull { it.id == oma.id }); assertNotNull(db.habit(omaH.id))
@@ -2084,7 +2085,8 @@ class AppUiTest {
         val a = rule.onNodeWithTag("lettertype-hand").fetchSemanticsNode().boundsInRoot; val b = rule.onNodeWithTag("lettertype-standard").fetchSemanticsNode().boundsInRoot
         assertEquals(a.width, b.width, 1f); assertEquals(a.height, b.height, 1f)
         rule.onNodeWithText("Standaard").assertExists(); rule.onAllNodesWithText("Boekstijl", substring = true).assertCountEquals(0)
-        for (l in I18n.LANGS.keys) assertFalse(l, I18n.table(l).values.any { Regex("\\bNoto\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) || it.contains("Boekstijl", true) || it.contains("serif", true) })
+        val oldFont = Regex("\\b(noto|boekstijl|serif)\\b", RegexOption.IGNORE_CASE)      // als los woord: het Spaanse "anoto" telt niet
+        for (l in I18n.LANGS.keys) assertFalse(l, I18n.table(l).values.any { oldFont.containsMatchIn(it) })
         rule.onNodeWithTag("lettertype-standard").performClick(); rule.waitForIdle(); assertEquals("standard", db.settings.dayFont)
         shot("d56-lettertype")
     }
@@ -2099,14 +2101,28 @@ class AppUiTest {
         show(); tab("Inspiratie")
         val veld = rule.onNode(hasSetTextAction() and hasText("Zoek", substring = true))
         veld.performClick(); veld.performTextInput("darwin"); rule.mainClock.advanceTimeBy(500); rule.waitForIdle()
-        rule.onNodeWithText("Charles Darwin").performClick(); rule.waitForIdle()
-        val knop = rule.onNodeWithContentDescription("Zet Speel 's avonds een spelletje in Habits").performScrollTo()
+        // 5.7: bij zoeken staan gevonden personen meteen open (tikken klapt dicht)
+        val knop = rule.onNodeWithContentDescription("Zet Speel 's avonds een spelletje met iemand in Habits").performScrollTo()
         val voor = knop.fetchSemanticsNode().boundsInRoot.top
         knop.performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
-        val na = rule.onNodeWithContentDescription("Speel 's avonds een spelletje staat in je Habits-bibliotheek").fetchSemanticsNode().boundsInRoot.top
+        val na = rule.onNodeWithContentDescription("Speel 's avonds een spelletje met iemand staat in je Habits-bibliotheek").fetchSemanticsNode().boundsInRoot.top
         assertEquals("geen sprong", voor, na, px(1f))
         rule.onNode(hasSetTextAction() and hasText("darwin")).assertExists()                       // zoekterm blijft
         shot("66-inspiratie-zoeken-toevoegen")
+    }
+
+    /** 5.7: een tijd die er al staat wordt niet dubbel toegevoegd; dan staat er een melding in het formulier zelf. */
+    @Test fun p57_dubbeleTijd_meldingInFormulier() {
+        show(); editVia("Water drinken", "Habits")
+        fun kies(h: Int) {
+            rule.onNodeWithContentDescription("Tijd toevoegen").performScrollTo().performClick(); rule.waitForIdle()
+            val d = org.robolectric.shadows.ShadowDialog.getLatestDialog() as android.app.TimePickerDialog
+            d.updateTime(h, 0); d.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); rule.waitForIdle()
+        }
+        kies(7); rule.mainClock.autoAdvance = false; kies(7); rule.mainClock.advanceTimeBy(100)
+        rule.onAllNodesWithContentDescription("Tijdstip 07:00 wijzigen").assertCountEquals(1)
+        rule.onNodeWithTag("tijd-melding", useUnmergedTree = true).assertTextEquals("07:00 staat er al.")
+        rule.mainClock.advanceTimeBy(3500); rule.onNodeWithTag("tijd-melding", useUnmergedTree = true).assertDoesNotExist(); rule.mainClock.autoAdvance = true
     }
 
     @Test fun f_onbeperktAantalTijden_achtOpslaan_bewerken_weghalen_keuzesZichtbaar() {
@@ -2269,7 +2285,7 @@ class AppUiTest {
         rule.onNodeWithText("Charles Darwin").performScrollTo().performClick(); rule.waitForIdle()
         assertEquals(listOf(db.persons.first { it.key == "kant" }.id), Ui.openPersons.toList())
         rule.onNodeWithText("Charles Darwin").performClick(); rule.waitForIdle()
-        rule.onNodeWithContentDescription("Zet Speel 's avonds een spelletje in Habits").performScrollTo().performClick(); rule.mainClock.advanceTimeBy(2000); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Zet Speel 's avonds een spelletje met iemand in Habits").performScrollTo().performClick(); rule.mainClock.advanceTimeBy(2000); rule.waitForIdle()
         val v = rule.onAllNodesWithTag("boek-vinkje", useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot
         assertTrue("aanraakvlak 48dp", v.width >= px(47.5f) && v.height >= px(47.5f))
         shot("c56-boek-vinkje")
@@ -2285,15 +2301,15 @@ class AppUiTest {
         show(); val start = Ui.circleSeq
         tab("Habits"); tab("Inspiratie"); tab("Dag"); assertEquals("niet bij gewone navigatie", start, Ui.circleSeq)
         tab("Inspiratie"); rule.onNodeWithText("Charles Darwin").performClick(); rule.waitForIdle()
-        rule.onNodeWithContentDescription("Zet Speel 's avonds een spelletje in Habits").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Zet Speel 's avonds een spelletje met iemand in Habits").performScrollTo().performClick()
         rule.mainClock.autoAdvance = false; repeat(20) { rule.mainClock.advanceTimeByFrame() }
         assertEquals(start + 1, Ui.circleSeq); assertEquals("cirkel om Habits", 1, Ui.circleTab)
         shot("81-cirkel-om-habits"); val r = TabCircleDebug.last; assertNotNull("de cirkel wordt getekend", r)
         val tabH = rule.onNodeWithTag("tab-habits", useUnmergedTree = true).fetchSemanticsNode().size
         assertTrue("cirkel blijft binnen het tabvak, boven het streepje (${r} / $tabH)", r!!.bottom < tabH.height + px(6f) && r.width < tabH.width + px(4f))
         rule.mainClock.advanceTimeBy(1500); rule.mainClock.autoAdvance = true; rule.waitForIdle()
-        assertTrue("geen dubbel exemplaar", db.library().count { it.name("nl") == "Speel 's avonds een spelletje" } == 1)
-        assertTrue("niet in de planning", db.library().first { it.name("nl") == "Speel 's avonds een spelletje" }.active.not())
+        assertTrue("geen dubbel exemplaar", db.library().count { it.name("nl") == "Speel 's avonds een spelletje met iemand" } == 1)
+        assertTrue("niet in de planning", db.library().first { it.name("nl") == "Speel 's avonds een spelletje met iemand" }.active.not())
     }
 
     @Test fun kleuren55_hindeloopenBlauwGroenBeige_inBeideThemas() {

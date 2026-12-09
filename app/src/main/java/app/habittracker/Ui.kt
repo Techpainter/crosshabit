@@ -360,7 +360,7 @@ fun pickTime(ctx: Context, initial: String?, onPick: (String) -> Unit) {
     TimePickerDialog(ctx, theme, { _, h, m -> onPick("%02d:%02d".format(h, m)) }, tm.hour, tm.minute, true).show()
 }
 fun dayLetters(lang: String): List<String> = trl(lang, "day_letters").split(",")
-/** Compacte planning: "08:00 · ma wo vr", "elke dag", "09:30 · werkdagen". */
+/** Compacte planning: "08:00 · ma wo vr", "elke dag", "09:30 · werkdagen"; zonder dagen: "08:00" of "". */
 fun planLabel(h: Habit, lang: String): String {
     val d = h.days.sorted()
     val days = when {
@@ -369,7 +369,8 @@ fun planLabel(h: Habit, lang: String): String {
         d == listOf(6, 7) -> trl(lang, "weekend")
         else -> d.joinToString(" ") { dayLetters(lang)[it - 1].lowercase() }
     }
-    return listOfNotNull(h.time, days).joinToString(" · ")
+    // 12-2026: zonder dagen alleen de tijd (of leeg), geen losse " · "
+    return listOfNotNull(h.time, days).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
 /* ---------------- icoontjes ---------------- */
