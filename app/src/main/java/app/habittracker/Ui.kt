@@ -1,5 +1,6 @@
 package app.habittracker
 
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
 import android.app.TimePickerDialog
@@ -359,7 +360,7 @@ fun pickTime(ctx: Context, initial: String?, onPick: (String) -> Unit) {
     TimePickerDialog(ctx, theme, { _, h, m -> onPick("%02d:%02d".format(h, m)) }, tm.hour, tm.minute, true).show()
 }
 fun dayLetters(lang: String): List<String> = trl(lang, "day_letters").split(",")
-/** Compacte planning: "08:00 · ma wo vr", "elke dag", "09:30 · werkdagen". */
+/** Compacte planning: "08:00 · ma wo vr", "elke dag", "09:30 · werkdagen"; zonder dagen: "08:00" of "". */
 fun planLabel(h: Habit, lang: String): String {
     val d = h.days.sorted()
     val days = when {
@@ -368,7 +369,8 @@ fun planLabel(h: Habit, lang: String): String {
         d == listOf(6, 7) -> trl(lang, "weekend")
         else -> d.joinToString(" ") { dayLetters(lang)[it - 1].lowercase() }
     }
-    return listOfNotNull(h.time, days).joinToString(" · ")
+    // 12-2026: zonder dagen alleen de tijd (of leeg), geen losse " · "
+    return listOfNotNull(h.time, days).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
 /* ---------------- icoontjes ---------------- */
@@ -393,6 +395,8 @@ val FOLDER = listOf("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a
 val FOLDER_PLUS = FOLDER + listOf("M12 10.5v5M9.5 13h5")
 /** 4.9: sorteericoon (drie streepjes, steeds korter) en chevron omlaag. */
 val SORT = listOf("M4 7h16", "M4 12h11", "M4 17h6")
+/** 5.7: persoon met plus (nieuwe persoon toevoegen). */
+val USER_PLUS = listOf("M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0", "M16 19h6", "M19 16v6", "M6 21v-2a4 4 0 0 1 4 -4h4")
 val CHEVRON_DOWN = listOf("M6 9l6 6l6-6")
 /** Trechter: categoriefilter. */
 val FILTER = listOf("M4 5h16l-6 7.5V18l-4 2v-7.5z")
@@ -515,6 +519,9 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
     var goal by remember { mutableStateOf(initGoal ?: "") }
     val field = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line)
     fun setTimes(l: List<String?>) { val n = normTimes(l); times.clear(); times.addAll(n) }
+    // 5.7: een tijd die er al staat wordt niet dubbel toegevoegd: zeg dat in het formulier zelf (3 s; de melding bovenin valt achter het venster)
+    var timeMsg by remember { mutableStateOf("") }
+    LaunchedEffect(timeMsg) { if (timeMsg.isNotEmpty()) { kotlinx.coroutines.delay(3000); timeMsg = "" } }
     // Alleen de velden scrollen; Opslaan en Annuleren blijven altijd zichtbaar, ook boven het toetsenbord.
     // 5.4: categorie en map staan vast boven Opslaan zolang daar ruimte voor is; op een heel klein scherm (of met heel grote letters) scrollen ze mee
     val pickers = @Composable {
@@ -535,14 +542,14 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
         }
         // Doel is altijd meteen een invulveld (ook bij een net toegevoegde habit)
         OutlinedTextField(goal, { goal = it.take(80) }, Modifier.aboveKeyboard().fillMaxWidth().padding(top = 6.dp), singleLine = true,
-            label = { Text(tr("goal_optional")) }, placeholder = { Text(tr("e_g_10_pages")) },
+            label = { Text(tr("goal_optional")) }, placeholder = { Text(tr("goal_placeholder")) },
             trailingIcon = { SpeechMic(goal, 80, tr("goal")) { goal = it } },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), shape = RoundedCornerShape(12.dp), colors = field)
         // tijden en "+ Tijd" in één compacte rij die alleen meegroeit als het nodig is
         FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             times.toList().forEach { tm ->
                 Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(p.chipBg), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.fillMaxHeight().clickable(role = Role.Button) { pickTime(ctx, tm) { nv -> setTimes(times.map { if (it == tm) nv else it }) } }
+                    Box(Modifier.fillMaxHeight().clickable(role = Role.Button) { pickTime(ctx, tm) { nv -> if (nv != tm && nv in times) timeMsg = tr("time_exists", nv) else setTimes(times.map { if (it == tm) nv else it }) } }
                         .semantics { contentDescription = tr("change_time_0", tm) }.padding(start = 12.dp, end = 4.dp), contentAlignment = Alignment.Center) {
                         Text(tm, color = p.chipText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     }
@@ -551,9 +558,11 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
                 }
             }
             SmallChip("+ " + tr("time"), tr("add_time")) {
-                pickTime(ctx, suggestNextTime(times)) { nv -> setTimes(times + nv) }
+                                pickTime(ctx, suggestNextTime(times)) { nv -> if (nv in times) timeMsg = tr("time_exists", nv) else setTimes(times + nv) }
             }
         }
+        if (timeMsg.isNotEmpty()) Text(timeMsg, color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp).testTag("tijd-melding")
+            .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
         // 5.4: de regel "Zonder tijdstip: geen melding." is weg (meer ruimte voor categorie en map)
         Legend(tr("weekdays")); WeekdayPicker(days) { days = it }
         if (!fixed) pickers()

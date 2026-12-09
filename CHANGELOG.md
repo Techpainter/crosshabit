@@ -2,6 +2,23 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 5.7 (gelijk aan de webversie)
+- Habits:
+  - invoerbalk "Nieuwe habit" in plaats van het toevoegscherm; Enter of de groene plus voegt toe en het veld blijft open;
+  - bij toevoegen wordt de plus kort een vinkje met lichtgroene streepjes.
+- Habitkaart:
+  - omlijnde daglijstknop (groene plus / rode min), even groot, zonder tekst;
+  - zonder gekozen dagen opent eerst het bewerkscherm; na opslaan met dagen staat de habit op de daglijst;
+  - naam en doel altijd volledig; het icoontje linksonder is groter.
+- Inhoud: doelen herschreven als motivatie ("Waarom wil je dit volhouden?"), personen gecorrigeerd en uitgebreid; oude standaarddoelen worden bijgewerkt, eigen teksten blijven.
+- Inspiratie:
+  - knop met persoon-plus; het formulier blijft open voor de volgende persoon;
+  - Enter in Naam gaat naar Rol, Enter in Rol bevestigt; Bevestigen kleurt blauw zolang een veld geselecteerd is;
+  - bij zoeken staan gevonden personen open;
+  - beige streepjes rond het vinkje bij toevoegen van een habit.
+- Habit bewerken: een tijd die er al staat geeft nu de melding "08:00 staat er al." in plaats van stil niets te doen.
+- Quote wisselt rustiger.
+
 ## Versie 5.6.2 (UI-aanpassingen en bugfixes)
 - Maand: tijdens zoeken blijven maand en zoekbalk bovenaan bij een andere categorie, ook bij "Nog niets om te tellen"; de zoekopdracht blijft staan.
 - Dag:

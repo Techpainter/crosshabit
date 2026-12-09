@@ -1,0 +1,5 @@
+• Habits: new input bar, add with Enter or the green plus
+• Habit card: outlined day-list button; without days you choose them first
+• Goals rewritten as motivation; people corrected and extended
+• Inspiration: add several people in a row; search shows them opened
+• Message when a time is already there

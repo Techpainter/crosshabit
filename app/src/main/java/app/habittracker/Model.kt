@@ -199,7 +199,9 @@ class Settings(var lang: String = "nl", var paused: Boolean = false,
                /** 5.6.1: verwijderde standaardhabits (sleutels): die komen niet vanzelf terug bij het opnieuw openen van de app. */
                val removedHabits: MutableSet<String> = mutableSetOf(),
                /** 5.6.1: de groep "Archief" onderaan Maand is uitgeklapt (standaard dicht). */
-               var monthArchiveOpen: Boolean = false)
+               var monthArchiveOpen: Boolean = false,
+               /** 12-2026: de inspiratiebibliotheek is eenmalig bijgewerkt (zie [Db.migratePeople1226]). */
+               var people1226: Boolean = false)
 
 /** 5.4: sorteerkeuzes in Maand: eerst "op kleur", dan dezelfde als in de andere tabbladen. */
 val MONTH_SORTS = listOf("color") + SORTS
@@ -293,6 +295,15 @@ class Db(
             settings.goalsFromHints = true
             habits.forEach { h -> if (h.goal == null && h.customName == null) h.goal = STD_HABIT_BY_KEY[h.key]?.hint?.of(lang) }
         }
+        // 12-2026: een Doel dat nog letterlijk een oude standaardtekst is (vaak een moment), wordt het nieuwe doel; ook na import van de web-app.
+        // Niet bij een kopie van een persoonshabit in Habits: wat de gebruiker heeft overgenomen, wordt nooit overschreven.
+        fun newGoal(h: Habit) {
+            val k = h.key ?: return
+            if (h.customName != null || (h.inLibrary && k.startsWith("p."))) return
+            val old = OLD_GOALS[k] ?: return
+            if (h.goal != null && h.goal in old) h.goal = STD_HABIT_BY_KEY[k]?.hint?.of(lang) ?: h.goal
+        }
+        habits.forEach { newGoal(it) }; archive.forEach { newGoal(it.habit) }
         if (!settings.todayZones) {              // 3.8: zonder tijdstip boven of onder het kader, zoals ze eerder ongeveer stonden
             settings.todayZones = true; var timedSeen = false
             habits.forEach { h -> if (h.active) { if (h.times.isNotEmpty()) timedSeen = true else h.below = timedSeen } }
@@ -313,6 +324,7 @@ class Db(
         // 4.9: de habits van een bekend persoon horen alleen bij die persoon (niet in Habits), met aanbevolen dagen en tijden
         // 5.4: een verwijderde standaardpersoon blijft weg (tot "Herstel standaardinhoud")
         for (sp in STD_PEOPLE) if (persons.none { it.key == sp.key } && sp.key !in settings.removedPeople) addStdPerson(sp)
+        if (!settings.people1226) migratePeople1226()
         if (!settings.foldersSeeded) {          // eenmalig: standaardsuggesties ingeklapt in startmappen, eigen habits blijven erbuiten
             settings.foldersSeeded = true
             for (sf in STD_FOLDERS) if (folders.none { it.key == sf.key }) {
@@ -364,7 +376,7 @@ class Db(
                 if (h == null) newStdPersonHabit(k, sp.key)?.let { p.habitIds.add(i.coerceAtMost(p.habitIds.size), it.id) }
                 else {
                     h.customName = null; h.goal = s.hint.of(lang); h.icon = s.emoji; h.categoryId = categories.firstOrNull { it.key == s.categoryKey }?.id
-                    h.times = emptyList(); h.days = ALL_DAYS; recommend(h, sp.key)
+                    h.times = emptyList(); h.days = NO_DAYS; recommend(h, sp.key)      // 12-2026: zonder aanbeveling geen dagen
                 }
             }
             // de standaardhabits weer in hun oorspronkelijke volgorde bovenaan; eigen habits van deze persoon blijven eronder staan
@@ -373,6 +385,62 @@ class Db(
             p.habitIds.clear(); p.habitIds.addAll(std + rest)
         }
         return STD_PEOPLE.size
+    }
+    /**
+     * 12-2026, eenmalig ([Settings.people1226]; herhaalbaar zonder schade): de bekende personen krijgen de gecorrigeerde inspiratiebibliotheek.
+     * - Een habit in Habits (ook een kopie van een persoonshabit) wordt nooit aangepast. Is de standaardnaam van zo'n kopie veranderd,
+     *   dan houdt hij zijn oude naam (als eigen naam, in de huidige taal).
+     * - Een persoonshabit krijgt de nieuwe dagen en tijden alleen als hij geen eigen naam heeft en nog de oude standaardplanning had
+     *   (of nog helemaal ongepland was: geen tijd, elke dag). Het Doel gaat via [OLD_GOALS] (alleen als het nog een oude standaardtekst is).
+     * - Alleen habits die in 12-2026 nieuw zijn komen erbij; een standaardhabit die de gebruiker bij een persoon had weggehaald, komt niet terug.
+     * - De standaardhabits komen in de nieuwe volgorde bovenaan; eigen habits van de gebruiker eronder, in hun eigen volgorde.
+     * - Darwins middagrust was de gedeelde standaardhabit s06 ("Doe een powernap"); een niet-aangepaste kopie bij Darwin wordt p.darwin.3.
+     */
+    private fun migratePeople1226() {
+        settings.people1226 = true
+        val o = OLD_PEOPLE_1226
+        fun isOldPlan(h: Habit, r: Pair<List<String>, Set<Int>>?) =
+            (h.times.isEmpty() && h.days == ALL_DAYS) || (r != null && h.times == normTimes(r.first) && h.days == r.second)
+        fun freeze(h: Habit) {
+            val k = h.key
+            if (!h.inLibrary || h.customName != null || k == null || k !in o.names) return
+            val was = o.names.getValue(k).getOrNull(OLD_NAME_LANGS.indexOf(lang).coerceAtLeast(0))
+            if (was != null && was != h.name(lang)) h.customName = was
+        }
+        habits.forEach { freeze(it) }; archive.forEach { freeze(it.habit) }
+        for (sp in STD_PEOPLE) for (p in persons.filter { it.key == sp.key }) {
+            val oldKeys = o.keys[sp.key] ?: emptyList()
+            fun mine() = p.habitIds.mapNotNull { habit(it) }.filter { !it.inLibrary }
+            fun slot(h: Habit) = if (sp.key == "darwin" && h.key == "s06") "p.darwin.3" else h.key
+            if (sp.key == "darwin" && mine().none { it.key == "p.darwin.3" }) {
+                val nap = mine().firstOrNull { it.key == "s06" }; val s06 = STD_HABIT_BY_KEY["s06"]; val d3 = STD_HABIT_BY_KEY["p.darwin.3"]
+                if (nap != null && s06 != null && d3 != null && nap.customName == null && isOldPlan(nap, o.rec["s06@darwin"])) {
+                    val stdGoal = nap.goal == null || nap.goal in (OLD_GOALS["s06"] ?: emptyList()) || nap.goal in s06.hint.all()
+                    nap.key = d3.key
+                    if (stdGoal) nap.goal = d3.hint.of(lang)
+                    if (nap.icon == s06.emoji) nap.icon = d3.emoji
+                    val r = PERSON_REC.getValue(d3.key); nap.times = normTimes(r.first); nap.days = r.second
+                    nap.categoryId = categories.firstOrNull { it.key == d3.categoryKey }?.id ?: nap.categoryId
+                }
+            }
+            for (h in mine()) {
+                val k = h.key
+                if (k == null || h.customName != null || k !in sp.habitKeys) continue
+                val r = PERSON_REC[k]
+                if (r != null && isOldPlan(h, o.rec[k])) { h.times = normTimes(r.first); h.days = r.second }
+                val oi = o.icons[k]; if (oi != null && h.icon == oi) h.icon = STD_HABIT_BY_KEY[k]?.emoji ?: h.icon
+            }
+            val present = mine().map { slot(it) }.toSet()
+            fun wasThere(k: String) = k in oldKeys || (k == "p.darwin.3" && "s06" in oldKeys)
+            for (k in sp.habitKeys) if (k !in present && !wasThere(k)) newStdPersonHabit(k, sp.key)?.let { p.habitIds += it.id }
+            val ordered = mutableListOf<String>()
+            for (k in sp.habitKeys) {
+                val id = p.habitIds.firstOrNull { x -> x !in ordered && habit(x)?.let { h -> !h.inLibrary && slot(h) == k } == true }
+                if (id != null) ordered += id
+            }
+            val rest = p.habitIds.filter { it !in ordered }
+            p.habitIds.clear(); p.habitIds.addAll(ordered + rest)
+        }
     }
     /**
      * 5.4, eenmalig: vóór 5.4 werd niet bewaard uit welke habit in Habits een habit bij een persoon was gekozen.

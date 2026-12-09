@@ -1,5 +1,9 @@
 package app.habittracker
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -91,12 +95,11 @@ object InspoDrag {
     val keyboard = LocalSoftwareKeyboardController.current; val focusManager = LocalFocusManager.current
     LaunchedEffect(InspoDrag.dragging != null) { if (InspoDrag.dragging != null) { keyboard?.hide(); focusManager.clearFocus() } }   // mappen zichtbaar tijdens slepen
 
-    BigAddBox(tr("add_habits"), false, {
-        openQuickAdd { name ->
-            if (db.findByName(name) != null) false
-            else { db.createInInspiration(name, null, ALL_DAYS, null); Ui.commit(ctx); true }      // bovenaan "Ongesorteerd"
-        }
-    }) {}
+    // 5.7 (gelijk aan web): invoerbalk in plaats van de kaart met venster; Enter of de groene plus voegt toe, het veld blijft open
+    AddBar(tr("new_habit"), tr("add_new_habit_to_habits"), tr("added_to_habits")) { name ->
+        if (AppStore.dbRaw.findByName(name) != null) tr("0_already_exists", name)
+        else { AppStore.dbRaw.createInInspiration(name, null, ALL_DAYS, null); Ui.commit(ctx); null }      // bovenaan "Ongesorteerd"
+    }
     InspoToolbar(filter) { addingFolder = true }
     if (addingFolder) NewFolderRow { addingFolder = false }
     val query = InspoDrag.query.trim()
@@ -170,9 +173,9 @@ object InspoDrag {
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedContainerColor = p.surface, unfocusedContainerColor = p.surface,
                 focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc, focusedPlaceholderColor = p.muted, unfocusedPlaceholderColor = p.muted))
         // 5.1: sorteericoon tussen zoekbalk en "Nieuwe map" (zelfde lijnstijl, grootte en kleur)
-        SortIcon(db.settings.sort, 26.dp) { db.setHabitSort(it) }
+        SortIcon(db.settings.sort, 24.dp) { db.setHabitSort(it) }
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onNewFolder)
-            .semantics { contentDescription = tr("new_folder") }, contentAlignment = Alignment.Center) { SvgPaths(FOLDER_PLUS, 26.dp, p.ink) }
+            .semantics { contentDescription = tr("new_folder") }, contentAlignment = Alignment.Center) { SvgPaths(FOLDER_PLUS, 24.dp, p.ink) }
     }
     FilterChip("insp")
 }
@@ -284,27 +287,49 @@ fun deleteWithUndo(ctx: android.content.Context, scope: CoroutineScope, id: Stri
 /** Habit-kaart zonder gebaren (bijv. in lijsten elders): de gedeelde habitrij met de ronde knop. */
 @Composable fun LibraryCard(h: Habit, bg: androidx.compose.ui.graphics.Color = habitBg(h)) = HabitRow(h, bg = bg) { PlanToggle(h) }
 
-/** Ronde knop: groen + = op Vandaag zetten, rood − = eraf halen. */
+/**
+ * 5.7 (gelijk aan web): schakelaar op de habitkaart, omlijnd (36 dp, lijn 1,5 dp). Niet op de daglijst: groene plus "Op daglijst zetten";
+ * wel: rode min "Van daglijst halen" (de habit blijft in Habits, eerder afvinken blijft bewaard).
+ * Zonder gekozen dagen opent eerst het bewerkscherm; na opslaan met dagen staat hij op de daglijst.
+ */
 @Composable fun PlanToggle(h: Habit) {
-    val ctx = LocalContext.current; val db = AppStore.db
-    RoundToggle(h.active, h.name(db.lang)) {
-        val on = !h.active; db.setActive(h.id, on, today()); Ui.commit(ctx)
-        if (on) Ui.circle(0)              // 5.5: handgetekende groene cirkel om Dag
-        if (on && h.time != null) Ui.askNotifPermission()
+    val ctx = LocalContext.current; val db = AppStore.db; val p = LocalPal.current; val scope = rememberCoroutineScope()
+    var planEdit by remember { mutableStateOf(false) }
+    val on = h.active; val label = tr(if (on) "take_off_daylist" else "put_on_daylist"); val c = if (on) p.remove else p.add
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) {
+        when {
+            on -> { db.setActive(h.id, false, today()); Ui.commit(ctx); scope.launch { Ui.toast(tr("taken_off_daylist")) } }
+            h.days.isEmpty() -> { Ui.fb = tr("choose_days_first"); planEdit = true }
+            else -> {
+                db.setActive(h.id, true, today()); Ui.commit(ctx)
+                Ui.circle(0)              // 5.5: handgetekende groene cirkel om Dag
+                if (h.time != null) Ui.askNotifPermission()
+            }
+        }
+    }.semantics { contentDescription = "$label: ${h.name(db.lang)}"; stateDescription = if (on) tr("on") else tr("off") }.testTag("daglijst-knop"),
+        contentAlignment = Alignment.Center) {
+        Box(Modifier.size(36.dp).border(1.5.dp, c, CircleShape), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(12.dp)) {
+                val w = 2.dp.toPx(); val m = size.height / 2
+                drawLine(c, Offset(0f, m), Offset(size.width, m), w, StrokeCap.Round)
+                if (!on) drawLine(c, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), w, StrokeCap.Round)
+            }
+        }
     }
+    if (planEdit) EditHabitDialog(h, planOnSave = true) { planEdit = false }
 }
 
 /**
  * Habit bewerken. Geen apart Android-venster meer maar een laag over het app-scherm (net als het toevoegscherm):
  * zo krimpt de laag zeker boven het toetsenbord, schuift het venster met een actief veld naar boven en blijft Opslaan zichtbaar.
  */
-@Composable fun EditHabitDialog(h: Habit, onClose: () -> Unit) {
+@Composable fun EditHabitDialog(h: Habit, planOnSave: Boolean = false, onClose: () -> Unit) {
     val close by rememberUpdatedState(onClose)
-    val layer = remember(h.id) { @Composable { AppStore.db.habit(h.id)?.let { EditHabitLayer(it) { close() } } ?: Unit } }
+    val layer = remember(h.id) { @Composable { AppStore.db.habit(h.id)?.let { EditHabitLayer(it, planOnSave) { close() } } ?: Unit } }
     DisposableEffect(h.id) { Ui.overlay = layer; onDispose { if (Ui.overlay === layer) Ui.overlay = null } }
 }
 
-@Composable fun EditHabitLayer(h: Habit, onClose: () -> Unit) {
+@Composable fun EditHabitLayer(h: Habit, planOnSave: Boolean = false, onClose: () -> Unit) {
     val ctx = LocalContext.current; val p = LocalPal.current; val db = AppStore.db
     androidx.activity.compose.BackHandler(onBack = onClose)
     val imeOpen = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
@@ -325,8 +350,12 @@ fun deleteWithUndo(ctx: android.content.Context, scope: CoroutineScope, id: Stri
                 // ook als er (uit een eerdere versie) al een tweede habit met dezelfde naam bestaat. Het bijwerken gebeurt altijd op het id van deze habit.
                 val renamed = !name.trim().equals(h.name(db.lang).trim(), ignoreCase = true)
                 if (renamed && db.nameTakenFor(h, name)) { error = tr("a_habit_with_that_name_already"); return@HabitForm }
-                db.editHabit(h.id, name, times, days, cat, goal); db.setHabitIcon(h.id, icon); db.setHabitFolder(h.id, folder); Ui.commit(ctx); onClose()
-                if (h.active && times.isNotEmpty()) Ui.askNotifPermission()
+                val plan = planOnSave && !h.active && days.isNotEmpty()
+                db.editHabit(h.id, name, times, days, cat, goal); db.setHabitIcon(h.id, icon); db.setHabitFolder(h.id, folder)
+                if (plan) db.setActive(h.id, true, today())
+                Ui.commit(ctx); onClose()
+                if (plan) Ui.circle(0)
+                if ((h.active || plan) && times.isNotEmpty()) Ui.askNotifPermission()
             }
             // de melding staat in het venster zelf (niet onder de donkere laag), zodat je ziet waarom er niet is opgeslagen
             error?.let { Text(it, color = p.remove, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) }
