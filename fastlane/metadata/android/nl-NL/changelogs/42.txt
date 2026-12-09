@@ -1,0 +1,5 @@
+• Habits: nieuwe invoerbalk, toevoegen met Enter of de groene plus
+• Habitkaart: omlijnde daglijstknop; zonder dagen kies je die eerst
+• Doelen herschreven als motivatie; personen gecorrigeerd en uitgebreid
+• Inspiratie: meerdere personen achter elkaar toevoegen; zoeken toont ze open
+• Melding als een tijd er al staat
