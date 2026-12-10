@@ -1,0 +1,10 @@
+// Voegt audit/android alleen toe aan de unit-tests als dit init-script wordt meegegeven:
+//   ./gradlew :app:testDebugUnitTest --init-script audit/android/init.gradle --tests 'app.habittracker.audit.*'
+// Zo komen de audit-tests niet in de bestaande testsuite.
+allprojects {
+    afterEvaluate { p ->
+        if (p.name == 'app') {
+            p.extensions.getByName('android').sourceSets.getByName('test').java.srcDir(p.rootProject.file('audit/android/src'))
+        }
+    }
+}
