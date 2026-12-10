@@ -150,7 +150,7 @@ private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeig
  * 5.6: één klein icoon naast de zoekbalk, zonder menu. Staat er een kalender open: twee chevrons naar elkaar toe (alles inklappen);
  * alles dicht: twee chevrons van elkaar af (alles uitklappen). Tijdens zoeken gedempt en zonder functie.
  */
-@Composable private fun FoldAllButton(anyOpen: Boolean, enabled: Boolean, onClick: () -> Unit) {
+@Composable fun FoldAllButton(anyOpen: Boolean, enabled: Boolean, tag: String = "maand-alles", onClick: () -> Unit) {
     val p = LocalPal.current
     val reduce = rememberReducedMotion()
     // 0 = van elkaar af (uitklappen), 1 = naar elkaar toe (inklappen); veert zacht mee
@@ -159,7 +159,7 @@ private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeig
     val label = if (anyOpen) tr("collapse_all") else tr("expand_all")
     Box(Modifier.size(44.dp).alpha(if (enabled) 1f else .35f).clip(androidx.compose.foundation.shape.CircleShape)
         .then(if (enabled) Modifier.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick) else Modifier)
-        .semantics { contentDescription = label; if (!enabled) disabled() }.testTag("maand-alles"), contentAlignment = Alignment.Center) {
+        .semantics { contentDescription = label; if (!enabled) disabled() }.testTag(tag), contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
             val w = size.width; val h = size.height; val sw = 2.2.dp.toPx(); val c = p.ink
             // bovenste chevron: punt naar beneden (k=1) of naar boven (k=0); onderste andersom

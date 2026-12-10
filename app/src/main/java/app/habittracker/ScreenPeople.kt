@@ -1,5 +1,15 @@
 package app.habittracker
 
+import androidx.compose.animation.core.tween
+
+import androidx.compose.ui.graphics.compositeOver
+
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+
+import androidx.compose.foundation.interaction.MutableInteractionSource
+
+import androidx.compose.ui.graphics.Color
+
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.foundation.text.KeyboardActions
@@ -38,6 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
+/** 5.8 (11.3): kleur van de knop "Persoon toevoegen", gelijk in licht en donker. */
+val PERSON_ADD = Color(0xFFCFD4C2); val PERSON_ADD_PRESSED = Color(0xFFBCC2AE); val PERSON_ADD_INK = Color(0xFF2A241C)
+
 /** Dagritmes: bekende en eigen personen met hun dagschema (alleen weergave) en gekoppelde habits. Maakt nooit meldingen. */
 @Composable fun PeopleScreen() {
     val ctx = LocalContext.current; val db = AppStore.db; val scope = rememberCoroutineScope()
@@ -51,12 +64,19 @@ import kotlinx.coroutines.launch
     val foldedInSearch = remember { mutableStateListOf<String>() }
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         PeopleSearch(query, { searchFocused = it }, Modifier.weight(1f)) { query = it; foldedInSearch.clear() }
+        // 5.8 (punt 15): alle personen in- of uitklappen, links van het sorteericoon (zelfde knop als in Maand)
+        val visible = db.sortedPersons(if (query.isBlank()) db.persons.toList() else db.persons.filter { personMatches(it, query.trim(), db.lang) })
+        FoldAllButton(visible.any { it.id in open }, enabled = query.isBlank(), tag = "personen-alles") {
+            if (visible.any { it.id in open }) open.removeAll(visible.map { it.id }.toSet()) else visible.forEach { if (it.id !in open) open += it.id }
+        }
         SortIcon(db.settings.personSort) { db.setPersonSort(it) }
-        // 5.7: gevulde beige cirkel (40 dp, tikvlak 48) met persoon-plus; opent alleen het formulier, opslaan pas bij Bevestigen
-        val p = LocalPal.current
-        Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { adding = true }
+        // 5.7: cirkel (40 dp, tikvlak 48) met persoon-plus; opent alleen het formulier, opslaan pas bij Bevestigen
+        // 5.8 (11.3): lichtgroen #CFD4C2 in licht én donker, icoon vast donker (contrast ±10:1), ingedrukt iets donkerder
+        val src = remember { MutableInteractionSource() }; val pressed by src.collectIsPressedAsState()
+        Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = src, indication = null, role = Role.Button) { adding = true }
             .semantics { contentDescription = tr("new_person") }.testTag("nieuwe-persoon"), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(40.dp).clip(CircleShape).background(p.dateBg), contentAlignment = Alignment.Center) { SvgPaths(USER_PLUS, 20.dp, p.ink) }
+            Box(Modifier.size(40.dp).clip(CircleShape).background(if (pressed) PERSON_ADD_PRESSED else PERSON_ADD), contentAlignment = Alignment.Center) {
+                SvgPaths(USER_PLUS, 20.dp, PERSON_ADD_INK) }
         }
     }
     // nieuwe persoon: dezelfde compacte rij als bewerken, direct onder de kopregel; daarna habits in de kaart zelf
@@ -117,7 +137,8 @@ import kotlinx.coroutines.launch
         onSave(n, role.trim())
         if (keepOpen) { name = ""; role = ""; runCatching { nameReq.requestFocus() } }
     }
-    val field = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line)
+    // 5.8 (punt 14): Naam en Rol op de lichte vlakkleur, net als de andere invoervelden
+    val field = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedContainerColor = p.surface, unfocusedContainerColor = p.surface)
     Column(Modifier.fillMaxWidth()) {
         OutlinedTextField(name, { name = it.take(60) }, Modifier.aboveKeyboard().fillMaxWidth().focusRequester(nameReq).onFocusChanged { nameFocus = it.isFocused }.testTag("persoon-naam"),
             singleLine = true, label = { Text(tr("name")) },
@@ -193,10 +214,8 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
                     }
                 }
                 editHabit?.let { id -> db.habit(id)?.let { eh -> EditHabitDialog(eh) { editHabit = null } } }
-                // 5.5: kiezen uit Habits koppelt de habit aan deze persoon (meteen het vinkje); dubbel koppelen kan niet
-                AddHabitButton { openSpotlight({ id -> HabitLinks.isAtPerson(db, person.id, id) },
-                    onPick = { h -> HabitLinks.addToPerson(db, person.id, h.id); Ui.commit(ctx) },
-                    onCreate = { name -> db.addHabitForPerson(person.id, name, null); Ui.commit(ctx) }) }
+                // 5.8 (Deel A): zoekbalk met resultaten in de layout, in plaats van de knop "Habit toevoegen" met het zoekscherm
+                PersonAddBar(person)
             }
         }
     }
@@ -210,7 +229,11 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
 @Composable private fun PersonHabitRow(h: Habit, modifier: Modifier, dragHandle: Modifier, onEdit: () -> Unit, onDelete: () -> Unit) {
     val ctx = LocalContext.current; val db = AppStore.db; val name = h.name(db.lang); val scope = rememberCoroutineScope()
     val copy = HabitLinks.libraryHabitOf(db, h.id)
-    HabitRow(h, modifier, dragHandle, bg = LocalPal.current.bg, showPlan = false, onEdit = onEdit, onDelete = onDelete, deleteLabel = tr("delete_0", name),
+    // 5.8 (Deel A): net toegevoegd via de zoekbalk → 1,2 s een zacht blauwe achtergrond
+    val pal = LocalPal.current; val fresh = PersonBar.justAdded == h.id
+    val bg by androidx.compose.animation.animateColorAsState(if (fresh) pal.acc.copy(alpha = .18f).compositeOver(pal.bg) else pal.bg,
+        tween(if (fresh) 150 else 1000), label = "nieuw")
+    HabitRow(h, modifier, dragHandle, bg = bg, showPlan = false, onEdit = onEdit, onDelete = onDelete, deleteLabel = tr("delete_0", name),
         // 5.6.1: tijd en dagen blijven altijd staan; staat de habit in Habits, dan rechts daarvan "•  In Habits" (alleen een status, geen knop)
         // 5.7: hetzelfde kleine middenpunt als tussen tijd en dagen; geen losse scheidingstekens als er geen planning is
         subline = listOf(planLabel(h, db.lang), if (copy != null) tr("in_habits") else "").filter { it.isNotEmpty() }.joinToString(" · ")) {

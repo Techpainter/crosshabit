@@ -134,6 +134,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     val open = Db.TodayParts(parts.untimed.filter { !isDone(it) }, parts.timed.filter { !isDone(it) })
     val doneSlots = (parts.timed + parts.untimed).filter { isDone(it) }
     val scope = rememberCoroutineScope(); val reduced = rememberReducedMotion()
+    ExportReminder()                                              // 5.8: rustige herinnering als de laatste export > 30 dagen geleden is
     // één regel: filtertrechter (met chip zolang er een filter actief is), dan de voortgangsbalk, rechts de voortgang in cijfers
     Row(Modifier.padding(bottom = if (past || future) 6.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
         FilterButton("today"); FilterChip("today", Modifier)

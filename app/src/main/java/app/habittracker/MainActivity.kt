@@ -1,5 +1,7 @@
 package app.habittracker
 
+import kotlinx.coroutines.launch
+
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
@@ -142,16 +144,21 @@ fun dayCheck(ctx: android.content.Context) {
         // Eerst de randen (statusbalk, navigatiebalk én toetsenbord), dan pas scrollen: zo eindigt het zichtbare scrollgebied boven het
         // toetsenbord en schuift een veld met focus echt boven het toetsenbord in beeld (niet erachter).
         // 4.9: onderaan geen vaste beige strook meer: de inhoud loopt door achter de navigatiebalk (de ruimte daarvoor zit onderaan ín de lijst)
-        Column(Modifier.widthIn(max = 560.dp).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+        // 5.8 (11.1): geen vaste beige strook meer bovenaan. De statusbalkruimte zit nu ín de scrollende inhoud (edge-to-edge): bovenaan
+        // begint de inhoud direct onder de statusbalk, en bij scrollen loopt hij eronder door. Een smalle sluier precies ter hoogte van de
+        // statusbalk houdt de klok en icoontjes leesbaar.
+        Column(Modifier.widthIn(max = 560.dp).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .windowInsetsPadding(WindowInsets.ime)
             .onGloballyPositioned { Ui.viewport = it.boundsInRoot() }
-            .then(if (Ui.overlay != null) Modifier.clearAndSetSemantics { } else Modifier).verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 14.dp)) {
+            .then(if (Ui.overlay != null) Modifier.clearAndSetSemantics { } else Modifier).verticalScroll(scroll)
+            .windowInsetsPadding(WindowInsets.statusBars).padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 14.dp)) {
             Header(settingsOpen = tab == 4, onSettings = { tab = 4; Ui.fb = ""; Ui.openSwipe = null }) { if (tab != 0) { tab = 0; Ui.openSwipe = null } }; Quote()
             TabRow(tabs, tab) { tab = it; Ui.fb = ""; Ui.openSwipe = null }
             Melding()
             when (tab) { 0 -> TodayScreen { confetti++ }; 1 -> NoTapAnimation { InspoScreen() }; 2 -> NoTapAnimation { PeopleScreen() }; 3 -> MonthScreen(); else -> SettingsScreen() }
             Spacer(Modifier.height(if (Ui.bottomBar != null) 150.dp else 80.dp)); Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
+        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(p.bg.copy(alpha = .94f)))
         // Vaste balk onderaan (bijv. "+ Nieuwe map", of Annuleer + vinkje bij Persoon bewerken); blijft boven het toetsenbord
         Ui.bottomBar?.let { bar ->
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(p.bg).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
@@ -166,6 +173,7 @@ fun dayCheck(ctx: android.content.Context) {
             Snackbar(it, shape = RoundedCornerShape(16.dp), containerColor = p.ink, contentColor = p.bg, actionColor = p.acc)      // 5.6: rondere hoekjes
         }
         if (confetti > 0) Confetti(confetti)
+        DataHost()                                                  // 5.8: exporteren/importeren met wachtwoord, opslagproblemen
     }
 }
 
@@ -224,12 +232,14 @@ fun dayCheck(ctx: android.content.Context) {
 
 /**
  * Quote van de dag, alleen als hij via de quoteknop bovenaan is aangezet (klapt open met een veereffect).
- * Een tik toont een andere quote (nooit dezelfde twee keer achter elkaar): de oude vervaagt en de nieuwe komt er meteen zacht voor in de plaats.
+ * Een tik toont een andere quote (nooit dezelfde twee keer achter elkaar). 5.8: de oude fadet eerst helemaal uit, daarna fadet de nieuwe in.
  */
 @Composable private fun Quote() {
     val p = LocalPal.current; val lang = AppStore.db.lang; val ctx = LocalContext.current
     val all = remember { Quotes.all(ctx) }; if (all.isEmpty()) return
     var idx by rememberSaveable { mutableIntStateOf(Quotes.ofDay(all.size, LocalDate.now(Reminders.zone).toEpochDay())) }
+    var shown by remember { mutableIntStateOf(idx) }; var busy by remember { mutableStateOf(false) }
+    val fade = remember { androidx.compose.animation.core.Animatable(1f) }; val scope = rememberCoroutineScope(); val reduced = rememberReducedMotion()
     androidx.compose.animation.AnimatedVisibility(AppStore.db.settings.quotes,
         enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 380f), expandFrom = Alignment.Top) +
             androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
@@ -249,15 +259,24 @@ fun dayCheck(ctx: android.content.Context) {
                 with(density) { most.toDp() + (5 + 1 + 4).dp }          // 4.9: iets minder hoog
             }
             Box(Modifier.fillMaxWidth().height(boxH).clip(RoundedCornerShape(topEnd = 10.dp, bottomEnd = 10.dp)).background(p.surface)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = tr("another_quote")) { idx = Quotes.next(all.size, idx) }
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = tr("another_quote")) {
+                    if (busy) return@clickable
+                    if (reduced) { idx = Quotes.next(all.size, idx); shown = idx; return@clickable }
+                    busy = true
+                    scope.launch {
+                        fade.animateTo(0f, androidx.compose.animation.core.tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                        idx = Quotes.next(all.size, idx); shown = idx
+                        fade.animateTo(1f, androidx.compose.animation.core.tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                        busy = false
+                    }
+                }
                 .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
                 .drawBehind { drawRect(p.acc, size = Size(3.dp.toPx(), size.height)) }) {
-                androidx.compose.animation.Crossfade(idx.coerceIn(0, all.lastIndex), animationSpec = androidx.compose.animation.core.tween(700), label = "quote") { i ->      // 5.7: rustiger wisselen (gelijk aan web)
-                    val q = all[i]
-                    Column(Modifier.fillMaxSize().padding(start = 15.dp, end = 12.dp, top = 5.dp, bottom = 4.dp), verticalArrangement = Arrangement.Center) {
-                        Text("\u201C" + q.text(lang) + "\u201D", style = quoteStyle, color = p.ink)
-                        Text("\u2014 " + q.by(lang), style = byStyle, color = p.muted, modifier = Modifier.fillMaxWidth().padding(top = 1.dp))
-                    }
+                // 5.8 (punt 16): eerst de huidige quote helemaal uitfaden, pas daarna de volgende infaden (nooit twee tegelijk zichtbaar)
+                val q = all[shown.coerceIn(0, all.lastIndex)]
+                Column(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.padding(start = 15.dp, end = 12.dp, top = 5.dp, bottom = 4.dp), verticalArrangement = Arrangement.Center) {
+                    Text("\u201C" + q.text(lang) + "\u201D", style = quoteStyle, color = p.ink)
+                    Text("\u2014 " + q.by(lang), style = byStyle, color = p.muted, modifier = Modifier.fillMaxWidth().padding(top = 1.dp))
                 }
             }
         }

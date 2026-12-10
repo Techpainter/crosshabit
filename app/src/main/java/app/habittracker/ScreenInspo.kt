@@ -173,6 +173,10 @@ object InspoDrag {
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedContainerColor = p.surface, unfocusedContainerColor = p.surface,
                 focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc, focusedPlaceholderColor = p.muted, unfocusedPlaceholderColor = p.muted))
         // 5.1: sorteericoon tussen zoekbalk en "Nieuwe map" (zelfde lijnstijl, grootte en kleur)
+        // 5.8 (punt 15): alle mappen in- of uitklappen, links van het sorteericoon (zelfde knop als in Maand)
+        FoldAllButton(db.folders.any { it.expanded }, enabled = InspoDrag.query.isBlank(), tag = "habits-alles") {
+            val anyOpen = AppStore.dbRaw.folders.any { it.expanded }; AppStore.dbRaw.folders.forEach { it.expanded = !anyOpen }; AppStore.save(); AppStore.bump()
+        }
         SortIcon(db.settings.sort, 24.dp) { db.setHabitSort(it) }
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onNewFolder)
             .semantics { contentDescription = tr("new_folder") }, contentAlignment = Alignment.Center) { SvgPaths(FOLDER_PLUS, 24.dp, p.ink) }

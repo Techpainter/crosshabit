@@ -124,16 +124,31 @@ private val FONT_CARD_TEXT = androidx.compose.ui.text.TextStyle(
     val ctx = LocalContext.current; val db = AppStore.db; val p = LocalPal.current
     var ask by remember { mutableStateOf(false) }
     var askReset by remember { mutableStateOf(false) }
-    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) try { ctx.contentResolver.openOutputStream(uri)?.use { it.write(Json.exportText(AppStore.dbRaw).toByteArray()) }; Ui.fb = tr("export_saved") }
-        catch (e: Exception) { Ui.fb = tr("saving_failed") }
-    }
+    var clean by remember { mutableStateOf<Cleanup?>(null) }
     Card {
         Heading(tr("default_content"))
         Muted(tr("regret_changes_to_the_well_known"), 12.sp, Modifier.padding(bottom = 8.dp))
         Btn(tr("restore_default_content")) { ask = true }
         Muted(tr("reset_explain"), 12.sp, Modifier.padding(top = 14.dp, bottom = 8.dp))
         Btn(tr("reset_to_default"), modifier = Modifier.testTag("reset-knop")) { askReset = true }
+        // 5.8 (21): opschonen; elke knop heeft een eigen bevestiging, Annuleren is de veilige keuze
+        Muted(tr("cleanup_intro"), 12.sp, Modifier.padding(top = 14.dp, bottom = 4.dp))
+        listOf("habits_done" to CLEANUPS.take(2), "finished_todos" to CLEANUPS.drop(2)).forEach { (title, list) ->
+            Legend(tr(title))
+            Column(Modifier.padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                list.forEach { c -> Btn(tr(c.key), danger = true, modifier = Modifier.testTag("opschonen-" + c.key)) { clean = c } }
+            }
+        }
+    }
+    clean?.let { c ->
+        AlertDialog(onDismissRequest = { clean = null }, modifier = Modifier.testTag("opschonen-vraag"),
+            title = { Text(tr(c.key + "_title")) }, text = { Text(tr(c.key + "_body")) },
+            confirmButton = { TextButton(onClick = {
+                val n = c.run(AppStore.dbRaw, today()); clean = null; Ui.commit(ctx)
+                Ui.fb = if (n > 0) tr("cleared_0", n) else tr("nothing_to_clear")
+            }, colors = ButtonDefaults.textButtonColors(contentColor = p.remove), modifier = Modifier.testTag("opschonen-ja")) {
+                Text(tr(if (c.all) "delete_all" else "delete"), fontWeight = FontWeight.SemiBold) } },
+            dismissButton = { TextButton(onClick = { clean = null }) { Text(tr("cancel")) } })
     }
     if (ask) AlertDialog(onDismissRequest = { ask = false },
         title = { Text(tr("restore_default_content_2")) },
@@ -153,14 +168,22 @@ private val FONT_CARD_TEXT = androidx.compose.ui.text.TextStyle(
         }, colors = ButtonDefaults.textButtonColors(contentColor = p.remove), modifier = Modifier.testTag("reset-ja")) { Text(tr("reset_button"), fontWeight = FontWeight.SemiBold) } },
         dismissButton = {
             TextButton(onClick = { askReset = false }) { Text(tr("cancel")) }
-            TextButton(onClick = { exporter.launch("crosshabit-" + LocalDate.now() + ".json") }) { Text(tr("export_first")) }
+            TextButton(onClick = { askReset = false; DataFlow.startExport() }, modifier = Modifier.testTag("reset-exporteren")) { Text(tr("export_first")) }
         })
 }
 
+/** 5.8 (21): de vier opschoonacties. "Oud" = vóór de vorige kalendermaand, op afrondingsdatum. */
+private class Cleanup(val key: String, val all: Boolean, val run: (Db, String) -> Int)
+private val CLEANUPS = listOf(
+    Cleanup("clear_all_checks", true) { db, _ -> db.clearAllChecks() },
+    Cleanup("clear_old_checks", false) { db, t -> db.clearChecksBefore(t) },
+    Cleanup("clear_all_tasks", true) { db, _ -> db.clearDoneTasks() },
+    Cleanup("clear_old_tasks", false) { db, t -> db.clearDoneTasksBefore(t) })
+
 /** 5.6: geel waarschuwingsbord met uitroepteken (vector, geen emoji). */
-@Composable fun WarningSign(size: Dp) {
+@Composable fun WarningSign(size: Dp, decorative: Boolean = false) {
     val desc = tr("warning")
-    Canvas(Modifier.size(size).semantics { contentDescription = desc }) {
+    Canvas(Modifier.size(size).then(if (decorative) Modifier else Modifier.semantics { contentDescription = desc })) {
         val w = this.size.width; val h = this.size.height
         val tri = Path().apply { moveTo(w * .5f, h * .06f); lineTo(w * .97f, h * .90f); lineTo(w * .03f, h * .90f); close() }
         drawPath(tri, Color(0xFFF2C230))
@@ -195,11 +218,28 @@ private operator fun <T> List<T>.component5() = this[4]
                 Btn(tr("open_settings")) { ctx.startActivity(Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(AndroidSettings.EXTRA_APP_PACKAGE, ctx.packageName)) }
             }
         }
-        if (Build.VERSION.SDK_INT >= 31 && !Reminders.canExact(ctx)) {
-            Muted(tr("reminders_may_now_arrive_a_few"), 12.sp, Modifier.padding(top = 8.dp))
-            Btn(tr("allow_exact_times"), modifier = Modifier.padding(top = 6.dp)) {
-                ctx.startActivity(Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + ctx.packageName)))
+        // 5.8 (audit): Android 12 kent alleen SCHEDULE_EXACT_ALARM (toestemming van de gebruiker); vanaf 13 geldt USE_EXACT_ALARM
+        // (automatisch toegestaan), maar een fabrikant of beleid kan het toch uitzetten: dan een waarschuwing.
+        val exact = Reminders.canExact(ctx)
+        if (Build.VERSION.SDK_INT in 31..32) {
+            Muted(tr("exact_alarm_12") + if (exact) "" else " " + tr("reminders_may_now_arrive_a_few"), 12.sp, Modifier.padding(top = 8.dp).testTag("exact-uitleg"))
+            if (!exact) Btn(tr("allow_exact_times"), modifier = Modifier.padding(top = 6.dp)) {
+                runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + ctx.packageName))) }
             }
+        } else if (Build.VERSION.SDK_INT >= 33 && !exact) {
+            Row(Modifier.padding(top = 8.dp).testTag("exact-waarschuwing"), verticalAlignment = Alignment.CenterVertically) {
+                WarningSign(20.dp, decorative = true); Muted(tr("exact_alarm_off"), 12.sp, Modifier.padding(start = 8.dp))
+            }
+            Btn(tr("open_settings"), modifier = Modifier.padding(top = 6.dp)) {
+                runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) }
+            }
+        }
+        // 5.8 (audit): batterijbesparing kan meldingen uitstellen; alleen uitleg en een knop naar de lijst (geen directe vrijstellingsvraag)
+        Body(tr("battery_title"), 14.sp, FontWeight.SemiBold, Modifier.padding(top = 14.dp))
+        Muted(tr("battery_explain"), 12.sp, Modifier.padding(top = 2.dp, bottom = 6.dp))
+        Btn(tr("battery_settings"), modifier = Modifier.testTag("batterij-knop")) {
+            runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                .onFailure { runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) } }
         }
     }
 }
@@ -255,33 +295,24 @@ private operator fun <T> List<T>.component5() = this[4]
     }
 }
 
+/**
+ * Exporteren en importeren. 5.8: standaard met wachtwoord (DataFlow.kt), datum van de laatste export en de vaste tekst over back-ups
+ * (allowBackup staat uit: er is geen automatische back-up).
+ */
 @Composable private fun DataCard() {
-    val ctx = LocalContext.current; val db = AppStore.db
-    var pending by remember { mutableStateOf<Db?>(null) }
-    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) try { ctx.contentResolver.openOutputStream(uri)?.use { it.write(Json.exportText(AppStore.dbRaw).toByteArray()) }; Ui.fb = tr("export_saved") }
-        catch (e: Exception) { Ui.fb = tr("saving_failed") }
-    }
-    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val d = try { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }?.let(Json::parseImport) } catch (e: Exception) { null }
-        if (d == null) Ui.fb = tr("this_file_can_t_be_imported") else pending = d
-    }
+    val db = AppStore.db; val last = db.settings.lastExport
+    val fmt = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG).withLocale(java.util.Locale.forLanguageTag(db.lang))
+    val whenText = if (last > 0) java.time.Instant.ofEpochMilli(last).atZone(java.time.ZoneId.systemDefault()).toLocalDate().format(fmt) else null
     Card {
         Heading(tr("export_import"))
-        Muted(tr("includes_habits_categories_people_daily_rhythms"), 12.sp, Modifier.padding(bottom = 8.dp))
+        Muted(tr("includes_habits_categories_people_daily_rhythms"), 12.sp, Modifier.padding(bottom = 6.dp))
+        Body(tr("no_auto_backup"), 13.sp, FontWeight.SemiBold, Modifier.padding(bottom = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Btn(tr("export")) { exporter.launch("crosshabit-" + LocalDate.now() + ".json") }
-            Btn(tr("import")) { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+            Btn(tr("export"), modifier = Modifier.testTag("exporteren")) { DataFlow.startExport() }
+            Btn(tr("import"), modifier = Modifier.testTag("importeren")) { DataFlow.startImport() }
         }
-        Muted(tr("your_data_stays_on_this_device"), 12.sp, Modifier.padding(top = 8.dp))
-    }
-    pending?.let { d ->
-        AlertDialog(onDismissRequest = { pending = null },
-            text = { Text(trn("import_n_planned_habits", d.habits.count { it.active })) },
-            confirmButton = { TextButton(onClick = { AppStore.replaceDb(d); AppStore.rt.cursor = System.currentTimeMillis(); Ui.filters.keys.toList().forEach { Ui.filters[it] = ALL }
-                Ui.commit(ctx); Ui.fb = tr("imported"); pending = null }) { Text(tr("import")) } },
-            dismissButton = { TextButton(onClick = { pending = null }) { Text(tr("cancel")) } })
+        Muted(if (whenText != null) tr("last_export_0", whenText) else tr("last_export_never"), 12.sp, Modifier.padding(top = 8.dp).testTag("laatste-export"))
+        Muted(tr("your_data_stays_on_this_device"), 12.sp, Modifier.padding(top = 6.dp))
     }
 }
 

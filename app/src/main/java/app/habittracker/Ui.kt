@@ -1,5 +1,7 @@
 package app.habittracker
 
+import androidx.compose.ui.graphics.compositeOver
+
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
@@ -411,15 +413,16 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
         .drawBehind { if (accent) drawRect(p.acc, size = Size(3.dp.toPx(), size.height)) }
         .padding(start = if (accent) 15.dp else 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), content = content)
 }
-@Composable fun Btn(text: String, primary: Boolean = false, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
+@Composable fun Btn(text: String, primary: Boolean = false, enabled: Boolean = true, modifier: Modifier = Modifier, danger: Boolean = false, onClick: () -> Unit) {
     val p = LocalPal.current
     val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     // tekstkleur altijd uit het thema: ook uitgeschakeld en ingedrukt minimaal 4,5:1
-    val bg = when { !enabled -> p.disabledBg; primary -> p.accBtn; pressed -> p.line; else -> p.surface }
-    val fg = when { !enabled -> p.disabledFg; primary -> p.onBtn; else -> p.ink }
+    // 5.8: danger = rustig rood (rode tekst, lichtrode rand en vulling), voor opschoonknoppen
+    val bg = when { !enabled -> p.disabledBg; primary -> p.accBtn; danger -> p.remove.copy(alpha = if (pressed) .14f else .07f).compositeOver(p.surface); pressed -> p.line; else -> p.surface }
+    val fg = when { !enabled -> p.disabledFg; primary -> p.onBtn; danger -> p.remove; else -> p.ink }
     Box(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(bg)
-        .border(1.dp, if (primary && enabled) bg else p.line, RoundedCornerShape(10.dp))
+        .border(1.dp, if (primary && enabled) bg else if (danger && enabled) p.remove.copy(alpha = .35f) else p.line, RoundedCornerShape(10.dp))
         .clickable(interactionSource = src, indication = null, enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center) {
         Text(text, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
