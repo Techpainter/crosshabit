@@ -2,6 +2,29 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 5.8 (gelijk aan de webversie; met de besluiten uit de audit van 10 december 2026)
+- Inspiratie, zoekbalk bij een persoon (vervangt de knop "Habit toevoegen" met het zoekscherm):
+  - typen toont hoogstens 3 habits uit Habits en van de persoon, met de getypte letters vet; accenten en hoofdletters tellen niet mee;
+  - daaronder de rij 'Habit toevoegen: "…"' met een stippelrand (weg bij een exacte naam);
+  - "al bij {naam} ✓" voor habits die de persoon al heeft;
+  - Klaar op het toetsenbord: bestaat hij al bij de persoon, dan knippert die rij; staat hij in Habits, dan wordt hij toegevoegd; anders een nieuwe habit met de getypte tekst;
+  - het toetsenbord blijft open en het paneel past zich aan kleine schermen aan; terug sluit eerst het toetsenbord, dan het paneel.
+- Dag:
+  - afgevinkte habits gaan na een korte pauze naar de groep "Gedaan" (onderaan, te verslepen, weg als hij leeg is);
+  - to-do's kunnen een tijd en een latere datum krijgen; afgeronde to-do's gaan naar het archief.
+- Instellingen:
+  - "Herstel en reset" heet nu "Gegevensbeheer", met vier knoppen om gedane habits of afgeronde to-do's (alles, of ouder dan vorige maand) te wissen, elk met een eigen vraag;
+  - exporteren gaat standaard met een wachtwoord (versleuteld); zonder wachtwoord alleen na een waarschuwing; een versleutelde export openen vraagt het wachtwoord;
+  - de datum van de laatste export staat erbij, met de tekst "Er is geen automatische back-up. Exporteer je gegevens om ze te bewaren.";
+  - Meldingen: uitleg over precieze tijden (Android 12), een waarschuwing als ze uit staan (Android 13+) en uitleg over batterijbesparing.
+- Na 30 dagen zonder export: een rustige herinnering bovenin Dag ("Later" of "Exporteren").
+- Kunnen de opgeslagen gegevens niet gelezen worden (beschadigd, of van een nieuwere versie), dan wordt er eerst een reservekopie bewaard en verschijnt er een melding; lukt opslaan niet, dan volgt een melding met de vraag om te exporteren.
+- Habits en Inspiratie: knop om alles in of uit te klappen.
+- Knop "Persoon toevoegen" lichtgroen; Naam en Rol op een lichte achtergrond.
+- Quotes: de oude fadet eerst uit, dan pas komt de nieuwe.
+- Geen vaste strook meer bovenaan: de inhoud loopt onder de statusbalk door.
+- Techniek: Android-back-up uit (allowBackup=false); opslaan op de achtergrond; systeemmeldingen alleen voor de verwachte acties; een lege dagenselectie wordt niet meer stil "alle dagen".
+
 ## Versie 5.7 (gelijk aan de webversie)
 - Habits:
   - invoerbalk "Nieuwe habit" in plaats van het toevoegscherm; Enter of de groene plus voegt toe en het veld blijft open;
