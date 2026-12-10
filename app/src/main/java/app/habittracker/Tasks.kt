@@ -1,6 +1,7 @@
 package app.habittracker
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -80,9 +81,11 @@ fun taskProblemText(problem: String?): String? = when (problem) {
  * Het blok Taken: kop (lang indrukken = heel blok verslepen), actieve taken, plusknop onder de laatste taak, en onderaan het Archief.
  * [rowOuter] geeft per actieve taak de vaste buitenkant met het sleepgebaar, [rowInner] de laag die met de vinger meeschuift.
  */
-@Composable fun TasksSection(tasks: List<Task>, headerDrag: Modifier, headerActions: List<CustomAccessibilityAction>, rowOuter: (Task) -> Modifier, rowInner: (Task) -> Modifier) {
+@Composable fun TasksSection(tasks: List<Task>, date: String, headerDrag: Modifier, headerActions: List<CustomAccessibilityAction>, rowOuter: (Task) -> Modifier, rowInner: (Task) -> Modifier) {
     val ctx = LocalContext.current; val db = AppStore.db; val today = today()
+    val canCheck = date == today          // 5.8: een to-do voor later kun je pas op die dag afvinken
     val open = db.settings.tasksOpen
+    val loose = tasks.filter { it.dueTime == null }         // 5.8: alleen to-do's zonder tijd hebben een eigen volgorde
     // kop met rechts het plusje (alleen uitgeklapt); de kop zelf blijft de sleepgreep voor het hele blok
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         val doneCount = tasks.count { it.done }
@@ -94,27 +97,28 @@ fun taskProblemText(problem: String?): String? = when (problem) {
         // 5.6: ook zichtbaar als Taken is ingeklapt; tikken klapt Taken dan open en begint een nieuwe taak
         Box(Modifier.padding(end = 8.dp)) { AddTaskButton { if (!db.settings.tasksOpen) { db.settings.tasksOpen = true; Ui.commit(ctx) }; Ui.taskEdit = "new" } }
     }
-    if (open) tasks.forEachIndexed { i, task ->
+    if (open) tasks.forEach { task ->
+        val i = loose.indexOf(task)
         key(task.id) {
-            if (Ui.taskEdit == task.id) TaskEditor(task)
+            if (Ui.taskEdit == task.id) TaskEditor(task, date)
             // 4.9: veeg → bewerken, ← verwijderen (zoals bij habits); tik op de tekst blijft ook bewerken
             else Box(rowOuter(task)) { SwipeCard(onEdit = { Ui.taskEdit = task.id }, onDelete = { deleteTask(ctx, task) }, modifier = Modifier.padding(bottom = 6.dp),
-                deleteLabel = tr("delete_to_do_0", task.text)) { CheckCard(task.text, task.done, canCheck = true, style = CardStyle.Task,
+                deleteLabel = tr("delete_to_do_0", task.text)) { CheckCard(task.text, task.done, canCheck = canCheck, style = CardStyle.Task,
                 modifier = rowInner(task).semantics {
                     customActions = buildList {
                         if (i > 0) add(CustomAccessibilityAction(tr("move_up")) { db.moveTask(task.id, i - 1); Ui.commit(ctx); true })
-                        if (i < tasks.lastIndex) add(CustomAccessibilityAction(tr("move_down")) { db.moveTask(task.id, i + 1); Ui.commit(ctx); true })
+                        if (i in 0 until loose.lastIndex) add(CustomAccessibilityAction(tr("move_down")) { db.moveTask(task.id, i + 1); Ui.commit(ctx); true })
                     }
                 },
                 onNameClick = { Ui.taskEdit = task.id }, nameLabel = tr("edit"),
-                onToggle = { db.toggleTask(task.id) }, onToggled = { Ui.commit(ctx) }) } }
+                onToggle = { db.toggleTask(task.id, today) }, onToggled = { Ui.commit(ctx) }, middle = { TaskTime(task) }) } }
         }
     }
     // nieuwe taak: het invoerveld komt onder de laatste taak
     if (open) {
-        if (Ui.taskEdit == "new") TaskEditor(null)
+        if (Ui.taskEdit == "new") TaskEditor(null, date)
         val archived = db.archivedTasks()
-        if (archived.isNotEmpty()) {
+        if (archived.isNotEmpty() && date == today) {          // 5.8: het Archief staat alleen bij vandaag
             val aOpen = db.settings.archiveOpen
             FoldHeader(tr("tasks_archive"), "${archived.size}", aOpen, Modifier.padding(top = 8.dp), icon = ARCHIVE) { db.settings.archiveOpen = !aOpen; Ui.commit(ctx) }
             if (aOpen) archived.forEach { task -> key("a:" + task.id) { ArchivedRow(task, today) } }
@@ -137,6 +141,7 @@ fun taskProblemText(problem: String?): String? = when (problem) {
 @Composable private fun ArchivedRow(task: Task, today: String) {
     val ctx = LocalContext.current; val db = AppStore.db; val p = LocalPal.current
     CheckCard(task.text, task.done, canCheck = false, style = CardStyle.Archived, onToggle = null) {
+        TaskTime(task)
         // klein archiefdoosje met pijl omhoog: terug naar vandaag
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) {
                 db.reactivateTask(task.id, today); Ui.commit(ctx)
@@ -152,9 +157,13 @@ fun taskProblemText(problem: String?): String? = when (problem) {
  * Het veld krijgt meteen focus en het toetsenbord; veld en knoppen schuiven boven het toetsenbord in beeld.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
-@Composable private fun TaskEditor(task: Task?) {
+@Composable private fun TaskEditor(task: Task?, date: String) {
     val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db; val keyboard = LocalSoftwareKeyboardController.current
     var text by remember { mutableStateOf(task?.text ?: "") }; var error by remember { mutableStateOf<String?>(null) }
+    // 5.8: optionele tijd en de dag (vandaag of later); bij bewerken de huidige waarden
+    val now = today()
+    var time by remember { mutableStateOf(task?.dueTime) }
+    var day by remember { mutableStateOf(task?.day ?: if (date >= now) date else now) }
     val focus = remember { FocusRequester() }; val bring = remember { BringIntoViewRequester() }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val ime = WindowInsets.ime.getBottom(density)
@@ -163,10 +172,12 @@ fun taskProblemText(problem: String?): String? = when (problem) {
     // bij elke stap van het opschuivende toetsenbord opnieuw (de laatste keer als het stilstaat): veld én Opslaan volledig in beeld
     LaunchedEffect(ime, size) { delay(40); bring.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, size.width.toFloat(), size.height + below)) }
     fun save() {
-        val problem = db.taskProblem(text, task?.id)
+        val problem = db.taskProblem(text, task?.id, day)
         if (problem != null) { error = taskProblemText(problem); return }
-        if (task == null) db.addTask(text, today()) else db.editTask(task.id, text)
+        if (task == null) db.addTask(text, day, time)
+        else { db.editTask(task.id, text); db.setTaskTime(task.id, time); if (task.active) db.setTaskDay(task.id, day, now) }
         Ui.taskEdit = null; Ui.commit(ctx)
+        if (day != date) Ui.fb = tr("to_do_planned_on_0", Days.label(day, now, db.lang))
     }
     val label = if (task == null) tr("new_to_do") else tr("edit_to_do")
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).bringIntoViewRequester(bring).onSizeChanged { size = it }) {
@@ -186,11 +197,29 @@ fun taskProblemText(problem: String?): String? = when (problem) {
             keyboardActions = KeyboardActions(onDone = { save() }), shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc))
         error?.let { Text(it, color = p.remove, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp, start = 4.dp)) }
+        // 5.8: tijd (met ×) en dag
+        FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            TimeField(tr("time"), time, clearable = true) { time = it }
+            if (task == null || task.active) Row(verticalAlignment = Alignment.CenterVertically) {
+                Body(tr("task_day"), 14.sp, modifier = Modifier.padding(end = 6.dp))
+                Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).background(p.bg).border(androidx.compose.foundation.BorderStroke(1.dp, p.line), RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button) { pickDate(ctx, day, min = now) { k -> if (k < now) Ui.fb = tr("task_day_past") else day = k } }
+                    .semantics { contentDescription = tr("task_day") + " " + Days.long(day, now, db.lang) }
+                    .padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) { Text(Days.label(day, now, db.lang), color = p.ink, fontSize = 15.sp) }
+            }
+        }
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Btn("✓  " + tr("save"), primary = true, enabled = text.isNotBlank()) { save() }
             Btn(tr("cancel")) { Ui.taskEdit = null }
         }
     }
+}
+
+/** 5.8: de tijd van een to-do, rechts in de rij, in de opmaak van de to-do-tekst (geen habit-stijl). */
+@Composable private fun TaskTime(task: Task) {
+    val t = task.dueTime ?: return; val s = AppStore.db.settings; val d = DayTokens.of(s.dayView); val p = LocalPal.current
+    Text(t, color = p.ink.copy(alpha = if (task.done) .55f else .8f), fontFamily = dayFontFamily(s.dayFont),
+        fontSize = (d.taskSp * dayFontScale(s.dayFont) * .82f).sp, modifier = Modifier.padding(horizontal = 6.dp))
 }
 
 /** Prullenbak in het bewerkveld of vegen naar links: taak direct weg (4.9: zonder melding of Ongedaan maken). */

@@ -36,11 +36,29 @@ object AppStore {
     /** 5.5: de uitleg in Dag staat er tijdens deze opening van de app (alleen de eerste 5 openingen). */
     var introThisOpening by mutableStateOf(false)
 
+    /** 5.8 (audit AUD-001/002/003): opgeslagen gegevens waren onleesbaar of van een nieuwere versie; de ruwe tekst staat onder [key]. */
+    class Rescue(val problem: String, val raw: String, val key: String, val kept: Boolean)
+    var rescue by mutableStateOf<Rescue?>(null); private set
+    fun dismissRescue() { rescue = null }
+    /** 5.8 (AUD-006): wordt (één keer) aangeroepen als opslaan niet lukte. */
+    var onSaveFailed: (() -> Unit)? = null
+    private var saveFailedShown = false
+    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
+    fun rescueKey(at: Long): String = "$KEY_V2-reserve-" + Instant.ofEpochMilli(at).toString().replace(Regex("[:.]"), "-")
+
     @Synchronized fun init(ctx: Context) {
         if (prefs != null) return
         val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE); prefs = p
         val v2 = p.getString(KEY_V2, null)
-        _db = if (v2 != null) Json.readV2(JSONObject(v2)) ?: Db.seeded()
+        val loaded = v2?.let { Json.load(it) }
+        if (v2 != null && loaded?.second != null) {
+            // nooit overschrijven wat niet gelezen kon worden: eerst de ruwe tekst apart bewaren (synchroon, met controle)
+            val key = rescueKey(System.currentTimeMillis())
+            val kept = p.edit().putString(key, v2).commit()
+            rescue = Rescue(loaded.second!!, v2, key, kept)
+        }
+        _db = if (loaded?.first != null) loaded.first!!
+        else if (v2 != null) Db.seeded(I18n.deviceLang(ctx.resources.configuration.locales[0]))
         else if (p.contains(KEY_V1_HABITS) || p.contains(KEY_V1_NOTIF)) {
             val (d, rep) = Json.migrateV1(p.getString(KEY_V1_HABITS, null), p.getString(KEY_V1_NOTIF, null))
             migrationReport = rep; d.settings.introOpens = Db.INTRO_OPENS      // 5.5: bestaande gebruiker: geen uitleg
@@ -51,11 +69,24 @@ object AppStore {
         introThisOpening = _db.settings.introOpens < Db.INTRO_OPENS      // 5.5: telt deze opening van de app
         if (introThisOpening) _db.settings.introOpens++
         rt = Json.readRuntime(p.getString(KEY_RT, null))
+        if (_db.settings.exportNag == 0L) _db.settings.exportNag = System.currentTimeMillis()      // 5.8: telt vanaf het eerste gebruik
         save()
     }
+    /**
+     * Opslaan. 5.8 (AUD-006): de tekst wordt hier gemaakt, het wegschrijven (commit, met uitkomst) gebeurt op een eigen thread;
+     * lukt het niet, dan krijgt de gebruiker één keer een melding met de vraag te exporteren.
+     */
     @Synchronized fun save() {
-        prefs?.edit()?.putString(KEY_V2, Json.writeV2(_db).toString())?.putString(KEY_RT, Json.writeRuntime(rt).toString())?.apply()
+        val p = prefs ?: return
+        if (rescue?.kept == false) return            // onleesbare gegevens konden niet apart bewaard worden: niets overschrijven tot de gebruiker koos
+        val data = Json.writeV2(_db).toString(); val run = Json.writeRuntime(rt).toString()
+        writer.execute {
+            val ok = runCatching { p.edit().putString(KEY_V2, data).putString(KEY_RT, run).commit() }.getOrDefault(false)
+            if (!ok && !saveFailedShown) { saveFailedShown = true; main.post { onSaveFailed?.invoke() } }
+        }
     }
+    /** Alleen voor tests: wachten tot alles is weggeschreven. */
+    fun flushForTests() { writer.submit {}.get() }
     /**
      * 5.6 (H1): een sleep (habit of groep) of het in- of uitklappen van een groep in Dag. Bij de tweede keer verdwijnt de uitleg
      * meteen en komt hij niet meer terug (ook niet bij een volgende opening). Telt alleen zolang de uitleg er staat.
@@ -80,7 +111,7 @@ object AppStore {
     fun replaceDb(d: Db) { _db = d; _db.addMissingDefaults() }
     fun bump() { if (Looper.myLooper() == Looper.getMainLooper()) version++ else main.post { version++ } }
     /** Alleen voor tests. */
-    @Synchronized fun resetForTests(ctx: Context) { prefs = null; _db = Db(); rt = Runtime(); init(ctx) }
+    @Synchronized fun resetForTests(ctx: Context) { flushForTests(); prefs = null; rescue = null; _db = Db(); rt = Runtime(); init(ctx) }
 }
 
 object Json {
@@ -113,11 +144,14 @@ object Json {
             .put("pickedSeeded", d.settings.pickedSeeded).put("removedPeople", JSONArray(d.settings.removedPeople.toList()))
             .put("removedHabits", JSONArray(d.settings.removedHabits.toList())).put("monthArchiveOpen", d.settings.monthArchiveOpen)
             // 12-2026: alleen als hij aan staat (zoals in de web-app), zodat een export van vóór 12-2026 ongewijzigd terugkomt
-            .apply { if (d.settings.people1226) put("people1226", true) })
+            .apply { if (d.settings.people1226) put("people1226", true) }
+            // 5.8: alleen als ze gezet zijn (gelijk aan web)
+            .apply { if (d.settings.lastExport > 0) put("lastExport", d.settings.lastExport); if (d.settings.exportNag > 0) put("exportNag", d.settings.exportNag) })
         // 4.1: tijd op één dag (de standaardtijd van de habit blijft ongewijzigd)
         put("dayTimes", JSONObject(d.dayTimes as Map<*, *>))
         // 4.0: taken (actief en archief) in één lijst; de volgorde is de volgorde van de actieve taken
-        put("tasks", JSONArray().apply { d.tasks.forEach { t -> put(JSONObject().put("id", t.id).put("text", t.text).put("done", t.done).put("status", t.status).put("day", t.day).put("seq", t.seq)) } })
+        put("tasks", JSONArray().apply { d.tasks.forEach { t -> put(JSONObject().put("id", t.id).put("text", t.text).put("done", t.done).put("status", t.status).put("day", t.day).put("seq", t.seq)
+            .apply { t.dueTime?.let { put("dueTime", it) }; t.doneOn?.let { put("doneOn", it) } }) } })      // 5.8: alleen als ze gezet zijn
     }
 
     private fun habitJson(h: Habit): JSONObject = JSONObject().apply {
@@ -140,6 +174,17 @@ object Json {
                 goal = h.str("goal"), startDate = h.str("start")?.takeIf { KEY_RE.matches(it) }, below = h.optBoolean("below"),
                 created = if (h.has("created")) h.optLong("created") else createdFromId(id), origin = h.str("origin"),
                 icon = h.str("symbol"), pickedFrom = h.str("picked"), libraryHabitId = h.str("libraryId"))
+    }
+
+    /**
+     * 5.8 (AUD-001/002/003): opgeslagen tekst lezen met de reden als het niet lukt: "corrupt" (geen geldige JSON of geen v2)
+     * of "newer" (gemaakt met een nieuwere versie). Nooit een uitzondering.
+     */
+    fun load(raw: String): Pair<Db?, String?> {
+        val o = runCatching { JSONObject(raw) }.getOrNull() ?: return null to "corrupt"
+        if (o.optInt("versie") > 2) return null to "newer"
+        val d = runCatching { readV2(o) }.getOrNull() ?: return null to "corrupt"
+        return d to null
     }
 
     fun readV2(o: JSONObject): Db? {
@@ -203,6 +248,7 @@ object Json {
             d.settings.iconsSeeded = s.optBoolean("iconsSeeded"); d.settings.pickedSeeded = s.optBoolean("pickedSeeded")
             s.optJSONArray("removedHabits")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { it in STD_HABIT_BY_KEY }?.let { d.settings.removedHabits += it } }
             d.settings.monthArchiveOpen = s.optBoolean("monthArchiveOpen"); d.settings.people1226 = s.optBoolean("people1226")
+            d.settings.lastExport = s.optLong("lastExport").coerceAtLeast(0); d.settings.exportNag = s.optLong("exportNag").coerceAtLeast(0)
             s.optJSONArray("removedPeople")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { it in STD_PERSON_BY_KEY }?.let { d.settings.removedPeople += it } }
             s.optJSONArray("blocks")?.let { b -> d.setBlocks((0 until b.length()).map { b.optString(it) }) }
         }
@@ -210,7 +256,9 @@ object Json {
             val id = t.str("id")?.takeIf { ID_RE.matches(it) && d.task(it) == null } ?: return@let
             val text = d.cleanTask(t.optString("text")).take(TASK_MAX).ifEmpty { return@let }
             val day = t.str("day")?.takeIf { KEY_RE.matches(it) } ?: return@let
-            d.tasks += Task(id, text, t.optBoolean("done"), if (t.optString("status") == "archived") "archived" else "active", day, t.optLong("seq"))
+            val done = t.optBoolean("done")
+            d.tasks += Task(id, text, done, if (t.optString("status") == "archived") "archived" else "active", day, t.optLong("seq"),
+                dueTime = t.str("dueTime")?.takeIf { validHm(it) }, doneOn = t.str("doneOn")?.takeIf { done && KEY_RE.matches(it) })
         } }
         o.optJSONObject("dayTimes")?.let { m -> m.keys().forEach { k ->
             val v = m.optString(k); val parts = k.split('|')

@@ -397,7 +397,7 @@ class AppUiTest {
     }
 
     @Test fun migratie_vanVersie1_bijEersteStart() {
-        val prefs = app.getSharedPreferences("habit-tracker", 0)
+        val prefs = app.getSharedPreferences("habit-tracker", 0); AppStore.flushForTests()      // 5.8: opslaan gebeurt op de achtergrond
         prefs.edit().clear().putString(AppStore.KEY_V1_HABITS, """[{"id":"h1","name":"Lezen","emoji":"📖","done":{"2026-11-30":1},"notif":{"mode":"daily","dailyTime":"21:15"}},
             {"id":"h2","name":"Bel iemand die je mist","done":{},"notif":{"mode":"off"}}]""")
             .putString(AppStore.KEY_V1_NOTIF, """{"version":1,"log":{"2026-11-30":{}},"settings":{"enabled":true}}""").commit()
@@ -581,13 +581,13 @@ class AppUiTest {
         val u = listOf("Stuur iemand een lief bericht", "Water drinken").map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot }
         val untimedMid = (u.minOf { it.top } + u.maxOf { it.bottom }) / 2f
         longDrag(rule.onNodeWithText("Mail opruimen"), untimedMid + 20f - box.bottom)
-        assertEquals(listOf("untimed", "timed", "tasks"), db.settings.blocks)
+        assertEquals(listOf("untimed", "timed", "tasks", "done"), db.settings.blocks)
         val box2 = rule.onNodeWithContentDescription("Habits met een tijdstip").fetchSemanticsNode().boundsInRoot
         assertTrue("kader nu onder zonder tijd", box2.top >= rule.onNodeWithText("Stuur iemand een lief bericht").fetchSemanticsNode().boundsInRoot.bottom)
         assertTrue(top("Mail opruimen") < top("Wandelen")); assertEquals(mailBefore, db.habits.first { it.customName == "Mail opruimen" }.times)
         assertFalse("lang indrukken vinkt niets af", db.isChecked(db.habits.first { it.customName == "Mail opruimen" }.id, today))
         // bewaard
-        assertEquals(listOf("untimed", "timed", "tasks"), Json.readV2(org.json.JSONObject(app.getSharedPreferences("habit-tracker", 0).getString(AppStore.KEY_V2, null)!!))!!.settings.blocks)
+        assertEquals(listOf("untimed", "timed", "tasks", "done"), Json.readV2(org.json.JSONObject(app.getSharedPreferences("habit-tracker", 0).getString(AppStore.KEY_V2, null)!!))!!.settings.blocks)
         rule.onAllNodesWithContentDescription("Tijd toevoegen").onFirst().assertExists()
         shot("12-blokken")
     }
@@ -688,7 +688,7 @@ class AppUiTest {
     @Test fun taken_kopLangIndrukkenVerplaatstHeleBlok() {
         show(); addTask("Bellen")
         longDrag(rule.onNodeWithText("Taken"), rule.onNodeWithContentDescription("Habits met een tijdstip").fetchSemanticsNode().boundsInRoot.top - top("Taken") - 40f)
-        assertEquals(listOf("tasks", "timed", "untimed"), db.settings.blocks)
+        assertEquals(listOf("tasks", "timed", "untimed", "done"), db.settings.blocks)
         assertTrue(top("Bellen") < top("Mail opruimen")); assertTrue(db.settings.tasksOpen)
     }
 
@@ -819,7 +819,7 @@ class AppUiTest {
         val s0 = sc.value; rule.mainClock.advanceTimeBy(200); assertTrue("scrolt mee", sc.value < s0)
         rule.mainClock.advanceTimeBy(6000); assertEquals(0, sc.value)
         val target = Ui.dragTarget; rule.mainClock.autoAdvance = true; release(rule.onNodeWithText("Taken"))
-        assertEquals(0, target); assertEquals(listOf("tasks", "timed", "untimed"), db.settings.blocks)
+        assertEquals(0, target); assertEquals(listOf("tasks", "timed", "untimed", "done"), db.settings.blocks)
     }
 
     /* ---------- 4.4 ---------- */
@@ -2493,7 +2493,7 @@ class AppUiTest {
         db.addFolder("Buiten"); db.addPerson("Oma", emptyList()); AppStore.save(); AppStore.resetForTests(app)
         assertFalse(AppStore.introThisOpening)
         show(); tab("Instellingen")
-        rule.onNodeWithText("Herstel en reset").performScrollTo().assertExists()
+        rule.onNodeWithText("Gegevensbeheer").performScrollTo().assertExists()
         rule.onNodeWithTag("reset-knop").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Alles terugzetten naar standaard?").assertExists()
         rule.onNodeWithContentDescription("Waarschuwing").assertExists()
@@ -2531,7 +2531,7 @@ class AppUiTest {
             PASTELS.forEach { assertNotEquals("naam voor $it ($l)", it, pastelName(it)) }
             assertEquals(PASTELS.size, PASTELS.map { pastelName(it) }.toSet().size)
         }
-        val heads = mapOf("nl" to "Herstel en reset", "en" to "Restore and reset", "de" to "Wiederherstellen und zurücksetzen", "fr" to "Restaurer et réinitialiser", "es" to "Restaurar y restablecer")
+        val heads = mapOf("nl" to "Gegevensbeheer", "en" to "Data management", "de" to "Datenverwaltung", "fr" to "Gestion des données", "es" to "Gestión de datos")      // 5.8: heet nu Gegevensbeheer
         val gone = mapOf("nl" to "je Habits", "en" to "your Habits", "de" to "deine Habits", "fr" to "tes Habitudes", "es" to "tus Hábitos")
         for (l in I18n.LANGS.keys) {
             assertEquals(heads[l], trl(l, "default_content"))

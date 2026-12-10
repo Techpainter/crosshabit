@@ -458,6 +458,15 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
     }
 }
 /** Tijdknop: toont "09:00" of "--:--", opent de tijdkiezer; optioneel wissen (= geen tijdstip). */
+/** 5.8: datumkiezer van het systeem (lokale datum "yyyy-MM-dd"); [min] = vroegste dag die gekozen kan worden. */
+fun pickDate(ctx: Context, initial: String, min: String? = null, onPick: (String) -> Unit) {
+    val d = runCatching { java.time.LocalDate.parse(initial) }.getOrElse { java.time.LocalDate.now() }
+    val theme = if (Ui.isDark()) android.R.style.Theme_DeviceDefault_Dialog else android.R.style.Theme_DeviceDefault_Light_Dialog
+    val dlg = android.app.DatePickerDialog(ctx, theme, { _, y, m, day -> onPick(java.time.LocalDate.of(y, m + 1, day).toString()) }, d.year, d.monthValue - 1, d.dayOfMonth)
+    min?.let { runCatching { dlg.datePicker.minDate = java.time.LocalDate.parse(it).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() } }
+    dlg.show()
+}
+
 @Composable fun TimeField(label: String, value: String?, clearable: Boolean = false, onPick: (String?) -> Unit) {
     val ctx = LocalContext.current; val p = LocalPal.current
     Row(verticalAlignment = Alignment.CenterVertically) {

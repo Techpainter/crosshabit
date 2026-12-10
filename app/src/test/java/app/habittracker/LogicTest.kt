@@ -706,21 +706,21 @@ class LogicTest {
         val back = Json.readV2(json)!!.also { it.addMissingDefaults() }
         assertEquals(listOf("Mail"), back.activeTasks().map { it.text }); assertEquals(listOf("Bellen"), back.archivedTasks().map { it.text })
         assertTrue(back.archivedTasks()[0].done); assertFalse(back.settings.tasksOpen); assertTrue(back.settings.archiveOpen)
-        assertEquals(listOf("tasks", "untimed", "timed"), back.settings.blocks)
+        assertEquals(listOf("tasks", "untimed", "timed", "done"), back.settings.blocks)
         assertEquals("archiefteller loopt door", d.settings.taskSeq, back.settings.taskSeq)
         val fresh = db(); assertTrue(fresh.settings.tasksOpen); assertFalse(fresh.settings.archiveOpen); assertEquals(BLOCKS, fresh.settings.blocks)
     }
     @Test fun blokken_slepen_onzichtbareBlokkenHoudenPlek_migratieUitBovenOnder() {
         val d = db()
-        d.moveBlocks(listOf("tasks", "timed", "untimed")); assertEquals(listOf("tasks", "timed", "untimed"), d.settings.blocks)
+        d.moveBlocks(listOf("tasks", "timed", "untimed")); assertEquals(listOf("tasks", "timed", "untimed", "done"), d.settings.blocks)
         d.moveBlocks(listOf("untimed", "timed"))                                // Taken niet zichtbaar (andere dag): blijft vooraan
-        assertEquals(listOf("tasks", "untimed", "timed"), d.settings.blocks)
+        assertEquals(listOf("tasks", "untimed", "timed", "done"), d.settings.blocks)
         // oude data: habits zonder tijd stonden vooral boven het kader -> blok zonder tijd bovenaan
         val o = db(); val a = o.createHabit("A", null, ALL_DAYS, null); val c = o.createHabit("C", "07:00", ALL_DAYS, null); listOf(a, c).forEach { o.setActive(it.id, true) }
         val json = Json.writeV2(o); json.getJSONObject("settings").remove("blocksSeeded"); json.getJSONObject("settings").remove("blocks")
-        assertEquals(listOf("untimed", "timed", "tasks"), Json.readV2(json)!!.also { it.addMissingDefaults() }.settings.blocks)
+        assertEquals(listOf("untimed", "timed", "tasks", "done"), Json.readV2(json)!!.also { it.addMissingDefaults() }.settings.blocks)
         a.below = true; val json2 = Json.writeV2(o); json2.getJSONObject("settings").remove("blocksSeeded"); json2.getJSONObject("settings").remove("blocks")
-        assertEquals(listOf("timed", "untimed", "tasks"), Json.readV2(json2)!!.also { it.addMissingDefaults() }.settings.blocks)
+        assertEquals(listOf("timed", "untimed", "tasks", "done"), Json.readV2(json2)!!.also { it.addMissingDefaults() }.settings.blocks)
     }
 
     /* ---------- 4.0: meldingen ---------- */

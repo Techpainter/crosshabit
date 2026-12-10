@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -128,6 +129,11 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     val parts = db.todayParts(date, filter).let { pt ->          // na "Over 1 uur" of een eigen tijd voor die dag staat de regel op zijn nieuwe tijd
         Db.TodayParts(pt.untimed, pt.timed.sortedBy { Planner.shownTime(rt, it.dateOn(date), it.habit.id, it.time, db) }) }
     val list = parts.all; val (done, total) = db.progress(date, filter)     // per tijdstip één regel; alleen habits
+    // 5.8 (19): afgevinkte habits staan in de groep Gedaan; even na het afvinken blijven ze nog op hun plek staan
+    fun isDone(sl: Slot) = DoneMove.inDone("$date|${sl.id}", db.isChecked(sl.habit.id, sl.dateOn(date), sl.time))
+    val open = Db.TodayParts(parts.untimed.filter { !isDone(it) }, parts.timed.filter { !isDone(it) })
+    val doneSlots = (parts.timed + parts.untimed).filter { isDone(it) }
+    val scope = rememberCoroutineScope(); val reduced = rememberReducedMotion()
     // één regel: filtertrechter (met chip zolang er een filter actief is), dan de voortgangsbalk, rechts de voortgang in cijfers
     Row(Modifier.padding(bottom = if (past || future) 6.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
         FilterButton("today"); FilterChip("today", Modifier)
@@ -146,11 +152,12 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
         else if (date == now) tr("no_habits_planned_for_today") else tr("no_habits_planned_for_this_day"), 15.sp, Modifier.padding(vertical = 12.dp, horizontal = 4.dp))
     val toggled: (Slot, Boolean) -> Unit = { sl, nowDone ->
         if (nowDone && date == now) Planner.dismiss(rt, sl.habit.id, sl.time)
+        DoneMove.moved(scope, "$date|${sl.id}", nowDone, reduced)
         val allDone = db.progress(date, ALL).let { it.first == it.second && it.second > 0 }
         Ui.commit(ctx)
         if (nowDone && allDone && date == now) onAllDone()
     }
-    TodayList(parts, date, !future, toggled, showTasks = date == now)
+    TodayList(open, parts, doneSlots, date, !future, toggled, showTasks = date >= now)
     // 5.5: de uitleg staat er alleen tijdens de eerste 5 keer dat de app wordt geopend; wie 5.4 al had, ziet hem niet meer
     if (AppStore.introThisOpening) Muted(tr("tap_a_header_to_fold_or"), 11.sp, Modifier.padding(top = 6.dp))
 }
@@ -190,7 +197,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
  * Een heel blok verplaats je door het kader met tijden of de kop "Taken" lang in te drukken; het blok zonder tijd schuift dan vanzelf mee.
  * Een lijntje in de accentkleur toont de neerzetplek.
  */
-@Composable private fun TodayList(parts: Db.TodayParts, date: String, canCheck: Boolean, toggled: (Slot, Boolean) -> Unit, showTasks: Boolean) {
+@Composable private fun TodayList(parts: Db.TodayParts, full: Db.TodayParts, done: List<Slot>, date: String, canCheck: Boolean, toggled: (Slot, Boolean) -> Unit, showTasks: Boolean) {
     val p = LocalPal.current; val ctx = LocalContext.current; val view = LocalView.current; val db = AppStore.db
     val density = androidx.compose.ui.platform.LocalDensity.current
     // plekken op het scherm, altijd gemeten op de vaste buitenkant (nooit op de meebewegende, gesleepte laag)
@@ -203,8 +210,8 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     var startY by remember { mutableFloatStateOf(0f) }                 // vinger bij het oppakken (meescrollen pas na echt bewegen)
     var target by remember { mutableStateOf<(() -> Pair<Int, Float>?)?>(null) }   // dé neerzetberekening van de huidige sleep
     val gap = 12.dp; val half = with(density) { gap.toPx() / 2f }; val rowGap = with(density) { 3.dp.toPx() }
-    val tasks = db.activeTasks()
-    val visible = db.settings.blocks.filter { when (it) { "timed" -> parts.timed.isNotEmpty(); "untimed" -> parts.untimed.isNotEmpty(); else -> showTasks } }
+    val tasks = db.tasksOn(date)           // 5.8: de to-do's van de gekozen dag (met tijd eerst)
+    val visible = db.settings.blocks.filter { when (it) { "timed" -> parts.timed.isNotEmpty(); "untimed" -> parts.untimed.isNotEmpty(); "done" -> done.isNotEmpty(); else -> showTasks } }
 
     /**
      * Meetpunt van het gesleepte item (volgt alleen de vinger, ook tijdens meescrollen): omhoog de bovenrand, omlaag de onderrand.
@@ -290,7 +297,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                 if (i < ids.lastIndex) add(CustomAccessibilityAction(tr("move_down")) { place(i + 1); true })
                 addAll(blockActions("untimed", tName))
             } }
-        ) { Box(Modifier.lifted(k) { rows[k] }) { TodayCard(sl, date, canCheck, framed = true, iconSlot = parts.untimed.any { !it.habit.icon.isNullOrEmpty() }) { toggled(sl, it) } } }
+        ) { Box(Modifier.lifted(k) { rows[k] }.doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = true, iconSlot = parts.untimed.any { !it.habit.icon.isNullOrEmpty() }) { toggled(sl, it) } } }
     }
 
     Box(Modifier.fillMaxWidth().onGloballyPositioned { origin = it.positionInRoot() }
@@ -307,7 +314,9 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                 key(b) {
                     // het blok met de gesleepte regel ligt bovenop de andere blokken
                     val front = dragId == "block:$b" || (b == "tasks" && dragId?.startsWith("task:") == true) || (b == "untimed" && parts.untimed.any { it.id == dragId })
+                    // 5.8: groepen groeien en krimpen zacht mee als een habit naar of uit Gedaan gaat (de rest schuift mee)
                     val outer = Modifier.fillMaxWidth().zIndex(if (front) 1f else 0f).onGloballyPositioned { blockRects[b] = it.fullRect() }
+                        .animateContentSize(tween(DoneMove.FADE, easing = PanelEasing))
                     val inner = Modifier.fillMaxWidth().lifted("block:$b") { blockRects[b] }
                     /** Kop van een habitgroep: inklapbaar, met voortgang rechts van de naam; lang indrukken = hele groep verslepen. */
                     @Composable fun GroupHeader(title: String, slots: List<Slot>, open: Boolean, drag: Modifier, onToggle: () -> Unit) {
@@ -319,13 +328,13 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                         "timed" -> Box(outer.then(blockDrag(b))) {
                             Column(inner) {
                                 val open = db.settings.timedOpen
-                                GroupHeader(tr("scheduled"), parts.timed, open, Modifier) { db.settings.timedOpen = !open; Ui.commit(ctx) }
+                                GroupHeader(tr("scheduled"), full.timed, open, Modifier) { db.settings.timedOpen = !open; Ui.commit(ctx) }
                                 if (open) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.surface).border(1.5.dp, p.acc.copy(alpha = .4f), RoundedCornerShape(16.dp))
                                     .semantics { contentDescription = tr("habits_with_a_time"); customActions = blockActions(b, tr("with_time")) }) {
                                     val timedSlot = parts.timed.any { !it.habit.icon.isNullOrEmpty() }       // 5.6.2: één besluit voor de hele groep
                                     parts.timed.forEachIndexed { i, sl ->
                                         if (i > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(0.5.dp).background(p.line))
-                                        key(sl.id) { TodayCard(sl, date, canCheck, framed = false, iconSlot = timedSlot) { toggled(sl, it) } }
+                                        key(sl.id) { Box(Modifier.doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = false, iconSlot = timedSlot) { toggled(sl, it) } } }
                                     }
                                 }
                             }
@@ -333,17 +342,29 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                         // hier alleen de kop als sleepgreep: de regels zelf versleep je los binnen de groep
                         "untimed" -> Box(outer) { Column(inner) {
                             val open = db.settings.untimedOpen
-                            GroupHeader(tr("unscheduled"), parts.untimed, open, blockDrag(b)) { db.settings.untimedOpen = !open; Ui.commit(ctx) }
+                            GroupHeader(tr("unscheduled"), full.untimed, open, blockDrag(b)) { db.settings.untimedOpen = !open; Ui.commit(ctx) }
                             if (open) for (sl in parts.untimed) key(sl.id) { Untimed(sl) }
+                        } }
+                        "done" -> Box(outer) { Column(inner.doneBlockFade(date, done)) {
+                            val dOpen = DoneMove.open
+                            FoldHeader(tr("done_group"), "${done.size}", dOpen, blockDrag(b), blockActions(b, tr("done_group")),
+                                badgeDesc = tr("0_of_1_done", done.size, full.all.size)) { DoneMove.open = !dOpen }
+                            if (dOpen) Column(Modifier.fillMaxWidth().semantics { contentDescription = tr("habits_done") }) {
+                                val slot = done.any { !it.habit.icon.isNullOrEmpty() }
+                                for (sl in done) key("d:" + sl.id) {
+                                    Box(Modifier.padding(bottom = 6.dp).doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = true, iconSlot = slot) { toggled(sl, it) } }
+                                }
+                            }
                         } }
                         else -> Box(outer) {
                             Column(inner) {
-                                val ids = tasks.map { "task:${it.id}" }
-                                TasksSection(tasks, headerDrag = blockDrag(b), headerActions = blockActions(b, tr("tasks_title")),
+                                val ids = tasks.filter { it.dueTime == null }.map { "task:${it.id}" }      // 5.8: alleen to-do's zonder tijd zijn te verslepen
+                                TasksSection(tasks, date, headerDrag = blockDrag(b), headerActions = blockActions(b, tr("tasks_title")),
                                     rowOuter = { task ->
                                         val k = "task:${task.id}"; val i = ids.indexOf(k)
-                                        Modifier.zIndex(if (dragId == k) 1f else 0f).onGloballyPositioned { rows[k] = it.fullRect() }
-                                            .then(dragOf(k, { rows[k] }, { dropIn(ids, k) }) { to -> if (to != i) { db.moveTask(task.id, to); Ui.commit(ctx); Feedback.haptic(view) } })
+                                        val m = Modifier.zIndex(if (dragId == k) 1f else 0f).onGloballyPositioned { rows[k] = it.fullRect() }
+                                        if (task.dueTime != null) m
+                                        else m.then(dragOf(k, { rows[k] }, { dropIn(ids, k) }) { to -> if (to != i) { db.moveTask(task.id, to); Ui.commit(ctx); Feedback.haptic(view) } })
                                     },
                                     rowInner = { task -> val k = "task:${task.id}"; Modifier.lifted(k) { rows[k] } })
                             }
@@ -353,6 +374,56 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
             }
         }
     }
+}
+
+/* ---------------- 5.8 (19): Gedaan ---------------- */
+
+/** Eén duur en één curve voor het verplaatsen naar en uit Gedaan (zelfde als het paneel van de zoekbalk). */
+val PanelEasing = androidx.compose.animation.core.CubicBezierEasing(.22f, 1f, .36f, 1f)
+
+/**
+ * Overgang naar en uit Gedaan. Na het afvinken blijft de regel nog [STAY] ms op zijn plek (het vinkje is te zien) en faadt dan uit;
+ * daarna staat hij in Gedaan en faadt daar in. Terugzetten: uitfaden in Gedaan, dan terug op zijn oude plek met dezelfde fade.
+ * De plek hoeft niet bewaard te worden: de volgorde van de groepen bepaalt waar de habit terugkomt.
+ */
+object DoneMove {
+    const val STAY = 250L
+    const val FADE = 280
+    var open by mutableStateOf(true)
+    /** Regels die nog op hun oude plek staan: "stay" (alleen bij afvinken) of "leave" (faadt uit). */
+    val pending = mutableStateMapOf<String, String>()
+    val arrived = mutableStateMapOf<String, Boolean>()
+    fun inDone(key: String, checked: Boolean) = if (pending.containsKey(key)) !checked else checked
+    fun moved(scope: kotlinx.coroutines.CoroutineScope, key: String, nowDone: Boolean, reduced: Boolean) {
+        if (reduced) { pending.remove(key); return }
+        scope.launch {
+            if (nowDone) { pending[key] = "stay"; kotlinx.coroutines.delay(STAY); if (pending[key] != "stay") return@launch }
+            pending[key] = "leave"; kotlinx.coroutines.delay(FADE.toLong())
+            if (pending[key] != "leave") return@launch
+            pending.remove(key); arrived[key] = true
+            kotlinx.coroutines.delay(FADE + 60L); arrived.remove(key)
+        }
+    }
+    fun state(date: String, sl: Slot): String? { val k = "$date|${sl.id}"; return if (pending[k] == "leave") "leave" else if (arrived[k] == true) "arrive" else null }
+}
+
+/** Uitfaden (op de oude plek) of infaden (op de nieuwe plek). */
+@Composable private fun Modifier.doneFade(date: String, sl: Slot): Modifier = fadeFor(DoneMove.state(date, sl))
+/** De groep Gedaan zelf komt en gaat met dezelfde fade als zijn regels. */
+@Composable private fun Modifier.doneBlockFade(date: String, done: List<Slot>): Modifier {
+    val st = done.map { DoneMove.state(date, it) }
+    return fadeFor(if (st.isNotEmpty() && st.all { it == "leave" }) "leave" else if (st.isNotEmpty() && st.all { it == "arrive" }) "arrive" else null)
+}
+@Composable private fun Modifier.fadeFor(state: String?): Modifier {
+    val a = remember { androidx.compose.animation.core.Animatable(if (state == "arrive") 0f else 1f) }
+    LaunchedEffect(state) {
+        when (state) {
+            "leave" -> a.animateTo(0f, tween(DoneMove.FADE))
+            "arrive" -> { a.snapTo(0f); a.animateTo(1f, tween(DoneMove.FADE, easing = PanelEasing)) }
+            else -> a.snapTo(1f)
+        }
+    }
+    return graphicsLayer { alpha = a.value }
 }
 
 @Composable private fun TodayCard(slot: Slot, screenDate: String, canCheck: Boolean, framed: Boolean, iconSlot: Boolean, onToggled: (Boolean) -> Unit) {

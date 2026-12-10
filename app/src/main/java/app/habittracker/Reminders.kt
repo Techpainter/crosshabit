@@ -119,7 +119,12 @@ class AlarmReceiver : BroadcastReceiver() {
 }
 /** Herstart, update, klok of tijdzone gewijzigd, toestemming voor exacte wekkers gewijzigd: opnieuw plannen. */
 class SystemReceiver : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, intent: Intent) = Reminders.deliver(ctx)
+    /** 5.8 (AUD-012): alleen de systeemacties uit het manifest; andere aanroepen doen niets. */
+    override fun onReceive(ctx: Context, intent: Intent) { if (intent.action in ACTIONS) Reminders.deliver(ctx) }
+    companion object {
+        val ACTIONS = setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED, "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED")
+    }
 }
 /** Knoppen in de melding. */
 class ActionReceiver : BroadcastReceiver() {

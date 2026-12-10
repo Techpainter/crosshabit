@@ -201,12 +201,16 @@ class Settings(var lang: String = "nl", var paused: Boolean = false,
                /** 5.6.1: de groep "Archief" onderaan Maand is uitgeklapt (standaard dicht). */
                var monthArchiveOpen: Boolean = false,
                /** 12-2026: de inspiratiebibliotheek is eenmalig bijgewerkt (zie [Db.migratePeople1226]). */
-               var people1226: Boolean = false)
+               var people1226: Boolean = false,
+               /** 5.8: tijdstip (ms) van de laatste geslaagde export; 0 = nog nooit. */
+               var lastExport: Long = 0,
+               /** 5.8: tijdstip (ms) waarop de export-herinnering het laatst is weggetikt (of het eerste gebruik); 0 = nog niet gezet. */
+               var exportNag: Long = 0)
 
 /** 5.4: sorteerkeuzes in Maand: eerst "op kleur", dan dezelfde als in de andere tabbladen. */
 val MONTH_SORTS = listOf("color") + SORTS
 
-val BLOCKS = listOf("timed", "untimed", "tasks")
+val BLOCKS = listOf("timed", "untimed", "tasks", "done")      // 5.8: "done" = Gedaan, standaard onderaan
 /** 4.3: pastelkleuren voor mappen (hex, zonder #). */
 /** 5.6: 19 tinten in regenboogvolgorde (vier nieuwe: EBD8C8, DCEBC5, C6E5DA, DCD8E6). Bestaande keuzes blijven geldig. */
 val PASTELS = listOf("F8D0C8", "FADCC6", "EBD8C8", "F3E3C3", "F7EBB5", "E3E7CC", "E6F0B8", "DCEBC5", "D3ECD9", "C6E5DA",
@@ -218,8 +222,14 @@ const val TASK_MAX = 100
  * [day] = de dag waarop hij actief is; [seq] = archiefvolgorde (hoger = later gearchiveerd = bovenaan).
  * De volgorde van de actieve taken is de volgorde in [Db.tasks].
  */
-class Task(val id: String, var text: String, var done: Boolean = false, var status: String = "active", var day: String, var seq: Long = 0) {
+class Task(val id: String, var text: String, var done: Boolean = false, var status: String = "active", var day: String, var seq: Long = 0,
+           /** 5.8: optionele tijd "HH:mm" (eenmalig, geen herinnering); null = zonder tijd. */
+           var dueTime: String? = null,
+           /** 5.8: dag waarop de taak is afgerond (voor opschonen); null = niet afgerond of van vóór 5.8. */
+           var doneOn: String? = null) {
     val active get() = status == "active"
+    /** Dag die telt bij opschonen: de afrondingsdag, of (oude taken zonder) de geplande dag. */
+    val finishedDay get() = doneOn ?: day
 }
 
 /**
@@ -278,6 +288,13 @@ class Db(
         fun seeded(lang: String = "nl"): Db = Db().apply { settings.lang = lang; addMissingDefaults() }
         /** 5.5: aantal app-openingen waarin de uitleg in Dag nog staat. */
         const val INTRO_ACTS = 2
+        /** 5.8: na zoveel dagen zonder export verschijnt de herinnering. */
+        const val EXPORT_DAYS = 30
+        /**
+         * 5.8: eerste dag die bewaard blijft bij "ouder dan een maand": de eerste dag van de vorige kalendermaand.
+         * Voorbeeld: 10 december -> 1 november; 1 januari -> 1 december van het jaar ervoor.
+         */
+        fun keepFrom(today: String): String = LocalDate.parse(today).withDayOfMonth(1).minusMonths(1).toString()
         const val INTRO_OPENS = 5      // 5.5: nieuwe installatie in de taal van het toestel
     }
     fun addMissingDefaults() {
@@ -530,25 +547,47 @@ class Db(
     /* ---------------- Taken (4.0) ---------------- */
 
     fun activeTasks(): List<Task> = tasks.filter { it.active }
+    /**
+     * 5.8: de to-do's van één dag, zoals Dag ze toont: eerst die met een tijd (oplopend), daarna die zonder tijd in hun eigen volgorde.
+     */
+    fun tasksOn(date: String): List<Task> {
+        val list = tasks.filter { it.active && it.day == date }
+        return list.filter { it.dueTime != null }.sortedBy { it.dueTime } + list.filter { it.dueTime == null }
+    }
     /** Archief: één lijst, nieuwste bovenaan. */
     fun archivedTasks(): List<Task> = tasks.filter { !it.active }.sortedByDescending { it.seq }
     fun task(id: String?) = tasks.firstOrNull { it.id == id }
     /** Nette tekst: geen regeleinden of stuurtekens, enkele spaties, getrimd. */
     fun cleanTask(text: String): String = text.replace(Regex("[\\p{Cntrl}\\s]+"), " ").trim()
-    /** null = goed; anders "empty", "long" of "dup" (al een actieve taak met dezelfde tekst, niet hoofdlettergevoelig). */
-    fun taskProblem(text: String, exceptId: String? = null): String? {
+    /** null = goed; anders "empty", "long" of "dup" (5.8: dubbel = dezelfde tekst op dezelfde dag, niet hoofdlettergevoelig). */
+    fun taskProblem(text: String, exceptId: String? = null, day: String? = null): String? {
         val t = cleanTask(text)
+        val on = day ?: task(exceptId)?.day
         return when {
             t.isEmpty() -> "empty"
             t.length > TASK_MAX -> "long"
-            activeTasks().any { it.id != exceptId && it.text.equals(t, ignoreCase = true) } -> "dup"
+            activeTasks().any { it.id != exceptId && (on == null || it.day == on) && it.text.equals(t, ignoreCase = true) } -> "dup"
             else -> null
         }
     }
-    /** Nieuwe taak onderaan de actieve lijst van [today]. */
-    fun addTask(text: String, today: String): Task? {
-        if (taskProblem(text) != null) return null
-        return Task(newId("t"), cleanTask(text), day = today).also { tasks += it }
+    /** Nieuwe taak onderaan de actieve lijst van [day] (vandaag of later), met een optionele tijd. */
+    fun addTask(text: String, day: String, dueTime: String? = null): Task? {
+        if (taskProblem(text, null, day) != null) return null
+        return Task(newId("t"), cleanTask(text), day = day, dueTime = dueTime?.takeIf { validHm(it) }).also { tasks += it }
+    }
+    /** 5.8: tijd zetten of wissen (null). Alleen geldige "HH:mm". */
+    fun setTaskTime(id: String, time: String?): Boolean {
+        val t = task(id) ?: return false
+        if (time != null && !validHm(time)) return false
+        t.dueTime = time; return true
+    }
+    /** 5.8: andere dag plannen (vandaag of later; niet voor gearchiveerde taken). Dubbel op die dag = false. */
+    fun setTaskDay(id: String, day: String, today: String): Boolean {
+        val t = task(id)?.takeIf { it.active } ?: return false
+        if (day < today) return false
+        if (activeTasks().any { it.id != id && it.day == day && it.text.equals(t.text, ignoreCase = true) }) return false
+        if (t.day != day) { t.day = day; tasks.remove(t); tasks.add(t) }
+        return true
     }
     fun editTask(id: String, text: String): Boolean {
         val t = task(id) ?: return false; if (taskProblem(text, id) != null) return false
@@ -557,12 +596,15 @@ class Db(
     class RemovedTask(val index: Int, val task: Task)
     fun deleteTask(id: String): RemovedTask? { val i = tasks.indexOfFirst { it.id == id }; return if (i < 0) null else RemovedTask(i, tasks.removeAt(i)) }
     fun undoDeleteTask(r: RemovedTask) { if (task(r.task.id) == null) tasks.add(r.index.coerceAtMost(tasks.size), r.task) }
-    /** Afvinken of terugdraaien (alleen actieve taken). Geeft de nieuwe stand terug. */
-    fun toggleTask(id: String): Boolean { val t = task(id)?.takeIf { it.active } ?: return false; t.done = !t.done; return t.done }
-    /** Actieve taak naar plek [to] (index binnen de actieve taken). */
+    /** Afvinken of terugdraaien (alleen actieve taken). [today]: de afrondingsdag. Geeft de nieuwe stand terug. */
+    fun toggleTask(id: String, today: String = today()): Boolean {
+        val t = task(id)?.takeIf { it.active } ?: return false
+        t.done = !t.done; t.doneOn = if (t.done) today else null; return t.done
+    }
+    /** Actieve taak naar plek [to] (5.8: index binnen de taken zonder tijd van dezelfde dag). */
     fun moveTask(id: String, to: Int) {
         val t = task(id)?.takeIf { it.active } ?: return
-        val act = activeTasks().filter { it.id != id }; tasks.remove(t)
+        val act = activeTasks().filter { it.id != id && it.day == t.day && it.dueTime == null }; tasks.remove(t)
         val target = to.coerceIn(0, act.size)
         val idx = when { act.isEmpty() -> tasks.size; target >= act.size -> tasks.indexOf(act.last()) + 1; else -> tasks.indexOf(act[target]) }
         tasks.add(idx, t)
@@ -577,11 +619,42 @@ class Db(
         old.asReversed().forEach { it.status = "archived"; it.seq = ++settings.taskSeq }
         return old.size
     }
-    /** Terugzetten: hetzelfde record wordt weer actief, onderaan de lijst van vandaag, niet gedaan. */
+    /** Terugzetten: hetzelfde record wordt weer actief, onderaan de lijst van vandaag, niet gedaan. 5.8: een tijd blijft staan. */
     fun reactivateTask(id: String, today: String) {
         val t = task(id)?.takeIf { !it.active } ?: return
-        t.status = "active"; t.done = false; t.day = today; t.seq = 0
+        t.status = "active"; t.done = false; t.doneOn = null; t.day = today; t.seq = 0
         tasks.remove(t); tasks.add(t)
+    }
+
+    /* ---------------- 5.8: Gegevensbeheer (opschonen) ---------------- */
+
+    /** Alle afvinkingen van habits wissen (de habits, planning en to-do's blijven). Geeft het aantal. */
+    fun clearAllChecks(): Int { val n = checks.size; checks.clear(); return n }
+    /** Afvinkingen van vóór de vorige kalendermaand wissen. */
+    fun clearChecksBefore(today: String): Int {
+        val from = keepFrom(today); val old = checks.filterValues { it.date < from }.keys
+        old.forEach { checks.remove(it) }; return old.size
+    }
+    /** Alle afgeronde to-do's wissen (actief en archief); niet-afgeronde blijven. */
+    fun clearDoneTasks(): Int { val n = tasks.size; tasks.removeAll { it.done }; return n - tasks.size }
+    /** Afgeronde to-do's met een afrondingsdag van vóór de vorige kalendermaand wissen. */
+    fun clearDoneTasksBefore(today: String): Int {
+        val from = keepFrom(today); val n = tasks.size
+        tasks.removeAll { it.done && it.finishedDay < from }; return n - tasks.size
+    }
+
+    /* ---------------- 5.8: export-herinnering ---------------- */
+
+    /** Export gemaakt: datum bewaren (zichtbaar in Instellingen) en de herinnering wegnemen. */
+    fun markExported(now: Long) { settings.lastExport = now; settings.exportNag = now }
+    /** Herinnering weggetikt: over [EXPORT_DAYS] dagen opnieuw. */
+    fun snoozeExport(now: Long) { settings.exportNag = now }
+    /** Alleen als er eigen gegevens zijn (afvinkingen of to-do's) en de laatste export (of het wegtikken) > [EXPORT_DAYS] dagen geleden is. */
+    fun exportDue(now: Long): Boolean {
+        val s = settings
+        if (s.exportNag == 0L) return false
+        if (checks.isEmpty() && tasks.isEmpty()) return false
+        return now - maxOf(s.lastExport, s.exportNag) > EXPORT_DAYS * 86_400_000L
     }
 
     /** Geplande tijd op [date] voor het tijdstip [time] (standaardtijd) van deze habit: de dagtijd als die er is, anders de standaardtijd. */
@@ -642,7 +715,7 @@ class Db(
     /* ---------------- habits (alleen via Inspiratie) ---------------- */
 
     fun createHabit(name: String, time: String?, days: Set<Int>, categoryId: String?, source: String = "own"): Habit {
-        val h = Habit(newId(), customName = name.trim(), times = normTimes(listOf(time)), days = days.ifEmpty { ALL_DAYS }, categoryId = categoryId, active = false, source = source, inLibrary = true,
+        val h = Habit(newId(), customName = name.trim(), times = normTimes(listOf(time)), days = days, categoryId = categoryId, active = false, source = source, inLibrary = true,
             folderId = NEW_FOLDER, created = System.currentTimeMillis())                    // elke nieuwe habit komt in "Ongesorteerd"
         habits.add(h); return h                    // een nieuwe habit komt onderaan
     }
@@ -657,7 +730,7 @@ class Db(
         h.customName = if (std != null && n in std.name.all()) null else n
         // één tijd uit het formulier: vervangt het eerste tijdstip, extra tijdstippen blijven staan
         h.times = normTimes(listOf(time) + h.times.drop(1)).let { if (time == null) h.times.drop(1) else it }
-        h.days = days.ifEmpty { ALL_DAYS }
+        h.days = days                    // AUD-013: lege set = geen dagen (het formulier eist er minstens één)
         h.categoryId = categoryId?.takeIf { category(it) != null }     // categorie wijzigen verandert niets aan volgorde of map
     }
     /** 5.4: icoon van een habit (één emoji) of null = geen icoon. */
