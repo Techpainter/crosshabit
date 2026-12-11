@@ -254,7 +254,7 @@ private fun candidates(db: Db, person: Person): List<PersonSearch.Candidate> {
                     append(h.name.substring(0, r.first)); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(h.name.substring(r.first, r.last + 1)) }; append(h.name.substring(r.last + 1))
                 }
             }, color = p.ink, fontSize = 16.sp, lineHeight = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (lib?.categoryId != null) Box(Modifier.padding(top = 2.dp)) { CategoryChip(lib.categoryId) }
+            if (lib?.inLibrary == true) Box(Modifier.padding(top = 2.dp)) { FolderChip(lib.folderId) }      // 5.9 (3.1): de map uit de bibliotheek
         }
         if (at) Row(Modifier.widthIn(max = 160.dp).heightIn(min = 44.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value }.padding(end = 10.dp),
             verticalAlignment = Alignment.CenterVertically) {

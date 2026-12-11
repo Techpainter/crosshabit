@@ -56,6 +56,10 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import kotlinx.coroutines.flow.first
 import kotlin.math.cos
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
@@ -298,7 +302,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                 if (i < ids.lastIndex) add(CustomAccessibilityAction(tr("move_down")) { place(i + 1); true })
                 addAll(blockActions("untimed", tName))
             } }
-        ) { Box(Modifier.lifted(k) { rows[k] }.doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = true, iconSlot = parts.untimed.any { !it.habit.icon.isNullOrEmpty() }) { toggled(sl, it) } } }
+        ) { Box(Modifier.lifted(k) { rows[k] }.springPlace(dragId == null).doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = true, iconSlot = parts.untimed.any { !it.habit.icon.isNullOrEmpty() }) { toggled(sl, it) } } }
     }
 
     Box(Modifier.fillMaxWidth().onGloballyPositioned { origin = it.positionInRoot() }
@@ -317,7 +321,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                     val front = dragId == "block:$b" || (b == "tasks" && dragId?.startsWith("task:") == true) || (b == "untimed" && parts.untimed.any { it.id == dragId })
                     // 5.8: groepen groeien en krimpen zacht mee als een habit naar of uit Gedaan gaat (de rest schuift mee)
                     val outer = Modifier.fillMaxWidth().zIndex(if (front) 1f else 0f).onGloballyPositioned { blockRects[b] = it.fullRect() }
-                        .animateContentSize(tween(DoneMove.FADE, easing = PanelEasing))
+                        .animateContentSize(DoneMove.spring())
                     val inner = Modifier.fillMaxWidth().lifted("block:$b") { blockRects[b] }
                     /** Kop van een habitgroep: inklapbaar, met voortgang rechts van de naam; lang indrukken = hele groep verslepen. */
                     @Composable fun GroupHeader(title: String, slots: List<Slot>, open: Boolean, drag: Modifier, onToggle: () -> Unit) {
@@ -331,11 +335,12 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                                 val open = db.settings.timedOpen
                                 GroupHeader(tr("scheduled"), full.timed, open, Modifier) { db.settings.timedOpen = !open; Ui.commit(ctx) }
                                 if (open) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.surface).border(1.5.dp, p.acc.copy(alpha = .4f), RoundedCornerShape(16.dp))
-                                    .semantics { contentDescription = tr("habits_with_a_time"); customActions = blockActions(b, tr("with_time")) }) {
+                                    .semantics { contentDescription = tr("habits_with_a_time"); customActions = blockActions(b, tr("with_time")) }
+                                    .animateContentSize(DoneMove.spring())) {      // 5.9: kader krimpt met dezelfde veer, de regel blijft zichtbaar tijdens het schuiven
                                     val timedSlot = parts.timed.any { !it.habit.icon.isNullOrEmpty() }       // 5.6.2: één besluit voor de hele groep
                                     parts.timed.forEachIndexed { i, sl ->
                                         if (i > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(0.5.dp).background(p.line))
-                                        key(sl.id) { Box(Modifier.doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = false, iconSlot = timedSlot) { toggled(sl, it) } } }
+                                        key(sl.id) { Box(Modifier.springPlace(dragId == null).doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = false, iconSlot = timedSlot) { toggled(sl, it) } } }
                                     }
                                 }
                             }
@@ -353,7 +358,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                             if (dOpen) Column(Modifier.fillMaxWidth().semantics { contentDescription = tr("habits_done") }) {
                                 val slot = done.any { !it.habit.icon.isNullOrEmpty() }
                                 for (sl in done) key("d:" + sl.id) {
-                                    Box(Modifier.padding(bottom = 6.dp).doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = true, iconSlot = slot) { toggled(sl, it) } }
+                                    Box(Modifier.springPlace(dragId == null).padding(bottom = 6.dp).doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = true, iconSlot = slot) { toggled(sl, it) } }
                                 }
                             }
                         } }
@@ -383,32 +388,49 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
 val PanelEasing = androidx.compose.animation.core.CubicBezierEasing(.22f, 1f, .36f, 1f)
 
 /**
- * Overgang naar en uit Gedaan. Na het afvinken blijft de regel nog [STAY] ms op zijn plek (het vinkje is te zien) en faadt dan uit;
- * daarna staat hij in Gedaan en faadt daar in. Terugzetten: uitfaden in Gedaan, dan terug op zijn oude plek met dezelfde fade.
- * De plek hoeft niet bewaard te worden: de volgorde van de groepen bepaalt waar de habit terugkomt.
+ * Overgang naar en uit Gedaan (5.9, briefing 1.1, gelijk aan web). Afvinken: de regel krijgt op zijn plek een korte schaalpuls
+ * (1 → 1,04 → 0,98 → 1) en faadt tegelijk uit in [FADE] ms; de andere regels blijven dan staan. Daarna staat hij in Gedaan en verschijnt
+ * daar met een fade en schaal 0,96 → 1, terwijl de regels eronder met een veer (stijfheid 400, demping 0,8) omhoog schuiven.
+ * Terugzetten: hetzelfde, omgekeerd; de habit verschijnt direct op zijn plek. Met "animaties uit": meteen de eindstand.
  */
 object DoneMove {
-    const val STAY = 250L
-    const val FADE = 280
+    const val FADE = 260
     var open by mutableStateOf(true)
-    /** Regels die nog op hun oude plek staan: "stay" (alleen bij afvinken) of "leave" (faadt uit). */
+    /** Regels die nog op hun oude plek uitfaden. */
     val pending = mutableStateMapOf<String, String>()
     val arrived = mutableStateMapOf<String, Boolean>()
+    fun <T> spring() = androidx.compose.animation.core.spring<T>(dampingRatio = 0.8f, stiffness = 400f)
     fun inDone(key: String, checked: Boolean) = if (pending.containsKey(key)) !checked else checked
-    fun moved(scope: kotlinx.coroutines.CoroutineScope, key: String, nowDone: Boolean, reduced: Boolean) {
+    fun moved(scope: kotlinx.coroutines.CoroutineScope, key: String, @Suppress("UNUSED_PARAMETER") nowDone: Boolean, reduced: Boolean) {
         if (reduced) { pending.remove(key); return }
         scope.launch {
-            if (nowDone) { pending[key] = "stay"; kotlinx.coroutines.delay(STAY); if (pending[key] != "stay") return@launch }
             pending[key] = "leave"; kotlinx.coroutines.delay(FADE.toLong())
             if (pending[key] != "leave") return@launch
             pending.remove(key); arrived[key] = true
-            kotlinx.coroutines.delay(FADE + 60L); arrived.remove(key)
+            kotlinx.coroutines.delay(FADE + 80L); arrived.remove(key)
         }
     }
     fun state(date: String, sl: Slot): String? { val k = "$date|${sl.id}"; return if (pending[k] == "leave") "leave" else if (arrived[k] == true) "arrive" else null }
 }
 
-/** Uitfaden (op de oude plek) of infaden (op de nieuwe plek). */
+/**
+ * Verschuift een regel met een veer naar zijn nieuwe plek in de kolom (zoals FLIP op web). Een regel die net verschijnt, staat meteen
+ * op zijn plek; regels die niet verschuiven, bewegen niet. Uit tijdens slepen en bij "animaties uit".
+ */
+@Composable fun Modifier.springPlace(enabled: Boolean = true): Modifier {
+    val reduced = rememberReducedMotion(); val scope = rememberCoroutineScope()
+    val anim = remember { arrayOfNulls<Animatable<Float, androidx.compose.animation.core.AnimationVector1D>>(1) }
+    var target by remember { mutableFloatStateOf(Float.NaN) }
+    return this.onPlaced { target = it.positionInParent().y }.offset {
+        val t = target; if (t.isNaN()) return@offset IntOffset.Zero
+        val a = anim[0] ?: Animatable(t).also { anim[0] = it }
+        if (!enabled || reduced) { if (a.targetValue != t || a.value != t) scope.launch { a.snapTo(t) }; return@offset IntOffset.Zero }
+        if (a.targetValue != t) scope.launch { a.animateTo(t, DoneMove.spring()) }
+        IntOffset(0, (a.value - t).roundToInt())
+    }
+}
+
+/** Uitfaden met schaalpuls (op de oude plek) of infaden met schaal 0,96 → 1 (op de nieuwe plek). */
 @Composable private fun Modifier.doneFade(date: String, sl: Slot): Modifier = fadeFor(DoneMove.state(date, sl))
 /** De groep Gedaan zelf komt en gaat met dezelfde fade als zijn regels. */
 @Composable private fun Modifier.doneBlockFade(date: String, done: List<Slot>): Modifier {
@@ -416,15 +438,19 @@ object DoneMove {
     return fadeFor(if (st.isNotEmpty() && st.all { it == "leave" }) "leave" else if (st.isNotEmpty() && st.all { it == "arrive" }) "arrive" else null)
 }
 @Composable private fun Modifier.fadeFor(state: String?): Modifier {
-    val a = remember { androidx.compose.animation.core.Animatable(if (state == "arrive") 0f else 1f) }
+    val a = remember { Animatable(if (state == "arrive") 0f else 1f) }
+    val sc = remember { Animatable(1f) }
     LaunchedEffect(state) {
         when (state) {
-            "leave" -> a.animateTo(0f, tween(DoneMove.FADE))
-            "arrive" -> { a.snapTo(0f); a.animateTo(1f, tween(DoneMove.FADE, easing = PanelEasing)) }
-            else -> a.snapTo(1f)
+            "leave" -> {
+                launch { sc.animateTo(1f, keyframes { durationMillis = DoneMove.FADE; 1.04f at (DoneMove.FADE * .3f).toInt(); .98f at (DoneMove.FADE * .65f).toInt() }) }
+                a.animateTo(0f, tween(DoneMove.FADE, easing = androidx.compose.animation.core.LinearEasing))
+            }
+            "arrive" -> { a.snapTo(0f); sc.snapTo(.96f); launch { sc.animateTo(1f, tween(DoneMove.FADE, easing = PanelEasing)) }; a.animateTo(1f, tween(DoneMove.FADE, easing = PanelEasing)) }
+            else -> { a.snapTo(1f); sc.snapTo(1f) }
         }
     }
-    return graphicsLayer { alpha = a.value }
+    return graphicsLayer { alpha = a.value; scaleX = sc.value; scaleY = sc.value }
 }
 
 @Composable private fun TodayCard(slot: Slot, screenDate: String, canCheck: Boolean, framed: Boolean, iconSlot: Boolean, onToggled: (Boolean) -> Unit) {

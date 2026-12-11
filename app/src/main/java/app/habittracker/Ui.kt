@@ -272,10 +272,10 @@ fun Modifier.aboveKeyboard(below: Dp = 88.dp): Modifier = composed {
  * Zoekveld: bij aantikken schuift het veld naar de bovenkant van het scherm, zodat eronder ruimte is voor de resultaten
  * (ook als het toetsenbord opengaat).
  */
-fun Modifier.scrollToTopOnFocus(margin: Dp = 8.dp, key: Any? = null): Modifier = composed {
+fun Modifier.scrollToTopOnFocus(margin: Dp = SEARCH_GAP, key: Any? = null): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     val box = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
-    val density = LocalDensity.current; val ime = WindowInsets.ime.getBottom(density); val m = with(density) { margin.toPx() }
+    val density = LocalDensity.current; val ime = WindowInsets.ime.getBottom(density); val m = safeTopPx() + with(density) { margin.toPx() }
     LaunchedEffect(focused, ime, key) {
         if (!focused) return@LaunchedEffect
         kotlinx.coroutines.delay(60)
@@ -285,6 +285,30 @@ fun Modifier.scrollToTopOnFocus(margin: Dp = 8.dp, key: Any? = null): Modifier =
         if (kotlin.math.abs(delta) > 1f) Ui.scroll?.animateScrollBy(delta)
     }
     this.onGloballyPositioned { box[0] = it }.onFocusChanged { focused = it.isFocused || it.hasFocus }
+}
+
+/** 5.9 (2.2): vaste marge onder statusbalk en cameragat voor de zoekbalken. */
+val SEARCH_GAP = 8.dp
+/** Hoogte van statusbalk of cameragat (de grootste), in px. */
+@Composable fun safeTopPx(): Float {
+    val d = LocalDensity.current
+    return maxOf(WindowInsets.statusBars.getTop(d), WindowInsets.displayCutout.getTop(d)).toFloat()
+}
+
+/**
+ * 5.9 (2.2): de zoekrij blijft bij scrollen vastzitten op dezelfde hoogte in elk scherm: net onder statusbalk en cameragat
+ * (systeeminsets) plus [SEARCH_GAP]. Werkt in de ene scrollende kolom van de app: de rij schuift mee tot die hoogte en blijft
+ * daar staan (verschoven in de tekenlaag, zonder opnieuw op te bouwen), met de achtergrondkleur erachter.
+ */
+fun Modifier.stickyTop(): Modifier = composed {
+    val p = LocalPal.current; val d = LocalDensity.current
+    val limit = safeTopPx() + with(d) { SEARCH_GAP.toPx() }
+    val natural = remember { floatArrayOf(Float.NaN) }        // plek in de inhoud bij scrollstand 0, t.o.v. de bovenkant van het venster
+    val gutter = with(d) { 14.dp.toPx() }; val gap = with(d) { SEARCH_GAP.toPx() }
+    this.zIndex(5f)
+        .onGloballyPositioned { c -> natural[0] = c.positionInRoot().y + (Ui.scroll?.value ?: 0) - (Ui.viewport?.top ?: 0f) }
+        .graphicsLayer { val y = natural[0] - (Ui.scroll?.value ?: 0); translationY = if (y.isNaN()) 0f else maxOf(0f, limit - y) }
+        .drawBehind { drawRect(p.bg, androidx.compose.ui.geometry.Offset(-gutter, -gap), Size(size.width + 2 * gutter, size.height + gap)) }
 }
 
 /**
@@ -538,7 +562,7 @@ fun pickDate(ctx: Context, initial: String, min: String? = null, onPick: (String
     // 5.4: categorie en map staan vast boven Opslaan zolang daar ruimte voor is; op een heel klein scherm (of met heel grote letters) scrollen ze mee
     val pickers = @Composable {
         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            CategoryDropdown(cat, includeAll = false, includeNone = true, label = tr("category_2")) { cat = it }
+            CategoryDropdown(cat, includeAll = false, includeNone = true, label = tr("category_2"), block = true) { cat = it }
             extra()
         }
     }
@@ -814,3 +838,18 @@ const val DEFAULT_PERSON_ICON = "🌱"
 /** 5.9: oog (wachtwoord tonen) en doorgestreept oog (verbergen). */
 val EYE = listOf("M2.5 12s3.5-6.5 9.5-6.5s9.5 6.5 9.5 6.5s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z", "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z")
 val EYE_OFF = EYE + listOf("M4 4l16 16")
+
+/**
+ * 5.9 (1.3): in- en uitklappen zoals in de tab Maand (rustig open in 220 ms, sluiten met een stevige veer en een korte fade).
+ * Gedeeld door Maand, Habits (mappen) en Inspiratie (personen). Met "animaties uit": meteen open of dicht.
+ */
+@Composable fun Expand(open: Boolean, content: @Composable () -> Unit) {
+    val reduced = rememberReducedMotion()
+    androidx.compose.animation.AnimatedVisibility(open,
+        enter = if (reduced) androidx.compose.animation.EnterTransition.None else
+            androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing), expandFrom = Alignment.Top) +
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
+        exit = if (reduced) androidx.compose.animation.ExitTransition.None else
+            androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.spring(stiffness = 600f), shrinkTowards = Alignment.Top) +
+            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150))) { content() }
+}

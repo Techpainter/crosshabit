@@ -54,10 +54,13 @@ private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeig
     // 5.6: tik op het zoekveld of kies een categorie: de pagina schuift vloeiend terug tot de maandnaam bovenaan staat (zoekbalk eronder)
     val header = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val scope = rememberCoroutineScope()
+    // 5.9 (2.2): de zoekrij komt op dezelfde vaste hoogte als in de andere schermen (onder statusbalk en cameragat)
+    val searchRow = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    val limit = safeTopPx() + with(androidx.compose.ui.platform.LocalDensity.current) { SEARCH_GAP.toPx() }
     fun toTop() = scope.launch {
         kotlinx.coroutines.delay(60)
-        val c = header[0]?.takeIf { it.isAttached } ?: return@launch; val vp = Ui.viewport ?: return@launch
-        val delta = c.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y - vp.top
+        val c = searchRow[0]?.takeIf { it.isAttached } ?: return@launch; val vp = Ui.viewport ?: return@launch
+        val delta = c.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y - vp.top - limit
         if (kotlin.math.abs(delta) > 1f) Ui.scroll?.animateScrollBy(delta, androidx.compose.animation.core.tween(280, easing = androidx.compose.animation.core.FastOutSlowInEasing))
     }
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).onGloballyPositioned { header[0] = it }, verticalAlignment = Alignment.CenterVertically) {
@@ -82,7 +85,7 @@ private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeig
     LaunchedEffect(q.isEmpty()) { if (q.isEmpty()) searchClosed.clear() }
     var seenFilter by remember { mutableStateOf(filter) }
     LaunchedEffect(filter) { if (filter != seenFilter) { seenFilter = filter; toTop() } }
-    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.stickyTop().fillMaxWidth().padding(bottom = 8.dp).onGloballyPositioned { searchRow[0] = it }, verticalAlignment = Alignment.CenterVertically) {
         MonthSearch(query, { focused = it; if (it) toTop() }, { toTop() }, Modifier.weight(1f)) { query = it }
         val anyOpen = shownIds.any { it in db.settings.monthOpen }
         FoldAllButton(anyOpen, enabled = q.isEmpty()) {
@@ -257,12 +260,7 @@ fun monthMatches(name: String, q: String): Boolean {
             Body("${r.days.size}×", 15.sp, FontWeight.Bold); Muted("  ${(r.days.size * 100f / upto).roundToInt()}%", 12.sp)
             Text(if (open) "▴" else "▾", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp))
         }
-        androidx.compose.animation.AnimatedVisibility(open,
-            // 5.4: rustig uitklappen zonder na te veren
-            enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing), expandFrom = Alignment.Top) +
-                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
-            exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.spring(stiffness = 600f), shrinkTowards = Alignment.Top) +
-                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150))) {
+        Expand(open) {      // 5.4: rustig uitklappen zonder na te veren (5.9: gedeeld met Habits en Inspiratie)
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp).semantics(mergeDescendants = true) { contentDescription = tr("calendar_0", r.name) }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { letters.forEach { Text(it, Modifier.weight(1f), color = p.muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) } }
                 (List(lead) { 0 } + (1..n).toList()).chunked(7).forEach { week ->

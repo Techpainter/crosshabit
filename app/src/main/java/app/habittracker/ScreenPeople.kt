@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 /** 5.8 (11.3): kleur van de knop "Persoon toevoegen", gelijk in licht en donker. */
-val PERSON_ADD = Color(0xFFCFD4C2); val PERSON_ADD_PRESSED = Color(0xFFBCC2AE); val PERSON_ADD_INK = Color(0xFF2A241C)
+/** 5.9 (5): de knop "persoon toevoegen" is groen zoals de plusknop in Habits, in licht én donker. */
 
 /** Dagritmes: bekende en eigen personen met hun dagschema (alleen weergave) en gekoppelde habits. Maakt nooit meldingen. */
 @Composable fun PeopleScreen() {
@@ -62,7 +62,7 @@ val PERSON_ADD = Color(0xFFCFD4C2); val PERSON_ADD_PRESSED = Color(0xFFBCC2AE); 
     var searchFocused by remember { mutableStateOf(false) }
     // 5.7: bij zoeken staan de gevonden personen open; wat je dan dichtklapt onthouden we tot de zoekvraag verandert
     val foldedInSearch = remember { mutableStateListOf<String>() }
-    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.stickyTop().fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         PeopleSearch(query, { searchFocused = it }, Modifier.weight(1f)) { query = it; foldedInSearch.clear() }
         // 5.8 (punt 15): alle personen in- of uitklappen, links van het sorteericoon (zelfde knop als in Maand)
         val visible = db.sortedPersons(if (query.isBlank()) db.persons.toList() else db.persons.filter { personMatches(it, query.trim(), db.lang) })
@@ -71,12 +71,12 @@ val PERSON_ADD = Color(0xFFCFD4C2); val PERSON_ADD_PRESSED = Color(0xFFBCC2AE); 
         }
         SortIcon(db.settings.personSort) { db.setPersonSort(it) }
         // 5.7: cirkel (40 dp, tikvlak 48) met persoon-plus; opent alleen het formulier, opslaan pas bij Bevestigen
-        // 5.8 (11.3): lichtgroen #CFD4C2 in licht én donker, icoon vast donker (contrast ±10:1), ingedrukt iets donkerder
-        val src = remember { MutableInteractionSource() }; val pressed by src.collectIsPressedAsState()
+        // 5.9 (5): groen zoals de plusknop in Habits (licht én donker), icoon in de tekstkleur van die knop, ingedrukt iets donkerder
+        val src = remember { MutableInteractionSource() }; val pressed by src.collectIsPressedAsState(); val p = LocalPal.current
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = src, indication = null, role = Role.Button) { adding = true }
             .semantics { contentDescription = tr("new_person") }.testTag("nieuwe-persoon"), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(40.dp).clip(CircleShape).background(if (pressed) PERSON_ADD_PRESSED else PERSON_ADD), contentAlignment = Alignment.Center) {
-                SvgPaths(USER_PLUS, 20.dp, PERSON_ADD_INK) }
+            Box(Modifier.size(40.dp).clip(CircleShape).background(if (pressed) p.add.copy(alpha = .85f).compositeOver(p.ink) else p.add), contentAlignment = Alignment.Center) {
+                SvgPaths(USER_PLUS, 20.dp, p.onAdd) }
         }
     }
     // nieuwe persoon: dezelfde compacte rij als bewerken, direct onder de kopregel; daarna habits in de kaart zelf
@@ -196,7 +196,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
                 Text(if (isOpen) "▴" else "▾", color = p.muted, fontSize = 16.sp, modifier = Modifier.padding(end = 6.dp))
             }
         }
-        if (isOpen) {
+        Expand(isOpen) { Column {
             Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))       // dun lijntje: alleen de kop is horizontaal veegbaar
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)) {
                 // 4.9: alleen de habits; het dagschema (tijden en activiteiten) blijft bewaard maar wordt niet meer getoond
@@ -216,7 +216,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
                 editHabit?.let { id -> db.habit(id)?.let { eh -> EditHabitDialog(eh) { editHabit = null } } }
                 // 5.8 (Deel A): zoekbalk met resultaten in de layout, in plaats van de knop "Habit toevoegen" met het zoekscherm
                 PersonAddBar(person)
-            }
+            } }
         }
     }
 }
@@ -297,24 +297,11 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
             if (arc > 0f && arc < 1f) drawArc(ink.copy(alpha = .35f * (1f - arc)), -90f, 300f * ease(arc), false,
                 androidx.compose.ui.geometry.Offset(c.x - r - 2.2f * u, c.y - r - 2.2f * u), androidx.compose.ui.geometry.Size((r + 2.2f * u) * 2, (r + 2.2f * u) * 2),
                 style = androidx.compose.ui.graphics.drawscope.Stroke(.8f * u, cap = round))
+            // 5.9 (4.1, 4.2): plus en vinkje uit de gedeelde maat (Mark), even groot en dik als in de groene plusknop, in het midden
             val plus = 1f - seg(0f, .3f)
-            if (plus > 0f) {
-                val a = 2.5f * u * pop; val sw = 1.6f * u
-                drawLine(onBadge.copy(alpha = plus), androidx.compose.ui.geometry.Offset(c.x - a, c.y), androidx.compose.ui.geometry.Offset(c.x + a, c.y), sw, round)
-                drawLine(onBadge.copy(alpha = plus), androidx.compose.ui.geometry.Offset(c.x, c.y - a), androidx.compose.ui.geometry.Offset(c.x, c.y + a), sw, round)
-            }
+            if (plus > 0f) drawMarkPlus(c, onBadge.copy(alpha = plus), pop)
             val chk = ease(seg(.2f, .55f))
-            if (chk > 0f) {
-                val p0 = androidx.compose.ui.geometry.Offset(c.x - 2.4f * u * pop, c.y + .1f * u); val p1 = androidx.compose.ui.geometry.Offset(c.x - .7f * u * pop, c.y + 1.9f * u * pop)
-                val p2 = androidx.compose.ui.geometry.Offset(c.x + 2.6f * u * pop, c.y - 1.9f * u * pop)
-                val first = .35f
-                val path = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(p0.x, p0.y)
-                    if (chk <= first) { val f = chk / first; lineTo(p0.x + (p1.x - p0.x) * f, p0.y + (p1.y - p0.y) * f) }
-                    else { lineTo(p1.x, p1.y); val f = (chk - first) / (1f - first); lineTo(p1.x + (p2.x - p1.x) * f, p1.y + (p2.y - p1.y) * f) }
-                }
-                drawPath(path, onBadge, style = androidx.compose.ui.graphics.drawscope.Stroke(1.6f * u, cap = round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-            }
+            if (chk > 0f) drawMarkCheck(c, onBadge, chk, pop)
             // streepjes: alleen tijdens de animatie (springen naar buiten en verdwijnen)
             val burst = seg(.55f, 1f)
             if (burst > 0f && burst < 1f) {

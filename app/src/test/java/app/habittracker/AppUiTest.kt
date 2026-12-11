@@ -543,7 +543,8 @@ class AppUiTest {
         assertEquals("Even helemaal opgaan in een ander verhaal.", s03.goal)
         show(); tab("Habits")
         rule.onNode(hasSetTextAction() and hasText("Habits zoeken")).performTextInput("Lees een boek"); rule.waitForIdle()
-        rule.onAllNodesWithText("Lees een boek").onLast().performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }
+        // 5.9: de vaste zoekbalk ligt bovenop (zIndex) en staat daardoor als laatste in de boom; kies de habit zelf, niet het zoekveld
+        rule.onAllNodes(hasText("Lees een boek") and !hasSetTextAction()).onLast().performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }
         rule.onNode(hasSetTextAction() and hasText("Even helemaal opgaan in een ander verhaal.")).assertExists()
     }
 
@@ -1009,6 +1010,33 @@ class AppUiTest {
     }
 
     /* ---------- 4.0: overige punten ---------- */
+
+    /** 5.9 (1.1): afvinken = schaalpuls en fade (260 ms) op de oude plek; rijen die niet bewegen, houden hun y; daarna veren de rijen eronder omhoog. */
+    @Test fun v59_afvinken_nietBewegendeRijenBlijvenStaan_rijenEronderVerenOmhoog() {
+        show()
+        fun node(t: String) = rule.onNode(hasContentDescription(t) and hasClickAction()).fetchSemanticsNode()
+        fun top(t: String) = node(t).positionInRoot.y
+        val mail0 = top("Mail opruimen"); val wandel0 = top("Wandelen")
+        rule.mainClock.autoAdvance = false
+        rule.onNode(hasContentDescription("Mail opruimen") and hasClickAction()).performClick()
+        var lastWandel = wandel0
+        for (t in 0 until 15) {                                      // 240 ms (frames van 16 ms): niemand anders beweegt tijdens de fade
+            rule.mainClock.advanceTimeBy(16)
+            assertEquals("Wandelen blijft staan tijdens de fade ($t)", wandel0, top("Wandelen"), 0.5f)
+        }
+        val moving = mutableListOf<Float>()
+        for (t in 0 until 40) {
+            rule.mainClock.advanceTimeBy(16); moving += top("Wandelen")
+            assertTrue("Wandelen blijft zichtbaar tijdens het schuiven ($t)", node("Wandelen").boundsInRoot.height > 40f)
+        }
+        rule.mainClock.autoAdvance = true; rule.waitForIdle()
+        val end = top("Wandelen")
+        assertTrue("Wandelen staat nu hoger", end < wandel0 - 10f)
+        assertTrue("met een veer: tussenstanden, niet in één sprong", moving.any { it < wandel0 - 1f && it > end + 1f })
+        assertTrue("lichte overshoot, niet ver voorbij het doel", moving.min() >= end - 12f)
+        assertEquals("Mail opruimen staat nu in Gedaan, eronder", true, top("Mail opruimen") > end)
+        assertTrue(mail0 < wandel0)
+    }
 
     @Test fun vetgedrukt_habitInHetHuidigeUur_alleenVandaag_nietAlsGedaan() {
         val h = db.habits.first { it.customName == "Wandelen" }

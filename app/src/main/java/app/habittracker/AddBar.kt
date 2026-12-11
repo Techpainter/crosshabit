@@ -76,7 +76,14 @@ fun Modifier.rays(t: Float, color: Color, count: Int = 6, r0: Dp = 25.dp, r1: Dp
         }
     }
 
-/** Groene plus die na een verhoging van [pulse] kort een vinkje wordt. */
+/** Hoe lang de terugweg (vinkje weg, plus terug met streepjes) duurt. */
+const val ADD_BACK_MS = 320
+
+/**
+ * Groene plus die na een verhoging van [pulse] kort een vinkje wordt. 5.9 (1.4): daarna animeert hij terug naar een plus op dezelfde
+ * manier als de heenweg: het vinkje verdwijnt, de plus veert in en de streepjes lopen op hun normale manier vanuit het midden naar buiten.
+ * Plus en vinkje gebruiken de gedeelde maat (Mark) en staan in het midden van de cirkel (40 dp, vast).
+ */
 @Composable fun AddPlus(label: String, pulse: Int, onClick: () -> Unit) {
     val p = LocalPal.current; val calm = rememberReducedMotion(); val ray = lightGreenRay()
     var ok by remember { mutableStateOf(false) }
@@ -89,26 +96,20 @@ fun Modifier.rays(t: Float, color: Color, count: Int = 6, r0: Dp = 25.dp, r1: Dp
             launch { pop.snapTo(.6f); pop.animateTo(1f, keyframes { durationMillis = 420; 1.08f at 250 }) }
             launch { burst.snapTo(0f); burst.animateTo(1f, tween(520, easing = LinearEasing)) }
         }
-        delay(ADD_OK_MS); ok = false
+        delay(ADD_OK_MS)
+        if (calm) { ok = false; return@LaunchedEffect }
+        draw.animateTo(0f, tween(ADD_BACK_MS / 3))                // vinkje verdwijnt
+        ok = false
+        launch { pop.snapTo(.6f); pop.animateTo(1f, keyframes { durationMillis = ADD_BACK_MS; 1.08f at ADD_BACK_MS * 3 / 5 }) }
+        burst.snapTo(0f); burst.animateTo(1f, tween(520, easing = LinearEasing))
     }
     Box(Modifier.size(44.dp).rays(burst.value, ray).clip(CircleShape)
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = label }.testTag("invoer-plus"), contentAlignment = Alignment.Center) {
-        val disc = if (ok) 44.dp else 40.dp
-        Box(Modifier.size(disc).scale(if (ok) pop.value else 1f).clip(CircleShape).background(p.add), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(40.dp).scale(pop.value).clip(CircleShape).background(p.add), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
-                val u = size.width / 44f; val c = Offset(size.width / 2, size.height / 2)
-                if (!ok) {
-                    val w = 3.dp.toPx(); val r = 9 * u
-                    drawLine(p.onAdd, Offset(c.x - r, c.y), Offset(c.x + r, c.y), w, StrokeCap.Round)
-                    drawLine(p.onAdd, Offset(c.x, c.y - r), Offset(c.x, c.y + r), w, StrokeCap.Round)
-                } else {
-                    // vinkje exact rond het midden (begrenzing −13…13 × −9,4…9,4)
-                    val path = Path().apply { moveTo(c.x - 13 * u, c.y); lineTo(c.x - 4.1f * u, c.y + 9.4f * u); lineTo(c.x + 13 * u, c.y - 9.4f * u) }
-                    val m = PathMeasure().apply { setPath(path, false) }; val part = Path()
-                    m.getSegment(0f, m.length * draw.value, part, true)
-                    drawPath(part, p.onAdd, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                }
+                val c = Offset(size.width / 2, size.height / 2)
+                if (!ok) drawMarkPlus(c, p.onAdd) else drawMarkCheck(c, p.onAdd, draw.value)
             }
         }
     }

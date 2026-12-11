@@ -105,4 +105,10 @@ class ShareTest {
         assertTrue(db.tasksOn(addDaysKey(today, 1)).isEmpty()); assertTrue(db.tasksOn(addDaysKey(today, 7)).isEmpty())
         assertEquals(1, db.archiveTasks(addDaysKey(today, 1))); assertFalse(t.active); assertNull(db.tasksOn(addDaysKey(today, 1)).firstOrNull())
     }
+
+    @Test fun fitDotsShortensWithTwoDots() {
+        val m = { t: String -> t.length * 10f }
+        assertEquals("Werk", fitDots("Werk", 100f, m))
+        assertEquals("Lange cate..", fitDots("Lange categorienaam", 120f, m))
+    }
 }

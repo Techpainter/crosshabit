@@ -156,7 +156,7 @@ object InspoDrag {
 /** Vaste rij: zoekbalk (filter links), sorteericoon en "Nieuwe map". Eronder een chip zolang er een filter actief is. */
 @Composable private fun InspoToolbar(filter: String, onNewFolder: () -> Unit) {
     val p = LocalPal.current; val db = AppStore.db; val keyboard = LocalSoftwareKeyboardController.current
-    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.stickyTop().fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(InspoDrag.query, { InspoDrag.query = it.take(60) }, Modifier.scrollToTopOnFocus().weight(1f), singleLine = true,
             placeholder = { Text(tr("search_your_habits"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             // filter links, tekst in het midden, microfoon rechts (met ✕ ervoor zolang er een zoekterm staat)
@@ -258,10 +258,10 @@ object InspoDrag {
                 Ui.fb = tr("folder_0_deleted_its_habits_are", name)
             }, deleteLabel = tr("delete_folder_0", f.name(db.lang))) { header() }
         }
-        if (expanded && !renaming) Column(Modifier.padding(top = 6.dp, start = 10.dp)) {
+        Expand(expanded && !renaming) { Column(Modifier.padding(top = 6.dp, start = 10.dp)) {
             if (habits.isEmpty()) Muted(if (filter == ALL) tr("empty_drag_a_habit_here") else tr("no_habits_in_this_category"), 13.sp, Modifier.padding(6.dp))
             HabitList(habits, searchLabel, dragAt, dropAt, scope, onEdit)
-        }
+        } }
     }
 }
 

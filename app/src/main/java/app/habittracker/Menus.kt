@@ -189,7 +189,7 @@ fun choiceNeed(count: Int): Dp = minOf(MENU_ROW * (1 + count.coerceAtLeast(1)) +
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable fun ChoiceDropdown(prefix: String, icon: List<String>?, current: String, description: String, bg: Color?, pinned: Choice, items: List<Choice>, selected: String?,
-                               searchPlaceholder: String, emptyText: String, tag: String, onPick: (String?) -> Unit) {
+                               searchPlaceholder: String, emptyText: String, tag: String, block: Boolean = false, onPick: (String?) -> Unit) {
     val p = LocalPal.current; val density = LocalDensity.current; val view = LocalView.current
     var open by rememberSaveable { mutableStateOf(false) }
     var anchor by remember { mutableStateOf<Rect?>(null) }
@@ -199,7 +199,8 @@ fun choiceNeed(count: Int): Dp = minOf(MENU_ROW * (1 + count.coerceAtLeast(1)) +
     Box(Modifier.trackAnchor { anchor = it }.bringIntoViewRequester(bring)) {
         // 5.5: een nieuwe keuze (ook "Ongesorteerd") gaat nooit in één frame: kleur, breedte en tekst lopen in ±200 ms over
         val fill by androidx.compose.animation.animateColorAsState(bg ?: p.surface, androidx.compose.animation.core.tween(200), label = "keuzekleur")
-        Row(Modifier.animateContentSize(androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        // 5.9 (3.2): als blok even breed als de mapkiezer, zonder inkrimpanimatie; lange tekst eindigt op ".."
+        Row((if (block) Modifier.fillMaxWidth() else Modifier.animateContentSize(androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing)))
             .heightIn(min = 36.dp).clip(RoundedCornerShape(10.dp)).background(fill).border(1.dp, p.line, RoundedCornerShape(10.dp))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.DropdownList) {      // 5.3: geen klikanimatie
                 if (fit.tooSmall) scope.launch {
@@ -212,7 +213,8 @@ fun choiceNeed(count: Int): Dp = minOf(MENU_ROW * (1 + count.coerceAtLeast(1)) +
             .semantics { contentDescription = description }
             .padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {      // 5.4: iets kleiner (36dp hoog)
             Muted(prefix, 13.sp); icon?.let { SvgPaths(it, 15.dp, p.muted) }
-            androidx.compose.animation.Crossfade(current, animationSpec = androidx.compose.animation.core.tween(200), label = "keuze") { c ->
+            if (block) DotsText(if (icon != null) " $current" else current, p.ink, Modifier.weight(1f))
+            else androidx.compose.animation.Crossfade(current, animationSpec = androidx.compose.animation.core.tween(200), label = "keuze") { c ->
                 Text(if (icon != null) " $c" else c, color = p.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
             Text(if (open) "  ▴" else "  ▾", color = p.muted, fontSize = 12.sp)
@@ -227,17 +229,46 @@ fun choiceNeed(count: Int): Dp = minOf(MENU_ROW * (1 + count.coerceAtLeast(1)) +
     val unsorted = db.folders.first { it.system }; val chosen = db.folder(value) ?: unsorted
     ChoiceDropdown(tr("folder"), FOLDER, chosen.name(db.lang), tr("folder_0", chosen.name(db.lang)), pastel(db.folder(value)?.color, p),
         Choice(unsorted.id, unsorted.name(db.lang)), db.userFolders().map { Choice(it.id, it.name(db.lang), pastel(it.color, p)) }, chosen.id,
-        tr("search_folder"), tr("no_folders_found"), "mapmenu") { onChange(it) }
+        tr("search_folder"), tr("no_folders_found"), "mapmenu", block = true) { onChange(it) }
+}
+
+/** 5.9 (3.2): tekst op één regel die, als hij niet past, eindigt op ".." (zoals "Lange categorienaam.."); direct, zonder animatie. */
+fun fitDots(text: String, width: Float, measure: (String) -> Float): String {
+    if (width <= 0f || measure(text) <= width) return text
+    var lo = 0; var hi = text.length
+    while (lo < hi) { val mid = (lo + hi + 1) / 2; if (measure(text.take(mid).trimEnd() + "..") <= width) lo = mid else hi = mid - 1 }
+    return text.take(lo).trimEnd() + ".."
+}
+
+@Composable private fun DotsText(text: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    BoxWithConstraints(modifier) {
+        val w = constraints.maxWidth.toFloat()
+        val shown = remember(text, w, style) { if (constraints.hasBoundedWidth) fitDots(text, w) { measurer.measure(it, style).size.width.toFloat() } else text }
+        Text(shown, color = color, style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+    }
+}
+
+/** 5.9 (3.1): map als kleine, niet-tikbare chip met het mapicoon en de mapkleur (zoekresultaten bij een persoon). */
+@Composable fun FolderChip(folderId: String?) {
+    val p = LocalPal.current; val db = AppStore.db
+    val f = db.folder(folderId) ?: db.folders.firstOrNull { it.system } ?: return
+    Row(Modifier.clip(RoundedCornerShape(50)).background(pastel(f.color, p) ?: p.chipBg).padding(horizontal = 8.dp, vertical = 2.dp).testTag("map-chip"),
+        verticalAlignment = Alignment.CenterVertically) {
+        SvgPaths(FOLDER, 13.dp, p.ink, 2f)
+        Text(f.name(db.lang), color = p.ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
+    }
 }
 
 /** 5.3: categorie kiezen, in dezelfde stijl als de mapkeuze. "Geen categorie" (of "Alles") staat vast bovenaan. */
-@Composable fun CategoryDropdown(value: String?, includeAll: Boolean, includeNone: Boolean = false, label: String? = null, onChange: (String?) -> Unit) {
+@Composable fun CategoryDropdown(value: String?, includeAll: Boolean, includeNone: Boolean = false, label: String? = null, block: Boolean = false, onChange: (String?) -> Unit) {
     val db = AppStore.db
     val current = when { value == ALL && includeAll -> tr("all"); value == null -> tr("no_category"); else -> db.categoryName(value) ?: tr("all") }
     val pinned = if (includeAll) Choice(ALL, tr("all")) else Choice(null, tr("no_category"))
     val items = db.categories.map { Choice(it.id, it.name(db.lang)) } + (if (includeAll && includeNone) listOf(Choice(null, tr("no_category"))) else emptyList())
     ChoiceDropdown(if (label != null) "$label " else "", null, current, (label ?: tr("category")) + ": " + current, null,
-        pinned, items, value, tr("search_category"), tr("no_categories_found"), "categoriemenu") { onChange(it) }
+        pinned, items, value, tr("search_category"), tr("no_categories_found"), "categoriemenu", block = block) { onChange(it) }
 }
 
 /** 5.3: filtericoon met hetzelfde keuzemenu: "Alles" vast bovenaan, daaronder de categorieën; het menu opent direct onder het icoon. */

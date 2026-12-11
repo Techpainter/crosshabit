@@ -2,6 +2,26 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 5.9 (gelijk aan de webversie)
+- Afvinken (Dag): de rij pulseert kort en vervaagt, de rijen eronder veren omhoog, de habit verschijnt zacht in "Gedaan" (1.1).
+- Personen en mappen klappen soepel in en uit, net als Maand (1.3).
+- Plusknop in Habits: na het vinkje komt de plus terug met dezelfde veer en streepjes (1.4).
+- Geen vaste beige balk meer bovenaan (2.1).
+- Zoekvelden in Habits, Inspiratie en Maand blijven bij scrollen net onder de statusbalk en camera staan (2.2); het zoekveld in Habits heet "Habits zoeken" (2.3).
+- Zoekresultaten bij een persoon tonen de map uit de bibliotheek in plaats van de categorie (3.1).
+- Categoriekiezer even breed als de mapkiezer; lange tekst eindigt op "..", zonder inkrimpanimatie (3.2).
+- Plus en vinkje overal even groot en dik, en gecentreerd in de groene knop (4.1, 4.2).
+- Knop "Persoon toevoegen" in de groene kleur van de andere plusknoppen (5).
+- Taken met een tijd zijn eenmalig (6).
+- Instellingen volgens de mockup (7, 7a):
+  - volgorde Categorieën, Weergave (Licht/Donker/Auto met icoontjes), Dagweergave, Lettertype, Taal, meldingen, gegevens, Personen, Standaardinhoud, Opruimen, Opnieuw beginnen;
+  - categorie hernoemen, icoon kiezen en verwijderen via het menu ⋯;
+  - "Gedane habits opruimen" en "Afgeronde taken opruimen" in een onderblad met keuze ouder dan 30 dagen, ouder dan 90 dagen of alles, met aantallen (7.2);
+  - opnieuw beginnen vraagt om RESET te typen en biedt eerst exporteren aan (7.3).
+- Personen delen: eigen personen exporteren naar één bestand (met doel per habit) en importeren met een overzicht van nieuwe en overgeslagen personen (7b).
+- Exporteren met wachtwoord in een onderblad: vaste volgorde, één korte uitleg, oogknop, vaste foutregel, knop pas actief als alles klopt; zonder wachtwoord via een link met waarschuwing. Ook het wachtwoord bij importeren staat in een onderblad.
+- Bij "Animaties beperken" springen alle nieuwe animaties direct naar het eind.
+
 ## Versie 5.8 (gelijk aan de webversie; met de besluiten uit de audit van 10 december 2026)
 - Inspiratie, zoekbalk bij een persoon (vervangt de knop "Habit toevoegen" met het zoekscherm):
   - typen toont hoogstens 3 habits uit Habits en van de persoon, met de getypte letters vet; accenten en hoofdletters tellen niet mee;
