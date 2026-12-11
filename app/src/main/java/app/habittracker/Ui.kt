@@ -810,3 +810,7 @@ const val DEFAULT_PERSON_ICON = "🌱"
     val ctx = LocalContext.current
     return remember { android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
 }
+
+/** 5.9: oog (wachtwoord tonen) en doorgestreept oog (verbergen). */
+val EYE = listOf("M2.5 12s3.5-6.5 9.5-6.5s9.5 6.5 9.5 6.5s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z", "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z")
+val EYE_OFF = EYE + listOf("M4 4l16 16")

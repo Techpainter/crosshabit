@@ -19,6 +19,21 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import kotlinx.coroutines.launch
@@ -45,140 +60,322 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 
-/** Instellingen: taal, Meldingen, Categorieën, Exporteren/Importeren. */
+/**
+ * Instellingen, achter het tandwiel. 5.9 (briefing 7, 7a, 7b; gelijk aan web): titel, Categorieën, Weergave, Dagplanning,
+ * Lettertype dagplanning, Taal, Meldingen, Exporteren en importeren, Personen, Standaardinhoud, Opruimen en Opnieuw beginnen.
+ * Kaarten in één vormgeving; keuzes als pillen; bevestigingen als onderblad (Sheets.kt). Het agendabestand bestaat alleen op web
+ * (Android stuurt zelf meldingen).
+ */
 @Composable fun SettingsScreen() {
-    val ctx = LocalContext.current; val db = AppStore.db
-    CategoriesCard()                                          // Categorieën bovenaan
-    Card {
-        Heading(tr("appearance"))
-        ThemeChoice(db.settings.theme) { db.settings.theme = it; Ui.commit(ctx) }       // werkt direct, zonder herstart
-        // 5.5: één keuze voor de dagplanning (vervangt Icoongrootte en Tekstgrootte) en het lettertype van de namen in Dag
-        Body(tr("day_planner_view"), 15.sp, FontWeight.SemiBold, Modifier.padding(top = 14.dp, bottom = 6.dp))
-        Row(Modifier.testTag("dagweergave"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Chip(tr("view_compact"), db.settings.dayView != "large") { db.settings.dayView = "compact"; Ui.commit(ctx) }
-            Chip(tr("view_large"), db.settings.dayView == "large") { db.settings.dayView = "large"; Ui.commit(ctx) }
+    val ctx = LocalContext.current; val db = AppStore.db; val p = LocalPal.current
+    Text(tr("settings"), color = p.ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, lineHeight = 36.sp, modifier = Modifier.padding(start = 2.dp, top = 6.dp, bottom = 12.dp).semantics { heading() })
+    CategoriesCard()
+    SCard(tr("appearance"), tr("theme_follows")) {
+        val t = db.settings.theme.takeIf { it == "light" || it == "dark" } ?: "auto"
+        PillGroup(t, listOf(Pill("light", tr("light"), SUN), Pill("dark", tr("dark"), MOON), Pill("auto", tr("auto"), MONITOR)), Modifier.testTag("weergave")) {
+            db.settings.theme = it; Ui.commit(ctx)
         }
-        Muted(tr("only_for_the_day_tab"), 12.sp, Modifier.padding(top = 4.dp))
-        Body(tr("day_planner_font"), 15.sp, FontWeight.SemiBold, Modifier.padding(top = 14.dp, bottom = 6.dp))
-        FontCards(db.settings.dayFont, db.settings.dayView) { db.settings.dayFont = it; Ui.commit(ctx) }
     }
-    Card {
-        Heading(tr("language"))
-        LanguageDropdown(db.lang) { db.setLang(it); Ui.commit(ctx) }       // 5.5: keuzemenu zoals de sortering
+    SCard(tr("day_planner")) {
+        PillGroup(if (db.settings.dayView == "large") "large" else "compact", listOf(Pill("compact", tr("view_compact")), Pill("large", tr("view_large"))), Modifier.testTag("dagweergave")) {
+            db.settings.dayView = it; Ui.commit(ctx)
+        }
+        Muted(tr("only_for_the_day_tab"), 14.sp, Modifier.padding(top = 10.dp))
     }
-    NotificationsCard(); DataCard(); RestoreCard()
+    SCard(tr("day_planner_font")) {
+        val font = if (db.settings.dayFont == DayFonts.STANDARD) DayFonts.STANDARD else DayFonts.HAND
+        PillGroup(font, listOf(Pill(DayFonts.HAND, tr("font_handwritten"), tag = "lettertype-hand"), Pill(DayFonts.STANDARD, tr("font_standard"), tag = "lettertype-standard")),
+            Modifier.testTag("lettertype")) { db.settings.dayFont = it; Ui.commit(ctx) }
+        val size = DayTokens.of(db.settings.dayView).nameSp * dayFontScale(font)
+        Text(tr("font_sample"), color = p.ink, fontSize = size.sp, fontFamily = dayFontFamily(font), fontWeight = if (font == DayFonts.HAND) FontWeight.SemiBold else FontWeight.Normal,
+            textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag("lettertype-voorbeeld").clearAndSetSemantics { })
+    }
+    SCard(tr("language")) { LanguageDropdown(db.lang, row = true) { db.setLang(it); Ui.commit(ctx) } }
+    NotificationsCard(); DataCard(); PersonsCard(); DefaultContentCard(); CleanupCard(); StartOverCard()
+    val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
+    Muted("CrossHabit $version", 12.sp, Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp).wrapContentWidth())
 }
 
-/**
- * 5.6.1: twee gelijke fontkaarten naast elkaar (in elke taal): even breed, vaste hoogte, zelfde vorm en rand; alleen de tekst verschilt.
- * Rij 1: het voorbeeldwoord in het lettertype en de grootte van Dag (Groot = groter woord, de kaart blijft even groot). Rij 2: de naam.
- * Beide rijen staan in beide kaarten op precies dezelfde hoogte, gecentreerd. De namen hebben in beide kaarten dezelfde grootte.
- * De tekstgrootte wordt in één keer berekend (geen stapjes of vertraging); past iets niet, dan wordt het kleiner tot een vaste ondergrens.
- */
-@Composable private fun FontCards(cur: String, view: String, onPick: (String) -> Unit) {
-    val p = LocalPal.current; val measurer = androidx.compose.ui.text.rememberTextMeasurer(); val density = androidx.compose.ui.platform.LocalDensity.current
-    val fonts = listOf(DayFonts.HAND to tr("font_handwritten"), DayFonts.STANDARD to tr("font_standard"))
-    val sample = tr("font_sample"); val name = DayTokens.of(view).nameSp
-    BoxWithConstraints(Modifier.fillMaxWidth().testTag("lettertype")) {
-        val gap = 8.dp; val pad = 12.dp
-        val inner = with(density) { ((maxWidth - gap) / 2 - pad * 2).toPx() }.toInt().coerceAtLeast(1)
-        fun fits(text: String, sp: Float, family: androidx.compose.ui.text.font.FontFamily?, weight: FontWeight? = null) =
-            measurer.measure(text, androidx.compose.ui.text.TextStyle(fontSize = sp.sp, fontFamily = family, fontWeight = weight), maxLines = 1, softWrap = false).size.width <= inner
-        fun fit(max: Float, min: Float, ok: (Float) -> Boolean): Float { var sp = max; while (sp > min && !ok(sp)) sp -= 0.5f; return sp.coerceAtLeast(min) }
-        // namen: één grootte voor beide kaarten
-        val labelSp = fit(13f, 10f) { sp -> fonts.all { (_, l) -> fits(l, sp, null, FontWeight.SemiBold) } }
-        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-            fonts.forEach { (value, label) ->
-                val sel = cur == value; val shape = RoundedCornerShape(12.dp)
-                val fam = dayFontFamily(value); val max = name * dayFontScale(value)
-                val sampleSp = fit(max, max * .6f) { fits(sample, it, fam) }
-                Column(Modifier.weight(1f).height(FONT_CARD_H).clip(shape).background(p.surface).border(if (sel) 2.dp else 1.dp, if (sel) p.acc else p.line, shape)
-                    .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.RadioButton) { onPick(value) }
-                    .semantics(mergeDescendants = true) { selected = sel }.padding(horizontal = pad).testTag("lettertype-$value"),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.Center) {
-                        Text(sample, color = p.ink, fontSize = sampleSp.sp, fontFamily = fam, maxLines = 1, softWrap = false, style = FONT_CARD_TEXT, textAlign = TextAlign.Center,
-                            modifier = Modifier.testTag("lettertype-voorbeeld-$value"))
-                    }
-                    Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.Center) {
-                        Text(label, color = if (sel) p.ink else p.muted, fontSize = labelSp.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, style = FONT_CARD_TEXT,
-                            textAlign = TextAlign.Center, modifier = Modifier.testTag("lettertype-naam-$value"))
-                    }
+/** Kaart in de stijl van 5.9: afronding 18, titel (rood bij [danger]), optionele uitleg, inhoud. */
+@Composable fun SCard(title: String, text: String? = null, danger: Boolean = false, tag: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    val p = LocalPal.current; val shape = RoundedCornerShape(18.dp)
+    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(16.dp)
+        .then(if (tag != null) Modifier.testTag(tag) else Modifier)) {
+        Text(title, color = if (danger) p.remove else p.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 24.sp,
+            modifier = Modifier.padding(bottom = 4.dp).semantics { heading() })
+        if (text != null) Muted(text, 14.sp, Modifier.padding(bottom = 12.dp))
+        content()
+    }
+}
+
+/* ---------------- 7.1: Standaardinhoud, Opruimen, Opnieuw beginnen ---------------- */
+
+@Composable private fun Row2(content: @Composable RowScope.() -> Unit) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), content = content)
+
+@Composable private fun DefaultContentCard() {
+    val ctx = LocalContext.current; var ask by remember { mutableStateOf(false) }
+    SCard(tr("default_content"), tr("restore_intro"), tag = "standaardinhoud") {
+        WideBtn(tr("restore_default_content"), Modifier.testTag("herstel-knop")) { ask = true }
+    }
+    SheetHost(ask) {
+        BottomSheet("herstel-vraag", tr("restore_default_content_2"), { ask = false }) {
+            SheetTitle(tr("restore_default_content_2"))
+            Muted(tr("the_original_people_in_inspiration_and"), 15.sp, Modifier.padding(bottom = 14.dp))
+            Row2 {
+                Btn(tr("cancel_short"), modifier = Modifier.weight(1f)) { ask = false }
+                Btn(tr("restore"), primary = true, modifier = Modifier.weight(1f).testTag("herstel-ja")) {
+                    AppStore.dbRaw.restoreDefaults(); Ui.commit(ctx); ask = false; Ui.fb = tr("default_content_restored_your_own_content")
                 }
             }
         }
     }
 }
-private val FONT_CARD_H = 66.dp
-/** Zelfde regelhoogte en verticale centrering voor beide lettertypen (geen extra lettertype-ruimte boven of onder). */
-private val FONT_CARD_TEXT = androidx.compose.ui.text.TextStyle(
-    lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both),
-    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false))
 
-/**
- * 5.4: helemaal onderaan: de oorspronkelijke bekende personen en hun habits terugzetten. Eerst een bevestiging.
- * Eigen personen en habits, Habits, planning, afvinkingen, categorieën, mappen en instellingen blijven zoals ze zijn.
- * 5.6: kop "Herstel en reset", met daaronder "Reset naar standaard": alles wissen en opnieuw beginnen zoals bij het eerste gebruik.
- */
-@Composable private fun RestoreCard() {
-    val ctx = LocalContext.current; val db = AppStore.db; val p = LocalPal.current
-    var ask by remember { mutableStateOf(false) }
-    var askReset by remember { mutableStateOf(false) }
-    var clean by remember { mutableStateOf<Cleanup?>(null) }
-    Card {
-        Heading(tr("default_content"))
-        Muted(tr("regret_changes_to_the_well_known"), 12.sp, Modifier.padding(bottom = 8.dp))
-        Btn(tr("restore_default_content")) { ask = true }
-        Muted(tr("reset_explain"), 12.sp, Modifier.padding(top = 14.dp, bottom = 8.dp))
-        Btn(tr("reset_to_default"), modifier = Modifier.testTag("reset-knop")) { askReset = true }
-        // 5.8 (21): opschonen; elke knop heeft een eigen bevestiging, Annuleren is de veilige keuze
-        Muted(tr("cleanup_intro"), 12.sp, Modifier.padding(top = 14.dp, bottom = 4.dp))
-        listOf("habits_done" to CLEANUPS.take(2), "finished_todos" to CLEANUPS.drop(2)).forEach { (title, list) ->
-            Legend(tr(title))
-            Column(Modifier.padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                list.forEach { c -> Btn(tr(c.key), danger = true, modifier = Modifier.testTag("opschonen-" + c.key)) { clean = c } }
+/** "oudste van maart" (met jaartal als het niet dit jaar is), met de maandnamen uit de vertalingen. */
+fun oldestLabel(date: String, now: String): String {
+    val m = date.substring(5, 7).toInt(); val y = date.substring(0, 4)
+    return tr("oldest_from_0", tr("month_name_$m") + if (y != now.substring(0, 4)) " $y" else "")
+}
+
+@Composable private fun CleanupCard() {
+    val db = AppStore.db; val p = LocalPal.current; val t = today()
+    var kind by remember { mutableStateOf<Cleanup.Kind?>(null) }
+    SCard(tr("cleanup_title"), tr("cleanup_intro"), tag = "opruimen") {
+        listOf(Triple(Cleanup.Kind.CHECKS, "habits_done", "records_n"), Triple(Cleanup.Kind.TASKS, "finished_todos", "items_n")).forEachIndexed { i, (k, title, unit) ->
+            val st = Cleanup.stats(db, k, t); val key = k.name.lowercase()
+            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("opruimen-rij-$key"), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                    Body(tr(title), 16.sp, FontWeight.SemiBold)
+                    Muted(if (st.total == 0) trn(unit, 0) else trn(unit, st.total) + " · " + oldestLabel(st.oldest!!, t), 13.sp)
+                }
+                Btn(if (st.total == 0) tr("cleanup_nothing") else tr("cleanup_button"), enabled = st.total > 0, modifier = Modifier.testTag("opruimen-$key")) { kind = k }
             }
         }
     }
-    clean?.let { c ->
-        AlertDialog(onDismissRequest = { clean = null }, modifier = Modifier.testTag("opschonen-vraag"),
-            title = { Text(tr(c.key + "_title")) }, text = { Text(tr(c.key + "_body")) },
-            confirmButton = { TextButton(onClick = {
-                val n = c.run(AppStore.dbRaw, today()); clean = null; Ui.commit(ctx)
-                Ui.fb = if (n > 0) tr("cleared_0", n) else tr("nothing_to_clear")
-            }, colors = ButtonDefaults.textButtonColors(contentColor = p.remove), modifier = Modifier.testTag("opschonen-ja")) {
-                Text(tr(if (c.all) "delete_all" else "delete"), fontWeight = FontWeight.SemiBold) } },
-            dismissButton = { TextButton(onClick = { clean = null }) { Text(tr("cancel")) } })
-    }
-    if (ask) AlertDialog(onDismissRequest = { ask = false },
-        title = { Text(tr("restore_default_content_2")) },
-        text = { Text(tr("the_original_people_in_inspiration_and")) },
-        confirmButton = { TextButton(onClick = { db.restoreDefaults(); Ui.commit(ctx); ask = false
-            Ui.fb = tr("default_content_restored_your_own_content") }) { Text(tr("restore")) } },
-        dismissButton = { TextButton(onClick = { ask = false }) { Text(tr("cancel")) } })
-    // Annuleren is de veilige keuze (ook terugknop en tikken naast het venster); Resetten staat in rood.
-    if (askReset) AlertDialog(onDismissRequest = { askReset = false },
-        icon = { WarningSign(40.dp) },
-        title = { Text(tr("reset_title"), textAlign = TextAlign.Center) },
-        text = { Text(tr("reset_body")) },
-        confirmButton = { TextButton(onClick = {
-            askReset = false
-            AppStore.resetAll(); Ui.resetState(); Ui.commit(ctx)
-            Ui.fb = tr("reset_done")          // na de reset: in de (nieuwe) taal van de telefoon
-        }, colors = ButtonDefaults.textButtonColors(contentColor = p.remove), modifier = Modifier.testTag("reset-ja")) { Text(tr("reset_button"), fontWeight = FontWeight.SemiBold) } },
-        dismissButton = {
-            TextButton(onClick = { askReset = false }) { Text(tr("cancel")) }
-            TextButton(onClick = { askReset = false; DataFlow.startExport() }, modifier = Modifier.testTag("reset-exporteren")) { Text(tr("export_first")) }
-        })
+    SheetHost(kind != null) { kind?.let { CleanupSheet(it) { kind = null } } }
 }
 
-/** 5.8 (21): de vier opschoonacties. "Oud" = vóór de vorige kalendermaand, op afrondingsdatum. */
-private class Cleanup(val key: String, val all: Boolean, val run: (Db, String) -> Int)
-private val CLEANUPS = listOf(
-    Cleanup("clear_all_checks", true) { db, _ -> db.clearAllChecks() },
-    Cleanup("clear_old_checks", false) { db, t -> db.clearChecksBefore(t) },
-    Cleanup("clear_all_tasks", true) { db, _ -> db.clearDoneTasks() },
-    Cleanup("clear_old_tasks", false) { db, t -> db.clearDoneTasksBefore(t) })
+/** Opruimvenster: drie keuzes als radiogroep met aantallen, live waarschuwing, Annuleer en "Verwijder N" (rood). */
+@Composable private fun CleanupSheet(kind: Cleanup.Kind, onClose: () -> Unit) {
+    val ctx = LocalContext.current; val p = LocalPal.current; val t = today()
+    val st = Cleanup.stats(AppStore.db, kind, t)
+    var choice by remember { mutableStateOf(Cleanup.DEFAULT) }
+    val n = st.counts.getValue(choice)
+    val checks = kind == Cleanup.Kind.CHECKS
+    val title = tr(if (checks) "cleanup_checks_title" else "cleanup_tasks_title")
+    BottomSheet("opruimen-vraag", title, onClose) {
+        SheetTitle(title)
+        Muted(tr(if (checks) "cleanup_checks_text" else "cleanup_tasks_text"), 15.sp, Modifier.padding(bottom = 14.dp))
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val labels = mapOf(Cleanup.Choice.D30 to tr("older_than_30"), Cleanup.Choice.D90 to tr("older_than_90"), Cleanup.Choice.ALL to tr("cleanup_all"))
+            Cleanup.Choice.entries.forEach { c -> SheetRadio(labels.getValue(c), st.counts.getValue(c), c == choice, "opruimen-" + c.name.lowercase()) { choice = c } }
+        }
+        Text(if (n == 0) tr("cleanup_nothing") else trn(if (checks) "cleanup_warn_records" else "cleanup_warn_items", n), color = p.remove, fontSize = 14.sp, lineHeight = 20.sp,
+            modifier = Modifier.padding(top = 12.dp, bottom = 14.dp).heightIn(min = 40.dp).testTag("opruimen-waarschuwing").semantics { liveRegion = LiveRegionMode.Polite })
+        Row2 {
+            Btn(tr("cancel_short"), modifier = Modifier.weight(1f)) { onClose() }
+            WideBtn(tr("delete_n", n), Modifier.weight(1f).testTag("opruimen-ja"), enabled = n > 0, fill = true) {
+                val done = Cleanup.run(AppStore.dbRaw, kind, choice, t); onClose(); Ui.commit(ctx)
+                Ui.fb = if (done > 0) tr("cleared_0", done) else tr("nothing_to_clear")
+            }
+        }
+    }
+}
+
+@Composable private fun StartOverCard() {
+    var ask by remember { mutableStateOf(false) }
+    SCard(tr("start_over"), tr("reset_explain"), danger = true, tag = "opnieuw-beginnen") {
+        WideBtn(tr("reset_to_default"), Modifier.testTag("reset-knop"), fill = true) { ask = true }
+    }
+    SheetHost(ask) { ResetSheet { ask = false } }
+}
+
+/** Alles wissen: pas na exact "RESET" (hoofdlettergevoelig). "Eerst exporteren" staat boven de knoppen. */
+@Composable private fun ResetSheet(onClose: () -> Unit) {
+    val ctx = LocalContext.current; val p = LocalPal.current
+    var typed by remember { mutableStateOf("") }; val ok = typed == "RESET"
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val go = {
+        if (ok) {
+            onClose(); AppStore.resetAll(); Ui.resetState(); Ui.commit(ctx)
+            Ui.fb = tr("reset_done")          // na de reset: in de (nieuwe) taal van de telefoon
+        }
+    }
+    BottomSheet("reset-vraag", tr("reset_title"), onClose) {
+        SheetTitle(tr("reset_title"), p.remove)
+        Muted(tr("reset_intro"), 15.sp, Modifier.padding(bottom = 6.dp))
+        listOf("reset_list_1", "reset_list_2", "reset_list_3").forEach { k ->
+            Row(Modifier.padding(start = 4.dp, bottom = 2.dp)) { Body("•", 15.sp); Body(tr(k), 15.sp, modifier = Modifier.padding(start = 8.dp)) }
+        }
+        Body(tr("reset_type_label"), 14.sp, FontWeight.SemiBold, Modifier.padding(top = 10.dp, bottom = 6.dp))
+        OutlinedTextField(typed, { typed = it.take(20) }, Modifier.fillMaxWidth().focusRequester(focus).testTag("reset-invoer"), singleLine = true,
+            placeholder = { Text("RESET") },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { go() }), shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc))
+        Text(tr("reset_warn"), color = p.remove, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp, bottom = 12.dp))
+        WideBtn(tr("export_first"), Modifier.testTag("reset-exporteren")) { onClose(); DataFlow.startExport() }
+        SheetGap(8.dp)
+        Row2 {
+            Btn(tr("cancel_short"), modifier = Modifier.weight(1f)) { onClose() }
+            WideBtn(tr("reset_button"), Modifier.weight(1f).testTag("reset-ja"), enabled = ok, fill = true) { go() }
+        }
+    }
+}
+
+/* ---------------- 7b: Personen delen ---------------- */
+
+@Composable private fun PersonsCard() {
+    val ctx = LocalContext.current; val db = AppStore.db
+    val (np, nh) = PersonsShare.ownCounts(db)
+    var file by remember { mutableStateOf<PersonsShare.PersonsFile?>(null) }
+    var outText by remember { mutableStateOf<String?>(null) }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val text = outText; outText = null
+        if (uri == null || text == null) return@rememberLauncherForActivityResult
+        Ui.fb = try { ctx.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } ?: error("geen stroom"); tr("export_saved") }
+                catch (e: Exception) { tr("saving_failed") }
+    }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val text = try { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } } catch (e: Exception) { null }
+        if (text == null) { Ui.fb = tr("persons_bad_file"); return@rememberLauncherForActivityResult }
+        when (val r = PersonsShare.parse(text)) { is PersonsShare.Parsed.Ok -> file = r.file; is PersonsShare.Parsed.Err -> Ui.fb = tr(r.code) }
+    }
+    SCard(tr("persons_title"), tr("persons_share_intro"), tag = "personen-delen") {
+        Body(trn("own_persons_n", np) + " · " + trn("n_habits", nh), 14.sp, FontWeight.SemiBold, Modifier.padding(bottom = 12.dp).testTag("personen-telling"))
+        WideBtn(tr("persons_export"), Modifier.testTag("personen-exporteren"), primary = true, enabled = np > 0) {
+            outText = PersonsShare.exportText(AppStore.dbRaw); exporter.launch(PersonsShare.fileName())
+        }
+        if (np == 0) Muted(tr("persons_none"), 14.sp, Modifier.padding(top = 6.dp))
+        SheetGap(8.dp)
+        WideBtn(tr("persons_import"), Modifier.testTag("personen-importeren")) { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+    }
+    SheetHost(file != null) { file?.let { PersonsImportSheet(it) { file = null } } }
+    PersonsShareTest.open = { file = it }
+}
+
+/** Alleen voor de tests: een personenbestand openen zonder bestandskiezer. */
+object PersonsShareTest { var open: (PersonsShare.PersonsFile) -> Unit = {} }
+
+/** Overzicht vooraf (Nieuw en Overgeslagen); er verandert niets vóór "Importeer {n}". */
+@Composable private fun PersonsImportSheet(file: PersonsShare.PersonsFile, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val plan = PersonsShare.plan(AppStore.db, file); val n = plan.fresh.size; val m = plan.skipped.size
+    BottomSheet("personen-import", tr("persons_import"), onClose) {
+        SheetTitle(tr("persons_import"))
+        Muted(tr("persons_summary", trn("persons_new_n", n), trn("persons_skipped_n", m)), 15.sp, Modifier.padding(bottom = 10.dp).testTag("personen-import-overzicht"))
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            listOf(Triple("persons_new_label", plan.fresh, "personen-nieuw"), Triple("persons_skipped_label", plan.skipped, "personen-overgeslagen")).forEach { (label, list, tag) ->
+                if (list.isNotEmpty()) Column(Modifier.padding(bottom = 10.dp).testTag(tag)) {
+                    Body(tr(label), 14.sp, FontWeight.SemiBold)
+                    list.forEach { Body("• " + it.name, 15.sp, modifier = Modifier.padding(start = 4.dp)) }
+                }
+            }
+        }
+        if (n == 0) Muted(tr("persons_nothing_new"), 15.sp, Modifier.padding(bottom = 10.dp).testTag("personen-niets"))
+        Row2 {
+            Btn(tr("cancel_short"), modifier = Modifier.weight(1f)) { onClose() }
+            Btn(tr("persons_import_n", n), primary = true, enabled = n > 0, modifier = Modifier.weight(1f).testTag("personen-importeer")) {
+                val added = PersonsShare.apply(AppStore.dbRaw, file); onClose()
+                if (added > 0) Ui.commit(ctx)
+                Ui.fb = trn("persons_added_n", added)
+            }
+        }
+    }
+}
+
+/**
+ * Categorieën (5.9, 7a): per categorie een icoonknop, de naam, het aantal habits en ⋯ (onderblad met Hernoemen, Icoon kiezen,
+ * Verwijderen). Geen uitlegtekst, geen microfoon. Verwijderen: de habits krijgen "Geen categorie" (ongedaan maken kan).
+ */
+@Composable private fun CategoriesCard() {
+    val ctx = LocalContext.current; val p = LocalPal.current; val db = AppStore.db; val scope = rememberCoroutineScope()
+    var newName by remember { mutableStateOf("") }
+    var editId by remember { mutableStateOf<String?>(null) }; var editName by remember { mutableStateOf("") }
+    var menuId by remember { mutableStateOf<String?>(null) }; var iconId by remember { mutableStateOf<String?>(null) }
+    val field = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc)
+    val add = { if (newName.isNotBlank()) { if (db.addCategory(newName) != null) { newName = ""; Ui.commit(ctx) } else Ui.fb = tr("that_category_already_exists") } }
+    fun remove(id: String) {
+        val c = db.categories.firstOrNull { it.id == id } ?: return; val name = c.name(db.lang)
+        val removed = db.deleteCategory(id, null) ?: return
+        Ui.resetFilters(id); Ui.commit(ctx)
+        scope.launch { if (Ui.toast(tr("category_0_deleted_its_habits_now", name), tr("undo"))) { db.undoDeleteCategory(removed); Ui.commit(ctx) } }
+    }
+    SCard(tr("categories"), tag = "categorieen") {
+        db.categories.toList().forEach { c -> key(c.id) {
+            val name = c.name(db.lang)
+            if (editId == c.id) Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("categorie-bewerken")) {
+                val ok = { if (db.renameCategory(c.id, editName)) { editId = null; Ui.commit(ctx) } else Ui.fb = tr("that_name_already_exists_or_is") }
+                OutlinedTextField(editName, { editName = it.take(40) }, Modifier.aboveKeyboard().fillMaxWidth(), singleLine = true, label = { Text(tr("name")) },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (editName.isNotBlank()) ok() }), shape = RoundedCornerShape(12.dp), colors = field)
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Btn(tr("confirm"), primary = true, enabled = editName.isNotBlank(), modifier = Modifier.weight(1f)) { ok() }
+                    Btn(tr("cancel_short"), modifier = Modifier.weight(1f)) { editId = null }
+                }
+            } else Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).drawBehind { drawRect(p.line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }
+                .testTag("categorie"), verticalAlignment = Alignment.CenterVertically) {
+                EmojiButton(c.emoji, "", tr("category_icon_for_0", name), size = 34, clearable = true, onPick = { e -> c.emoji = e; Ui.commit(ctx) })
+                Text(name, color = p.ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp))
+                Muted(trn("n_habits", db.categoryUsage(c.id)), 13.sp, Modifier.padding(start = 8.dp))
+                Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { menuId = c.id }
+                    .semantics { contentDescription = tr("category_options_for_0", name) }.testTag("categorie-opties"), contentAlignment = Alignment.Center) {
+                    SvgPaths(MORE, 24.dp, p.ink, 3f)
+                }
+            }
+        } }
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(newName, { newName = it.take(40) }, Modifier.aboveKeyboard().weight(1f).testTag("nieuwe-categorie"), singleLine = true,
+                placeholder = { Text(tr("new_category")) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { add() }), shape = RoundedCornerShape(12.dp), colors = field)
+            Btn(tr("add"), primary = true, enabled = newName.isNotBlank(), modifier = Modifier.padding(start = 8.dp).testTag("categorie-toevoegen")) { add() }
+        }
+    }
+    val menuCat = db.categories.firstOrNull { it.id == menuId }
+    SheetHost(menuCat != null) {
+        val c = db.categories.firstOrNull { it.id == menuId } ?: return@SheetHost
+        val name = c.name(db.lang)
+        BottomSheet("categorie-menu", tr("category_options_for_0", name), { menuId = null }) {
+            Text(name, color = p.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Muted(trn("n_habits", db.categoryUsage(c.id)), 14.sp, Modifier.padding(bottom = 8.dp))
+            SheetAction(tr("rename"), Modifier.testTag("categorie-hernoemen")) { menuId = null; editId = c.id; editName = name }
+            SheetAction(tr("choose_icon"), Modifier.testTag("categorie-icoon")) { menuId = null; iconId = c.id }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
+            SheetAction(tr("delete"), Modifier.testTag("categorie-verwijderen"), danger = true) { val id = c.id; menuId = null; remove(id) }
+            SheetGap(12.dp)
+            WideBtn(tr("cancel_short")) { menuId = null }
+        }
+    }
+    db.categories.firstOrNull { it.id == iconId }?.let { c ->
+        EmojiSheet(clearable = !c.emoji.isNullOrEmpty(), onDismiss = { iconId = null }) { e -> c.emoji = e; iconId = null; Ui.commit(ctx) }
+    }
+}
+
+/**
+ * Exporteren en importeren. 5.8: standaard met wachtwoord (DataFlow.kt), datum van de laatste export en de vaste tekst over back-ups
+ * (allowBackup staat uit: er is geen automatische back-up).
+ */
+@Composable private fun DataCard() {
+    val db = AppStore.db; val last = db.settings.lastExport
+    val fmt = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG).withLocale(java.util.Locale.forLanguageTag(db.lang))
+    val whenText = if (last > 0) java.time.Instant.ofEpochMilli(last).atZone(java.time.ZoneId.systemDefault()).toLocalDate().format(fmt) else null
+    SCard(tr("export_import"), tr("includes_habits_categories_people_daily_rhythms")) {
+        Body(tr("no_auto_backup"), 14.sp, FontWeight.SemiBold, Modifier.padding(bottom = 10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Btn(tr("export"), modifier = Modifier.testTag("exporteren")) { DataFlow.startExport() }
+            Btn(tr("import"), modifier = Modifier.testTag("importeren")) { DataFlow.startImport() }
+        }
+        Muted(if (whenText != null) tr("last_export_0", whenText) else tr("last_export_never"), 14.sp, Modifier.padding(top = 10.dp).testTag("laatste-export"))
+        Muted(tr("your_data_stays_on_this_device"), 14.sp, Modifier.padding(top = 6.dp))
+    }
+}
+
+/** Drie stippen (⋯) voor de categorie-opties. */
+val MORE = listOf("M5 12h.01", "M12 12h.01", "M19 12h.01")
 
 /** 5.6: geel waarschuwingsbord met uitroepteken (vector, geen emoji). */
 @Composable fun WarningSign(size: Dp, decorative: Boolean = false) {
@@ -197,8 +394,7 @@ private operator fun <T> List<T>.component5() = this[4]
 
 @Composable private fun NotificationsCard() {
     val ctx = LocalContext.current; val db = AppStore.db
-    Card {
-        Heading(tr("notifications"))
+    SCard(tr("notifications")) {
         SwitchLine(tr("pause"), tr("a_moment_of_rest_no_notifications"), db.settings.paused) { on ->
             Planner.setPaused(db, AppStore.rt, on, System.currentTimeMillis()); Ui.commit(ctx)
             Ui.fb = if (on) tr("pause_is_on") else tr("reminders_follow_your_plan_again")
@@ -242,105 +438,6 @@ private operator fun <T> List<T>.component5() = this[4]
                 .onFailure { runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) } }
         }
     }
-}
-
-/**
- * Categorieën: veeg naar rechts = naam inline bewerken (✓ en Annuleren), veeg naar links = knop "Verwijderen".
- * Bij verwijderen krijgen de habits "Geen categorie"; de habits zelf blijven bestaan (ongedaan maken kan).
- */
-@Composable private fun CategoriesCard() {
-    val ctx = LocalContext.current; val p = LocalPal.current; val db = AppStore.db; val scope = rememberCoroutineScope()
-    var newName by remember { mutableStateOf("") }
-    var editId by remember { mutableStateOf<String?>(null) }; var editName by remember { mutableStateOf("") }
-    val field = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedTextColor = p.ink, unfocusedTextColor = p.ink)
-    Card {
-        Heading(tr("categories"))
-        Muted(tr("tap_the_circle_for_an_icon"), 12.sp, Modifier.padding(bottom = 6.dp))
-        db.categories.toList().forEach { c -> key(c.id) {
-            if (editId == c.id) Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                OutlinedTextField(editName, { editName = it.take(40) }, Modifier.aboveKeyboard().fillMaxWidth(), singleLine = true, label = { Text(tr("name")) },
-                    trailingIcon = { SpeechMic(editName, 40, tr("category_name")) { editName = it } },
-                    shape = RoundedCornerShape(10.dp), colors = field)
-                Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Btn("✓  " + tr("confirm"), primary = true, enabled = editName.isNotBlank(), modifier = Modifier.weight(1f)) {
-                        if (db.renameCategory(c.id, editName)) { editId = null; Ui.commit(ctx) } else Ui.fb = tr("that_name_already_exists_or_is")
-                    }
-                    Btn(tr("cancel"), modifier = Modifier.weight(1f)) { editId = null }
-                }
-            } else SwipeCard(onEdit = { editId = c.id; editName = c.name(db.lang) }, onDelete = {
-                val name = c.name(db.lang); val removed = db.deleteCategory(c.id, null) ?: return@SwipeCard
-                Ui.resetFilters(c.id); Ui.commit(ctx)
-                scope.launch {
-                    if (Ui.toast(tr("category_0_deleted_its_habits_now", name), tr("undo"))) { db.undoDeleteCategory(removed); Ui.commit(ctx) }
-                }
-            }, modifier = Modifier.padding(vertical = 3.dp), deleteLabel = tr("delete_category_0", c.name(db.lang))) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp))
-                    .padding(start = 2.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // icoon kiezen met de emoji-kiezer van Android (zichtbaar in het filter van de habitlijst)
-                    EmojiButton(c.emoji, "", tr("icon_for_0", c.name(db.lang)), size = 34, clearable = true,
-                        onPick = { e -> c.emoji = e; Ui.commit(ctx) })
-                    Body(c.name(db.lang), 15.sp, modifier = Modifier.weight(1f))
-                    val n = db.categoryUsage(c.id); Muted(trn("n_habits", n), 12.sp)
-                }
-            }
-        } }
-        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(newName, { newName = it.take(40) }, Modifier.aboveKeyboard().weight(1f), singleLine = true, placeholder = { Text("+ " + tr("new_category")) },
-                trailingIcon = { SpeechMic(newName, 40, tr("new_category")) { newName = it } },
-                shape = RoundedCornerShape(10.dp), colors = field)
-            Btn("✓", primary = true, enabled = newName.isNotBlank(), modifier = Modifier.padding(start = 6.dp).semantics { contentDescription = tr("add_category") }) {
-                if (db.addCategory(newName) != null) { newName = ""; Ui.commit(ctx) } else Ui.fb = tr("that_category_already_exists")
-            }
-        }
-    }
-}
-
-/**
- * Exporteren en importeren. 5.8: standaard met wachtwoord (DataFlow.kt), datum van de laatste export en de vaste tekst over back-ups
- * (allowBackup staat uit: er is geen automatische back-up).
- */
-@Composable private fun DataCard() {
-    val db = AppStore.db; val last = db.settings.lastExport
-    val fmt = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG).withLocale(java.util.Locale.forLanguageTag(db.lang))
-    val whenText = if (last > 0) java.time.Instant.ofEpochMilli(last).atZone(java.time.ZoneId.systemDefault()).toLocalDate().format(fmt) else null
-    Card {
-        Heading(tr("export_import"))
-        Muted(tr("includes_habits_categories_people_daily_rhythms"), 12.sp, Modifier.padding(bottom = 6.dp))
-        Body(tr("no_auto_backup"), 13.sp, FontWeight.SemiBold, Modifier.padding(bottom = 8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Btn(tr("export"), modifier = Modifier.testTag("exporteren")) { DataFlow.startExport() }
-            Btn(tr("import"), modifier = Modifier.testTag("importeren")) { DataFlow.startImport() }
-        }
-        Muted(if (whenText != null) tr("last_export_0", whenText) else tr("last_export_never"), 12.sp, Modifier.padding(top = 8.dp).testTag("laatste-export"))
-        Muted(tr("your_data_stays_on_this_device"), 12.sp, Modifier.padding(top = 6.dp))
-    }
-}
-
-/** Weergave als drie knoppen naast elkaar (Licht, Donker, Auto) met icoon; de gekozen knop is gevuld. Eronder wat er gekozen is. */
-@Composable private fun ThemeChoice(cur: String, onPick: (String) -> Unit) {
-    val p = LocalPal.current
-    // waarde, korte naam, volledige naam, uitleg, icoon
-    val opts = listOf(
-        listOf("light", tr("light"), tr("light"), tr("always_beige")),
-        listOf("dark", tr("dark"), tr("dark"), tr("always_dark")),
-        listOf("auto", tr("auto"), tr("automatic"), tr("follows_android_dark_when_dark_theme")))
-    val icons = mapOf("light" to SUN, "dark" to MOON, "auto" to MONITOR)
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        opts.forEach { (v, short, full, _) ->
-            val sel = v == cur; val fg = if (sel) p.bg else p.ink
-            Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(if (sel) p.ink else Color.Transparent)
-                .border(1.5.dp, if (sel) p.ink else p.line, RoundedCornerShape(24.dp))
-                .clickable(role = Role.RadioButton) { onPick(v) }
-                .semantics(mergeDescendants = true) { contentDescription = full; stateDescription = if (sel) tr("selected_2") else tr("not_selected") }
-                .padding(horizontal = 8.dp, vertical = 10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                SvgPaths(icons.getValue(v), 20.dp, fg, 1.8f)
-                FitText(short, 15f, 10f, fg, Modifier.padding(start = 6.dp), FontWeight.SemiBold)      // 5.5: kleiner in plaats van afgekapt (Dunkel, Sombre)
-            }
-        }
-    }
-    val chosen = opts.firstOrNull { it[0] == cur } ?: opts.last()
-    Muted(tr("selected_3") + chosen[2], 13.sp, Modifier.padding(top = 8.dp))
-    Muted(chosen[3], 12.sp)
 }
 
 /** Zon, maan en scherm (24-raster) voor de weergavekeuze. */

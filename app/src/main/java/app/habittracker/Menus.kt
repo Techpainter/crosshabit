@@ -301,18 +301,22 @@ fun sortLabel(k: String) = when (k) { "color" -> tr("by_colour"); "az" -> tr("na
 }
 
 /** 5.5: taalkeuze in Instellingen, als keuzemenu in dezelfde stijl als de sortering. Elke taal staat in zijn eigen naam. */
-@Composable fun LanguageDropdown(current: String, onPick: (String) -> Unit) {
+/** Taalkeuze. 5.9 (7a): [row] = een rij die eruitziet als een keuzeveld (taalnaam links, chevron rechts) over de volle breedte. */
+@Composable fun LanguageDropdown(current: String, row: Boolean = false, onPick: (String) -> Unit) {
     val p = LocalPal.current
     var open by rememberSaveable { mutableStateOf(false) }
     var anchor by remember { mutableStateOf<Rect?>(null) }
     val fit = menuFit(anchor, MENU_ROW * I18n.LANGS.size, MENU_MIN, allowUp = true)
-    Box(Modifier.trackAnchor { anchor = it }) {
-        Row(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(10.dp))
+    Box(Modifier.then(if (row) Modifier.fillMaxWidth() else Modifier).trackAnchor { anchor = it }) {
+        Row(Modifier.then(if (row) Modifier.fillMaxWidth().heightIn(min = 52.dp) else Modifier.heightIn(min = 44.dp)).clip(RoundedCornerShape(if (row) 12.dp else 10.dp))
+            .background(p.surface).border(1.dp, p.line, RoundedCornerShape(if (row) 12.dp else 10.dp))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.DropdownList) { open = true }
             .semantics { contentDescription = tr("language") + ": " + (I18n.LANGS[current] ?: current) }
+            .then(if (row) Modifier.testTag("taalkeuze") else Modifier)
             .padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(I18n.LANGS[current] ?: current, color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(if (open) "  ▴" else "  ▾", color = p.muted, fontSize = 12.sp)
+            Text(I18n.LANGS[current] ?: current, color = p.ink, fontSize = if (row) 16.sp else 15.sp, fontWeight = if (row) FontWeight.Normal else FontWeight.SemiBold,
+                modifier = if (row) Modifier.weight(1f) else Modifier)
+            if (row) SvgPaths(CHEVRON_DOWN, 20.dp, p.muted) else Text(if (open) "  ▴" else "  ▾", color = p.muted, fontSize = 12.sp)
         }
         if (open) MenuPopup(fit.up, alignEnd = false, onDismiss = { open = false }) {
             Column(Modifier.widthIn(min = 160.dp, max = 220.dp).width(IntrinsicSize.Max).heightIn(max = fit.height).menuBox(p).verticalScroll(rememberScrollState()).testTag("taalmenu")) {

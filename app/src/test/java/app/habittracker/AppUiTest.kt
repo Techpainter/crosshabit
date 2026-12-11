@@ -191,7 +191,7 @@ class AppUiTest {
         val rustOpen = rust.expanded; val order = db.folders.map { it.id }
         show(); tab("Habits")
         val naam = s03.name("nl")
-        rule.onNode(hasSetTextAction() and hasText("Zoek in je habits")).performTextInput(naam.split(" ").first { it.length > 3 })
+        rule.onNode(hasSetTextAction() and hasText("Habits zoeken")).performTextInput(naam.split(" ").first { it.length > 3 })
         rule.waitForIdle()
         rule.onNodeWithText(naam).assertExists()
         rule.onNodeWithText("📁 ${rust.name("nl")}", substring = true).assertExists()                  // naam van de map bij de treffer
@@ -226,7 +226,7 @@ class AppUiTest {
     @Test fun categorie_icoonKiezen_smileyMetPlus() {
         val c = db.categories.first(); c.emoji = null; AppStore.save()
         show(); tab("Instellingen")
-        rule.onNodeWithContentDescription("Icoon voor ${c.name("nl")}", substring = true).performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Icoon kiezen voor ${c.name("nl")}", substring = true).performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Kies een icoon").assertExists()
         rule.onNodeWithText("Zoek met het toetsenbord").assertDoesNotExist(); rule.onAllNodes(hasSetTextAction() and hasText("")).assertCountEquals(1)   // alleen "+ Nieuwe categorie"
     }
@@ -340,26 +340,31 @@ class AppUiTest {
     @Test fun instellingen_categorieenTaalPauze() {
         show(); tab("Instellingen")
         rule.onNodeWithText("Herinneringen").assertDoesNotExist(); rule.onNodeWithText("Logboek").assertDoesNotExist()
-        rule.onNode(hasSetTextAction() and hasText("+ Nieuwe categorie")).performTextInput("Sport"); rule.onAllNodesWithText("✓")[0].performClick()
+        rule.onNodeWithText("Tik op het icoon", substring = true).assertDoesNotExist()           // 5.9: geen uitlegtekst
+        rule.onNodeWithTag("categorie-toevoegen").assertIsNotEnabled()
+        rule.onNodeWithTag("nieuwe-categorie").performTextInput("Sport"); rule.onNodeWithTag("categorie-toevoegen").performClick()
         assertNotNull(db.categories.firstOrNull { it.customName == "Sport" })
-        rule.onNode(hasSetTextAction() and hasText("+ Nieuwe categorie")).performTextInput("sport"); rule.onAllNodesWithText("✓")[0].performClick()
+        rule.onNodeWithTag("nieuwe-categorie").performTextInput("sport"); rule.onNodeWithTag("nieuwe-categorie").performImeAction()
         assertEquals(1, db.categories.count { it.name("nl").equals("sport", true) })
-        // categorie in gebruik verwijderen: keuze, habits blijven
+        // 5.9: ⋯ opent een onderblad met Hernoemen, Icoon kiezen en Verwijderen (in die volgorde) en Annuleer
         Ui.filters["today"] = db.categories.first { it.key == "work" }.id
-        rule.onNodeWithText("Werk", substring = true).performTouchInput { swipeLeft(startX = centerX, endX = centerX - 700f) }; rule.waitForIdle()
-        rule.onNodeWithContentDescription("Verwijder categorie Werk").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Opties voor Werk").performScrollTo().performClick(); rule.waitForIdle()
+        val tops = listOf("categorie-hernoemen", "categorie-icoon", "categorie-verwijderen").map { rule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot.top }
+        assertEquals(tops.sorted(), tops); shot("5a-categorie-opties")
+        rule.onNodeWithTag("categorie-verwijderen").performClick(); rule.waitForIdle()
         assertTrue(db.categories.none { it.key == "work" }); assertNotNull(db.habits.firstOrNull { it.customName == "Mail opruimen" }); assertEquals(ALL, Ui.filters["today"])
         assertNull(db.habits.first { it.customName == "Mail opruimen" }.categoryId)               // habit krijgt "Geen categorie"
         rule.onNodeWithText("Ongedaan maken").performClick(); rule.waitForIdle()
         assertNotNull(db.categories.firstOrNull { it.key == "work" })
-        // veeg rechts = inline hernoemen met ✓ Bevestigen / Annuleren
-        rule.onNodeWithText("Werk", substring = true).performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }; rule.waitForIdle()
-        rule.onNodeWithText("Annuleren").assertExists(); rule.onNodeWithText("Annuleren").performClick()
-        // weergave: automatisch is standaard, donker wordt bewaard
+        // Hernoemen = inline bewerken met Bevestigen / Annuleer
+        rule.onNodeWithContentDescription("Opties voor Werk").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("categorie-hernoemen").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("categorie-bewerken").assertExists(); rule.onNodeWithText("Annuleer").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("categorie-bewerken").assertDoesNotExist()
+        // weergave: pillen met icoon; donker wordt bewaard
         rule.onNodeWithText("Donker").performScrollTo().performClick(); assertEquals("dark", db.settings.theme); assertTrue(Ui.isDark())
         shot("5b-donker")
-        rule.onNodeWithText("Geselecteerd: Donker").assertExists()
-        rule.onNodeWithText("Auto").performClick(); assertEquals("auto", db.settings.theme); rule.onNodeWithText("Geselecteerd: Automatisch").assertExists()
+        rule.onNodeWithText("Auto").performClick(); assertEquals("auto", db.settings.theme)
         // pauze aan: blijft bewaard
         rule.onNodeWithText("Pauze").performClick(); assertTrue(db.settings.paused)
         assertTrue(Json.readV2(org.json.JSONObject(saved()))!!.settings.paused)
@@ -537,7 +542,7 @@ class AppUiTest {
         val s03 = db.habits.first { it.key == "s03" }
         assertEquals("Even helemaal opgaan in een ander verhaal.", s03.goal)
         show(); tab("Habits")
-        rule.onNode(hasSetTextAction() and hasText("Zoek in je habits")).performTextInput("Lees een boek"); rule.waitForIdle()
+        rule.onNode(hasSetTextAction() and hasText("Habits zoeken")).performTextInput("Lees een boek"); rule.waitForIdle()
         rule.onAllNodesWithText("Lees een boek").onLast().performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }
         rule.onNode(hasSetTextAction() and hasText("Even helemaal opgaan in een ander verhaal.")).assertExists()
     }
@@ -934,7 +939,7 @@ class AppUiTest {
     @Test @Config(qualifiers = "w400dp-h700dp-xhdpi")
     fun zoekveld_aantikken_schuiftNaarBoven() {
         show(); tab("Habits"); rule.waitForIdle()
-        val field = rule.onNode(hasSetTextAction() and hasText("Zoek in je habits"))
+        val field = rule.onNode(hasSetTextAction() and hasText("Habits zoeken"))
         val before = field.fetchSemanticsNode().boundsInRoot.top
         field.performClick(); rule.waitForIdle()
         val after = field.fetchSemanticsNode().boundsInRoot.top; val vp = Ui.viewport!!
@@ -1088,14 +1093,14 @@ class AppUiTest {
 
     @Test fun spraak_microfoonInAlleTekstvelden_filterLinksMicRechts() {
         show(); tab("Habits")
-        val search = rule.onNode(hasSetTextAction() and hasText("Zoek in je habits")).fetchSemanticsNode().boundsInRoot
+        val search = rule.onNode(hasSetTextAction() and hasText("Habits zoeken")).fetchSemanticsNode().boundsInRoot
         val filter = rule.onAllNodesWithContentDescription("Filter").fetchSemanticsNodes().first { it.boundsInRoot.top >= search.top - 1 && it.boundsInRoot.bottom <= search.bottom + 1 }.boundsInRoot
-        val mic = rule.onNodeWithContentDescription("Inspreken: Zoek in je habits").fetchSemanticsNode().boundsInRoot
+        val mic = rule.onNodeWithContentDescription("Inspreken: Habits zoeken").fetchSemanticsNode().boundsInRoot
         assertTrue("filter links", filter.left < search.left + search.width / 3); assertTrue("microfoon rechts", mic.right > search.right - search.width / 3)
         assertTrue("geen overlap", filter.right <= mic.left)
         shot("18-zoekveld-microfoon")
         tab("Instellingen")
-        rule.onNodeWithContentDescription("Inspreken: Nieuwe categorie").performScrollTo().assertExists()
+        rule.onNodeWithContentDescription("Inspreken: Nieuwe categorie").assertDoesNotExist()          // 5.9: geen microfoon bij categorieën
     }
 
     /* ---------- 3.9 ---------- */
@@ -1163,7 +1168,7 @@ class AppUiTest {
     @Test fun icoonkiezer_schermvullend_sluiten() {
         val c = db.categories.first(); c.emoji = null; AppStore.save()
         show(); tab("Instellingen")
-        rule.onNodeWithContentDescription("Icoon voor ${c.name("nl")}", substring = true).performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Icoon kiezen voor ${c.name("nl")}", substring = true).performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Kies een icoon").assertIsDisplayed()
         rule.onNodeWithContentDescription("Sluiten").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Kies een icoon").assertDoesNotExist()
@@ -1481,7 +1486,7 @@ class AppUiTest {
     private fun bounds(desc: String) = rule.onNodeWithContentDescription(desc).fetchSemanticsNode().boundsInRoot
     @Test fun habits_kopregel_zoekenSorterenNieuweMap_stipBijAndereSortering() {
         show(); tab("Habits")
-        val field = rule.onNode(hasSetTextAction() and hasText("Zoek in je habits")).fetchSemanticsNode().boundsInRoot
+        val field = rule.onNode(hasSetTextAction() and hasText("Habits zoeken")).fetchSemanticsNode().boundsInRoot
         val sort = bounds("Sorteren: Nieuwste"); val nieuw = bounds("Nieuwe map")
         assertTrue("volgorde zonder overlap", field.right <= sort.left + .5f && sort.right <= nieuw.left + .5f)
         assertEquals("één rij", sort.center.y, nieuw.center.y, 2f); assertEquals(field.center.y, sort.center.y, 4f)
@@ -1501,7 +1506,7 @@ class AppUiTest {
     }
     @Test @Config(qualifiers = "w320dp-h700dp-xhdpi") fun kopregels_smalScherm_geenOverlap() {
         show(); tab("Habits")
-        val f = rule.onNode(hasSetTextAction() and hasText("Zoek in je habits")).fetchSemanticsNode().boundsInRoot
+        val f = rule.onNode(hasSetTextAction() and hasText("Habits zoeken")).fetchSemanticsNode().boundsInRoot
         assertTrue(f.right <= bounds("Sorteren: Nieuwste").left + .5f); assertTrue(bounds("Nieuwe map").right <= Ui.viewport!!.right + .5f)
         shot("49-habits-kopregel-smal")
         tab("Inspiratie")
@@ -1854,7 +1859,7 @@ class AppUiTest {
         rule.onNodeWithContentDescription("Kalender Wandelen").assertExists()
         shot("58-maand-uitgeklapt")
         // zoeken: alleen de treffers; 5.6: de gevonden kalenders klappen tijdelijk uit; maand en jaar staan bovenaan
-        val field = rule.onNode(hasSetTextAction() and hasText("Zoek in je habits"))
+        val field = rule.onNode(hasSetTextAction() and hasText("Habits zoeken"))
         field.performClick(); field.performTextInput("wat"); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
         rule.onNodeWithText("Water drinken").assertExists(); rule.onNodeWithContentDescription("Kalender Water drinken").assertExists()
         rule.onNodeWithText("Mail opruimen").assertDoesNotExist(); rule.onNodeWithContentDescription("Kalender Wandelen").assertDoesNotExist()
@@ -1889,10 +1894,10 @@ class AppUiTest {
         show(); tab("Instellingen")
         rule.onNodeWithText("Herstel standaardinhoud").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Standaardinhoud herstellen?").assertExists(); shot("60-herstel-bevestigen")
-        rule.onNodeWithText("Annuleren").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Annuleer").performClick(); rule.waitForIdle()
         assertNull("Annuleren doet niets", db.persons.firstOrNull { it.key == "kant" })
         rule.onNodeWithText("Herstel standaardinhoud").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Herstellen").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("herstel-ja").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Standaardinhoud hersteld", substring = true).assertExists()
         fun check() {
             val d = db.persons.first { it.key == "darwin" }; val k = db.persons.firstOrNull { it.key == "kant" }
@@ -2053,8 +2058,8 @@ class AppUiTest {
         val wg = rule.onNodeWithTag("dagweergave").fetchSemanticsNode().boundsInRoot; val lt = rule.onNodeWithTag("lettertype").fetchSemanticsNode().boundsInRoot
         assertTrue(thema.bottom <= wg.top && wg.bottom <= lt.top)
         rule.onNodeWithText("Icoongrootte").assertDoesNotExist(); rule.onNodeWithText("Tekstgrootte dagplanning").assertDoesNotExist()
-        rule.onNodeWithText("Weergave dagplanning").assertExists(); rule.onNodeWithText("Lettertype dagplanning").assertExists()
-        rule.onAllNodesWithText("Wandelen").assertCountEquals(2)          // live voorbeeld bij beide opties
+        rule.onNodeWithText("Dagplanning").assertExists(); rule.onNodeWithText("Lettertype dagplanning").assertExists()
+        rule.onNodeWithTag("lettertype-voorbeeld").assertExists()          // 5.9: één voorbeeld onder de keuzes
         rule.onNode(hasText("Groot") and hasAnyAncestor(hasTestTag("dagweergave"))).performClick(); rule.waitForIdle()
         rule.onNodeWithTag("lettertype-hand").performClick(); rule.waitForIdle()
         assertEquals("large", db.settings.dayView); assertEquals("hand", db.settings.dayFont)
@@ -2199,7 +2204,7 @@ class AppUiTest {
         val names = listOf("Mail opruimen", "Wandelen", "Water drinken")
         names.forEach { n -> db.toggleCheck(db.habits.first { it.customName == n }.id, today) }; AppStore.save()
         show(); tab("Maand"); rule.waitForIdle()
-        val veld = rule.onNode(hasSetTextAction() and hasText("Zoek in je habits")).fetchSemanticsNode().boundsInRoot
+        val veld = rule.onNode(hasSetTextAction() and hasText("Habits zoeken")).fetchSemanticsNode().boundsInRoot
         val filter = rule.onNodeWithContentDescription("Filter").fetchSemanticsNode().boundsInRoot
         assertTrue("filter links binnen het zoekveld", filter.left >= veld.left - 1f && filter.right <= veld.center.x && filter.center.y in veld.top..veld.bottom)
         rule.onNodeWithContentDescription("Sorteren: Op kleur").assertExists()
@@ -2388,7 +2393,7 @@ class AppUiTest {
         assertEquals("uitgeklapt", st("Wandelen")); alles.assertContentDescriptionEquals("Alles inklappen")
         assertTrue(db.settings.monthOpen.contains(db.habits.first { it.customName == "Wandelen" }.id))
         // zoeken: alleen de gevonden habits klappen tijdelijk uit; de knop is gedempt
-        val field = rule.onNode(hasSetTextAction() and hasText("Zoek in je habits"))
+        val field = rule.onNode(hasSetTextAction() and hasText("Habits zoeken"))
         field.performClick(); field.performTextInput("wa"); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
         assertEquals("uitgeklapt", st("Water drinken")); assertEquals("uitgeklapt", st("Wandelen"))
         rule.onNodeWithText("Mail opruimen").assertDoesNotExist()
@@ -2450,7 +2455,7 @@ class AppUiTest {
         }
         rule.onNodeWithContentDescription(trl(lang, "settings")).performClick(); rule.waitForIdle()
         assertTrue("$lang/instellingen: geen Nederlandse resten ${dutchLeftovers(lang)}", lang == "nl" || dutchLeftovers(lang).isEmpty())
-        rule.onNodeWithText(trl(lang, "day_planner_view")).assertExists(); rule.onAllNodes(hasText(trl(lang, "font_sample")) and hasAnyAncestor(hasTestTag("lettertype")), useUnmergedTree = true).assertCountEquals(2)
+        rule.onNodeWithText(trl(lang, "day_planner")).assertExists(); rule.onNodeWithTag("lettertype-voorbeeld").assertExists()
         shot("90-$tag-$lang-instellingen")
         rule.onNodeWithContentDescription(trl(lang, "settings")).performClick(); rule.waitForIdle()
     }
@@ -2490,17 +2495,18 @@ class AppUiTest {
         db.addFolder("Buiten"); db.addPerson("Oma", emptyList()); AppStore.save(); AppStore.resetForTests(app)
         assertFalse(AppStore.introThisOpening)
         show(); tab("Instellingen")
-        rule.onNodeWithText("Gegevensbeheer").performScrollTo().assertExists()
+        rule.onNodeWithText("Opnieuw beginnen").performScrollTo().assertExists()
         rule.onNodeWithTag("reset-knop").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Alles terugzetten naar standaard?").assertExists()
-        rule.onNodeWithContentDescription("Waarschuwing").assertExists()
-        rule.onNodeWithText("niet ongedaan", substring = true).assertExists()
-        rule.onNodeWithText("Eerst exporteren").assertExists(); rule.onNodeWithText("Resetten").assertExists()
+        rule.onNodeWithText("Alles wissen en opnieuw beginnen?").assertExists()
+        rule.onNodeWithText("Dit kan niet ongedaan worden gemaakt.").assertExists()
+        rule.onNodeWithText("Eerst exporteren").assertExists(); rule.onNodeWithTag("reset-ja").assertIsNotEnabled()
         shot("80-reset-waarschuwing")
-        rule.onNodeWithText("Annuleren").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("reset-invoer").performTextInput("reset"); rule.waitForIdle(); rule.onNodeWithTag("reset-ja").assertIsNotEnabled()   // hoofdlettergevoelig
+        rule.onNodeWithText("Annuleer").performClick(); rule.waitForIdle()
         assertNotNull("Annuleren doet niets", db.habits.firstOrNull { it.customName == "Wandelen" }); assertEquals("dark", db.settings.theme)
         rule.onNodeWithTag("reset-knop").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithTag("reset-ja").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("reset-invoer").performTextInput("RESET"); rule.waitForIdle()
+        rule.onNodeWithTag("reset-ja").assertIsEnabled().performClick(); rule.waitForIdle()
         fun check(opening: Int) {
             val d = AppStore.dbRaw
             assertNull("eigen habits weg", d.habits.firstOrNull { it.customName == "Wandelen" || it.customName == "Mail opruimen" })
@@ -2528,7 +2534,7 @@ class AppUiTest {
             PASTELS.forEach { assertNotEquals("naam voor $it ($l)", it, pastelName(it)) }
             assertEquals(PASTELS.size, PASTELS.map { pastelName(it) }.toSet().size)
         }
-        val heads = mapOf("nl" to "Gegevensbeheer", "en" to "Data management", "de" to "Datenverwaltung", "fr" to "Gestion des données", "es" to "Gestión de datos")      // 5.8: heet nu Gegevensbeheer
+        val heads = I18n.LANGS.keys.associateWith { trl(it, "default_content") }.also { assertEquals("Standaardinhoud", it["nl"]) }      // 5.9: heet Standaardinhoud
         val gone = mapOf("nl" to "je Habits", "en" to "your Habits", "de" to "deine Habits", "fr" to "tes Habitudes", "es" to "tus Hábitos")
         for (l in I18n.LANGS.keys) {
             assertEquals(heads[l], trl(l, "default_content"))
@@ -2657,28 +2663,20 @@ class AppUiTest {
     }
 
     /** 5.6.1 punt 2: twee gelijke fontkaarten met vaste hoogte; voorbeeldwoorden en namen exact op één lijn; Groot = groter woord, zelfde kaart. Alle talen. */
-    @Test fun font561_kaartenGelijk_vasteHoogte_uitgelijnd_alleTalen() {
+    /** 5.9 (7a): lettertype als twee even grote pillen naast elkaar in elke taal, met één voorbeeld eronder dat groter wordt bij Groot. */
+    @Test fun font59_pillenGelijk_voorbeeldEronder_alleTalen() {
         show(); tab("Instellingen")
         fun b(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        fun size(tag: String): Float { val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-            rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(l); return l.first().layoutInput.style.fontSize.value }
-        var compactH = 0f; var compactSample = 0f
+        var compact = 0f
         for (view in listOf("compact", "large")) for (l in I18n.LANGS.keys) {
             rule.runOnIdle { db.settings.dayView = view; db.setLang(l); Ui.commit(app) }; rule.waitForIdle()
             rule.onNodeWithTag("lettertype").performScrollTo()
-            val h = b("lettertype-hand"); val st = b("lettertype-standard")
+            val h = b("lettertype-hand"); val st = b("lettertype-standard"); val v = b("lettertype-voorbeeld")
             assertEquals("$l $view: even breed", h.width, st.width, 1f); assertEquals("$l $view: even hoog", h.height, st.height, 1f)
             assertEquals("$l $view: naast elkaar", h.top, st.top, 1f); assertTrue(h.right <= st.left)
-            val sh = b("lettertype-voorbeeld-hand"); val ss = b("lettertype-voorbeeld-standard")
-            assertEquals("$l $view: voorbeeldwoorden op één hoogte", sh.center.y, ss.center.y, 1f)
-            val nh = b("lettertype-naam-hand"); val ns = b("lettertype-naam-standard")
-            assertEquals("$l $view: namen op één hoogte", nh.center.y, ns.center.y, 1f)
-            assertEquals("$l $view: namen even groot", size("lettertype-naam-hand"), size("lettertype-naam-standard"), 0.01f)
-            for ((card, t) in listOf(h to sh, h to nh, st to ss, st to ns)) assertTrue("$l $view: tekst past in de kaart", t.left >= card.left - 1f && t.right <= card.right + 1f && t.top >= card.top - 1f && t.bottom <= card.bottom + 1f)
-            assertEquals("$l $view: gecentreerd", h.center.x, nh.center.x, 2f)
-            if (view == "compact") { compactH = h.height; if (l == "nl") compactSample = size("lettertype-voorbeeld-hand") }
-            else { assertEquals("$l: kaart blijft even groot bij Groot", compactH, h.height, 0.5f); if (l == "nl") assertTrue("Groot: groter woord", size("lettertype-voorbeeld-hand") > compactSample) }
-            if (l == "nl") shot("95-fontkaarten-$view")
+            assertTrue("$l $view: voorbeeld eronder", v.top >= h.bottom)
+            if (l == "nl") { if (view == "compact") compact = v.height else assertTrue("Groot: groter woord", v.height > compact) }
+            if (l == "nl") shot("95-lettertype-$view")
         }
         rule.runOnIdle { db.setLang("nl"); Ui.commit(app) }
     }
@@ -2786,7 +2784,7 @@ class AppUiTest {
         val first = LocalDate.now(Reminders.zone).withDayOfMonth(1)
         val empty = db.categories.first { db.month(first, it.id).isEmpty() }; val werk = db.categories.first { it.key == "work" }
         show(); tab("Maand"); rule.waitForIdle()
-        val field = rule.onNode(hasSetTextAction() and hasText("Zoek in je habits"))
+        val field = rule.onNode(hasSetTextAction() and hasText("Habits zoeken"))
         field.performClick(); field.performTextInput("a"); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
         fun check(what: String) {
             rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
@@ -2859,19 +2857,26 @@ class AppUiTest {
 
     private fun settings() { show(); rule.onNodeWithContentDescription("Instellingen").performClick(); rule.waitForIdle() }
 
-    @Test fun v58_gegevensbeheer_vierOpschoonknoppen_elkEenEigenVraag_annulerenIsVeilig() {
-        db.toggleCheck(db.habits.first { it.customName == "Wandelen" }.id, today); AppStore.save(); val n = db.checks.size; assertTrue(n > 0)
+    /** 5.9 (7.1, 7.2): Opruimen met per rij het aantal en de oudste maand; onderblad met drie keuzes (90 dagen standaard), live waarschuwing. */
+    @Test fun v59_opruimen_keuzesMetAantallen_liveWaarschuwing_annulerenIsVeilig() {
+        val w = db.habits.first { it.customName == "Wandelen" }
+        listOf(today, addDaysKey(today, -40), addDaysKey(today, -120)).forEach { d -> db.checks[checkKey(d, w.id, null)] = Check(w.id, d, "Wandelen", null, null) }
+        AppStore.save(); val n = db.checks.size
         settings()
-        rule.onNodeWithText("Gegevensbeheer").performScrollTo().assertExists()
-        rule.onNodeWithText("Gedane habits").assertExists(); rule.onNodeWithText("Afgeronde to-do's").assertExists()
-        listOf("clear_all_checks", "clear_old_checks", "clear_all_tasks", "clear_old_tasks").forEach { rule.onNodeWithTag("opschonen-$it").assertExists() }
-        rule.onNodeWithTag("opschonen-clear_all_checks").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Alle gedane habits verwijderen?").assertExists()
-        rule.onNodeWithText("Annuleren").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("opruimen-rij-tasks").performScrollTo(); rule.onNodeWithTag("opruimen-tasks").assertIsNotEnabled().assertTextEquals("Niets om op te ruimen")
+        rule.onNode(hasText("$n registraties", substring = true) and hasAnyAncestor(hasTestTag("opruimen-rij-checks"))).assertExists()
+        rule.onNodeWithTag("opruimen-checks").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Gedane habits opruimen").assertExists()
+        rule.onNodeWithTag("opruimen-d90").assertIsSelected()
+        rule.onNodeWithTag("opruimen-waarschuwing").assertTextEquals("1 registratie wordt verwijderd. Dit kan niet ongedaan worden gemaakt.")
+        rule.onNodeWithTag("opruimen-d30").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("opruimen-waarschuwing").assertTextEquals("2 registraties worden verwijderd. Dit kan niet ongedaan worden gemaakt.")
+        rule.onNodeWithTag("opruimen-ja").assertTextEquals("Verwijder 2"); shot("90-opruimen")
+        rule.onNodeWithText("Annuleer").performClick(); rule.waitForIdle()
         assertEquals("niets weg", n, db.checks.size)
-        rule.onNodeWithTag("opschonen-clear_all_checks").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithTag("opschonen-ja").assertTextEquals("Alles verwijderen").performClick(); rule.waitForIdle()
-        assertEquals(0, db.checks.size); rule.onNodeWithText("$n verwijderd").assertExists()
+        rule.onNodeWithTag("opruimen-checks").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("opruimen-ja").performClick(); rule.waitForIdle()
+        assertEquals(n - 1, db.checks.size); rule.onNodeWithText("1 verwijderd").assertExists()
     }
 
     @Test fun v58_exporteren_standaardMetWachtwoord_teKortEnOngelijk_onversleuteldAlleenNaWaarschuwing() {
@@ -2898,8 +2903,7 @@ class AppUiTest {
         show(); DataFlow.importing = env to true; rule.waitForIdle()
         rule.onNodeWithTag("import-wachtwoord").assertExists()
         rule.onNodeWithTag("import-pw").performTextInput("verkeerd!!"); rule.onNodeWithTag("import-openen").performClick()
-        rule.waitUntil(20_000) { rule.onAllNodesWithTag("import-fout").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithTag("import-fout").assertTextEquals("Wachtwoord onjuist of bestand beschadigd.")
+        rule.waitUntil(20_000) { runCatching { rule.onNodeWithTag("import-fout").assertTextEquals("Wachtwoord onjuist of bestand beschadigd.") }.isSuccess }
         rule.onNodeWithTag("import-pw").performTextReplacement("geheim wachtwoord"); rule.onNodeWithTag("import-openen").performClick()
         rule.waitUntil(20_000) { rule.onAllNodesWithTag("import-vraag").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("import-ja").performClick(); rule.waitForIdle()

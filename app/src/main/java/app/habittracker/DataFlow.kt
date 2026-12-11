@@ -40,6 +40,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -114,68 +116,66 @@ object DataFlow {
 }
 
 /**
- * Venster met invoervelden (zelfde vorm als de andere vensters): titel, inhoud, knoppen rechts onderaan.
- * Als laag in het app-venster (geen apart systeemvenster), net als Habit bewerken: zo blijft het boven het toetsenbord
- * (imePadding) en sluit terug of tikken naast het venster het, behalve tijdens versleutelen of ontsleutelen.
+ * 5.9 (exportblad, gelijk aan web exportState): of "Exporteren" actief is en welke ene foutmelding de foutregel toont.
+ * Te kort (na NFC) zodra er iets in het eerste veld staat; ongelijk zodra het tweede veld niet leeg is.
  */
-@Composable private fun FieldDialog(tag: String, title: String, onDismiss: () -> Unit, buttons: @Composable RowScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val p = LocalPal.current; val dismiss by rememberUpdatedState(onDismiss)
-    androidx.activity.compose.BackHandler { dismiss() }
-    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = .32f))
-        .pointerInput(Unit) { detectTapGestures { dismiss() } }         // tikken naast het venster = sluiten (terug kan ook)
-        .windowInsetsPadding(WindowInsets.safeDrawing).imePadding().padding(24.dp), contentAlignment = Alignment.Center) {
-        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(p.surface)
-            .pointerInput(Unit) { detectTapGestures { } }          // tikken op het venster zelf sluit het niet (zonder klik-semantiek)
-            .semantics { paneTitle = title }
-            .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp).testTag(tag)) {
-            Text(title, color = p.ink, fontSize = 22.sp, modifier = Modifier.padding(bottom = 16.dp))
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = buttons)
-        }
-    }
+fun exportState(pw: String, pw2: String): Pair<Boolean, String?> {
+    val ok = ExportCrypto.passwordOk(pw)
+    val err = when { pw.isNotEmpty() && !ok -> "pw_too_short"; pw2.isNotEmpty() && pw != pw2 -> "pw_mismatch"; else -> null }
+    return (ok && pw == pw2) to err
 }
 
-@Composable private fun pwColors() = LocalPal.current.let { p ->
-    OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedTextColor = p.ink, unfocusedTextColor = p.ink,
-        focusedLabelColor = p.acc, unfocusedLabelColor = p.muted, cursorColor = p.ink)
-}
-
-@Composable private fun PasswordField(value: String, onValue: (String) -> Unit, label: String, show: Boolean, tag: String, modifier: Modifier = Modifier,
-                                      ime: ImeAction = ImeAction.Done, onIme: () -> Unit = {}) {
-    OutlinedTextField(value, { onValue(it.take(200)) }, modifier.fillMaxWidth().testTag(tag), singleLine = true, label = { Text(label) },
+/** Veld met vast label erboven (niet zwevend), 54 dp hoog, oog-knop rechts in het veld. */
+@Composable private fun PwField(value: String, onValue: (String) -> Unit, label: String, show: Boolean, onShow: () -> Unit, tag: String, modifier: Modifier = Modifier,
+                                ime: ImeAction = ImeAction.Done, onIme: () -> Unit = {}) {
+    val p = LocalPal.current
+    Text(label, color = p.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 6.dp))
+    OutlinedTextField(value, { onValue(it.take(200)) }, modifier.fillMaxWidth().heightIn(min = 54.dp).testTag(tag), singleLine = true,
         visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ime, autoCorrectEnabled = false),
-        keyboardActions = KeyboardActions { onIme() }, shape = RoundedCornerShape(10.dp), colors = pwColors())
+        keyboardActions = KeyboardActions { onIme() },
+        trailingIcon = {
+            Box(Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(role = Role.Button, onClick = onShow)
+                .semantics { contentDescription = tr(if (show) "hide_password" else "show_password") }, contentAlignment = Alignment.Center) {
+                SvgPaths(if (show) EYE_OFF else EYE, 22.dp, p.muted)
+            }
+        },
+        shape = RoundedCornerShape(12.dp),
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.ink))
+    Spacer(Modifier.height(10.dp))
 }
 
-@Composable private fun ShowPassword(show: Boolean, onChange: (Boolean) -> Unit) {
-    val p = LocalPal.current
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Checkbox) { onChange(!show) }, verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(show, null, colors = CheckboxDefaults.colors(checkedColor = p.acc, uncheckedColor = p.muted, checkmarkColor = p.bg))
-        Body(tr("show_password"), 14.sp, modifier = Modifier.padding(start = 8.dp))
+/** Foutregel met vaste hoogte, altijd aanwezig (leeg = onzichtbaar): het blad verspringt nooit. */
+@Composable private fun ErrorRow(text: String?, tag: String) =
+    Text(text ?: "", color = LocalPal.current.remove, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2,
+        modifier = Modifier.fillMaxWidth().height(20.dp).testTag(tag).semantics { liveRegion = LiveRegionMode.Assertive })
+
+/** Primaire knop met spinner tijdens het werk; zelfde hoogte. */
+@Composable private fun BusyBtn(text: String, busyText: String, busy: Boolean, enabled: Boolean, tag: String, onClick: () -> Unit) {
+    val p = LocalPal.current; val on = enabled || busy
+    val bg = if (on) p.accBtn else p.disabledBg; val fg = if (on) p.onBtn else p.disabledFg
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(bg)
+        .clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp).testTag(tag)
+        .semantics { if (busy) liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        if (busy) { CircularProgressIndicator(Modifier.size(16.dp), color = fg, strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
+        Text(if (busy) busyText else text, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
-@Composable private fun Busy(text: String) {
-    val p = LocalPal.current
-    Row(Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically) {
-        CircularProgressIndicator(Modifier.size(18.dp), color = p.acc, strokeWidth = 2.dp)
-        Muted(text, 13.sp, Modifier.padding(start = 10.dp))
-    }
-}
-
-@Composable private fun ErrorText(text: String, tag: String = "fout") =
-    Text(text, color = LocalPal.current.remove, fontSize = 13.sp, modifier = Modifier.testTag(tag).semantics { liveRegion = LiveRegionMode.Assertive })
-
+/**
+ * 5.9 (exportblad): "Export beveiligen" als onderblad boven het toetsenbord. Vaste volgorde zonder voorwaardelijke rijen: titel, uitleg,
+ * twee velden, foutregel, Exporteren, Annuleren, link "Zonder wachtwoord". Tijdens versleutelen alleen andere knoptekst met spinner.
+ */
 @Composable private fun ExportDialog(onClose: () -> Unit, deliver: (String) -> Unit) {
     val p = LocalPal.current; val scope = rememberCoroutineScope()
     var pw by remember { mutableStateOf("") }; var pw2 by remember { mutableStateOf("") }; var show by remember { mutableStateOf(false) }
-    var tried by remember { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }; var plainAsk by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }; var plainAsk by remember { mutableStateOf(false) }
     val second = remember { FocusRequester() }
+    val (canSubmit, err) = exportState(pw, pw2)
     val close = { if (!busy) onClose() }
     val go = {
-        tried = true
-        if (ExportCrypto.passwordOk(pw) && pw == pw2 && !busy) {
+        if (canSubmit && !busy) {
             busy = true
             val plain = Json.exportText(AppStore.dbRaw); val secret = pw
             scope.launch {
@@ -193,24 +193,23 @@ object DataFlow {
             dismissButton = { TextButton({ plainAsk = false }) { Text(tr("cancel")) } })
         return
     }
-    val short = (tried || pw.isNotEmpty()) && !ExportCrypto.passwordOk(pw)
-    val mismatch = (tried || pw2.isNotEmpty()) && pw != pw2
-    val err = if (short && (tried || pw.isNotEmpty())) tr("pw_too_short") else if (mismatch) tr("pw_mismatch") else null
-    FieldDialog("export-wachtwoord", tr("export_pw_title"), close, buttons = {
-        TextButton(close, enabled = !busy) { Text(tr("cancel"), color = p.ink) }
-        TextButton({ if (!busy) plainAsk = true }, Modifier.testTag("export-zonder"), enabled = !busy) { Text(tr("export_without_password"), color = p.ink) }
-        TextButton(go, Modifier.testTag("export-ja"), enabled = !busy) { Text(tr("export"), color = p.ink, fontWeight = FontWeight.SemiBold) }
-    }) {
-        Body(tr("export_pw_intro"), 14.sp)
-        PasswordField(pw, { pw = it }, tr("password"), show, "export-pw", ime = ImeAction.Next, onIme = { second.requestFocus() })
-        PasswordField(pw2, { pw2 = it }, tr("password_repeat"), show, "export-pw2", Modifier.focusRequester(second), onIme = go)
-        ShowPassword(show) { show = it }
-        err?.let { ErrorText(it) }
-        Muted(tr("pw_no_recovery"), 12.sp)
-        if (busy) Busy(tr("encrypting"))
+    BottomSheet("export-wachtwoord", tr("export_pw_title"), close, locked = busy) {
+        SheetTitle(tr("export_pw_title"), size = 24)
+        Muted(tr("export_pw_hint"), 15.sp, Modifier.padding(bottom = 14.dp))
+        PwField(pw, { pw = it }, tr("password"), show, { show = !show }, "export-pw", ime = ImeAction.Next, onIme = { second.requestFocus() })
+        PwField(pw2, { pw2 = it }, tr("password_repeat"), show, { show = !show }, "export-pw2", Modifier.focusRequester(second), onIme = go)
+        ErrorRow(err?.let { tr(it) }, "export-fout")
+        SheetGap(10.dp)
+        BusyBtn(tr("export"), tr("encrypting"), busy, canSubmit, "export-ja", go)
+        SheetGap(8.dp)
+        WideBtn(tr("cancel"), enabled = !busy) { close() }
+        Text(tr("export_without_password"), color = p.muted, fontSize = 14.sp, textDecoration = TextDecoration.Underline,
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp).heightIn(min = 44.dp).wrapContentHeight()
+                .clickable(enabled = !busy, role = Role.Button) { plainAsk = true }.padding(horizontal = 12.dp).testTag("export-zonder"))
     }
 }
 
+/** 5.9: wachtwoord bij importeren, in hetzelfde onderblad (vast label, oog-knop, foutregel met vaste hoogte, spinner in de knop). */
 @Composable private fun ImportPasswordDialog(text: String, onClose: () -> Unit, onPlain: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var pw by remember { mutableStateOf("") }; var show by remember { mutableStateOf(false) }
@@ -228,16 +227,15 @@ object DataFlow {
             }
         }
     }
-    val p = LocalPal.current
-    FieldDialog("import-wachtwoord", tr("import_pw_title"), close, buttons = {
-        TextButton(close, enabled = !busy) { Text(tr("cancel"), color = p.ink) }
-        TextButton(go, Modifier.testTag("import-openen"), enabled = !busy) { Text(tr("unlock"), color = p.ink, fontWeight = FontWeight.SemiBold) }
-    }) {
-        Body(tr("import_pw_intro"), 14.sp)
-        PasswordField(pw, { pw = it; err = null }, tr("password"), show, "import-pw", onIme = go)
-        ShowPassword(show) { show = it }
-        err?.let { ErrorText(it, "import-fout") }
-        if (busy) Busy(tr("decrypting"))
+    BottomSheet("import-wachtwoord", tr("import_pw_title"), close, locked = busy) {
+        SheetTitle(tr("import_pw_title"), size = 24)
+        Muted(tr("import_pw_intro"), 15.sp, Modifier.padding(bottom = 14.dp))
+        PwField(pw, { pw = it; err = null }, tr("password"), show, { show = !show }, "import-pw", onIme = go)
+        ErrorRow(err, "import-fout")
+        SheetGap(10.dp)
+        BusyBtn(tr("unlock"), tr("decrypting"), busy, pw.isNotEmpty(), "import-openen", go)
+        SheetGap(8.dp)
+        WideBtn(tr("cancel"), enabled = !busy) { close() }
     }
 }
 
