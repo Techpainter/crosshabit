@@ -136,9 +136,27 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     // 5.8 (19): afgevinkte habits staan in de groep Gedaan; even na het afvinken blijven ze nog op hun plek staan
     fun isDone(sl: Slot) = DoneMove.inDone("$date|${sl.id}", db.isChecked(sl.habit.id, sl.dateOn(date), sl.time))
     val open = Db.TodayParts(parts.untimed.filter { !isDone(it) }, parts.timed.filter { !isDone(it) })
-    val doneSlots = (parts.timed + parts.untimed).filter { isDone(it) }
+    // 5.10 (briefing 11): in Gedaan de laatst afgevinkte bovenaan; wat geen plek in de volgorde heeft, houdt zijn eigen plek (stabiel sorteren)
+    val doneSlots = (parts.timed + parts.untimed).filter { isDone(it) }.sortedBy { db.doneRank(it.dateOn(date), doneKeyHabit(it.habit.id, it.time)) }
+    // 5.10: to-do's van deze dag; afgevinkt (op deze dag) staan ze in Gedaan, onder de habits, de rest blijft bij Taken
+    val isDoneTask: (Task) -> Boolean = { DoneMove.inDone("$date|task:${it.id}", date in it.completions) }
+    val dayTasks = db.tasksOn(date)
+    val doneTasks = (dayTasks + db.completedOn(date)).distinctBy { it.id }.filter(isDoneTask).sortedBy { db.doneRank(date, doneKeyTask(it.id)) }
+    val openTasks = dayTasks.filter { !isDoneTask(it) }
     val scope = rememberCoroutineScope(); val reduced = rememberReducedMotion()
     ExportReminder()                                              // 5.8: rustige herinnering als de laatste export > 30 dagen geleden is
+    // 5.10: Leef vandaag als (alleen op de echte vandaag). In de eigen dag, na eerder een persoon: alleen de knop "Leef als [naam]".
+    val trying = if (date == now) db.overridePerson(now) else null
+    PersonaBar(trying, if (date == now) db.lastPerson() else null, db.lang,
+        onMe = { AppStore.dbRaw.endOverride(); Ui.commit(ctx) },
+        onBack = { val lp = AppStore.dbRaw.lastPerson() ?: return@PersonaBar; AppStore.dbRaw.startOverride(lp.id, now); Ui.commit(ctx) })
+    // 5.10 (briefing 7): staan er habits van een gepauzeerde categorie gepland, dan één regel boven de voortgangsbalk; tikken opent Instellingen
+    db.pausedToday(date)?.let { pz ->
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(p.chipBg)
+            .clickable(role = Role.Button) { Ui.openSettings() }.padding(horizontal = 10.dp, vertical = 6.dp).testTag("pauze-regel"), verticalAlignment = Alignment.CenterVertically) {
+            Body(trn("category_paused_banner", pz.hidden, pz.names.joinToString(", ")), 13.sp)
+        }
+    }
     // één regel: filtertrechter (met chip zolang er een filter actief is), dan de voortgangsbalk, rechts de voortgang in cijfers
     Row(Modifier.padding(bottom = if (past || future) 6.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
         FilterButton("today"); FilterChip("today", Modifier)
@@ -156,13 +174,13 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     if (list.isEmpty()) Muted(if (db.habits.none { it.active }) tr("no_habits_planned_yet_pick_habits")
         else if (date == now) tr("no_habits_planned_for_today") else tr("no_habits_planned_for_this_day"), 15.sp, Modifier.padding(vertical = 12.dp, horizontal = 4.dp))
     val toggled: (Slot, Boolean) -> Unit = { sl, nowDone ->
-        if (nowDone && date == now) Planner.dismiss(rt, sl.habit.id, sl.time)
+        if (nowDone && date == now && trying == null) Planner.dismiss(rt, sl.habit.id, sl.time)
         DoneMove.moved(scope, "$date|${sl.id}", nowDone, reduced)
         val allDone = db.progress(date, ALL).let { it.first == it.second && it.second > 0 }
         Ui.commit(ctx)
         if (nowDone && allDone && date == now) onAllDone()
     }
-    TodayList(open, parts, doneSlots, date, !future, toggled, showTasks = date >= now)
+    TodayList(open, parts, doneSlots, date, !future, toggled, showTasks = date >= now, readOnly = trying != null, openTasks = openTasks, doneTasks = doneTasks, allTasks = dayTasks)
     // 5.5: de uitleg staat er alleen tijdens de eerste 5 keer dat de app wordt geopend; wie 5.4 al had, ziet hem niet meer
     if (AppStore.introThisOpening) Muted(tr("tap_a_header_to_fold_or"), 11.sp, Modifier.padding(top = 6.dp))
 }
@@ -202,7 +220,8 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
  * Een heel blok verplaats je door het kader met tijden of de kop "Taken" lang in te drukken; het blok zonder tijd schuift dan vanzelf mee.
  * Een lijntje in de accentkleur toont de neerzetplek.
  */
-@Composable private fun TodayList(parts: Db.TodayParts, full: Db.TodayParts, done: List<Slot>, date: String, canCheck: Boolean, toggled: (Slot, Boolean) -> Unit, showTasks: Boolean) {
+@Composable private fun TodayList(parts: Db.TodayParts, full: Db.TodayParts, done: List<Slot>, date: String, canCheck: Boolean, toggled: (Slot, Boolean) -> Unit, showTasks: Boolean,
+                                  openTasks: List<Task>, doneTasks: List<Task>, allTasks: List<Task>, readOnly: Boolean = false) {
     val p = LocalPal.current; val ctx = LocalContext.current; val view = LocalView.current; val db = AppStore.db
     val density = androidx.compose.ui.platform.LocalDensity.current
     // plekken op het scherm, altijd gemeten op de vaste buitenkant (nooit op de meebewegende, gesleepte laag)
@@ -215,8 +234,8 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     var startY by remember { mutableFloatStateOf(0f) }                 // vinger bij het oppakken (meescrollen pas na echt bewegen)
     var target by remember { mutableStateOf<(() -> Pair<Int, Float>?)?>(null) }   // dé neerzetberekening van de huidige sleep
     val gap = 12.dp; val half = with(density) { gap.toPx() / 2f }; val rowGap = with(density) { 3.dp.toPx() }
-    val tasks = db.tasksOn(date)           // 5.8: de to-do's van de gekozen dag (met tijd eerst)
-    val visible = db.settings.blocks.filter { when (it) { "timed" -> parts.timed.isNotEmpty(); "untimed" -> parts.untimed.isNotEmpty(); "done" -> done.isNotEmpty(); else -> showTasks } }
+    val tasks = openTasks                  // 5.8: de to-do's van de gekozen dag (met tijd eerst); 5.10: alleen de open, de afgevinkte staan in Gedaan
+    val visible = db.settings.blocks.filter { when (it) { "timed" -> parts.timed.isNotEmpty(); "untimed" -> parts.untimed.isNotEmpty(); "done" -> done.isNotEmpty() || doneTasks.isNotEmpty(); else -> showTasks } }
 
     /**
      * Meetpunt van het gesleepte item (volgt alleen de vinger, ook tijdens meescrollen): omhoog de bovenrand, omlaag de onderrand.
@@ -296,13 +315,13 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
         }
         val tName = tr("without_time")
         Box(Modifier.zIndex(if (dragId == k) 1f else 0f).onGloballyPositioned { rows[k] = it.fullRect() }
-            .then(dragOf(k, { rows[k] }, { dropIn(ids, k) }) { to -> if (to != i) place(to) })
+            .then(if (readOnly) Modifier else dragOf(k, { rows[k] }, { dropIn(ids, k) }) { to -> if (to != i) place(to) })          // 5.10: Leef vandaag als: de volgorde van de persoon staat vast
             .semantics { customActions = buildList {
-                if (i > 0) add(CustomAccessibilityAction(tr("move_up")) { place(i - 1); true })
-                if (i < ids.lastIndex) add(CustomAccessibilityAction(tr("move_down")) { place(i + 1); true })
+                if (!readOnly && i > 0) add(CustomAccessibilityAction(tr("move_up")) { place(i - 1); true })
+                if (!readOnly && i < ids.lastIndex) add(CustomAccessibilityAction(tr("move_down")) { place(i + 1); true })
                 addAll(blockActions("untimed", tName))
             } }
-        ) { Box(Modifier.lifted(k) { rows[k] }.springPlace(dragId == null).doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = true, iconSlot = parts.untimed.any { !it.habit.icon.isNullOrEmpty() }) { toggled(sl, it) } } }
+        ) { Box(Modifier.lifted(k) { rows[k] }.springPlace(dragId == null).doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = true, iconSlot = parts.untimed.any { !it.habit.icon.isNullOrEmpty() }, readOnly = readOnly) { toggled(sl, it) } } }
     }
 
     Box(Modifier.fillMaxWidth().onGloballyPositioned { origin = it.positionInRoot() }
@@ -340,7 +359,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                                     val timedSlot = parts.timed.any { !it.habit.icon.isNullOrEmpty() }       // 5.6.2: één besluit voor de hele groep
                                     parts.timed.forEachIndexed { i, sl ->
                                         if (i > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(0.5.dp).background(p.line))
-                                        key(sl.id) { Box(Modifier.springPlace(dragId == null).doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = false, iconSlot = timedSlot) { toggled(sl, it) } } }
+                                        key(sl.id) { Box(Modifier.springPlace(dragId == null).doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = false, iconSlot = timedSlot, readOnly = readOnly) { toggled(sl, it) } } }
                                     }
                                 }
                             }
@@ -353,19 +372,20 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                         } }
                         "done" -> Box(outer) { Column(inner.doneBlockFade(date, done)) {
                             val dOpen = DoneMove.open
-                            FoldHeader(tr("done_group"), "${done.size}", dOpen, blockDrag(b), blockActions(b, tr("done_group")),
-                                badgeDesc = tr("0_of_1_done", done.size, full.all.size)) { DoneMove.open = !dOpen }
+                            FoldHeader(tr("done_group"), "${done.size + doneTasks.size}", dOpen, blockDrag(b), blockActions(b, tr("done_group")),
+                                badgeDesc = "${done.size + doneTasks.size}") { DoneMove.open = !dOpen }
                             if (dOpen) Column(Modifier.fillMaxWidth().semantics { contentDescription = tr("habits_done") }) {
                                 val slot = done.any { !it.habit.icon.isNullOrEmpty() }
                                 for (sl in done) key("d:" + sl.id) {
-                                    Box(Modifier.springPlace(dragId == null).padding(bottom = 6.dp).doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = true, iconSlot = slot) { toggled(sl, it) } }
+                                    Box(Modifier.springPlace(dragId == null).padding(bottom = 6.dp).doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = true, iconSlot = slot, readOnly = readOnly) { toggled(sl, it) } }
                                 }
+                                for (t in doneTasks) key("dt:" + t.id) { Box(Modifier.springPlace(dragId == null).padding(bottom = 6.dp)) { DoneTaskRow(t, date) } }
                             }
                         } }
                         else -> Box(outer) {
                             Column(inner) {
                                 val ids = tasks.filter { it.dueTime == null }.map { "task:${it.id}" }      // 5.8: alleen to-do's zonder tijd zijn te verslepen
-                                TasksSection(tasks, date, headerDrag = blockDrag(b), headerActions = blockActions(b, tr("tasks_title")),
+                                TasksSection(tasks, date, all = allTasks, headerDrag = blockDrag(b), headerActions = blockActions(b, tr("tasks_title")),
                                     rowOuter = { task ->
                                         val k = "task:${task.id}"; val i = ids.indexOf(k)
                                         val m = Modifier.zIndex(if (dragId == k) 1f else 0f).onGloballyPositioned { rows[k] = it.fullRect() }
@@ -453,7 +473,7 @@ object DoneMove {
     return graphicsLayer { alpha = a.value; scaleX = sc.value; scaleY = sc.value }
 }
 
-@Composable private fun TodayCard(slot: Slot, screenDate: String, canCheck: Boolean, framed: Boolean, iconSlot: Boolean, onToggled: (Boolean) -> Unit) {
+@Composable private fun TodayCard(slot: Slot, screenDate: String, canCheck: Boolean, framed: Boolean, iconSlot: Boolean, readOnly: Boolean = false, onToggled: (Boolean) -> Unit) {
     val p = LocalPal.current; val ctx = LocalContext.current
     val date = slot.dateOn(screenDate)          // 5.6: een regel van gisteren na middernacht hoort bij gisteren
     val h = slot.habit; val time = slot.time
@@ -469,7 +489,7 @@ object DoneMove {
         // tijdstip rechts uitgelijnd, op één regel; het vinkje staat helemaal rechts
         // tijdstip rechts; vandaag en later direct tikbaar: de tijdkiezer verandert alleen de tijd van deze dag (Inspiratie blijft gelijk)
         if (time != null) {
-            val canEdit = screenDate >= today()
+            val canEdit = screenDate >= today() && !readOnly          // 5.10: bij Leef vandaag als verander je geen tijden
             val label = tr("change_time_0", shownTime) + if (moved) tr("usually_0", time) else ""
             Box(Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
                 .then(if (canEdit) Modifier.clickable(role = Role.Button, onClickLabel = tr("change")) {
@@ -481,6 +501,7 @@ object DoneMove {
             }
         }
         // zonder tijdstip: klein klokje met plus op de plek van de tijd; een tik opent de tijdkiezer
+        else if (readOnly) Spacer(Modifier.size(48.dp))                // persoon-habit zonder tijd: niets om te kiezen
         else Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { pickTime(ctx, null) { tm -> db.addTime(h.id, tm); Ui.commit(ctx) } }
             .semantics { contentDescription = tr("add_time") }, contentAlignment = Alignment.Center) {
             SvgPaths(CLOCK_PLUS, 20.dp, p.muted, 1.7f)

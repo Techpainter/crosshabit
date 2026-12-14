@@ -227,7 +227,7 @@ private fun candidates(db: Db, person: Person): List<PersonSearch.Candidate> {
             Column(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp))
                 .padding(4.dp).semantics { contentDescription = tr("suggestions_for_0", pname) }.testTag("persoon-resultaten")) {
                 res.hits.forEachIndexed { i, h -> key(h.id) { SuggestRow(h, q, pname, okId == h.id, h.id == marked, pulseId == h.id, pulse, i, reduced) { addLibrary(h.id) } } }
-                if (showAdd) AddRow(q) { create(PersonSearch.capitalizeFirst(q)) }
+                if (showAdd) AddRow(tr("add_habit_0", q)) { create(PersonSearch.capitalizeFirst(q)) }
             }
         }
         // statusregel voor schermlezers (aantal resultaten, en wat er net gebeurde)
@@ -267,7 +267,7 @@ private fun candidates(db: Db, person: Person): List<PersonSearch.Candidate> {
     }
 }
 
-@Composable private fun AddRow(q: String, onClick: () -> Unit) {
+@Composable internal fun AddRow(label: String, tag: String = "habit-toevoegen-rij", onClick: () -> Unit) {
     val p = LocalPal.current
     Row(Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
         .drawBehind {
@@ -275,9 +275,9 @@ private fun candidates(db: Db, person: Person): List<PersonSearch.Candidate> {
             drawRoundRect(p.line, topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2), size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
                 cornerRadius = CornerRadius(10.dp.toPx()), style = Stroke(w * 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
         }
-        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 4.dp).testTag("habit-toevoegen-rij"),
+        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 4.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically) {
         Text("+", color = p.acc, fontSize = 22.sp, modifier = Modifier.padding(end = 10.dp))
-        Text(tr("add_habit_0", q), color = p.ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, color = p.ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

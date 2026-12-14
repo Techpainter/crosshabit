@@ -118,19 +118,23 @@ const val ADD_BACK_MS = 320
 /**
  * De invoerbalk. [onAdd] krijgt de getrimde naam en geeft null terug als hij is toegevoegd (dan: vinkje, veld leeg, focus blijft),
  * of een melding (bijv. "bestaat al"). [done] wordt voorgelezen na toevoegen.
+ * 5.10: met [onImport] kun je meerdere regels plakken. Eén regel blijft zoals altijd (max. 60 tekens, [onAdd]); bevat de tekst een regeleinde,
+ * dan groeit het veld (tot 6 regels), is er geen limiet van 60 en doet Enter of de plus de import ([onImport] geeft null of een melding).
  */
-@Composable fun AddBar(placeholder: String, buttonLabel: String, done: String, modifier: Modifier = Modifier, onAdd: (String) -> String?) {
+@Composable fun AddBar(placeholder: String, buttonLabel: String, done: String, modifier: Modifier = Modifier, onImport: ((String) -> String?)? = null, onAdd: (String) -> String?) {
     val p = LocalPal.current; val view = LocalView.current
     var v by remember { mutableStateOf("") }; var pulse by remember { mutableIntStateOf(0) }
     val focus = remember { FocusRequester() }
     fun submit() {
         val n = v.trim(); if (n.isEmpty()) return
-        val r = onAdd(n)
+        val r = if (onImport != null && n.contains('\n')) onImport(n) else onAdd(n)
         if (r == null) { v = ""; pulse++; Feedback.haptic(view); runCatching { focus.requestFocus() }; view.announceForAccessibility(done) }
         else Ui.fb = r
     }
     Row(modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(v, { v = it.take(60) }, Modifier.weight(1f).focusRequester(focus).testTag("habit-invoer"), singleLine = true,
+        OutlinedTextField(v, { v = if (onImport != null && it.trim().contains('\n')) it.take(ImportFlow.MAX_CHARS) else it.take(60) },
+            Modifier.weight(1f).focusRequester(focus).testTag("habit-invoer"),
+            singleLine = onImport == null, maxLines = if (onImport == null) 1 else 6,
             placeholder = { Text(placeholder, color = p.muted) },
             trailingIcon = { SpeechMic(v, 60, placeholder) { v = it } },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),

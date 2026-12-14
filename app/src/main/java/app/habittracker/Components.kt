@@ -2,6 +2,7 @@ package app.habittracker
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -11,10 +12,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -28,7 +33,9 @@ import androidx.compose.ui.unit.sp
  */
 @Composable fun HabitRow(h: Habit, modifier: Modifier = Modifier, dragHandle: Modifier = Modifier, bg: Color = habitBg(h),     // kleur van de map
                          onEdit: (() -> Unit)? = null, onDelete: (() -> Unit)? = null, showPlan: Boolean = true,
-                         subline: String? = null, deleteLabel: String? = null, inDay: Boolean = false, trailing: @Composable () -> Unit = {}) {
+                         subline: String? = null, deleteLabel: String? = null, inDay: Boolean = false,
+                         /** 5.10: klein label achter tijd en dagen (bijv. [EstimateBadge]). */
+                         badge: (@Composable () -> Unit)? = null, trailing: @Composable () -> Unit = {}) {
     val p = LocalPal.current; val db = AppStore.db; val name = h.name(db.lang)
     val content = @Composable {
         Row(Modifier.fillMaxWidth().then(dragHandle).heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).background(bg)
@@ -46,12 +53,13 @@ import androidx.compose.ui.unit.sp
                     .joinToString("\u00A0· ") { it.replace(' ', '\u00A0') })
                 // 5.5: in de tab Habits linksonder een klein, rustig icoontje naast tijd en dagen (alleen om te zien, niet aan te tikken; geen icoon = geen ruimte)
                 val small = h.icon?.takeIf { showPlan && it.isNotEmpty() }
-                if (!line.isNullOrEmpty() || small != null) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!line.isNullOrEmpty() || small != null || badge != null) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     // 5.7: icoontje groter (16), met dezelfde regelhoogte als de inforegel, zodat niets verspringt
                     if (small != null) Text(Emoji.show(small, ""), fontSize = 16.sp, lineHeight = 20.sp, maxLines = 1, softWrap = false,
                         modifier = Modifier.padding(end = 6.dp).testTag("habit-icoontje").clearAndSetSemantics { })
                     if (!line.isNullOrEmpty()) Text(line, color = p.muted, fontSize = 12.sp, lineHeight = 20.sp,
                         modifier = if (dayTag != null) Modifier.testTag("habit-infoline") else Modifier)
+                    badge?.invoke()
                 }
             }
             Spacer(Modifier.width(8.dp))
@@ -61,6 +69,22 @@ import androidx.compose.ui.unit.sp
     if (onEdit != null || onDelete != null) SwipeCard(onEdit = onEdit ?: {}, onDelete = onDelete ?: {}, modifier = modifier,
         deleteLabel = deleteLabel ?: tr("delete_0", name)) { content() }
     else Box(modifier) { content() }
+}
+
+/**
+ * 5.10: label "Inschatting" naast de dagen van een habit bij een bekend persoon waarvan de dagen niet in bronnen zijn vastgelegd.
+ * Tikken toont een korte uitleg onderin. Geen tikanimatie (zoals overal); het tikvlak is 32 dp hoog, het label zelf klein.
+ */
+@Composable fun EstimateBadge() {
+    val p = LocalPal.current; val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val label = tr("estimated_days"); val hint = tr("estimated_days_hint")
+    Box(Modifier.padding(start = 8.dp).heightIn(min = 32.dp)
+        .clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
+            role = Role.Button) { scope.launch { Ui.toast(hint) } }
+        .semantics { contentDescription = "$label. $hint" }.testTag("inschatting"), contentAlignment = Alignment.Center) {
+        Text(label, color = p.chipText, fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(RoundedCornerShape(50)).background(p.chipBg).padding(horizontal = 8.dp, vertical = 1.dp))
+    }
 }
 
 /**

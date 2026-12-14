@@ -60,6 +60,10 @@ class Habit(
     var icon: String? = null,           // 5.4: icoon (één emoji) links van de naam in Dag; null = geen icoon
     var pickedFrom: String? = null,     // 5.4 (alleen nog om oude gegevens in te lezen; zie HabitLinks.migrate)
     var libraryHabitId: String? = null, // 5.5: habit bij een persoon: verwijst naar deze habit in de bibliotheek (alleen herkennen, nooit synchroniseren)
+    /** 5.10 (gelijk aan web): eenmalig gepland op deze dagen (plus in de lijst van vandaag), los van de vaste weekdagen. Oplopend, uniek. */
+    var onceDates: List<String> = emptyList(),
+    /** 5.10: op deze dagen overgeslagen (min in de lijst van vandaag), terwijl de vaste weekdagen hem plannen. Oplopend, uniek. */
+    var skipDates: List<String> = emptyList(),
 ) {
     /** Eerste tijdstip (handig voor plekken met één tijd); zetten vervangt alle tijden door deze ene. */
     var time: String?
@@ -67,7 +71,7 @@ class Habit(
         set(v) { times = listOfNotNull(v) }
     fun name(lang: String): String = customName ?: STD_HABIT_BY_KEY[key]?.name?.of(lang) ?: ""
     fun hint(lang: String): String? = if (customName == null) STD_HABIT_BY_KEY[key]?.hint?.of(lang) else null
-    fun copy() = Habit(id, key, customName, times.toList(), days.toSet(), categoryId, active, source, legacyIcon, legacyEmoji, inLibrary, folderId, goal, startDate, below, created, origin, icon, pickedFrom, libraryHabitId)
+    fun copy() = Habit(id, key, customName, times.toList(), days.toSet(), categoryId, active, source, legacyIcon, legacyEmoji, inLibrary, folderId, goal, startDate, below, created, origin, icon, pickedFrom, libraryHabitId, onceDates.toList(), skipDates.toList())
 }
 
 /** Afvinking: per datum, met momentopname van naam en categorie (blijft ook als de habit later verandert). */
@@ -83,6 +87,9 @@ fun checkKey(date: String, habitId: String, time: String?) = "$date|$habitId|${t
  * Eén regel in Dag. [owner] is alleen gezet bij een regel van gisteren die na middernacht valt (5.6):
  * die staat vandaag in Dag, maar afvinken en de tijd horen bij [owner].
  */
+/** 5.10: Leef vandaag als: de dag, de persoon (null = eigen schema) en de tijdelijke vinkjes per persoon (los van de echte afvinkingen). */
+class DayOverride(val date: String, var personId: String?, val done: MutableMap<String, MutableList<String>>)
+
 class Slot(val habit: Habit, val time: String?, val owner: String? = null) {
     val id get() = "${habit.id}|${time ?: ""}" + (owner?.let { "|$it" } ?: "")
     fun dateOn(date: String) = owner ?: date
@@ -131,6 +138,12 @@ class Person(
     fun name(lang: String) = customName ?: std?.name ?: ""
     /** 5.5: sorteersleutel op achternaam. Bekende personen (met hun eigen naam) hebben een vaste sleutel; andere namen via [surnameKey]. De zichtbare naam verandert nooit. */
     fun sortKey(lang: String): String = if (customName == null) std?.key?.let { STD_SORT_KEYS[it] } ?: surnameKey(name(lang)) else surnameKey(name(lang))
+    /** 5.10: korte naam voor meldingen en de wisselknop: de achternaam bij bekende personen, anders de voornaam. */
+    fun shortName(lang: String): String {
+        val full = name(lang).trim()
+        if (key != null) { if (customName == null) STD_SHORT_NAMES[key]?.let { return it }; return surnameKey(full).split(Regex("\\s+")).firstOrNull()?.takeIf { it.isNotEmpty() } ?: full }
+        return full.split(Regex("\\s+")).firstOrNull()?.takeIf { it.isNotEmpty() } ?: full
+    }
     fun about(lang: String) = customAbout ?: std?.about?.of(lang) ?: ""
     fun emoji() = customEmoji ?: std?.emoji ?: ""      // leeg = smiley met plus (nog geen icoon gekozen)
     /** Dagschema, altijd gesorteerd op tijd. Alleen weergave: maakt nooit meldingen. */
@@ -196,12 +209,16 @@ class Settings(var lang: String = "nl", var paused: Boolean = false,
                var pickedSeeded: Boolean = false,
                /** 5.4: verwijderde standaardpersonen (sleutels); die komen pas terug met "Herstel standaardinhoud". */
                val removedPeople: MutableSet<String> = mutableSetOf(),
+               /** 5.10 (briefing 7, gelijk aan web): gepauzeerde categorieën (id's). Hun habits staan niet in Dag en sturen geen meldingen. */
+               val pausedCategories: MutableSet<String> = linkedSetOf(),
                /** 5.6.1: verwijderde standaardhabits (sleutels): die komen niet vanzelf terug bij het opnieuw openen van de app. */
                val removedHabits: MutableSet<String> = mutableSetOf(),
                /** 5.6.1: de groep "Archief" onderaan Maand is uitgeklapt (standaard dicht). */
                var monthArchiveOpen: Boolean = false,
                /** 12-2026: de inspiratiebibliotheek is eenmalig bijgewerkt (zie [Db.migratePeople1226]). */
                var people1226: Boolean = false,
+               /** 5.10: de dagen van de habits van bekende personen zijn eenmalig bijgewerkt uit famous-days.json (zie [Db.migrateFamousDays]). */
+               var famousDays1412: Boolean = false,
                /** 5.8: tijdstip (ms) van de laatste geslaagde export; 0 = nog nooit. */
                var lastExport: Long = 0,
                /** 5.8: tijdstip (ms) waarop de export-herinnering het laatst is weggetikt (of het eerste gebruik); 0 = nog niet gezet. */
@@ -216,6 +233,11 @@ val BLOCKS = listOf("timed", "untimed", "tasks", "done")      // 5.8: "done" = G
 val PASTELS = listOf("F8D0C8", "FADCC6", "EBD8C8", "F3E3C3", "F7EBB5", "E3E7CC", "E6F0B8", "DCEBC5", "D3ECD9", "C6E5DA",
                      "C9ECE6", "CFE4F4", "CDD6F4", "D8D2F4", "DCD8E6", "E0D6F2", "F2D9EC", "F6D6DC", "E4E1DC")
 const val TASK_MAX = 100
+/** 5.10: zo veel dagen bewaart Dag de volgorde in Gedaan en de overslagen en eenmalige planningen van habits. */
+const val DONE_ORDER_DAYS = 62
+/** Sleutel in de volgorde van Gedaan: een habit-regel ("h:id|tijd"). To-do's zijn "t:id". */
+fun doneKeyHabit(habitId: String, time: String?) = "h:$habitId|${time ?: ""}"
+fun doneKeyTask(taskId: String) = "t:$taskId"
 
 /**
  * Taak (4.0): eenmalig, alleen in Te doen. Eén record dat van "active" naar "archived" gaat en terug (nooit gekopieerd).
@@ -226,8 +248,12 @@ class Task(val id: String, var text: String, var done: Boolean = false, var stat
            /** 5.8: optionele tijd "HH:mm" (eenmalig, geen herinnering); null = zonder tijd. */
            var dueTime: String? = null,
            /** 5.8: dag waarop de taak is afgerond (voor opschonen); null = niet afgerond of van vóór 5.8. */
-           var doneOn: String? = null) {
+           var doneOn: String? = null,
+           /** Elke afronding als datum (oplopend, uniek); null = afleiden uit done, doneOn en day (oudere taken). */
+           completionDays: List<String>? = null) {
     val active get() = status == "active"
+    /** 5.10 (gelijk aan web, briefing 13): alle dagen waarop de to-do is afgerond, zoals afvinkingen bij habits. Terugzetten voegt er een toe. */
+    var completions: List<String> = completionDays?.distinct()?.sorted() ?: if (done) listOfNotNull((doneOn ?: day).takeIf { it.isNotEmpty() }) else emptyList()
     /** Dag die telt bij opschonen: de afrondingsdag, of (oude taken zonder) de geplande dag. */
     val finishedDay get() = doneOn ?: day
 }
@@ -270,6 +296,9 @@ class Db(
     /** 5.6.1: verwijderde habits met afvinkgeschiedenis (nieuwste eerst): zichtbaar in de groep Archief in Maand, te herstellen of definitief te verwijderen. */
     val archive: MutableList<Archived> = mutableListOf(),
 ) {
+    /** 5.10: gegevens van de webversie die Android nog niet gebruikt, als JSON-tekst bewaard en ongewijzigd teruggeschreven (zie [Json.PASS_ROOT] en [Json.PASS_SETTINGS]). */
+    var extraRoot: String? = null
+    var extraSettings: String? = null
     fun folder(id: String?) = folders.firstOrNull { it.id == id }
     val lang get() = settings.lang
     fun habit(id: String?) = habits.firstOrNull { it.id == id }
@@ -342,6 +371,7 @@ class Db(
         // 5.4: een verwijderde standaardpersoon blijft weg (tot "Herstel standaardinhoud")
         for (sp in STD_PEOPLE) if (persons.none { it.key == sp.key } && sp.key !in settings.removedPeople) addStdPerson(sp)
         if (!settings.people1226) migratePeople1226()
+        if (!settings.famousDays1412) migrateFamousDays()
         if (!settings.foldersSeeded) {          // eenmalig: standaardsuggesties ingeklapt in startmappen, eigen habits blijven erbuiten
             settings.foldersSeeded = true
             for (sf in STD_FOLDERS) if (folders.none { it.key == sf.key }) {
@@ -460,6 +490,30 @@ class Db(
         }
     }
     /**
+     * 5.10, eenmalig: persoonshabits van een bekend persoon die nog precies de planning van 12-2026 hebben (zelfde tijden en dagen),
+     * krijgen de dagen uit famous-days.json. Wat de gebruiker zelf heeft aangepast, blijft staan.
+     */
+    private fun migrateFamousDays() {
+        settings.famousDays1412 = true
+        for (p in persons) {
+            if (p.key == null || p.key !in STD_PERSON_BY_KEY) continue
+            for (id in p.habitIds) {
+                val h = habit(id) ?: continue
+                val k = h.key ?: continue
+                if (h.inLibrary) continue
+                val old = PERSON_REC_1226[k] ?: continue
+                val f = famousDays(k) ?: continue
+                if (h.times == normTimes(old.first) && h.days == old.second) h.days = f.days.toSet()
+            }
+        }
+    }
+    /** 5.10: staan bij deze persoonshabit nog de ingeschatte dagen (zekerheid likely of estimate)? Na zelf aanpassen niet meer; in Habits ook niet. */
+    fun isEstimatedDays(h: Habit): Boolean {
+        if (h.inLibrary) return false
+        val f = famousDays(h.key) ?: return false
+        return f.certainty != "documented" && h.days == f.days.toSet()
+    }
+    /**
      * 5.4, eenmalig: vóór 5.4 werd niet bewaard uit welke habit in Habits een habit bij een persoon was gekozen.
      * Een habit bij een persoon die nog nergens aan gekoppeld is, krijgt als bron de habit in Habits met dezelfde naam én dezelfde categorie
      * én hetzelfde Doel (zo was hij bij het kiezen gekopieerd), maar alleen als er precies één zo'n habit is die zelf niet van een persoon komt.
@@ -482,15 +536,60 @@ class Db(
     /* ---------------- Vandaag ---------------- */
 
     /** Afgevinkt op deze dag en dit tijdstip (zonder tijdstip: het eerste tijdstip van de habit, of geen). */
-    fun isChecked(habitId: String, date: String, time: String? = habit(habitId)?.time) = checks.containsKey(checkKey(date, habitId, time))
+    fun isChecked(habitId: String, date: String, time: String? = habit(habitId)?.time): Boolean {
+        val p = overridePerson(date)
+        if (p != null && habitId in p.habitIds) return overrideKey(habitId, time) in (dayOverride!!.done[p.id] ?: emptyList<String>())      // 5.10: Leef vandaag als: tijdelijk vinkje
+        return checks.containsKey(checkKey(date, habitId, time))
+    }
+    /** De echte afvinking (nooit het tijdelijke vinkje van Leef vandaag als); voor meldingen en Planner. */
+    fun hasCheck(habitId: String, date: String, time: String? = habit(habitId)?.time) = checks.containsKey(checkKey(date, habitId, time))
+
+    /* ---------------- 5.10: Leef vandaag als ---------------- */
+
+    /** De persoon die op [date] wordt uitgeprobeerd (met minstens één habit), of null. Alleen op de dag waarop hij is gekozen. */
+    fun overridePerson(date: String): Person? {
+        val o = dayOverride ?: return null
+        if (o.personId == null || o.date != date) return null
+        return person(o.personId)?.takeIf { personHabits(it).isNotEmpty() }
+    }
+    /** De persoon voor de wisselknop in Dag (bestaat nog en heeft habits), of null. Blijft bewaard ook als je Leef vandaag als uitzet. */
+    fun lastPerson(): Person? = person(lastPersonId)?.takeIf { personHabits(it).isNotEmpty() }
+    fun personHabits(p: Person): List<Habit> = p.habitIds.mapNotNull { habit(it) }
+    /** Vinkje-sleutel: de habit-id; bij meer tijdstippen per tijdstip ("id@07:00"). */
+    private fun overrideKey(habitId: String, time: String?): String {
+        val h = habit(habitId); return if (h != null && h.times.size > 1 && time != null) "$habitId@$time" else habitId
+    }
+    /** Probeer [personId] vandaag. Geeft de vorige stand terug (voor Ongedaan maken). */
+    fun startOverride(personId: String, today: String): DayOverride? {
+        val prev = copyOverride(); val o = dayOverride; lastPersonId = personId
+        dayOverride = if (o != null && o.date == today) DayOverride(today, personId, o.done) else DayOverride(today, personId, linkedMapOf())
+        return prev
+    }
+    /** Terug naar het eigen schema; de tijdelijke vinkjes van vandaag blijven bewaard. */
+    fun endOverride(): DayOverride? { val prev = copyOverride(); dayOverride?.personId = null; return prev }
+    fun restoreOverride(prev: DayOverride?) { dayOverride = prev?.let { DayOverride(it.date, it.personId, it.done.mapValuesTo(linkedMapOf()) { e -> e.value.toMutableList() }) } }
+    private fun copyOverride(): DayOverride? = dayOverride?.let { DayOverride(it.date, it.personId, it.done.mapValuesTo(linkedMapOf()) { e -> e.value.toMutableList() }) }
+    /** Na middernacht of als de persoon weg is: stil wissen. Geeft true als er iets veranderde. */
+    fun expireOverride(today: String): Boolean {
+        val o = dayOverride ?: return false
+        if (o.date != today || (o.personId != null && person(o.personId) == null)) { dayOverride = null; return true }
+        return false
+    }
+    var dayOverride: DayOverride? = null
+    var lastPersonId: String? = null
     /**
      * Regels van Te doen (één per tijdstip) in twee habitblokken: met tijd (altijd op tijd) en zonder tijd (eigen volgorde).
      * Welk blok bovenaan staat, bepaalt [Settings.blocks].
      */
     class TodayParts(val untimed: List<Slot>, val timed: List<Slot>) { val all get() = untimed + timed }
     fun todayParts(date: String, filter: String = ALL): TodayParts {
+        // 5.10: Leef vandaag als: alle habits van de persoon, ongeacht weekdag; zonder tijd = ongepland
+        overridePerson(date)?.let { op ->
+            val slots = personHabits(op).filter { filter == ALL || it.categoryId == filter }.flatMap { h -> h.times.ifEmpty { listOf(null) }.map { Slot(h, it) } }
+            return TodayParts(slots.filter { it.time == null }, slots.filter { it.time != null }.sortedBy { it.time })
+        }
         val base = planned(date, filter).flatMap { h ->
-            val scheduled = h.active && weekday(date) in h.days && (h.startDate == null || date >= h.startDate!!)
+            val scheduled = scheduledOn(h, date)
             val ts = if (scheduled) h.times.ifEmpty { listOf(null) }
                      else checks.values.filter { it.habitId == h.id && it.date == date }.map { it.time }.distinct().sortedBy { it ?: "" }
             ts.map { Slot(h, it) }
@@ -498,18 +597,66 @@ class Db(
         // 5.6: regels van gisteren die na middernacht zijn verschoven, staan vandaag (afvinken telt voor gisteren)
         val prev = addDaysKey(date, -1)
         val carried = planned(prev, filter).flatMap { h -> h.times.map { Slot(h, it, prev) } }
-            .filter { h0 -> h0.habit.active && weekday(prev) in h0.habit.days && (h0.habit.startDate == null || prev >= h0.habit.startDate!!) && nightCarry(h0.time, dayTime(prev, h0.habit.id, h0.time)) }
+            .filter { h0 -> scheduledOn(h0.habit, prev) && nightCarry(h0.time, dayTime(prev, h0.habit.id, h0.time)) }
         return TodayParts(base.filter { it.time == null }, (base.filter { it.time != null } + carried).sortedBy { dayTime(it.dateOn(date), it.habit.id, it.time) })
     }
     fun todaySlots(date: String, filter: String = ALL): List<Slot> = todayParts(date, filter).all
     /** Geplande habits op deze dag in de eigen volgorde. */
-    private fun planned(date: String, filter: String): List<Habit> {
-        val wd = weekday(date)
-        return habits.filter { (filter == ALL || it.categoryId == filter) &&
-            (it.active && wd in it.days && (it.startDate == null || date >= it.startDate!!) || hasCheckOn(it.id, date)) }
+    private fun planned(date: String, filter: String): List<Habit> =
+        habits.filter { (filter == ALL || it.categoryId == filter) && !isPausedHabit(it) && (scheduledOn(it, date) || hasCheckOn(it.id, date)) }
+    /** Vaste weekplanning: actief, met die weekdag, en op of na de startdag. */
+    fun weeklyOn(h: Habit, date: String) = h.active && weekday(date) in h.days && (h.startDate == null || date >= h.startDate!!)
+    /** Lijst van een dag: vaste weekdag of eenmalig (plus), behalve als die dag is overgeslagen (min). */
+    fun scheduledOn(h: Habit, date: String): Boolean = date !in h.skipDates && (date in h.onceDates || weeklyOn(h, date))
+    /** Zo lang (in dagen) blijven overslagen en eenmalige planningen bewaard; ook de bewaartijd van de volgorde in Gedaan. */
+    private fun pruneDates(xs: List<String>, date: String) = xs.filter { it >= addDaysKey(date, -DONE_ORDER_DAYS.toLong()) }
+    /** Vorige stand van [setInToday], voor Ongedaan maken. */
+    class TodayState(val once: List<String>, val skip: List<String>)
+    /**
+     * Plus: [id] vandaag in de lijst. Een overslag van vandaag gaat weg; anders een eenmalige planning. Weekdagen en tijden blijven.
+     * Min: [id] vandaag uit de lijst. Een eenmalige planning gaat weg; anders een overslag. Geeft de vorige stand terug (voor Ongedaan).
+     */
+    fun setInToday(id: String, on: Boolean, date: String): TodayState? {
+        val h = habit(id) ?: return null
+        val before = TodayState(h.onceDates.toList(), h.skipDates.toList())
+        if (on) {
+            h.skipDates = h.skipDates.filter { it != date }
+            if (!weeklyOn(h, date) && date !in h.onceDates) h.onceDates = pruneDates(h.onceDates + date, date).sorted()
+            h.inLibrary = true
+        } else {
+            h.onceDates = h.onceDates.filter { it != date }
+            if (weeklyOn(h, date) && date !in h.skipDates) h.skipDates = pruneDates(h.skipDates + date, date).sorted()
+        }
+        return before
+    }
+    /** Ongedaan van [setInToday]. */
+    fun restoreToday(id: String, before: TodayState) { habit(id)?.let { it.onceDates = before.once.toList(); it.skipDates = before.skip.toList() } }
+
+    /* ---------------- 5.10 (briefing 7): categorie pauzeren ---------------- */
+
+    /** Staat deze categorie op pauze? Habits zonder categorie vallen nooit onder een pauze. */
+    fun isCategoryPaused(id: String?) = id != null && id in settings.pausedCategories
+    fun isPausedHabit(h: Habit) = isCategoryPaused(h.categoryId)
+    fun setCategoryPaused(id: String, on: Boolean) {
+        if (category(id) == null) return
+        if (on) settings.pausedCategories += id else settings.pausedCategories -= id
+    }
+    /** Regel bovenaan Dag: de gepauzeerde categorieën die vandaag iets verbergen en hoeveel habits er verborgen zijn (ook al afgevinkte). */
+    class PausedToday(val names: List<String>, val hidden: Int)
+    fun pausedToday(date: String): PausedToday? {
+        if (settings.pausedCategories.isEmpty()) return null
+        val ids = LinkedHashSet<String>(); var hidden = 0
+        for (h in habits) {
+            if (!isPausedHabit(h)) continue
+            if (!(scheduledOn(h, date) || hasCheckOn(h.id, date))) continue
+            hidden++; ids += h.categoryId!!
+        }
+        if (hidden == 0) return null
+        return PausedToday(categories.filter { it.id in ids }.map { it.name(lang) }, hidden)
     }
     /** Ook een habit die nu niet (meer) gepland is, blijft zichtbaar op een dag waarop hij is afgevinkt. */
     private fun hasCheckOn(habitId: String, date: String) = checks.values.any { it.habitId == habitId && it.date == date }
+
     fun weekday(date: String) = LocalDate.parse(date).dayOfWeek.value
 
     /**
@@ -554,8 +701,6 @@ class Db(
         val list = tasks.filter { it.active && it.day == date }
         return list.filter { it.dueTime != null }.sortedBy { it.dueTime } + list.filter { it.dueTime == null }
     }
-    /** Archief: één lijst, nieuwste bovenaan. */
-    fun archivedTasks(): List<Task> = tasks.filter { !it.active }.sortedByDescending { it.seq }
     fun task(id: String?) = tasks.firstOrNull { it.id == id }
     /** Nette tekst: geen regeleinden of stuurtekens, enkele spaties, getrimd. */
     fun cleanTask(text: String): String = text.replace(Regex("[\\p{Cntrl}\\s]+"), " ").trim()
@@ -599,8 +744,14 @@ class Db(
     /** Afvinken of terugdraaien (alleen actieve taken). [today]: de afrondingsdag. Geeft de nieuwe stand terug. */
     fun toggleTask(id: String, today: String = today()): Boolean {
         val t = task(id)?.takeIf { it.active } ?: return false
-        t.done = !t.done; t.doneOn = if (t.done) today else null; return t.done
+        t.done = !t.done; t.doneOn = if (t.done) today else null
+        // briefing 13: afronden voegt een afronding voor vandaag toe; terugdraaien haalt alleen die van vandaag weg
+        t.completions = if (t.done) (if (today in t.completions) t.completions else (t.completions + today).sorted()) else t.completions.filter { it != today }
+        noteDone(today, doneKeyTask(t.id), t.done)
+        return t.done
     }
+    /** Briefing 11/13: to-do's met een afronding op [date]. */
+    fun completedOn(date: String): List<Task> = tasks.filter { date in it.completions }
     /** Actieve taak naar plek [to] (5.8: index binnen de taken zonder tijd van dezelfde dag). */
     fun moveTask(id: String, to: Int) {
         val t = task(id)?.takeIf { it.active } ?: return
@@ -610,20 +761,25 @@ class Db(
         tasks.add(idx, t)
     }
     /**
-     * Nieuwe dag: alle actieve taken van eerdere dagen (gedaan of niet) gaan naar het Archief, met hun tekst en status.
-     * Idempotent: wat al gearchiveerd is, blijft ongemoeid. De dag van vandaag gebruikt de lokale datum.
-     * Binnen één keer archiveren blijft de volgorde van de dag behouden (bovenste taak ook bovenaan in het Archief).
+     * 5.10 (gelijk aan web, G1): nieuwe dag (rond middernacht): open to-do's van eerdere dagen schuiven door naar [today] en houden hun tijd.
+     * Afgevinkte blijven op hun dag (in Gedaan van die dag). Er is geen archief meer; verwijderen doe je zelf. Idempotent.
      */
-    fun archiveTasks(today: String): Int {
-        val old = activeTasks().filter { it.day < today }; if (old.isEmpty()) return 0
-        old.asReversed().forEach { it.status = "archived"; it.seq = ++settings.taskSeq }
+    fun rollTasks(today: String): Int {
+        val old = activeTasks().filter { !it.done && it.day.isNotEmpty() && it.day < today }
+        old.forEach { it.day = today }
         return old.size
     }
-    /** Terugzetten: hetzelfde record wordt weer actief, onderaan de lijst van vandaag, niet gedaan. 5.8: een tijd blijft staan. */
-    fun reactivateTask(id: String, today: String) {
-        val t = task(id)?.takeIf { !it.active } ?: return
-        t.status = "active"; t.done = false; t.doneOn = null; t.day = today; t.seq = 0
+    /**
+     * Briefing 17: terugzetten = de to-do staat weer open in de lijst van [today], zonder tijd. Een afronding van vandaag verdwijnt;
+     * eerdere afrondingen blijven ("Terug naar To-do's" in Gedaan).
+     */
+    fun reopenTask(id: String, today: String = today()): Boolean {
+        val t = task(id) ?: return false
+        t.completions = t.completions.filter { it != today }
+        t.status = "active"; t.done = false; t.doneOn = null; t.day = today; t.dueTime = null; t.seq = 0
         tasks.remove(t); tasks.add(t)
+        noteDone(today, doneKeyTask(t.id), false)
+        return true
     }
 
     /* ---------------- 5.8: Gegevensbeheer (opschonen) ---------------- */
@@ -672,12 +828,42 @@ class Db(
         val l = todaySlots(date, filter); return l.count { isChecked(it.habit.id, it.dateOn(date), it.time) } to l.size
     }
     /** Afvinken of terugdraaien, per tijdstip. Wijzigt nooit de habit zelf. */
-    fun toggleCheck(habitId: String, date: String, time: String? = habit(habitId)?.time): Boolean {
+    fun toggleCheck(habitId: String, date: String, time: String? = habit(habitId)?.time, real: Boolean = false): Boolean {
+        // 5.10: Leef vandaag als: alleen het tijdelijke vinkje (geen check, geen Gedaan-volgorde)
+        val op = if (real) null else overridePerson(date)
+        if (op != null && habitId in op.habitIds) {
+            val o = dayOverride!!; val key = overrideKey(habitId, time); val l = o.done.getOrPut(op.id) { mutableListOf() }
+            return if (key in l) { l.remove(key); if (l.isEmpty()) o.done.remove(op.id); false } else { l += key; true }
+        }
         val k = checkKey(date, habitId, time)
-        if (checks.remove(k) != null) return false
+        if (checks.remove(k) != null) { noteDone(date, doneKeyHabit(habitId, time), false); return false }
         val h = habit(habitId) ?: return false
         checks[k] = Check(habitId, date, h.name(lang), h.categoryId, categoryName(h.categoryId), time)
+        noteDone(date, doneKeyHabit(habitId, time), true)
         return true
+    }
+
+    /* ---------------- 5.10 (briefing 11): volgorde van Gedaan ---------------- */
+
+    /**
+     * Volgorde in Gedaan per dag: datum -> sleutels ([doneKeyHabit] of [doneKeyTask]), bovenaan eerst. Een nieuwe afvinking komt bovenaan
+     * (een to-do onderaan); slepen binnen Gedaan verandert de volgorde. Alleen de laatste [DONE_ORDER_DAYS] dagen worden bewaard.
+     */
+    val doneOrder: MutableMap<String, MutableList<String>> = linkedMapOf()
+    /** Afgevinkt ([on]): habit bovenaan, to-do onderaan de volgorde van [date]; uitgevinkt: eruit. */
+    fun noteDone(date: String, key: String, on: Boolean) {
+        val list = (doneOrder[date] ?: mutableListOf()).filter { it != key }.toMutableList()
+        if (on) { if (key.startsWith("t:")) list.add(key) else list.add(0, key) }       // to-do's sluiten onderaan Gedaan aan
+        if (list.isNotEmpty()) doneOrder[date] = list else doneOrder.remove(date)
+        if (doneOrder.size > DONE_ORDER_DAYS) doneOrder.keys.sorted().take(doneOrder.size - DONE_ORDER_DAYS).forEach { doneOrder.remove(it) }
+    }
+    /** Plek in de volgorde van [date] (kleiner = hoger); niet bekend = onderaan. */
+    fun doneRank(date: String, key: String): Int = doneOrder[date]?.indexOf(key)?.takeIf { it >= 0 } ?: Int.MAX_VALUE
+    /** Slepen binnen Gedaan: [keys] is de nieuwe volgorde van één soort (habits of to-do's); de andere soort houdt haar volgorde. */
+    fun setDoneOrder(date: String, keys: List<String>) {
+        val set = keys.toSet(); val rest = (doneOrder[date] ?: emptyList<String>()).filter { it !in set }
+        val list = (keys + rest).distinct().toMutableList()
+        if (list.isNotEmpty()) doneOrder[date] = list else doneOrder.remove(date)
     }
 
     /* ---------------- categorieën (alleen via Instellingen) ---------------- */
@@ -701,6 +887,7 @@ class Db(
     /** Verwijderen: habits naar een andere categorie of alleen de koppeling weg. Momentopnamen blijven ongewijzigd. */
     fun deleteCategory(id: String, moveTo: String?): RemovedCategory? {
         val i = categories.indexOfFirst { it.id == id }; if (i < 0) return null
+        settings.pausedCategories -= id
         val users = habits.filter { it.categoryId == id }.map { it.id }
         habits.filter { it.categoryId == id }.forEach { it.categoryId = moveTo?.takeIf { m -> m != id && category(m) != null } }
         return RemovedCategory(i, categories.removeAt(i), users)
@@ -887,6 +1074,59 @@ class Db(
     /** Nieuwe habit vanuit Inspiratie: bovenaan in "Ongesorteerd" (nieuwste bovenaan). */
     fun createInInspiration(name: String, time: String?, days: Set<Int>, categoryId: String?): Habit =
         createHabit(name, time, days, categoryId).also { toTopOfUnsorted(it) }
+    /* ---------------- 5.10: plakken van meerdere regels (gelijk aan de webversie) ---------------- */
+
+    /**
+     * Habits: nieuwe gewoonten bovenaan in "Ongesorteerd" in de volgorde van de tekst (de eerste regel bovenaan en de nieuwste).
+     * Een naam die al in Habits staat (hoofdletterongevoelig) wordt geen tweede keer gemaakt, net als bij één habit toevoegen.
+     * Zonder dagen: elke dag; zonder tijd: geen vaste tijd. Geeft het record voor Ongedaan maken.
+     */
+    fun importHabits(items: List<ParsedHabit>): ImportRecord {
+        val seen = library().map { it.name(lang).trim().lowercase() }.toMutableSet()
+        val keep = items.filter { val k = it.text.trim().lowercase(); if (k == "" || k in seen) false else { seen += k; true } }
+        val now = System.currentTimeMillis(); val ids = ArrayList<String>()
+        for (i in keep.indices.reversed()) {                                   // achterstevoren naar boven: de eerste eindigt bovenaan
+            val it = keep[i]
+            val h = createHabit(it.text, it.time, it.days?.toSet() ?: ALL_DAYS, null)
+            h.created = now + (keep.size - 1 - i)                              // Nieuwste: de eerste regel is de nieuwste
+            toTopOfUnsorted(h); ids += h.id
+        }
+        return ImportRecord(habits = ids.reversed())
+    }
+    /**
+     * Inspiratie: nieuwe personen bovenaan in de volgorde van de tekst, bestaande personen (P7) krijgen de gewoonten achteraan.
+     * De gewoonten staan alleen bij de persoon (niet in Habits of Dag), precies zoals een habit die je bij een persoon typt.
+     */
+    fun importPersons(ops: List<ImportOp>): ImportRecord {
+        val newPersons = ArrayList<String>(); val newHabits = ArrayList<String>(); var touched = 0
+        val now = System.currentTimeMillis(); val fresh = ArrayList<Person>()
+        ops.forEachIndexed { i, op ->
+            var p = if (op.action == ImportOp.APPEND) persons.firstOrNull { it.name(lang).trim().lowercase() == op.name.trim().lowercase() } else null
+            if (p == null) {
+                // id met een aflopend tijdstip: bij sorteren op Nieuwste staat de eerste persoon uit de tekst bovenaan
+                val id = "p" + (now + ops.size - i).toString(36) + Random.nextInt(0, 1_679_615).toString(36)
+                p = Person(id, customName = op.name.trim(), customLines = emptyList()); fresh += p; newPersons += p.id
+            }
+            val person: Person = p
+            val added = op.habits.filter { it.text.trim() != "" && person.habitIds.none { x -> habit(x)?.name(lang)?.trim()?.lowercase() == it.text.trim().lowercase() } }
+            for (it in added) {
+                val h = createHabit(it.text, it.time, it.days?.toSet() ?: ALL_DAYS, null, "person:${person.id}"); h.inLibrary = false
+                person.habitIds += h.id; newHabits += h.id
+            }
+            if (op.action == ImportOp.APPEND && person !in fresh && added.isNotEmpty()) touched++
+        }
+        persons.addAll(0, fresh)
+        return ImportRecord(newPersons, newHabits, touched)
+    }
+    /** Draait een import in één keer terug: nieuwe personen weg, toegevoegde gewoonten weg (ook bij bestaande personen). */
+    fun undoImport(rec: ImportRecord) {
+        val hs = rec.habits.toSet(); val ps = rec.persons.toSet()
+        persons.removeAll { it.id in ps }
+        persons.forEach { p -> p.habitIds.removeAll { it in hs } }
+        habits.removeAll { it.id in hs }
+        checks.values.removeAll { it.habitId in hs }                            // heb je er binnen die paar seconden iets mee afgevinkt, dan gaat dat ook weg
+    }
+
     /* ---------------- 4.9: habits van personen en hun zelfstandige kopieën in Habits ---------------- */
 
     /** Nieuwe, losse habit met dezelfde gegevens (naam, Doel, categorie, dagen en tijden). Gedeeld wordt er niets. */
@@ -1008,6 +1248,19 @@ class Db(
 
     fun addPerson(name: String, lines: List<Line>): Person =
         Person(newId("p"), customName = name.trim(), customLines = lines.filter { it.text.isNotBlank() }.sortedBy { it.time }).also { persons.add(0, it) }
+    /**
+     * 5.10: een rolmodel uit de zoeklijst of een getypte naam toevoegen, bovenaan. Staat de naam al in je lijst, dan gebeurt er niets (null).
+     * Een bekende persoon (met standaardhabits) komt terug zoals hij was; anders een eigen persoon met [about] als rol (mag leeg) en zonder icoon.
+     */
+    fun addRoleModel(name: String, about: String): Person? {
+        val n = name.trim(); if (n.isEmpty()) return null
+        if (persons.any { it.name(lang).trim().equals(n, ignoreCase = true) }) return null
+        val sp = STD_PEOPLE.firstOrNull { it.name.equals(n, ignoreCase = true) }
+        if (sp != null && persons.none { it.key == sp.key }) { settings.removedPeople -= sp.key; return addStdPerson(sp).also { persons.remove(it); persons.add(0, it) } }
+        val p = Person(newId("p"), customName = n, customLines = emptyList(), customEmoji = "")
+        about.trim().takeIf { it.isNotEmpty() }?.let { p.customAbout = it }
+        persons.add(0, p); return p
+    }
     /** Dagschema van een persoon aanpassen (bijv. één regel via vegen). Alleen weergave: raakt meldingen en Vandaag niet. */
     /** Alleen naam en rol (inline bewerken). Standaardteksten van een bekende persoon blijven vertaalbaar. */
     fun setPersonNameAndRole(id: String, name: String, about: String) {
@@ -1032,6 +1285,8 @@ class Db(
     fun deletePerson(id: String): RemovedPerson? {
         val i = persons.indexOfFirst { it.id == id }; if (i < 0) return null
         persons[i].key?.let { settings.removedPeople += it }          // 5.4: een standaardpersoon blijft weg (tot Herstel standaardinhoud)
+        if (dayOverride?.personId == id) dayOverride?.personId = null            // 5.10: Leef vandaag als stopt stil
+        if (lastPersonId == id) lastPersonId = null                              // en de wisselknop verdwijnt
         return RemovedPerson(i, persons.removeAt(i))      // habits blijven in de bibliotheek
     }
     fun undoDeletePerson(r: RemovedPerson) {

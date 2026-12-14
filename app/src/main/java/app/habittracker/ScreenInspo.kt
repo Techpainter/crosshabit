@@ -96,9 +96,8 @@ object InspoDrag {
     LaunchedEffect(InspoDrag.dragging != null) { if (InspoDrag.dragging != null) { keyboard?.hide(); focusManager.clearFocus() } }   // mappen zichtbaar tijdens slepen
 
     // 5.7 (gelijk aan web): invoerbalk in plaats van de kaart met venster; Enter of de groene plus voegt toe, het veld blijft open
-    AddBar(tr("new_habit"), tr("add_new_habit_to_habits"), tr("added_to_habits")) { name ->
-        if (AppStore.dbRaw.findByName(name) != null) tr("0_already_exists", name)
-        else { AppStore.dbRaw.createInInspiration(name, null, ALL_DAYS, null); Ui.commit(ctx); null }      // bovenaan "Ongesorteerd"
+    AddBar(tr("new_habit"), tr("add_new_habit_to_habits"), tr("added_to_habits"), onImport = { ImportFlow.habits(ctx, it) }) { line ->
+        ImportFlow.habitLine(ctx, line)                                                                        // bovenaan "Ongesorteerd"; 5.10: met tijd en dagen uit de tekst
     }
     InspoToolbar(filter) { addingFolder = true }
     if (addingFolder) NewFolderRow { addingFolder = false }

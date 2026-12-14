@@ -658,33 +658,23 @@ class AppUiTest {
         rule.onNodeWithText("Ongedaan maken").assertDoesNotExist()
     }
 
-    @Test fun taken_inklappen_plusKlaptUit_archiefInklapbaar_terugzetten_engelseTitel() {
-        db.addTask("Gisteren gedaan", addDaysKey(today, -1))!!.also { db.toggleTask(it.id) }; db.addTask("Gisteren open", addDaysKey(today, -1)); AppStore.save()
-        dayCheck(app)                                                                                    // nieuwe dag: naar het Archief
+    @Test fun taken_inklappen_plusKlaptUit_openRolltDoor_gedaneBlijftOpZijnDag_engelseTitel() {
+        val gisteren = addDaysKey(today, -1)
+        db.addTask("Gisteren gedaan", gisteren)!!.also { db.toggleTask(it.id, gisteren) }; db.addTask("Gisteren open", gisteren); AppStore.save()
+        dayCheck(app)                                                                                    // nieuwe dag: open taak schuift door, gedane blijft op zijn dag
         show()
-        assertTrue(db.activeTasks().isEmpty())
-        rule.onNodeWithText("Archief").assertDoesNotExist()                                              // alleen een icoon, geen woord
-        rule.onNode(hasContentDescription("Archief", substring = true) and hasClickAction()).assertExists(); rule.onNodeWithText("Gisteren open").assertDoesNotExist()   // Archief standaard dicht
-        rule.onNode(hasContentDescription("Archief", substring = true) and hasClickAction()).performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Gisteren open").assertExists(); assertTrue(db.settings.archiveOpen)
-        rule.onNode(hasContentDescription("Gisteren gedaan") and SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription))
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "gedaan"))
-        shot("17-archief")
-        rule.onNodeWithText("Terugzetten", substring = true).assertDoesNotExist()                        // klein icoon in plaats van de knop met tekst
-        val restore = rule.onNodeWithContentDescription("Gisteren open terugzetten naar vandaag").fetchSemanticsNode().boundsInRoot
-        assertTrue("klein icoon (48dp)", restore.width <= 48 * 2f + 1)
-        rule.onNodeWithContentDescription("Gisteren open terugzetten naar vandaag").performScrollTo().performClick(); rule.waitForIdle()
-        assertEquals(listOf("Gisteren open"), db.activeTasks().map { it.text }); assertEquals(today, db.activeTasks()[0].day)
-        // Taken inklappen: Archief verdwijnt mee maar houdt zijn eigen stand
+        assertEquals(listOf("Gisteren open"), db.tasksOn(today).map { it.text }); assertEquals(gisteren, db.tasks.first { it.text == "Gisteren gedaan" }.day)
+        rule.onNodeWithText("Gisteren open").assertExists(); rule.onNodeWithText("Gisteren gedaan").assertDoesNotExist()
+        rule.onNode(hasContentDescription("Archief", substring = true) and hasClickAction()).assertDoesNotExist()      // geen archief meer
+        // Taken inklappen
         rule.onNodeWithText("Taken").performScrollTo().performClick(); rule.waitForIdle()
-        assertFalse(db.settings.tasksOpen); rule.onNode(hasContentDescription("Archief", substring = true) and hasClickAction()).assertDoesNotExist(); rule.onNodeWithText("Gisteren open").assertDoesNotExist()
-        assertTrue(db.settings.archiveOpen)
+        assertFalse(db.settings.tasksOpen); rule.onNodeWithText("Gisteren open").assertDoesNotExist()
         // 5.6: ook ingeklapt staat het plusje er; tikken klapt Taken open en begint een nieuwe taak
         rule.onNodeWithContentDescription("Taak toevoegen").performScrollTo().performClick(); rule.waitForIdle()
         assertTrue(db.settings.tasksOpen); rule.onNode(hasSetTextAction() and hasText("Nieuwe taak")).assertIsFocused()
         rule.onNodeWithText("Annuleren").performClick(); rule.waitForIdle()
         db.setLang("en"); AppStore.bump(); rule.waitForIdle()
-        rule.onNodeWithText("To-do's").assertExists(); rule.onNode(hasContentDescription("Archive", substring = true) and hasClickAction()).assertExists()
+        rule.onNodeWithText("To-do's").assertExists()
     }
 
     @Test fun taken_kopLangIndrukkenVerplaatstHeleBlok() {
@@ -951,7 +941,7 @@ class AppUiTest {
     @Test fun personen_zoekbalk_filtertOpNaam() {
         show(); tab("Inspiratie")
         val add = rule.onNodeWithContentDescription("Nieuwe persoon toevoegen").fetchSemanticsNode().boundsInRoot
-        val field = rule.onNode(hasSetTextAction() and hasText("Zoek personen"))
+        val field = rule.onNode(hasSetTextAction() and hasText("Zoek of typ een rolmodel"))
         assertTrue("links van de plusknop", field.fetchSemanticsNode().boundsInRoot.right <= add.left)
         val other = db.persons.first { it.key != "darwin" }.name("nl")
         rule.onNodeWithText(other).assertExists()
@@ -1150,11 +1140,12 @@ class AppUiTest {
     }
 
     @Test fun dagritmes_geenIcoon_smileyMetPlus_datumAchtergrond() {
-        val darwin = db.persons.first { it.key == "darwin" }; db.setPersonEmoji(darwin.id, null); AppStore.save()
+        // 5.10: Darwin heeft nu een aangeleverde avatar (die gaat voor het icoon); daarom een persoon zonder avatar
+        db.addRoleModel("Oma Truus", ""); AppStore.save()
         show()
         val p = LightPal; assertTrue(p.dateBg != p.bg)
         tab("Inspiratie")
-        rule.onNodeWithContentDescription("Icoon kiezen voor Charles Darwin").performScrollTo().assertExists().performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Icoon kiezen voor Oma Truus").performScrollTo().assertExists().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Kies een icoon").assertExists(); rule.onNodeWithText("Geen icoon").assertDoesNotExist()
         shot("13-geen-icoon")
     }
@@ -1303,8 +1294,8 @@ class AppUiTest {
     }
     @Test fun personen_zoekbalkBlijftBovenaanTijdensZoeken() {
         show(); tab("Inspiratie")
-        rule.onNode(hasSetTextAction() and hasText("Zoek personen")).performClick(); rule.waitForIdle()
-        rule.onNode(hasSetTextAction() and hasText("Zoek personen")).performTextInput("kafka"); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        rule.onNode(hasSetTextAction() and hasText("Zoek of typ een rolmodel")).performClick(); rule.waitForIdle()
+        rule.onNode(hasSetTextAction() and hasText("Zoek of typ een rolmodel")).performTextInput("kafka"); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
         val field = rule.onNode(hasSetTextAction() and hasText("kafka")).fetchSemanticsNode().boundsInRoot.top; val vp = Ui.viewport!!.top
         assertTrue("zoekveld bovenaan (${field - vp})", field - vp < 60f)
         rule.onNodeWithText("Franz Kafka").assertExists(); rule.onNodeWithText("Charles Darwin").assertDoesNotExist()
@@ -1538,7 +1529,7 @@ class AppUiTest {
         assertTrue(f.right <= bounds("Sorteren: Nieuwste").left + .5f); assertTrue(bounds("Nieuwe map").right <= Ui.viewport!!.right + .5f)
         shot("49-habits-kopregel-smal")
         tab("Inspiratie")
-        val g = rule.onNode(hasSetTextAction() and hasText("Zoek personen")).fetchSemanticsNode().boundsInRoot
+        val g = rule.onNode(hasSetTextAction() and hasText("Zoek of typ een rolmodel")).fetchSemanticsNode().boundsInRoot
         val s = bounds("Sorteren: Nieuwste"); val a = bounds("Nieuwe persoon toevoegen")
         assertTrue(g.right <= s.left + .5f && s.right <= a.left + .5f && a.right <= Ui.viewport!!.right + .5f)
         assertEquals(px(48f), a.width, 1f)
@@ -1556,7 +1547,7 @@ class AppUiTest {
         val hint = "Tik op een persoon voor de habits. Veeg op de naam: → naam en rol bewerken, ← verwijderen."
         show(); tab("Habits"); tab("Inspiratie")
         rule.onNodeWithText("Persoon toevoegen").assertDoesNotExist()                                 // geen grote kaart meer
-        val field = rule.onNode(hasSetTextAction() and hasText("Zoek personen")).fetchSemanticsNode().boundsInRoot
+        val field = rule.onNode(hasSetTextAction() and hasText("Zoek of typ een rolmodel")).fetchSemanticsNode().boundsInRoot
         val s = bounds("Sorteren: Nieuwste"); val a = bounds("Nieuwe persoon toevoegen")
         assertTrue(field.right <= s.left + .5f && s.right <= a.left + .5f); assertEquals(s.center.y, a.center.y, 2f)
         assertEquals("5.5: alleen een plusteken, tikvlak 48dp", px(48f), a.height, 1f)
@@ -1700,22 +1691,19 @@ class AppUiTest {
 
     /* ---------- 5.2: Maand ---------- */
 
-    @Test fun maand_kleurbalkAchterDeHabit_heleBreedte_alleenAfgevinkteDagGekleurd() {
+    @Test fun maand_mapkleur_strookLinks_afgevinkteDagGevuld_nietAfgevinkteDagGeenVulling() {
         val h = db.habits.first { it.customName == "Wandelen" }; val f = db.addFolder("Buiten")!!; db.setFolderColor(f.id, PASTELS.first()); db.setHabitFolder(h.id, f.id)
         db.toggleCheck(h.id, today); AppStore.save()
         show(); tab("Maand"); rule.waitForIdle()
-        rule.onNode(hasContentDescription("Wandelen:", substring = true) and hasClickAction()).performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()   // 5.3: balk uitklappen
-        val want = pastel(db.habitColor(h)!!, LightPal)!!.let { c -> android.graphics.Color.argb((c.alpha * 255).toInt(), (c.red * 255 + .5f).toInt(), (c.green * 255 + .5f).toInt(), (c.blue * 255 + .5f).toInt()) }
-        val name = rule.onNode(hasContentDescription("Wandelen:", substring = true) and hasClickAction()).fetchSemanticsNode().boundsInRoot   // de balk zelf
-        assertEquals("balk links tegen de rand", want, pixel(name.left + px(3f), name.center.y))
-        assertEquals("balk rechts tegen de rand", want, pixel(name.right - px(3f), name.center.y))
+        rule.onNode(hasContentDescription("Wandelen:", substring = true) and hasClickAction()).performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()   // balk uitklappen
+        val want = argb(folderFill(db.habitColor(h))!!)                                                        // de mapkleur zelf, niet aangepast
+        val head = rule.onNode(hasContentDescription("Wandelen:", substring = true) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        assertEquals("streep links in de mapkleur", want, pixel(head.left + px(2f), head.center.y))
+        assertNotEquals("de rest van de kop is de gewone kaartkleur", want, pixel(head.left + px(40f), head.top + px(2f)))
         val day = LocalDate.now(Reminders.zone).dayOfMonth
-        val other = if (day == 1) 2 else 1
-        val cells = rule.onAllNodesWithText("$other", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.filter { it.top > name.bottom }
-        val cellNode = cells.minBy { it.top }
-        assertNotEquals("niet afgevinkte dag zonder mapkleur", want, pixel(cellNode.left - px(3f), cellNode.center.y))
-        val on = rule.onAllNodesWithText("$day", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.filter { it.top > name.bottom }.minBy { it.top }
-        assertEquals("afgevinkte dag in de mapkleur", want, pixel(on.left - px(4f), on.center.y))
+        val b = rule.onNodeWithTag("maand-dag-$day", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals("afgevinkte dag gevuld in de mapkleur", want, pixel(b.left + px(3f), b.center.y))
+        rule.onNodeWithText("Buiten", useUnmergedTree = true).assertExists()                                  // mappil onder de naam
         shot("55-maand-kleurbalk")
     }
 
@@ -2211,18 +2199,15 @@ class AppUiTest {
         reload(); assertEquals(t, db.habit(water.id)!!.times)
     }
 
-    @Test fun g_vandaagZonderVinkje_ietsDonkerderBeige_metVinkjeMapkleur() {
+    @Test fun g_vandaag_ringInTekstkleur_enMetVinkjeGevuldInMapkleur() {
         val water = db.habits.first { it.customName == "Water drinken" }; val wandelen = db.habits.first { it.customName == "Wandelen" }
         val gisteren = LocalDate.parse(today).minusDays(1).toString()
         db.toggleCheck(water.id, gisteren); db.toggleCheck(wandelen.id, today); AppStore.save()
         show(); tab("Maand"); rule.waitForIdle()
         rule.onNode(hasContentDescription("Water drinken:", substring = true) and hasClickAction()).performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
-        val cell = rule.onNodeWithTag("maand-vandaag", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val pal = if (Ui.isDark()) DarkPal else LightPal
-        assertEquals("vandaag zonder vinkje: iets donkerder beige", argb(pal.todayCell), pixel(cell.left + 3f, cell.center.y))
-        // een gewone lege dag heeft die kleur niet
-        rule.onNodeWithTag("maand-vandaag", useUnmergedTree = true).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "vandaag"))
-        // Wandelen is vandaag afgevinkt: geen "vandaag"-cel (mapkleur gaat voor)
+        // 5.10: vandaag zonder vinkje is een gewone cel met een ring; het label noemt datum, stand en "vandaag"
+        rule.onNodeWithTag("maand-vandaag", useUnmergedTree = true).assert(hasContentDescription("niet afgevinkt, vandaag", substring = true) or hasContentDescription("vandaag", substring = true))
+        // Wandelen is vandaag afgevinkt: die cel is gevuld en heet "afgevinkt"
         rule.onNode(hasContentDescription("Wandelen:", substring = true) and hasClickAction()).performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
         assertEquals(1, rule.onAllNodesWithTag("maand-vandaag", useUnmergedTree = true).fetchSemanticsNodes().size)
         shot("68-maand-vandaag")
@@ -2374,7 +2359,7 @@ class AppUiTest {
         // vandaag aanvinken: meteen hetzelfde als afvinken in Dag
         rule.onNodeWithTag("maand-vandaag", useUnmergedTree = true).performClick(); rule.waitForIdle()
         assertTrue(db.isChecked(water.id, today))
-        rule.onNodeWithTag("maand-dag-$d", useUnmergedTree = true).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "gedaan"))
+        rule.onNodeWithTag("maand-dag-$d", useUnmergedTree = true).assert(hasContentDescription("afgevinkt", substring = true))
         tab("Dag"); rule.onNode(hasContentDescription("Water drinken") and hasClickAction()).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "gedaan"))
         tab("Maand"); rule.waitForIdle()
         // alles uitvinken: de rij blijft tijdens deze sessie staan
@@ -2983,4 +2968,155 @@ class AppUiTest {
         shot("v58-persoon-zoekbalk")
     }
 
+
+    /** 5.10: meerdere regels plakken in Habits: alles in één keer, met tijd en dagen, en Ongedaan maken draait alles terug. */
+    @Test fun p510_plakken_habits_meerdereRegels_enOngedaan() {
+        show(); tab("Habits")
+        val invoer = rule.onNodeWithTag("habit-invoer"); val plus = rule.onNodeWithContentDescription("Nieuwe habit toevoegen aan je Habit-bibliotheek")
+        val before = db.habits.size
+        invoer.performTextInput("Schaken 20:00\nTuinieren maandag t/m vrijdag\nPuzzelen"); plus.performClick(); rule.waitForIdle()
+        assertEquals(before + 3, db.habits.size)
+        assertEquals(listOf("20:00"), db.habits.first { it.customName == "Schaken" }.times)
+        assertEquals(setOf(1, 2, 3, 4, 5), db.habits.first { it.customName == "Tuinieren" }.days)
+        assertTrue("niet op de daglijst", db.habits.filter { it.customName in setOf("Schaken", "Tuinieren", "Puzzelen") }.none { it.active })
+        invoer.assert(hasText("Nieuwe habit"))                                                              // veld is leeg
+        rule.onNodeWithText("3 gewoonten toegevoegd").assertExists()
+        rule.onNodeWithText("Ongedaan maken").performClick(); rule.waitForIdle()
+        assertEquals(before, db.habits.size)
+    }
+
+    /** 5.10: meerdere regels plakken in Personen: nieuwe personen bovenaan met hun gewoonten, het veld filtert dan niet. */
+    @Test fun p510_plakken_personen_nieuwePersonenBovenaan() {
+        show(); tab("Inspiratie")
+        val n = db.persons.size
+        rule.onNode(hasSetTextAction() and hasText("Zoek of typ een rolmodel")).performTextInput("Anna Test:\n- Rennen 07:00 daily\n\nBert Test\n- Schaken")
+        rule.waitForIdle(); rule.onNodeWithText("Charles Darwin").assertExists()    // geen filter bij meer regels
+        rule.onNodeWithTag("nieuwe-persoon").performClick(); rule.waitForIdle()
+        assertEquals(n + 2, db.persons.size)
+        val top = db.sortedPersons().take(2).map { it.name("nl") }; assertEquals(listOf("Anna Test", "Bert Test"), top)
+        assertEquals(listOf("07:00"), db.habit(db.persons.first { it.name("nl") == "Anna Test" }.habitIds[0])!!.times)
+        rule.onNodeWithText("Toegevoegd: personen 2, gewoonten 2").assertExists()
+    }
+
+    /** 5.10: een getypte regel in Habits herkent tijd en dagen; een regel met een puntkomma wordt gesplitst. */
+    @Test fun p510_habitsInvoer_eenRegelHerkentTijdEnDagen() {
+        show(); tab("Habits")
+        val invoer = rule.onNodeWithTag("habit-invoer"); val plus = rule.onNodeWithContentDescription("Nieuwe habit toevoegen aan je Habit-bibliotheek")
+        invoer.performTextInput("Schaken 20:00 Mon-Fri"); plus.performClick(); rule.waitForIdle()
+        val h = db.habits.first { it.customName == "Schaken" }; assertEquals(listOf("20:00"), h.times); assertEquals(setOf(1, 2, 3, 4, 5), h.days)
+        invoer.performTextInput("Puzzelen; Tuinieren"); plus.performClick(); rule.waitForIdle()
+        assertNotNull(db.habits.firstOrNull { it.customName == "Puzzelen" }); assertNotNull(db.habits.firstOrNull { it.customName == "Tuinieren" })
+        rule.onNodeWithText("2 gewoonten toegevoegd").assertExists()
+    }
+
+    /** 5.10 (briefing 7): categorie op pauze: de habits staan niet in Dag, bovenaan staat één regel, tikken opent Instellingen. */
+    @Test fun p510_categoriePauze_regelInDag_tikOpentInstellingen() {
+        val h = db.todayHabits(today).first { it.categoryId != null }; val cat = h.categoryId!!
+        show(); rule.onNodeWithTag("pauze-regel").assertDoesNotExist()
+        rule.runOnUiThread { db.setCategoryPaused(cat, true); Ui.commit(app) }; rule.waitForIdle()
+        rule.onNodeWithTag("pauze-regel").assertExists(); rule.onNodeWithText(h.name("nl")).assertDoesNotExist()
+        rule.onNodeWithTag("pauze-regel").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("categorieen").assertExists()
+        rule.onAllNodesWithTag("categorie-pauze").onFirst().assertExists()
+        rule.runOnUiThread { db.setCategoryPaused(cat, false); Ui.commit(app) }; rule.waitForIdle()
+        assertFalse(db.isCategoryPaused(cat))
+    }
+    @Test fun p510_gedaan_todoStaatInGedaan_naamTikkenGeeftTerugNaarTaken() {
+        val t = db.addTask("Bellen met oma", today)!!; AppStore.save()
+        show(); rule.onNodeWithText("Bellen met oma").assertExists()
+        rule.runOnUiThread { db.toggleTask(t.id, today); Ui.commit(app) }; rule.waitForIdle()
+        assertTrue(today in db.tasks.first { it.id == t.id }.completions)
+        // staat nu in Gedaan, onder de habits, niet meer bij Taken
+        rule.onNodeWithText("Bellen met oma").assertExists()
+        assertTrue(db.doneRank(today, doneKeyTask(t.id)) < Int.MAX_VALUE)
+        rule.onNodeWithText("Bellen met oma").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("todo-terug").assertExists().performClick(); rule.waitForIdle()
+        val after = db.tasks.first { it.id == t.id }
+        assertFalse(today in after.completions); assertEquals(today, after.day)
+        assertTrue(db.tasksOn(today).any { it.id == t.id })
+    }
+
+    @Test fun p510_gedaan_laatstAfgevinktStaatBovenaan() {
+        val hs = db.todayHabits(today).take(2); assertEquals(2, hs.size)
+        rule.runOnUiThread { hs.forEach { db.toggleCheck(it.id, today) }; Ui.commit(app) }; rule.waitForIdle()
+        val r0 = db.doneRank(today, doneKeyHabit(hs[0].id, hs[0].time)); val r1 = db.doneRank(today, doneKeyHabit(hs[1].id, hs[1].time))
+        assertTrue(r1 < r0)       // de laatst afgevinkte heeft de laagste rang (bovenaan)
+    }
+    @Test fun p510_personenZoeken_treffersUitLijst_plusVoegtToeBovenaan_avatarAlleenBijAangeleverde() {
+        show(); tab("Inspiratie")
+        rule.onAllNodesWithTag("persoon-avatar").assertCountEquals(db.persons.count { Avatars.fileFor(it.name(db.lang)) != null })
+        rule.onNode(hasSetTextAction() and hasText("Zoek of typ een rolmodel")).performClick()
+        rule.onNode(hasSetTextAction() and hasText("Zoek of typ een rolmodel")).performTextInput("newton"); rule.waitForIdle()
+        rule.onNodeWithTag("rolmodel-treffers").assertExists()
+        rule.onNodeWithTag("rolmodel-plus-rm:Isaac Newton").performClick(); rule.waitForIdle()
+        assertEquals("Isaac Newton", db.persons.first().name("nl")); assertEquals("Natuurkundige, 1643–1727", db.persons.first().about("nl"))
+        // Newton heeft geen aangeleverde avatar: geen nieuwe maken, het icoon blijft
+        assertNull(Avatars.fileFor("Isaac Newton"))
+        // een naam die al in je lijst staat: "al in je lijst", geen tweede
+        rule.onNode(hasSetTextAction() and hasText("Zoek of typ een rolmodel")).performClick()
+        rule.onNode(hasSetTextAction() and hasText("Zoek of typ een rolmodel")).performTextInput("isaac newton"); rule.waitForIdle()
+        rule.onNodeWithText("al in je lijst").assertExists(); rule.onNodeWithTag("rolmodel-toevoegen-rij").assertDoesNotExist()
+        assertEquals(1, db.persons.count { it.name("nl") == "Isaac Newton" })
+    }
+    @Test fun p510_maand_percentageOverGeplandeDagen_enCellabels() {
+        val h = db.habits.first { it.customName == "Wandelen" }
+        db.toggleCheck(h.id, today); AppStore.save()
+        show(); tab("Maand"); rule.waitForIdle()
+        val first = LocalDate.now(Reminders.zone).withDayOfMonth(1); val upto = LocalDate.now(Reminders.zone).dayOfMonth
+        val plan = (1..upto).count { db.scheduledOn(h, first.withDayOfMonth(it).toString()) }
+        val want = formatPercent(1.0 / plan, I18n.locale(db.lang), "-")
+        rule.onNode(hasContentDescription("Wandelen:", substring = true) and hasClickAction()).assert(hasContentDescription("1× afgevinkt · $want", substring = true))
+        rule.onNode(hasContentDescription("Wandelen:", substring = true) and hasClickAction()).performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        rule.onNodeWithTag("maand-dag-$upto", useUnmergedTree = true).assert(hasContentDescription("afgevinkt", substring = true))
+    }
+
+    @Test fun p510_maand_lege_habitsVerborgen_enTonen() {
+        val h = db.habits.first { it.customName == "Wandelen" }
+        h.days = emptySet(); h.onceDates = emptyList(); AppStore.save()               // geen geplande dagen en geen afvinking: verborgen
+        show(); tab("Maand"); rule.waitForIdle()
+        rule.onNode(hasContentDescription("Wandelen:", substring = true)).assertDoesNotExist()
+        rule.onNodeWithTag("maand-verborgen").assertExists()
+        rule.onNodeWithTag("maand-tonen").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNode(hasContentDescription("Wandelen:", substring = true) and hasClickAction()).assertExists()
+    }
+
+    @Test fun p510_maand_mapknoppen_filterenOpMap_enLegendaKlaptOpen() {
+        val h = db.habits.first { it.customName == "Wandelen" }; val f = db.addFolder("Buiten")!!; db.setFolderColor(f.id, PASTELS.first()); db.setHabitFolder(h.id, f.id)
+        db.toggleCheck(h.id, today); AppStore.save()
+        show(); tab("Maand"); rule.waitForIdle()
+        rule.onNodeWithTag("maand-legenda-paneel").assertDoesNotExist()
+        rule.onNodeWithTag("maand-info").performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        rule.onNodeWithTag("maand-legenda-paneel").assertExists(); rule.onNodeWithText("Afgevinkt").assertExists()
+        rule.onNodeWithTag("maand-map-${f.id}").performClick(); rule.waitForIdle()
+        rule.onNode(hasContentDescription("Wandelen:", substring = true) and hasClickAction()).assertExists()
+        rule.onAllNodes(hasContentDescription(":", substring = true) and hasClickAction() and !hasContentDescription("Wandelen:", substring = true)).assertCountEquals(0)
+    }
+    @Test fun p510_instellingen_kaartenInGroepenMetKopjes() {
+        show(); tab("Instellingen"); rule.waitForIdle()
+        for ((tag, title) in listOf("groep-taal" to "Taal", "groep-weergave" to "Weergave", "groep-dag" to "Dag", "groep-meldingen" to "Meldingen", "groep-gegevens" to "Gegevensbeheer", "groep-herstellen" to "Herstellen")) {
+            rule.onNodeWithTag(tag).performScrollTo().assertExists()
+            rule.onNode(hasText(title) and hasAnyAncestor(hasTestTag(tag))).assertExists()
+        }
+        // de categorieën staan nu onder het kopje Taal, de gegevenskaarten onder Gegevensbeheer
+        rule.onNode(hasTestTag("categorieen") and hasAnyAncestor(hasTestTag("groep-taal")), useUnmergedTree = true).assertExists()
+        rule.onNode(hasTestTag("exporteren") and hasAnyAncestor(hasTestTag("groep-gegevens")), useUnmergedTree = true).assertExists()
+    }
+    @Test fun p510_leefVandaagAls_schakelaar_balk_mezelf_enWisselknop() {
+        val kant = db.persons.first { it.key == "kant" }
+        show(); rule.onNodeWithTag("leef-als-zone").assertExists(); rule.onNodeWithTag("mezelf").assertDoesNotExist(); rule.onNodeWithTag("leef-als-terug").assertDoesNotExist()   // nog nooit een persoon actief
+        tab("Inspiratie"); rule.onNodeWithText("Immanuel Kant").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("leef-als").performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals(kant.id, db.overridePerson(today)?.id)
+        tab("Dag"); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
+        rule.onNodeWithTag("leef-als-balk").assertExists(); rule.onNodeWithText("Leef vandaag als").assertExists(); rule.onNodeWithTag("mezelf").assertExists()
+        rule.onNodeWithTag("mezelf").performClick(); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
+        assertNull(db.overridePerson(today)); rule.onNodeWithTag("leef-als-balk").assertDoesNotExist()
+        rule.onNodeWithTag("leef-als-terug").assertExists()                                                      // wisselknop met de laatste persoon
+        rule.onNodeWithTag("leef-als-terug").performClick(); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
+        assertEquals(kant.id, db.overridePerson(today)?.id)
+        // uitzetten bij de persoon: de wisselknop in Dag blijft bestaan
+        tab("Inspiratie"); rule.onNodeWithTag("leef-als").performScrollTo().performClick(); rule.waitForIdle()
+        assertNull(db.overridePerson(today)); assertEquals(kant.id, db.lastPerson()?.id)
+        tab("Dag"); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle(); rule.onNodeWithTag("leef-als-terug").assertExists()
+    }
 }

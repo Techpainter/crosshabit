@@ -36,11 +36,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
+import androidx.compose.ui.draw.drawBehind
 import java.time.format.DateTimeFormatter
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.semantics.selected
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
     platformStyle = PlatformTextStyle(includeFontPadding = false))
 
 /** Maand: voltooiing per dag op basis van de afvinkingen (historie blijft, ook na wijzigen of verwijderen). */
@@ -78,8 +83,23 @@ private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeig
     // 5.6: alle habits in je planning staan in Maand (ook zonder afvinking), standaard ingeklapt; daarnaast habits met een afvinking deze maand
     // 5.6.1: verwijderde habits met geschiedenis staan apart onderaan in "Archief"; wat net definitief is verwijderd (melding loopt nog) is al weg
     val all = db.sortMonth(db.month(first, filter, MonthKeep)).filter { it.habitId !in MonthPurging }
-    val live = all.filter { !it.archived }; val gone = all.filter { it.archived }
-    val shownIds = live.map { it.habitId }
+    // 5.10: de mapknoppen onder het zoekveld filteren op map (meerdere tegelijk; leeg = alles); het Archief kent de map niet en blijft dan weg
+    var folderSel by rememberSaveable { mutableStateOf(listOf<String>()) }
+    fun folderOfRow(r: Db.MonthRow) = db.habit(r.habitId)?.folderId ?: NEW_FOLDER
+    val live = all.filter { !it.archived && (folderSel.isEmpty() || folderOfRow(it) in folderSel) }; val gone = if (folderSel.isEmpty()) all.filter { it.archived } else emptyList()
+    // geplande dagen van de hele maand (ook komende) per habit, voor de holle en gestippelde cellen en het percentage
+    fun plannedOf(r: Db.MonthRow): Set<Int> {
+        val out = HashSet<Int>()
+        val h = (if (r.archived) db.archived(r.habitId)?.habit else db.habit(r.habitId)) ?: return out
+        for (d in 1..n) { val date = first.withDayOfMonth(d); if (if (r.archived) date.dayOfWeek.value in h.days else db.scheduledOn(h, date.toString())) out += d }
+        return out
+    }
+    // zonder afvinking (ook geen deel) en zonder geplande dagen deze maand verborgen, behalve tijdens zoeken, na "Tonen" of als je hem hier net uitvinkte
+    var showEmpty by rememberSaveable { mutableStateOf(false) }
+    val empty = live.filter { it.days.isEmpty() && it.partial.isEmpty() && it.habitId !in MonthKeep && plannedOf(it).isEmpty() }
+    val visible = if (showEmpty) live else live.filter { it !in empty }
+    // alleen zichtbare habits tellen mee; staat er één dicht, dan klapt één tik alles uit
+    val shownIds = visible.map { it.habitId }
     // 5.6: tijdens zoeken klappen de gevonden habits tijdelijk uit; hier dichtgetikt = alleen voor deze zoekopdracht
     val searchClosed = remember { mutableStateListOf<String>() }
     LaunchedEffect(q.isEmpty()) { if (q.isEmpty()) searchClosed.clear() }
@@ -87,7 +107,7 @@ private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeig
     LaunchedEffect(filter) { if (filter != seenFilter) { seenFilter = filter; toTop() } }
     Row(Modifier.stickyTop().fillMaxWidth().padding(bottom = 8.dp).onGloballyPositioned { searchRow[0] = it }, verticalAlignment = Alignment.CenterVertically) {
         MonthSearch(query, { focused = it; if (it) toTop() }, { toTop() }, Modifier.weight(1f)) { query = it }
-        val anyOpen = shownIds.any { it in db.settings.monthOpen }
+        val anyOpen = shownIds.isNotEmpty() && shownIds.all { it in db.settings.monthOpen }
         FoldAllButton(anyOpen, enabled = q.isEmpty()) {
             if (anyOpen) db.settings.monthOpen.removeAll(shownIds.toSet()) else db.settings.monthOpen.addAll(shownIds)
             Ui.commit(ctx)
@@ -99,17 +119,26 @@ private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeig
     // 5.4: in de gekozen volgorde (standaard "Op kleur")
     // 5.5: een habit die je hier net hebt af- of uitgevinkt, blijft tijdens deze sessie staan (ook als er niets meer is afgevinkt)
     val total = all.sumOf { it.days.size }
+    val firstDay = firstDayOfWeek(loc)
     // zolang je zoekt, blijft de zoekbalk bovenaan staan: genoeg ruimte eronder, ook bij weinig of geen treffers
     // 5.6.2: ook als de gekozen categorie leeg is ("Nog niets om te tellen"): anders schoot de pagina terug en zakte de zoekbalk weg
     val searchRoom = @Composable { if (q.isNotEmpty() || focused) Spacer(Modifier.height(with(androidx.compose.ui.platform.LocalDensity.current) { (Ui.viewport?.height ?: 0f).toDp() })) }
     if (all.isEmpty()) { Muted(tr("nothing_to_count_yet"), 15.sp, Modifier.padding(16.dp)); searchRoom(); return }
     Muted((if (off == 0) tr("month_total_so_far", trn("n_times", total), trn("n_days", upto)) else tr("month_total", trn("n_times", total), trn("n_days", upto))),
         13.sp, Modifier.padding(bottom = 8.dp))
-    val rows = if (q.isEmpty()) live else live.filter { monthMatches(it.name, q) }
+    val rows = if (q.isEmpty()) visible else live.filter { monthMatches(it.name, q) }
     val goneRows = if (q.isEmpty()) gone else gone.filter { monthMatches(it.name, q) }
     if (rows.isEmpty() && goneRows.isEmpty()) Muted(tr("no_habit_found_for_0", q), 14.sp, Modifier.padding(vertical = 8.dp, horizontal = 4.dp))
-    val lead = first.dayOfWeek.value - 1
-    val letters = dayLetters(db.lang).map { it.lowercase() }
+    val lead = (first.dayOfWeek.value - firstDay + 7) % 7
+    val letters = dayLetters(db.lang)
+    val heads = List(7) { i -> letters.getOrElse((firstDay - 1 + i) % 7) { "" }.replaceFirstChar { it.titlecase(loc) } }
+    // afgevinkte geplande dagen ÷ geplande dagen tot en met vandaag (ook eenmalige, zonder overgeslagen dagen)
+    fun percentOf(r: Db.MonthRow, planned: Set<Int>): String {
+        val plan = planned.filter { it <= upto }
+        return formatPercent(if (plan.isEmpty()) null else plan.count { it in r.days }.toDouble() / plan.size, loc, tr("month_percent_none"))
+    }
+    MonthLegend(first, folderSel, { id -> folderSel = if (id in folderSel) folderSel - id else folderSel + id })
+    if (q.isEmpty() && live.isNotEmpty() && visible.isEmpty()) Muted(tr("month_empty_state"), 15.sp, Modifier.padding(horizontal = 4.dp, vertical = 8.dp).testTag("maand-leeg"))
     var renaming by remember { mutableStateOf<String?>(null) }; var renameText by remember { mutableStateOf("") }
     // 5.6.2: icoonvak per lijst (actieve habits en Archief apart): heeft er minstens één een icoon, dan beginnen alle namen op dezelfde x
     val liveSlot = rows.any { !db.habit(it.habitId)?.icon.isNullOrEmpty() }
@@ -123,13 +152,15 @@ private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeig
             if (db.renameHabit(id, renameText)) { renaming = null; Ui.commit(ctx) } }) { renaming = null }; return }
         if (r.archived) SwipeCard(onEdit = { restoreFromArchive(ctx, id) }, onDelete = { purgeWithUndo(ctx, id, r.name) },
             editButton = tr("restore"), editLabel = tr("restore_0", r.name), deleteLabel = tr("delete_0", r.name), modifier = Modifier.padding(bottom = 8.dp).testTag("archief-$id")) {
-            MonthCard(r, null, db.archived(id)?.habit?.icon, goneSlot, open, upto, n, lead, letters, today = if (off == 0) now.dayOfMonth else 0, first = first, handle = handle) {
+            val planned = plannedOf(r)
+            MonthCard(r, null, null, planned, db.archived(id)?.habit?.icon, goneSlot, open, upto, n, lead, heads, today = if (off == 0) now.dayOfMonth else 0, first = first, percent = percentOf(r, planned), handle = handle) {
                 if (q.isNotEmpty()) { if (id in searchClosed) searchClosed.remove(id) else searchClosed.add(id) }
                 else { if (id in db.settings.monthOpen) db.settings.monthOpen.remove(id) else db.settings.monthOpen.add(id); Ui.commit(ctx) }
             }
         } else SwipeCard(onEdit = { renaming = id; renameText = r.name }, onDelete = null, modifier = Modifier.padding(bottom = 8.dp).testTag("maand-$id")) {
-        MonthCard(r, db.habit(id)?.let { db.habitColor(it) }?.let { pastel(it, p) }, db.habit(id)?.icon, liveSlot, open, upto, n, lead, letters, today = if (off == 0) now.dayOfMonth else 0,
-            first = first, handle = handle) {
+        val planned = plannedOf(r); val fo = db.habit(id)?.let { db.folder(it.folderId) }
+        MonthCard(r, folderFill(fo?.color), fo?.name(db.lang), planned, db.habit(id)?.icon, liveSlot, open, upto, n, lead, heads, today = if (off == 0) now.dayOfMonth else 0,
+            first = first, percent = percentOf(r, planned), handle = handle) {
             if (q.isNotEmpty()) { if (id in searchClosed) searchClosed.remove(id) else searchClosed.add(id) }
             else { if (id in db.settings.monthOpen) db.settings.monthOpen.remove(id) else db.settings.monthOpen.add(id); Ui.commit(ctx) }
         }
@@ -140,6 +171,13 @@ private val CELL_TEXT = TextStyle(lineHeight = 10.sp, lineHeightStyle = LineHeig
         val ids = rows.map { it.habitId }
         ReorderColumn(rows, { it.habitId }, { from, to -> db.moveInMonth(ids, from, to); Ui.commit(ctx) }) { r, _, handle -> card(r, handle) }
     } else for (r in rows) key(r.habitId) { card(r, Modifier) }
+    if (q.isEmpty() && empty.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 8.dp).testTag("maand-verborgen"), verticalAlignment = Alignment.CenterVertically) {
+        Muted(trn("month_hidden_habits", empty.size) + "  \u00b7  ", 14.sp)
+        Text(tr(if (showEmpty) "month_hidden_hide" else "month_hidden_show"), color = p.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+            textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+            modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).clickable(role = Role.Button, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { showEmpty = !showEmpty }
+                .semantics { stateDescription = if (showEmpty) tr("expanded") else tr("collapsed") }.testTag("maand-tonen"))
+    }
     // 5.6.1: Archief: verwijderde habits met geschiedenis, onderaan, standaard dicht. Geen lege groep.
     if (goneRows.isNotEmpty()) {
         val aOpen = q.isNotEmpty() || db.settings.monthArchiveOpen
@@ -229,12 +267,44 @@ fun monthMatches(name: String, q: String): Boolean {
     return norm(name).contains(norm(q.trim()))
 }
 
+/** Tekst op een gevulde cel: wit of donkere inkt (#2B2620), wat het meeste contrast geeft. */
+internal fun cellInk(fill: androidx.compose.ui.graphics.Color): androidx.compose.ui.graphics.Color {
+    val dark = androidx.compose.ui.graphics.Color(0xFF2B2620)
+    return if (contrastRatio(fill, androidx.compose.ui.graphics.Color.White) >= contrastRatio(fill, dark)) androidx.compose.ui.graphics.Color.White else dark
+}
 /**
- * 5.3: één habit in Maand: een uitklapbare balk in de kleur van de map (zonder mapkleur: rustig beige) met naam en telling.
- * De kalender klapt open op dezelfde manier als het quotevak. In de kalender heeft alleen een afgevinkte dag de kleur van de map.
+ * De mapkleur als rand en cijfer op de kaart. Lichte pastels zijn op de lichte kaart onleesbaar; dan wordt de kleur stap voor stap
+ * donkerder (in donker: lichter) tot hij 4,5:1 haalt. Zo blijft het de kleur van de map, maar wel leesbaar.
  */
-@Composable private fun MonthCard(r: Db.MonthRow, tint: androidx.compose.ui.graphics.Color?, icon: String?, iconSlot: Boolean, open: Boolean, upto: Int, n: Int, lead: Int, letters: List<String>, today: Int,
-                                  first: LocalDate, handle: Modifier, onToggle: () -> Unit) {
+internal fun folderStrong(fill: androidx.compose.ui.graphics.Color, surface: androidx.compose.ui.graphics.Color, dark: Boolean): androidx.compose.ui.graphics.Color {
+    val toward = if (dark) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFF2B2620)
+    for (i in 0..20) { val c = androidx.compose.ui.graphics.lerp(fill, toward, i / 20f); if (contrastRatio(c, surface) >= 4.5) return c }
+    return toward
+}
+/** Eerste dag van de week (1 = maandag tot 7 = zondag) voor [loc]. */
+internal fun firstDayOfWeek(loc: Locale): Int = java.time.temporal.WeekFields.of(loc).firstDayOfWeek.value
+/** "9%" volgens de taal (geheel getal), of [none] zonder geplande dagen. */
+internal fun formatPercent(f: Double?, loc: Locale, none: String): String =
+    if (f == null) none else java.text.NumberFormat.getPercentInstance(loc).apply { maximumFractionDigits = 0 }.format(f)
+/** De mapkleur van een habit ("RRGGBB" uit de pastelreeks), of null zonder kleur. */
+internal fun folderFill(hex: String?): androidx.compose.ui.graphics.Color? = hex?.toLongOrNull(16)?.let { androidx.compose.ui.graphics.Color(0xFF000000 or it) }
+
+/** Gestippelde rand met afgeronde hoeken (komend en deels). */
+private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, width: androidx.compose.ui.unit.Dp, radius: androidx.compose.ui.unit.Dp): Modifier = this.drawBehind {
+    val w = width.toPx()
+    drawRoundRect(color, topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2), size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius.toPx()),
+        style = androidx.compose.ui.graphics.drawscope.Stroke(w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))))
+}
+
+/**
+ * 5.10 (gelijk aan web 5.13 tot 5.15): één habit in Maand: een uitklapbare kaart met een streep in de mapkleur links, daaronder de map als pil en
+ * "N× afgevinkt · P%" (afgevinkte geplande dagen ÷ geplande dagen tot en met vandaag). De kalender heeft vaste cellen (breder dan hoog, 0,7):
+ * afgevinkt = gevuld in de mapkleur, niet afgevinkt = rand, komend = stippellijn, deels = stippellijn met lichte vulling, vandaag = ring in de tekstkleur.
+ * Kleur is nooit het enige verschil; elke cel heeft een label met datum en stand.
+ */
+@Composable private fun MonthCard(r: Db.MonthRow, fill: androidx.compose.ui.graphics.Color?, folderName: String?, planned: Set<Int>, icon: String?, iconSlot: Boolean, open: Boolean,
+                                  upto: Int, n: Int, lead: Int, heads: List<String>, today: Int, first: LocalDate, percent: String, handle: Modifier, onToggle: () -> Unit) {
     val p = LocalPal.current; val db = AppStore.db; val ctx = androidx.compose.ui.platform.LocalContext.current; val view = androidx.compose.ui.platform.LocalView.current
     val habit = db.habit(r.habitId)
     var timesFor by remember { mutableStateOf<String?>(null) }          // datum waarvoor het tijdenmenu open staat
@@ -243,45 +313,76 @@ fun monthMatches(name: String, q: String): Boolean {
         val h = habit ?: return
         if (h.times.size > 1) { timesFor = date; return }
         if (r.habitId !in MonthKeep) MonthKeep += r.habitId
-        val nowDone = db.toggleCheck(h.id, date, h.times.firstOrNull()); Ui.commit(ctx)
+        val nowDone = db.toggleCheck(h.id, date, h.times.firstOrNull(), real = true); Ui.commit(ctx)
         Feedback.haptic(view); if (nowDone) Feedback.pencil(ctx)
     }
-    Column(Modifier.fillMaxWidth().then(handle).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp))) {
-        // 5.4: geen klikanimatie (geen rimpel) bij tikken op de balk
-        Row(Modifier.fillMaxWidth().background(tint ?: p.dateBg).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
-                role = Role.Button, onClick = onToggle)
-            .semantics { contentDescription = tr("month_row_desc", r.name, r.days.size, trn("n_days", upto))
+    val ff = fill ?: p.acc                                            // zonder mapkleur: de kleur van de knoppen
+    val fi = if (fill != null) cellInk(fill) else p.on
+    val fc = folderStrong(ff, p.surface, p.dark)
+    val count = trn("month_done_count", r.days.size, percent)
+    val loc = I18n.locale(db.lang)
+    val dayFmt = DateTimeFormatter.ofPattern("d MMMM", loc)
+    Column(Modifier.fillMaxWidth().then(handle).clip(RoundedCornerShape(12.dp)).background(p.surface).border(0.5.dp, p.line, RoundedCornerShape(12.dp))) {
+        // 5.4: geen klikanimatie (geen rimpel) bij tikken op de kop; de mapkleur staat als smalle streep links
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).drawBehind { drawRect(ff, size = androidx.compose.ui.geometry.Size(4.dp.toPx(), size.height)) }
+            .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onToggle)
+            .semantics { contentDescription = "${r.name}: ${if (folderName != null) "$folderName, " else ""}$count"
                 stateDescription = if (open) tr("expanded") else tr("collapsed") }
-            .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            .padding(horizontal = 12.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             // 5.6: het icoon van de habit staat naast de naam
             // 5.6.2: met een icoon in de lijst een vast icoonvak voor elke regel (zie IconSlot)
-            IconSlot(icon, iconSlot, 15f, Modifier.padding(end = 6.dp).then(if (icon.isNullOrEmpty()) Modifier else Modifier.testTag("maand-icoon")).clearAndSetSemantics { }, "maand-icoonvak") { Text(icon!!, fontSize = 15.sp) }
-            Body(r.name, 15.sp, FontWeight.SemiBold, Modifier.weight(1f).padding(end = 12.dp))
-            Body("${r.days.size}×", 15.sp, FontWeight.Bold); Muted("  ${(r.days.size * 100f / upto).roundToInt()}%", 12.sp)
+            IconSlot(icon, iconSlot, 15f, Modifier.padding(end = 8.dp).then(if (icon.isNullOrEmpty()) Modifier else Modifier.testTag("maand-icoon")).clearAndSetSemantics { }, "maand-icoonvak") { Text(icon!!, fontSize = 15.sp, lineHeight = 20.sp) }
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Body(r.name, 15.sp, FontWeight.Medium)
+                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (folderName != null) FolderPill(folderName, ff, Modifier.weight(1f, fill = false))
+                    Text(count, color = p.ink, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.testTag("maand-telling"))
+                }
+            }
             Text(if (open) "▴" else "▾", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp))
         }
         Expand(open) {      // 5.4: rustig uitklappen zonder na te veren (5.9: gedeeld met Habits en Inspiratie)
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp).semantics(mergeDescendants = true) { contentDescription = tr("calendar_0", r.name) }) {
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { letters.forEach { Text(it, Modifier.weight(1f), color = p.muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) } }
-                (List(lead) { 0 } + (1..n).toList()).chunked(7).forEach { week ->
-                    Row(Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        for (i in 0 until 7) {
-                            val d = week.getOrNull(i) ?: 0
-                            if (d == 0) Spacer(Modifier.weight(1f).height(20.dp)) else {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 12.dp, bottom = 14.dp)) {
+                val gap = 4.dp
+                val cell = minOf(46.dp, (maxWidth - 24.dp - gap * 6) / 7)          // nooit breder dan de kaart; op een smal scherm krimpen de cellen mee
+                Column(Modifier.align(Alignment.Center).width(cell * 7 + gap * 6).semantics(mergeDescendants = false) { contentDescription = tr("calendar_0", r.name) },
+                    verticalArrangement = Arrangement.spacedBy(gap)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap), modifier = Modifier.padding(bottom = 2.dp)) {
+                        heads.forEach { Text(it, Modifier.width(cell), color = p.muted, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 1) }
+                    }
+                    (List(lead) { 0 } + (1..n).toList()).chunked(7).forEach { week ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                            for (i in 0 until 7) {
+                                val d = week.getOrNull(i) ?: 0
+                                if (d == 0) { Spacer(Modifier.width(cell).height(cell * 0.7f)); continue }
                                 val on = d in r.days; val part = d in r.partial          // deels: niet alle tijdstippen afgevinkt
-                                val isToday = d == today && !on && !part                    // 5.4: vandaag zonder afvinking: iets donkerder beige
-                                val date = first.withDayOfMonth(d).toString(); val canTap = habit != null && d <= upto
-                                Box(Modifier.weight(1f).height(20.dp).alpha(if (d > upto) .35f else 1f).clip(RoundedCornerShape(4.dp))
+                                val isToday = d == today; val future = d > upto; val plan = d in planned
+                                val canTap = habit != null && !future
+                                val date = first.withDayOfMonth(d).toString()
+                                val state = when { on -> tr("month_cell_done"); part -> tr("month_cell_partial"); plan -> tr(if (future) "month_cell_upcoming" else "month_cell_not_done"); else -> tr("month_cell_not_planned") }
+                                val label = LocalDate.parse(date).format(dayFmt) + ", " + state + if (isToday) ", " + tr("today") else ""
+                                val shape = RoundedCornerShape(9.dp)
+                                val textColor = when { on -> fi; part || (plan && !on) -> fc; future -> p.muted; else -> p.ink }
+                                Box(Modifier.width(cell).height(cell * 0.7f)
+                                    .then(if (isToday) Modifier.drawBehind {          // ring van 2dp in de tekstkleur, 2dp buiten de cel
+                                        val w = 2.dp.toPx(); val o = 2.dp.toPx() + w / 2
+                                        drawRoundRect(p.ink, topLeft = androidx.compose.ui.geometry.Offset(-o, -o), size = androidx.compose.ui.geometry.Size(size.width + 2 * o, size.height + 2 * o),
+                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(9.dp.toPx() + o), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                                    } else Modifier)
+                                    .clip(shape)
+                                    .background(when { on -> ff; part -> ff.copy(alpha = .35f); else -> androidx.compose.ui.graphics.Color.Transparent })
+                                    .then(when {
+                                        on -> Modifier
+                                        part || (plan && future) -> Modifier.dashedBorder(fc, 1.5.dp, 9.dp)
+                                        plan -> Modifier.border(1.5.dp, fc, shape)
+                                        else -> Modifier
+                                    })
                                     .then(if (canTap) Modifier.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
-                                        role = Role.Checkbox, onClickLabel = tr("check_off")) { tap(date) }
-                                        .semantics { contentDescription = "$d"; stateDescription = if (on) tr("done_2") else if (part) tr("partly_done") else if (d == today) tr("today") else tr("not_done") }
-                                        .then(if (d == today && !on && !part) Modifier else Modifier.testTag("maand-dag-$d")) else Modifier)
-                                    .background(when { on -> tint ?: p.acc; part -> (tint ?: p.acc).copy(alpha = .4f); isToday -> p.todayCell; else -> p.line })
-                                    .then(if (isToday) Modifier.semantics { stateDescription = tr("today") }.testTag("maand-vandaag") else Modifier)
-                                    .then(if (tint != null && (on || part)) Modifier.border(1.dp, p.ink.copy(alpha = .28f), RoundedCornerShape(4.dp)) else Modifier),
+                                        role = Role.Checkbox, onClickLabel = tr("check_off")) { tap(date) } else Modifier)
+                                    .semantics { contentDescription = label }
+                                    .then(if (canTap) Modifier.testTag(if (isToday && !on && !part) "maand-vandaag" else "maand-dag-$d") else Modifier),
                                     contentAlignment = Alignment.Center) {
-                                    Text("$d", fontSize = 10.sp, color = when { on -> if (tint != null) p.ink else p.on; part -> p.ink; else -> p.muted },
-                                        fontWeight = if (on && tint != null) FontWeight.Bold else null, style = CELL_TEXT)
+                                    Text("$d", fontSize = 14.sp, color = textColor, fontWeight = if (on) FontWeight.Medium else null, style = CELL_TEXT.copy(lineHeight = 14.sp))
                                 }
                             }
                         }
@@ -304,8 +405,8 @@ fun monthMatches(name: String, q: String): Boolean {
             }
             MenuDivider()
             for (t in h.times) key(t) {
-                MenuRow(t, db.isChecked(h.id, date, t)) {
-                    onKeep(); val nowDone = db.toggleCheck(h.id, date, t); Ui.commit(ctx)
+                MenuRow(t, db.hasCheck(h.id, date, t)) {
+                    onKeep(); val nowDone = db.toggleCheck(h.id, date, t, real = true); Ui.commit(ctx)
                     Feedback.haptic(view); if (nowDone) Feedback.pencil(ctx)
                 }
             }
@@ -341,4 +442,72 @@ fun monthMatches(name: String, q: String): Boolean {
     val p = LocalPal.current
     Box(Modifier.size(40.dp).alpha(if (enabled) 1f else .35f).clip(RoundedCornerShape(10.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(10.dp))
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) { Text(txt, color = p.ink, fontSize = 18.sp) }
+}
+
+/** Mappil: bolletje in de mapkleur en de naam, op een lichte tint van die kleur. */
+@Composable private fun FolderPill(name: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    val p = LocalPal.current
+    Row(modifier.heightIn(min = 24.dp).clip(androidx.compose.foundation.shape.CircleShape).background(color.copy(alpha = .16f)).padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(color).border(1.dp, color.copy(alpha = .55f).compositeOver(p.ink.copy(alpha = .2f)), androidx.compose.foundation.shape.CircleShape))
+        Text(name, color = p.ink, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * 5.10 (gelijk aan web): geen kaart achter "Mappen". Kopje en mapknoppen staan direct op de achtergrond (knoppen in de mapkleur, horizontaal te schuiven
+ * bij veel mappen; alleen mappen met habits in deze maand). De uitleg van de vakjes zit achter een \u24d8 en klapt open als kaart onder de knoppen.
+ */
+@Composable private fun MonthLegend(first: LocalDate, sel: List<String>, onToggle: (String) -> Unit) {
+    val p = LocalPal.current; val db = AppStore.db
+    var info by rememberSaveable { mutableStateOf(false) }
+    val ids = LinkedHashSet<String>()
+    for (r in db.month(first, ALL, MonthKeep)) { if (r.archived) continue; ids += db.habit(r.habitId)?.folderId ?: NEW_FOLDER }
+    val folders = db.folders.filter { it.id in ids }
+    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).testTag("maand-legenda")) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (folders.isNotEmpty()) Text(tr("filter_folders"), color = p.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 2.dp).semantics { heading() })
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button) { info = !info }
+                .semantics { contentDescription = tr("month_legend_info"); stateDescription = if (info) tr("expanded") else tr("collapsed") }.testTag("maand-info"), contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
+                    val c = if (info) p.ink else p.muted; val sw = 1.5.dp.toPx()
+                    drawCircle(c, radius = size.width * .42f, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+                    drawLine(c, androidx.compose.ui.geometry.Offset(size.width / 2, size.height * .44f), androidx.compose.ui.geometry.Offset(size.width / 2, size.height * .72f), sw * 1.1f, androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawCircle(c, radius = sw * .7f, center = androidx.compose.ui.geometry.Offset(size.width / 2, size.height * .3f))
+                }
+            }
+        }
+        if (folders.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (f in folders) key(f.id) {
+                val on = f.id in sel; val name = f.name(db.lang); val c = folderFill(f.color) ?: p.acc
+                Row(Modifier.heightIn(min = 32.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.copy(alpha = .30f).compositeOver(p.surface))
+                    .then(if (on) Modifier.border(1.5.dp, p.ink, androidx.compose.foundation.shape.CircleShape) else Modifier)
+                    .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button) { onToggle(f.id) }
+                    .semantics { contentDescription = tr("month_filter_folder_0", name); selected = on }.testTag("maand-map-${f.id}")
+                    .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c))
+                    Text(name, color = p.ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
+        }
+        Expand(info) {
+            Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(0.5.dp, p.line, RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp).testTag("maand-legenda-paneel")) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    @Composable fun item(kind: Int, text: String) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val sh = RoundedCornerShape(4.dp)
+                        Box(Modifier.size(14.dp).clip(sh).then(when (kind) { 0 -> Modifier.background(p.muted); 1 -> Modifier.border(1.5.dp, p.muted, sh); else -> Modifier.dashedBorder(p.muted, 1.5.dp, 4.dp) }))
+                        Text(text, color = p.ink, fontSize = 12.sp, lineHeight = 16.sp)
+                    }
+                    item(0, tr("month_legend_done")); item(1, tr("month_legend_missed")); item(2, tr("month_legend_upcoming"))
+                }
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("\u2713", color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("month_legend_note"), color = p.muted, fontSize = 12.sp, lineHeight = 16.sp)
+                }
+            }
+        }
+    }
 }

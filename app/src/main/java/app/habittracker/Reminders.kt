@@ -136,7 +136,7 @@ class ActionReceiver : BroadcastReceiver() {
         // de dag van de melding zelf (een melding van 23:50 die je na middernacht afvinkt, hoort bij gisteren)
         val date = intent.getStringExtra(Reminders.EXTRA_DATE)?.takeIf { Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(it) && it <= today } ?: today
         when (intent.action) {
-            Reminders.ACTION_DONE -> { if (db.habit(id) != null && !db.isChecked(id, date, time)) db.toggleCheck(id, date, time); Planner.dismiss(rt, id, time) }
+            Reminders.ACTION_DONE -> { if (db.habit(id) != null && !db.hasCheck(id, date, time)) db.toggleCheck(id, date, time, real = true); Planner.dismiss(rt, id, time) }
             // eenmalig een uur later; de standaardtijd van de habit verandert nooit
             Reminders.ACTION_SNOOZE -> Planner.snoozeFrom(db, rt, id, now + SNOOZE, time, Reminders.zone, date, today)
             Reminders.ACTION_CANCEL -> { Planner.cancelDay(rt, id, date); cancelHabit(ctx, id) }

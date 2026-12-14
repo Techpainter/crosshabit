@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
@@ -44,7 +45,7 @@ import kotlinx.coroutines.launch
 /*
  * Taken / To-do's (4.0): eenmalige taken, alleen in Te doen en alleen voor vandaag.
  * Geen herhaling, meldingen, deadlines, prioriteiten of subtaken. Tik op het rondje = afvinken, tik op de tekst = bewerken,
- * lang indrukken = slepen. Elke nieuwe dag gaan de taken van eerdere dagen naar het Archief (zie Db.archiveTasks).
+ * lang indrukken = slepen. Elke nieuwe dag schuiven open taken van eerdere dagen door naar vandaag (zie Db.rollTasks); afgevinkte blijven op hun dag.
  */
 
 /** Melding bij een ongeldige taak. */
@@ -81,16 +82,17 @@ fun taskProblemText(problem: String?): String? = when (problem) {
  * Het blok Taken: kop (lang indrukken = heel blok verslepen), actieve taken, plusknop onder de laatste taak, en onderaan het Archief.
  * [rowOuter] geeft per actieve taak de vaste buitenkant met het sleepgebaar, [rowInner] de laag die met de vinger meeschuift.
  */
-@Composable fun TasksSection(tasks: List<Task>, date: String, headerDrag: Modifier, headerActions: List<CustomAccessibilityAction>, rowOuter: (Task) -> Modifier, rowInner: (Task) -> Modifier) {
+@Composable fun TasksSection(tasks: List<Task>, date: String, all: List<Task> = tasks, headerDrag: Modifier, headerActions: List<CustomAccessibilityAction>, rowOuter: (Task) -> Modifier, rowInner: (Task) -> Modifier) {
     val ctx = LocalContext.current; val db = AppStore.db; val today = today()
+    val scope = rememberCoroutineScope(); val reduced = rememberReducedMotion()
     val canCheck = date == today          // 5.8: een to-do voor later kun je pas op die dag afvinken
     val open = db.settings.tasksOpen
     val loose = tasks.filter { it.dueTime == null }         // 5.8: alleen to-do's zonder tijd hebben een eigen volgorde
     // kop met rechts het plusje (alleen uitgeklapt); de kop zelf blijft de sleepgreep voor het hele blok
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        val doneCount = tasks.count { it.done }
-        FoldHeader(tr("tasks_title"), "$doneCount/${tasks.size}", open, Modifier.weight(1f).then(headerDrag), headerActions,
-            badgeDesc = tr("0_of_1_done", doneCount, tasks.size)) {
+        val doneCount = all.count { date in it.completions }          // 5.10: afgevinkte to-do's staan in Gedaan; de teller telt ze nog wel mee
+        FoldHeader(tr("tasks_title"), "$doneCount/${all.size}", open, Modifier.weight(1f).then(headerDrag), headerActions,
+            badgeDesc = tr("0_of_1_done", doneCount, all.size)) {
             db.settings.tasksOpen = !open; if (open) Ui.taskEdit = null; Ui.commit(ctx)
         }
         // zelfde afstand tot de rand als de vinkrondjes eronder (CheckCard: 8dp), dus precies eronder uitgelijnd
@@ -111,18 +113,12 @@ fun taskProblemText(problem: String?): String? = when (problem) {
                     }
                 },
                 onNameClick = { Ui.taskEdit = task.id }, nameLabel = tr("edit"),
-                onToggle = { db.toggleTask(task.id, today) }, onToggled = { Ui.commit(ctx) }, middle = { TaskTime(task) }) } }
+                onToggle = { db.toggleTask(task.id, today) }, onToggled = { nowDone -> DoneMove.moved(scope, "$date|task:${task.id}", nowDone, reduced); Ui.commit(ctx) }, middle = { TaskTime(task) }) } }
         }
     }
     // nieuwe taak: het invoerveld komt onder de laatste taak
     if (open) {
         if (Ui.taskEdit == "new") TaskEditor(null, date)
-        val archived = db.archivedTasks()
-        if (archived.isNotEmpty() && date == today) {          // 5.8: het Archief staat alleen bij vandaag
-            val aOpen = db.settings.archiveOpen
-            FoldHeader(tr("tasks_archive"), "${archived.size}", aOpen, Modifier.padding(top = 8.dp), icon = ARCHIVE) { db.settings.archiveOpen = !aOpen; Ui.commit(ctx) }
-            if (aOpen) archived.forEach { task -> key("a:" + task.id) { ArchivedRow(task, today) } }
-        }
     }
 }
 
@@ -134,21 +130,6 @@ fun taskProblemText(problem: String?): String? = when (problem) {
         .semantics { contentDescription = tr("add_to_do") }, contentAlignment = Alignment.Center) {
         // 5.6: Hindeloopen-blauw plusje zonder cirkel
         PlusMark(20.dp, 2.6.dp, p.acc)
-    }
-}
-
-/** Archiefregel: zelfde vinkstijl (alleen tonen), gedaan = doorgestreept en lichter, en een duidelijke knop om terug te zetten. */
-@Composable private fun ArchivedRow(task: Task, today: String) {
-    val ctx = LocalContext.current; val db = AppStore.db; val p = LocalPal.current
-    CheckCard(task.text, task.done, canCheck = false, style = CardStyle.Archived, onToggle = null) {
-        TaskTime(task)
-        // klein archiefdoosje met pijl omhoog: terug naar vandaag
-        Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) {
-                db.reactivateTask(task.id, today); Ui.commit(ctx)
-                Ui.fb = tr("0_is_back_in_to_do", task.text)
-            }.semantics { contentDescription = tr("restore_0_to_today", task.text) }, contentAlignment = Alignment.Center) {
-            SvgPaths(UNARCHIVE, 22.dp, p.chipText, 1.8f)
-        }
     }
 }
 
@@ -216,6 +197,28 @@ fun taskProblemText(problem: String?): String? = when (problem) {
 }
 
 /** 5.8: de tijd van een to-do, rechts in de rij, in de opmaak van de to-do-tekst (geen habit-stijl). */
+/**
+ * 5.10 (briefing 17, gelijk aan web): een afgevinkte to-do in Gedaan. Tik op het rondje = weer open; tik op de naam (alleen als hij vandaag is afgerond)
+ * opent "Terug naar Taken": de afronding van vandaag verdwijnt en de to-do staat weer open bij de to-do's van vandaag, zonder tijd.
+ */
+@Composable fun DoneTaskRow(task: Task, date: String) {
+    val ctx = LocalContext.current; val db = AppStore.db; val now = today(); val scope = rememberCoroutineScope(); val reduced = rememberReducedMotion()
+    var menu by remember { mutableStateOf(false) }
+    val doneToday = date == now && now in task.completions
+    CheckCard(task.text, true, canCheck = date == now && task.active, style = CardStyle.Task,
+        onNameClick = if (doneToday) ({ menu = true }) else null, nameLabel = if (doneToday) task.text + ": " + tr("todo_undo_done") else null,
+        onToggle = { db.toggleTask(task.id, now) }, onToggled = { nowDone -> DoneMove.moved(scope, "$date|task:${task.id}", nowDone, reduced); Ui.commit(ctx) }, middle = { TaskTime(task) })
+    SheetHost(menu) {
+        BottomSheet("gedaan-todo-menu", task.text, { menu = false }) {
+            SheetAction(tr("todo_undo_done"), Modifier.testTag("todo-terug")) {
+                menu = false; db.reopenTask(task.id, now); DoneMove.moved(scope, "$date|task:${task.id}", false, reduced); Ui.commit(ctx)
+            }
+            SheetGap(12.dp)
+            WideBtn(tr("cancel_short")) { menu = false }
+        }
+    }
+}
+
 @Composable private fun TaskTime(task: Task) {
     val t = task.dueTime ?: return; val s = AppStore.db.settings; val d = DayTokens.of(s.dayView); val p = LocalPal.current
     Text(t, color = p.ink.copy(alpha = if (task.done) .55f else .8f), fontFamily = dayFontFamily(s.dayFont),

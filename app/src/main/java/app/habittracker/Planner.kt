@@ -10,7 +10,7 @@ import kotlin.math.floor
 
 /*
  * Meldingen 2.0: volledig afgeleid van de planning.
- * Een habit krijgt een melding als hij actief is en een tijdstip heeft, op zijn weekdagen.
+ * Een habit krijgt een melding als hij die dag gepland is (weekdag, eenmalig of niet overgeslagen), niet in een gepauzeerde categorie staat en een tijdstip heeft.
  * Er wordt niets aan meldingsinstellingen bewaard. Alleen een kleine "werkstand" (Runtime):
  * tot welk moment al gemeld is (geen dubbele/inhaalmeldingen), uitstel en de open kaartjes van vandaag.
  */
@@ -64,12 +64,12 @@ object Planner {
         val out = mutableListOf<Pair<String, Long>>()
         val start = dayKey(from, zone)
         for (d in -1 until days) {                                       // 5.6: gisteren telt mee voor tijden die na middernacht zijn verschoven
-            val date = addDaysKey(start, d.toLong()); val wd = db.weekday(date)
+            val date = addDaysKey(start, d.toLong())
             for (h in db.habits) {
-                if (!h.active || wd !in h.days) continue
+                if (!db.scheduledOn(h, date) || db.isPausedHabit(h)) continue                  // 5.10: ook eenmalig of overgeslagen, en categorie op pauze
                 if (cancelKey(date, h.id) in rt.cancelled) continue
                 for (t in h.times) {
-                    if (db.isChecked(h.id, date, t)) continue
+                    if (db.hasCheck(h.id, date, t)) continue
                     val at = slotEpoch(date, t, db.dayTime(date, h.id, t)!!, zone)     // tijd van die dag (of de standaardtijd); na middernacht: de dag erna
                     if (at > from) out += h.id to at
                 }
@@ -91,16 +91,15 @@ object Planner {
      */
     fun due(db: Db, rt: Runtime, now: Long, zone: ZoneId): List<Due> {
         val today = dayKey(now, zone)
-        rt.shown.removeAll { it.date != today || db.habit(it.habitId) == null || db.isChecked(it.habitId, it.date, it.time ?: db.habit(it.habitId)?.time) }
+        rt.shown.removeAll { it.date != today || db.habit(it.habitId) == null || db.hasCheck(it.habitId, it.date, it.time ?: db.habit(it.habitId)?.time) }
         if (rt.cursor == 0L) rt.cursor = now                       // eerste keer: niets inhalen
         if (db.settings.paused) { rt.cursor = now; rt.snoozes.removeAll { it.second <= now }; return emptyList() }
         val out = mutableListOf<Due>()
         for (date in listOf(addDaysKey(today, -1), today)) {
-            val wd = db.weekday(date)
             for (h in db.habits) {
-                if (!h.active || wd !in h.days || cancelKey(date, h.id) in rt.cancelled) continue
+                if (!db.scheduledOn(h, date) || db.isPausedHabit(h) || cancelKey(date, h.id) in rt.cancelled) continue
                 for (t in h.times) {
-                    if (db.isChecked(h.id, date, t)) continue
+                    if (db.hasCheck(h.id, date, t)) continue
                     val at = slotEpoch(date, t, db.dayTime(date, h.id, t)!!, zone)
                     if (at > rt.cursor && at <= now && now - at <= GRACE) out += make(db, h, date, "planned", t)
                 }
@@ -111,7 +110,7 @@ object Planner {
         for ((key, at) in dueSnoozes) {
             val (id, t) = slotOf(db, key)
             val h = db.habit(id) ?: continue
-            if (now - at > GRACE || db.isChecked(id, today, t) || cancelKey(today, id) in rt.cancelled) continue
+            if (now - at > GRACE || db.hasCheck(id, today, t) || cancelKey(today, id) in rt.cancelled) continue
             out += make(db, h, today, "snooze", t)
         }
         rt.cursor = now

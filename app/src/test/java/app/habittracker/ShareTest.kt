@@ -103,7 +103,7 @@ class ShareTest {
         val db = Db.seeded(); val t = db.addTask("Tandarts", today, "14:00")!!
         assertEquals(listOf(t.id), db.tasksOn(today).map { it.id })
         assertTrue(db.tasksOn(addDaysKey(today, 1)).isEmpty()); assertTrue(db.tasksOn(addDaysKey(today, 7)).isEmpty())
-        assertEquals(1, db.archiveTasks(addDaysKey(today, 1))); assertFalse(t.active); assertNull(db.tasksOn(addDaysKey(today, 1)).firstOrNull())
+        assertEquals(1, db.rollTasks(addDaysKey(today, 1))); assertEquals(listOf(t.id), db.tasksOn(addDaysKey(today, 1)).map { it.id }); assertTrue(db.tasksOn(today).isEmpty())
     }
 
     @Test fun fitDotsShortensWithTwoDots() {

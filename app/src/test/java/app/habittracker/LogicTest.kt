@@ -309,13 +309,14 @@ class LogicTest {
     @Test fun aanbevolenTijden_bijBekendePersonen() {
         val d = db()
         fun of(person: String, key: String) = d.persons.first { it.key == person }.habitIds.map { d.habit(it)!! }.first { it.key == key }
-        // 12-2026: alleen historisch onderbouwde dagen en tijden; de rest heeft geen dagen en geen tijd
-        assertTrue(of("beethoven", "p.beethoven.1").times.isEmpty()); assertEquals(emptySet<Int>(), of("beethoven", "p.beethoven.1").days)
-        assertEquals(listOf("05:00"), of("beethoven", "p.beethoven.4").times); assertEquals(emptySet<Int>(), of("beethoven", "p.beethoven.4").days)
-        assertEquals(emptySet<Int>(), of("vangogh", "p.vangogh.2").days); assertTrue(of("monet", "p.monet.3").times.isEmpty())
+        // 5.10: tijden uit 12-2026, dagen uit famous-days.json; p.dali.1 blijft zonder dagen (zoals in de webversie)
+        assertTrue(of("beethoven", "p.beethoven.1").times.isEmpty()); assertEquals(ALL_DAYS, of("beethoven", "p.beethoven.1").days)
+        assertEquals(listOf("05:00"), of("beethoven", "p.beethoven.4").times); assertEquals(ALL_DAYS, of("beethoven", "p.beethoven.4").days)
+        assertEquals(setOf(7), of("vangogh", "p.vangogh.2").days); assertTrue(of("monet", "p.monet.3").times.isEmpty())
         assertEquals(ALL_DAYS, of("monet", "p.monet.1").days); assertTrue(of("monet", "p.monet.1").times.isEmpty())
         assertEquals(setOf(1), of("gandhi", "p.gandhi.3").days); assertEquals(setOf(6), of("babbage", "p.babbage.3").days)
-        assertEquals(listOf("22:30"), of("kafka", "p.kafka.3").times); assertEquals(emptySet<Int>(), of("kafka", "p.kafka.3").days)
+        assertEquals(listOf("22:30"), of("kafka", "p.kafka.3").times); assertEquals(ALL_DAYS, of("kafka", "p.kafka.3").days)
+        assertEquals(emptySet<Int>(), of("dali", "p.dali.1").days)
         assertEquals("middagrust bij Darwin", listOf("15:00"), of("darwin", "p.darwin.3").times); assertEquals(ALL_DAYS, of("darwin", "p.darwin.3").days)
         assertTrue("de powernap in Habits blijft zonder tijd", d.library().first { it.key == "s06" }.times.isEmpty())
         assertTrue(d.persons.filter { it.key != null }.all { p -> p.habitIds.all { d.habit(it)?.inLibrary == false } })
@@ -677,38 +678,50 @@ class LogicTest {
         d.undoDeleteTask(r); assertEquals(listOf("A", "C", "B"), d.activeTasks().map { it.text })
         assertTrue("habits ongemoeid", d.habits.none { it.active })
     }
-    @Test fun taken_nieuweDag_archiveert_idempotent_meerdereDagenDicht_geenDubbelen() {
-        val d = db(); val a = d.addTask("Gedaan op maandag", MA)!!; d.toggleTask(a.id); val b = d.addTask("Open op maandag", MA)!!
+    @Test fun taken_nieuweDag_openRolltDoor_afgevinktBlijftOpZijnDag_idempotent_geenKopieen() {
+        val d = db(); val a = d.addTask("Gedaan op maandag", MA)!!; d.toggleTask(a.id, MA); val b = d.addTask("Open op maandag", MA, "09:30")!!
         val c = d.addTask("Dinsdag", DI)!!
-        assertEquals(0, d.archiveTasks(MA))                                     // zelfde dag: niets
-        assertEquals(2, d.archiveTasks(DI)); assertEquals(listOf(c.id), d.activeTasks().map { it.id })
-        assertEquals(0, d.archiveTasks(DI))                                     // nog een keer: niets (idempotent)
-        assertEquals(1, d.archiveTasks(VR))                                     // app twee dagen dicht: alles van eerder in één keer
-        assertTrue(d.activeTasks().isEmpty()); assertEquals(3, d.tasks.size)    // geen kopieën
-        assertEquals(listOf("Dinsdag", "Gedaan op maandag", "Open op maandag"), d.archivedTasks().map { it.text })   // nieuwste bovenaan
-        assertTrue(d.task(a.id)!!.done); assertFalse(d.task(b.id)!!.done)       // status blijft
-        assertEquals(0, d.archiveTasks(VR))
+        assertEquals(0, d.rollTasks(MA))                                        // zelfde dag: niets
+        assertEquals(1, d.rollTasks(DI)); assertEquals(DI, d.task(b.id)!!.day); assertEquals("09:30", d.task(b.id)!!.dueTime)   // tijd blijft
+        assertEquals(MA, d.task(a.id)!!.day); assertTrue(d.task(a.id)!!.done)  // afgevinkt blijft op zijn dag (Gedaan van maandag)
+        assertEquals(0, d.rollTasks(DI))                                        // nog een keer: niets (idempotent)
+        assertEquals(2, d.rollTasks(VR))                                        // app drie dagen dicht: alles van eerder in één keer
+        assertEquals(VR, d.task(b.id)!!.day); assertEquals(VR, d.task(c.id)!!.day); assertEquals(3, d.tasks.size)
+        assertTrue("geen archief meer", d.tasks.all { it.active })
     }
-    @Test fun taken_terugzetten_zelfdeRecord_onderaan_nietGedaan_morgenWeerArchief() {
-        val d = db(); val a = d.addTask("Oud", MA)!!; d.toggleTask(a.id); d.archiveTasks(DI)
-        val n = d.addTask("Nieuw", DI)!!
-        d.reactivateTask(a.id, DI)
-        assertEquals(listOf(n.id, a.id), d.activeTasks().map { it.id }); assertTrue(d.archivedTasks().isEmpty())
-        val t = d.task(a.id)!!; assertSame(a, t); assertFalse(t.done); assertEquals(DI, t.day); assertEquals(2, d.tasks.size)
-        assertEquals(2, d.archiveTasks(WO)); assertEquals(setOf(a.id, n.id), d.archivedTasks().map { it.id }.toSet())
-        assertEquals("niet in beide lijsten", 0, d.activeTasks().count { it.id == a.id })
+    @Test fun taken_afronden_telt_afrondingen_enVolgordeInGedaan() {
+        val d = db(); val a = d.addTask("Bellen", MA)!!; val b = d.addTask("Mailen", MA)!!
+        d.toggleTask(a.id, MA); assertEquals(listOf(MA), d.task(a.id)!!.completions); assertEquals(listOf(a.id), d.completedOn(MA).map { it.id })
+        d.toggleTask(b.id, MA); assertEquals(listOf(doneKeyTask(a.id), doneKeyTask(b.id)), d.doneOrder[MA])     // to-do's sluiten onderaan Gedaan aan
+        d.toggleTask(a.id, MA); assertTrue(d.task(a.id)!!.completions.isEmpty()); assertEquals(listOf(doneKeyTask(b.id)), d.doneOrder[MA])
+    }
+    @Test fun taken_terugzetten_wordtVandaag_zonderTijd_eerdereAfrondingenBlijven() {
+        val d = db(); val a = d.addTask("Oud", MA, "18:45")!!; d.toggleTask(a.id, MA); val n = d.addTask("Nieuw", DI)!!
+        d.rollTasks(DI); assertEquals(MA, a.day)
+        assertTrue(d.reopenTask(a.id, DI))
+        assertEquals(listOf(n.id, a.id), d.activeTasks().map { it.id })
+        assertSame(a, d.task(a.id)); assertFalse(a.done); assertEquals(DI, a.day); assertNull(a.dueTime); assertEquals(listOf(MA), a.completions)
+        d.toggleTask(a.id, DI); assertEquals(listOf(MA, DI), a.completions)           // een tweede afronding op een andere dag
+        d.reopenTask(a.id, DI); assertEquals(listOf(MA), a.completions)               // terugzetten haalt alleen die van vandaag weg
+        assertEquals(2, d.tasks.size)
     }
     @Test fun taken_opslaan_enInklapstanden_blokvolgorde_blijvenBewaard() {
-        val d = db(); val a = d.addTask("Bellen", MA)!!; d.toggleTask(a.id); d.archiveTasks(DI); d.addTask("Mail", DI)
-        d.settings.tasksOpen = false; d.settings.archiveOpen = true; d.setBlocks(listOf("tasks", "untimed", "timed"))
+        val d = db(); val a = d.addTask("Bellen", MA)!!; d.toggleTask(a.id, MA); d.rollTasks(DI); d.addTask("Mail", DI)
+        d.settings.tasksOpen = false; d.setBlocks(listOf("tasks", "untimed", "timed"))
         val json = Json.writeV2(d)
         json.getJSONArray("tasks").put(org.json.JSONObject().put("id", "kapot").put("text", "").put("day", DI))      // ongeldig: wordt overgeslagen
         val back = Json.readV2(json)!!.also { it.addMissingDefaults() }
-        assertEquals(listOf("Mail"), back.activeTasks().map { it.text }); assertEquals(listOf("Bellen"), back.archivedTasks().map { it.text })
-        assertTrue(back.archivedTasks()[0].done); assertFalse(back.settings.tasksOpen); assertTrue(back.settings.archiveOpen)
+        assertEquals(listOf("Bellen", "Mail"), back.activeTasks().map { it.text })
+        assertTrue(back.task(a.id)!!.done); assertEquals(listOf(MA), back.task(a.id)!!.completions); assertFalse(back.settings.tasksOpen)
         assertEquals(listOf("tasks", "untimed", "timed", "done"), back.settings.blocks)
-        assertEquals("archiefteller loopt door", d.settings.taskSeq, back.settings.taskSeq)
-        val fresh = db(); assertTrue(fresh.settings.tasksOpen); assertFalse(fresh.settings.archiveOpen); assertEquals(BLOCKS, fresh.settings.blocks)
+        val fresh = db(); assertTrue(fresh.settings.tasksOpen); assertEquals(BLOCKS, fresh.settings.blocks)
+    }
+    @Test fun taken_gearchiveerdeUitOudereExport_verdwijnenBijHetLaden() {
+        val d = db(); d.addTask("Blijft", DI)
+        val json = Json.writeV2(d)
+        json.getJSONArray("tasks").put(org.json.JSONObject().put("id", "t_oud").put("text", "Oud archief").put("done", true).put("status", "archived").put("day", MA).put("seq", 3))
+        val back = Json.readV2(json)!!
+        assertEquals(listOf("Blijft"), back.tasks.map { it.text })
     }
     @Test fun blokken_slepen_onzichtbareBlokkenHoudenPlek_migratieUitBovenOnder() {
         val d = db()

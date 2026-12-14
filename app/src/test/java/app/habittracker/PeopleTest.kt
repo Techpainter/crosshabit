@@ -46,7 +46,7 @@ class PeopleTest {
         "dahl" to listOf(r(), r("10:00"), r("10:00"), r("10:00"), r(), r("16:00")),
         "kafka" to listOf(r("19:30", d = emptyList()), r("19:40", d = emptyList()), r("22:30", d = emptyList())),
     )
-    private fun recOf(k: String): Pair<List<String>, List<Int>> = PERSON_REC.getValue(k).let { it.first.toList() to it.second.sorted() }
+    private fun recOf(k: String): Pair<List<String>, List<Int>> = PERSON_REC_1226.getValue(k).let { it.first.toList() to it.second.sorted() }
 
     /* ---------- inspiratiebibliotheek 12-2026 ---------- */
 
@@ -110,8 +110,8 @@ class PeopleTest {
         assertEquals(0, habitJson(json, h.id).getJSONArray("days").length())
         val back = Json.readV2(roundTrip(json))!!; assertEquals(emptySet<Int>(), back.habit(h.id)!!.days); assertEquals(listOf("07:00"), back.habit(h.id)!!.times)
         val again = Json.parseImport(Json.exportText(back))!!; assertEquals(emptySet<Int>(), again.habit(h.id)!!.days)
-        // persoonshabits zonder planning blijven zonder planning
-        val vg = again.persons.first { it.key == "vangogh" }; assertTrue(vg.habitIds.all { again.habit(it)!!.days.isEmpty() })
+        // persoonshabits zonder planning blijven zonder planning (5.10: alleen Dalí's p.dali.1)
+        val dali = again.persons.first { it.key == "dali" }; assertTrue(again.habit(dali.habitIds.first { again.habit(it)!!.key == "p.dali.1" })!!.days.isEmpty())
         // oude data: geen "days" of alleen ongeldige waarden = elke dag
         val old = roundTrip(json); val oh = habitJson(old, h.id)
         oh.remove("days"); assertEquals(ALL_DAYS, Json.readV2(roundTrip(old))!!.habit(h.id)!!.days)
@@ -123,9 +123,10 @@ class PeopleTest {
         h.days = setOf(1); assertEquals("ma", planLabel(h, "nl"))
     }
     @Test fun overnemenNaarHabits_alleenIngevuldeDagenEnTijd_doelVolledig() {
-        val d = Db.seeded(); val p = d.persons.first { it.key == "tesla" }
-        val src = d.habit(p.habitIds[0])!!; val c = HabitLinks.addToLibrary(d, src.id)!!
-        assertEquals(emptySet<Int>(), c.days); assertEquals(emptyList<String>(), c.times); assertEquals(STD_HABIT_BY_KEY.getValue("p.tesla.1").hint.nl, c.goal)
+        // 5.10: Dalí's p.dali.1 is de enige persoonshabit zonder dagen (alle andere krijgen dagen uit famous-days.json)
+        val d = Db.seeded(); val p = d.persons.first { it.key == "dali" }
+        val src = d.habit(p.habitIds.first { d.habit(it)!!.key == "p.dali.1" })!!; val c = HabitLinks.addToLibrary(d, src.id)!!
+        assertEquals(emptySet<Int>(), c.days); assertEquals(emptyList<String>(), c.times); assertEquals(STD_HABIT_BY_KEY.getValue("p.dali.1").hint.nl, c.goal)
     }
 
     /* ---------- migratie 12-2026 ---------- */
@@ -211,5 +212,57 @@ class PeopleTest {
         }
         val d = Db.seeded(); val h = d.habits.first { it.key == "s19" }; h.goal = "Meer groente eten, voor mezelf."
         d.addMissingDefaults(); assertEquals("Meer groente eten, voor mezelf.", h.goal)
+    }
+
+    /* ---------- 5.10: dagen van beroemde personen (zoals people.test.ts, fixes v3 (37)) ---------- */
+
+    private fun ownOf(d: Db, k: String) = d.habits.first { it.key == k && !it.inLibrary }
+
+    @Test fun famousDays_bestand_143Gewoonten_28_21_94_documentedHeeftSourceUrl() {
+        val personKeys = STD_PEOPLE.flatMap { it.habitKeys }.toSet()
+        val keys = famousDaysKeys(); assertEquals(143, keys.size)
+        val all = keys.associateWith { famousDays(it)!! }
+        assertEquals(28, all.values.count { it.certainty == "documented" })
+        assertEquals(21, all.values.count { it.certainty == "likely" })
+        assertEquals(94, all.values.count { it.certainty == "estimate" })
+        for ((k, x) in all) {
+            if (x.certainty == "documented") assertTrue("$k sourceUrl", x.sourceUrl?.startsWith("https://") == true)
+            assertTrue(k, x.days.isNotEmpty() && x.days.all { it in 1..7 }); assertTrue(k, k in personKeys)
+        }
+        assertEquals(null, famousDays("p.dali.1"))
+    }
+    @Test fun famousDays_nieuweGebruiker_alleDagenGezaaid_daliZonderDagen_tijdenBlijven() {
+        val d = Db.seeded()
+        for (p in d.persons) for (id in p.habitIds) {
+            val h = d.habit(id)!!; val k = h.key ?: continue
+            famousDays(k)?.let { assertEquals(k, it.days.sorted(), h.days.sorted()) }
+            assertEquals(k, PERSON_REC_1226.getValue(k).first, h.times)
+        }
+        assertEquals(0, ownOf(d, "p.dali.1").days.size)
+    }
+    @Test fun famousDays_label_alleenBijLikelyEnEstimate_verdwijntNaAanpassen() {
+        val d = Db.seeded()
+        assertFalse(d.isEstimatedDays(ownOf(d, "p.franklin.1")))     // documented
+        assertTrue(d.isEstimatedDays(ownOf(d, "p.murakami.3")))      // likely
+        assertTrue(d.isEstimatedDays(ownOf(d, "p.vangogh.2")))       // estimate
+        assertFalse(d.isEstimatedDays(ownOf(d, "p.dali.1")))         // geen dagen
+        val h = ownOf(d, "p.vangogh.2"); h.days = setOf(1, 7); assertFalse(d.isEstimatedDays(h))
+        val c = HabitLinks.addToLibrary(d, ownOf(d, "p.tesla.1").id)!!; assertFalse(d.isEstimatedDays(c))     // in Habits geen label
+    }
+    @Test fun famousDays_bestaandeGebruiker_oudePlanningKrijgtNieuweDagen_eigenAanpassingBlijft() {
+        val d = Db.seeded()
+        // terug naar de stand van 12-2026, één habit zelf aangepast
+        for (p in d.persons) for (id in p.habitIds) { val h = d.habit(id)!!; PERSON_REC_1226[h.key]?.let { h.days = it.second } }
+        ownOf(d, "p.tesla.2").days = setOf(3); d.settings.famousDays1412 = false
+        val written = roundTrip(Json.writeV2(d)); assertFalse(written.getJSONObject("settings").has("famousDays1412"))
+        val back = Json.readV2(written)!!; back.addMissingDefaults()
+        assertEquals(setOf(7), ownOf(back, "p.vangogh.2").days); assertEquals(setOf(1, 2, 3, 4, 5), ownOf(back, "p.beethoven.6").days)
+        assertEquals(setOf(3), ownOf(back, "p.tesla.2").days); assertEquals(emptySet<Int>(), ownOf(back, "p.dali.1").days)
+        assertTrue(back.settings.famousDays1412)
+        assertTrue(roundTrip(Json.writeV2(back)).getJSONObject("settings").getBoolean("famousDays1412"))
+        // tweede keer laden verandert niets meer
+        ownOf(back, "p.vangogh.2").days = emptySet()
+        val again = Json.readV2(roundTrip(Json.writeV2(back)))!!; again.addMissingDefaults()
+        assertEquals(emptySet<Int>(), ownOf(again, "p.vangogh.2").days)
     }
 }

@@ -118,12 +118,13 @@ class MainActivity : ComponentActivity() {
 fun today(): String = dayKey(System.currentTimeMillis(), Reminders.zone)
 
 /**
- * Nieuwe dag? Actieve taken van eerdere dagen gaan naar het Archief (idempotent, in één keer opgeslagen).
+ * Nieuwe dag? Open taken van eerdere dagen schuiven door naar vandaag (idempotent, in één keer opgeslagen).
  * Aangeroepen bij openen, bij terugkeren in de app, elk heel uur en bij een datum-, klok- of tijdzonewissel.
  */
 fun dayCheck(ctx: android.content.Context) {
     AppStore.init(ctx)
-    if (AppStore.dbRaw.archiveTasks(today()) > 0) { AppStore.save(); AppStore.bump() }
+    if (AppStore.dbRaw.rollTasks(today()) > 0) { AppStore.save(); AppStore.bump() }
+    if (AppStore.dbRaw.expireOverride(today())) { AppStore.save(); AppStore.bump() }          // 5.10: Leef vandaag als verloopt na middernacht (of als de persoon weg is)
     Ui.clock++
 }
 
@@ -136,6 +137,7 @@ fun dayCheck(ctx: android.content.Context) {
     LaunchedEffect(Ui.resetSeq) { if (Ui.resetSeq > 0) { tab = 0; Ui.scroll?.scrollTo(0) } }
     var confetti by remember { mutableIntStateOf(0) }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Ui.commit(ctx) }
+    LaunchedEffect(Unit) { Ui.openSettings = { tab = 4; Ui.fb = ""; Ui.openSwipe = null } }
     LaunchedEffect(Unit) { Ui.askNotifPermission = { if (Build.VERSION.SDK_INT >= 33 && !Reminders.canPost(ctx)) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) } }
     // Instellingen (tab 4) zit niet meer in de tabrij maar achter het tandwiel rechtsboven
     val tabs = listOf(tr("day"), tr("habits"), tr("inspiration"), tr("month"))      // 4.9: nieuwe namen
