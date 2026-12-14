@@ -1,0 +1,110 @@
+package app.habittracker
+
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+
+/** Duur van de hele wissel (tekst, lijst) en het uitfaden van de oude inhoud, gelijk aan web. */
+const val OV_SWITCH_MS = 1000L
+const val PERSONA_FADE_MS = 150
+
+/** Twee letters: voornaam en achternaam (of de eerste twee letters van één woord). */
+fun initialsOf(name: String): String {
+    val w = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (w.isEmpty()) return "?"
+    if (w.size == 1) return w[0].take(2).uppercase()
+    return (w.first().take(1) + w.last().take(1)).uppercase()
+}
+
+/** Naam op de knop "Leef als ...": de volledige naam, of alleen de korte naam als die te lang is. */
+fun backName(p: Person, lang: String): String { val full = p.name(lang); return if (full.length > 18) p.shortName(lang) else full }
+
+/**
+ * 5.10: één avatar voor overal (kaart en balk): de aangeleverde avatar, anders het icoon, anders de initialen; altijd binnen de cirkel.
+ * Er worden geen nieuwe avatars gemaakt: wie er geen heeft, houdt zijn icoon of de initialen.
+ */
+@Composable fun PersonAvatar(person: Person, lang: String, size: Dp) {
+    val p = LocalPal.current; val name = person.name(lang); val emoji = person.emoji()
+    if (Avatars.fileFor(name) != null) { AvatarImage(name, size); return }
+    val ini = emoji.isEmpty()
+    Box(Modifier.size(size).clip(CircleShape).background(if (ini) (if (p.dark) Color(0xFF3A3F47) else Color(0xFFE9E1D2)) else p.bg)
+        .border(1.dp, if (ini) Color.Transparent else p.line, CircleShape).semantics { contentDescription = "" }, contentAlignment = Alignment.Center) {
+        if (ini) Text(initialsOf(name), color = if (p.dark) Color(0xFFE1E5EA) else Color(0xFF4A4438), fontSize = (size.value * .36f).sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        else Text(Emoji.show(emoji, ""), fontSize = (size.value * .55f).sp, lineHeight = (size.value * .55f).sp, maxLines = 1)
+    }
+}
+
+private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color(0xFFD2DEE8)
+
+/**
+ * 5.10 (gelijk aan web 14 dec): balk "Leef vandaag als" bovenaan Dag en de wisselknop.
+ * Persoon actief: links de avatar, "Leef vandaag als" met daaronder de volledige naam, rechts de knop "Mezelf".
+ * Eigen dag, maar er was eerder een persoon actief: alleen de knop "Leef als [naam]" rechts. Nog nooit een persoon actief: niets.
+ * Wisselen: de oude inhoud vervaagt (150 ms), de hoogte volgt in 250 ms; tijdens de overgang (1 s) staan de knoppen uit, zodat dubbel tikken niets doet.
+ * Met "animaties uit" alleen een korte fade.
+ */
+@Composable fun PersonaBar(person: Person?, last: Person?, lang: String, onMe: () -> Unit, onBack: () -> Unit) {
+    val p = LocalPal.current; val reduced = rememberReducedMotion()
+    val mode = if (person != null) "bar" else if (last != null) "pill" else "none"
+    val target = person ?: last
+    val key = mode + ":" + (target?.id ?: "")
+    val shownFor = remember { mutableMapOf<String, Person>() }; if (target != null) shownFor[key] = target       // de oude inhoud blijft tijdens het uitfaden zoals hij was
+    var busy by remember { mutableStateOf(false) }; var first by remember { mutableStateOf(true) }
+    LaunchedEffect(key) { if (first) { first = false; return@LaunchedEffect }; busy = true; delay(if (reduced) PERSONA_FADE_MS.toLong() else OV_SWITCH_MS); busy = false }
+    val barText = if (p.dark) BarTextDark else BarTextLight
+    val banner = if (p.dark) Color(0xE623272D) else Color(0xE6FFFCF6)
+    Box(Modifier.fillMaxWidth().animateContentSize(if (reduced) tween(0) else tween(250)).semantics { liveRegion = LiveRegionMode.Polite }.testTag("leef-als-zone")) {
+        Crossfade(key, animationSpec = tween(if (reduced) 80 else PERSONA_FADE_MS), label = "persona") { k ->
+            // de inhoud die bij deze sleutel hoort (de oude blijft tijdens het uitfaden staan)
+            val t = shownFor[k]
+            if (k.startsWith("none") || t == null) Spacer(Modifier.height(0.dp))
+            else if (k.startsWith("bar")) Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 64.dp).testTag("leef-als-balk"), verticalAlignment = Alignment.CenterVertically) {
+                PersonAvatar(t, lang, 58.dp)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp).testTag("leef-als-tekst")) {
+                    Text(tr("ov_bar_line1"), color = barText, fontSize = 15.sp, lineHeight = 20.sp, fontStyle = FontStyle.Italic)
+                    Text(t.name(lang), color = barText, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+                PersonaButton(tr("ov_me"), "›", tr("ov_me_description"), !busy, barText, banner, "mezelf", onMe)
+            } else Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.End) {
+                PersonaButton(tr("ov_back_0", backName(t, lang)), "↺", tr("ov_back_description_0", t.name(lang)), !busy, barText, banner, "leef-als-terug", onBack)
+            }
+        }
+    }
+}
+
+@Composable private fun PersonaButton(text: String, icon: String, description: String, enabled: Boolean, ink: Color, bg: Color, tag: String, onClick: () -> Unit) {
+    Box(Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp), contentAlignment = Alignment.Center) {
+        Row(Modifier.heightIn(min = 36.dp).clip(CircleShape).background(bg).border(1.dp, ink.copy(alpha = .35f), CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = onClick)
+            .semantics { contentDescription = description; if (!enabled) disabled() }.testTag(tag)
+            .padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(text, color = ink, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(icon, color = ink, fontSize = 16.sp, lineHeight = 18.sp)
+        }
+    }
+}

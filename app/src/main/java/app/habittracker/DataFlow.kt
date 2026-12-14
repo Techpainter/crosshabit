@@ -76,7 +76,7 @@ object DataFlow {
         if (uri == null || text == null) return@rememberLauncherForActivityResult
         try {
             ctx.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } ?: error("geen stroom")
-            AppStore.dbRaw.markExported(System.currentTimeMillis()); Ui.commit(ctx); Ui.fb = tr("export_saved")
+            AppStore.dbRaw.markExported(System.currentTimeMillis()); Ui.commit(ctx); Ui.say(tr("export_saved") + " " + tr("export_backup_reminder"), 7000L)
         } catch (e: Exception) { Ui.fb = tr("saving_failed") }
     }
     var rescueOut by remember { mutableStateOf(false) }

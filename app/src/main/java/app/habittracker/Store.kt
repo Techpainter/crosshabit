@@ -120,6 +120,26 @@ object Json {
     private fun JSONObject.str(k: String): String? = if (has(k) && !isNull(k)) optString(k).takeIf { it.isNotEmpty() } else null
     private fun JSONObject.long(k: String): Long? = if (has(k) && !isNull(k)) optLong(k) else null
 
+    /*
+     * 5.10: doorgeefluik. De webversie (5.10 tot en met 5.15) bewaart een paar velden die Android nog niet gebruikt. Ze worden ingelezen,
+     * bewaard en ongewijzigd teruggeschreven, zodat een export die via Android loopt niets verliest. Alleen deze vaste sleutels, met een
+     * maximale grootte; alles wat verder onbekend is, wordt genegeerd zoals altijd. Zodra Android een veld zelf gaat gebruiken, gaat het
+     * uit deze lijst en wordt het een gewoon veld.
+     */
+    val PASS_ROOT = emptySet<String>()
+    val PASS_SETTINGS = setOf("bgCards", "bgImage")
+    private const val PASS_MAX_BIG = 1_000_000
+    private const val PASS_MAX_SMALL = 100_000
+    private fun pick(o: JSONObject, keys: Set<String>, max: Int): String? {
+        val out = JSONObject()
+        for (k in keys) if (o.has(k) && !o.isNull(k)) { val v = o.get(k); if (v.toString().length <= max) out.put(k, v) }     // te groot: alleen dat veld wordt genegeerd
+        return if (out.length() == 0) null else out.toString()
+    }
+    private fun putExtra(target: JSONObject, extra: String?) {
+        val e = runCatching { JSONObject(extra ?: return) }.getOrNull() ?: return
+        e.keys().forEach { k -> target.put(k, e.get(k)) }
+    }
+
     /* ---------------- versie 2 ---------------- */
 
     fun writeV2(d: Db): JSONObject = JSONObject().apply {
@@ -141,25 +161,43 @@ object Json {
             .put("tasksOpen", d.settings.tasksOpen).put("archiveOpen", d.settings.archiveOpen).put("blocks", JSONArray(d.settings.blocks)).put("blocksSeeded", d.settings.blocksSeeded).put("taskSeq", d.settings.taskSeq)
             .put("timedOpen", d.settings.timedOpen).put("untimedOpen", d.settings.untimedOpen).put("rainbow", d.settings.rainbow).put("quotes", d.settings.quotes)
             .put("dayView", d.settings.dayView).put("dayFont", d.settings.dayFont).put("introOpens", d.settings.introOpens).put("introActs", d.settings.introActs).put("monthOrder", JSONArray(d.settings.monthOrder)).put("monthOpen", JSONArray(d.settings.monthOpen.toList())).put("migrated55", d.settings.migrated55).put("monthSort", d.settings.monthSort).put("iconsSeeded", d.settings.iconsSeeded)
-            .put("pickedSeeded", d.settings.pickedSeeded).put("removedPeople", JSONArray(d.settings.removedPeople.toList()))
+            .put("pickedSeeded", d.settings.pickedSeeded).put("removedPeople", JSONArray(d.settings.removedPeople.toList())).put("pausedCategories", JSONArray(d.settings.pausedCategories.toList()))
             .put("removedHabits", JSONArray(d.settings.removedHabits.toList())).put("monthArchiveOpen", d.settings.monthArchiveOpen)
             // 12-2026: alleen als hij aan staat (zoals in de web-app), zodat een export van vóór 12-2026 ongewijzigd terugkomt
-            .apply { if (d.settings.people1226) put("people1226", true) }
+            .apply { if (d.settings.people1226) put("people1226", true); if (d.settings.famousDays1412) put("famousDays1412", true) }
             // 5.8: alleen als ze gezet zijn (gelijk aan web)
-            .apply { if (d.settings.lastExport > 0) put("lastExport", d.settings.lastExport); if (d.settings.exportNag > 0) put("exportNag", d.settings.exportNag) })
+            .apply { if (d.settings.lastExport > 0) put("lastExport", d.settings.lastExport); if (d.settings.exportNag > 0) put("exportNag", d.settings.exportNag) }
+            .apply { putExtra(this, d.extraSettings) })
         // 4.1: tijd op één dag (de standaardtijd van de habit blijft ongewijzigd)
         put("dayTimes", JSONObject(d.dayTimes as Map<*, *>))
         // 4.0: taken (actief en archief) in één lijst; de volgorde is de volgorde van de actieve taken
         put("tasks", JSONArray().apply { d.tasks.forEach { t -> put(JSONObject().put("id", t.id).put("text", t.text).put("done", t.done).put("status", t.status).put("day", t.day).put("seq", t.seq)
-            .apply { t.dueTime?.let { put("dueTime", it) }; t.doneOn?.let { put("doneOn", it) } }) } })      // 5.8: alleen als ze gezet zijn
+            .apply { t.dueTime?.let { put("dueTime", it) }; t.doneOn?.let { put("doneOn", it) } }
+            // briefing 13: alle afrondingen, alleen als ze afwijken van wat uit done, doneOn en day volgt (gelijk aan web)
+            .apply { if (t.completions != defaultCompletions(t)) put("completions", JSONArray(t.completions)) }) } })      // 5.8: alleen als ze gezet zijn
+        // briefing 11: volgorde in Gedaan per dag (alleen als er een is)
+        if (d.doneOrder.isNotEmpty()) put("doneOrder", JSONObject().apply { d.doneOrder.forEach { (k, v) -> put(k, JSONArray(v)) } })
+        // 5.10: Leef vandaag als: de persoon van vandaag met zijn tijdelijke vinkjes, en de laatst gekozen persoon (voor de wisselknop)
+        d.lastPersonId?.let { put("lastPerson", it) }
+        d.dayOverride?.let { o -> put("dayOverride", JSONObject().put("date", o.date).put("personId", o.personId ?: JSONObject.NULL)
+            .put("done", JSONObject().apply { o.done.forEach { (k, v) -> put(k, JSONArray(v)) } })) }
+        putExtra(this, d.extraRoot)
     }
+
+    /** Afrondingen die een to-do zonder "completions" krijgt: één op de afrondingsdag (of de geplande dag). */
+    private fun defaultCompletions(t: Task): List<String> = if (t.done) listOfNotNull((t.doneOn ?: t.day).takeIf { it.isNotEmpty() }) else emptyList()
 
     private fun habitJson(h: Habit): JSONObject = JSONObject().apply {
             put("id", h.id); put("key", h.key ?: JSONObject.NULL); put("name", h.customName ?: JSONObject.NULL)
             put("times", JSONArray(h.times)); h.goal?.let { put("goal", it) }; h.startDate?.let { put("start", it) }; if (h.below) put("below", true); if (h.created > 0) put("created", h.created); h.origin?.let { put("origin", it) }; h.icon?.let { put("symbol", it) }; h.libraryHabitId?.let { put("libraryId", it) }; put("days", JSONArray(h.days.sorted())); put("category", h.categoryId ?: JSONObject.NULL)
+            if (h.onceDates.isNotEmpty()) put("once", JSONArray(h.onceDates)); if (h.skipDates.isNotEmpty()) put("skip", JSONArray(h.skipDates))
             put("active", h.active); put("source", h.source)
             put("inLibrary", h.inLibrary); h.folderId?.let { put("folder", it) }; h.legacyIcon?.let { put("icon", it) }; h.legacyEmoji?.let { put("emoji", it) }
     }
+
+    /** Lijst van datums ("yyyy-MM-dd"), uniek en oplopend; ongeldige waarden vallen weg. */
+    private fun dateList(o: JSONObject, k: String): List<String> =
+        o.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { KEY_RE.matches(it) }.distinct().sorted() } ?: emptyList()
 
     private fun readHabit(h: JSONObject, d: Db): Habit? {
             val id = h.str("id")?.takeIf { ID_RE.matches(it) && d.habit(it) == null && d.archive.none { a -> a.habit.id == it } } ?: return null
@@ -173,7 +211,8 @@ object Json {
                 inLibrary = if (h.has("inLibrary")) h.optBoolean("inLibrary") else !(h.str("key")?.startsWith("p.") == true && !h.optBoolean("active")),
                 goal = h.str("goal"), startDate = h.str("start")?.takeIf { KEY_RE.matches(it) }, below = h.optBoolean("below"),
                 created = if (h.has("created")) h.optLong("created") else createdFromId(id), origin = h.str("origin"),
-                icon = h.str("symbol"), pickedFrom = h.str("picked"), libraryHabitId = h.str("libraryId"))
+                icon = h.str("symbol"), pickedFrom = h.str("picked"), libraryHabitId = h.str("libraryId"),
+                onceDates = dateList(h, "once"), skipDates = dateList(h, "skip"))
     }
 
     /**
@@ -190,6 +229,7 @@ object Json {
     fun readV2(o: JSONObject): Db? {
         if (o.optInt("versie") != 2) return null
         val d = Db()
+        d.extraRoot = pick(o, PASS_ROOT, PASS_MAX_BIG)
         o.optJSONArray("categories")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { c ->
             val id = c.str("id") ?: return@let
             if (d.category(id) == null) d.categories += Category(id, c.str("key"), c.str("name"), c.str("emoji"))
@@ -228,6 +268,7 @@ object Json {
             d.persons += Person(id, p.str("key")?.takeIf { it in STD_PERSON_BY_KEY }, p.str("name"), p.str("about"), lines, hids.toMutableList(), if (p.has("emoji") && !p.isNull("emoji")) p.optString("emoji") else null)   // "" = bewust geen icoon
         } }
         o.optJSONObject("settings")?.let { s ->
+            d.extraSettings = pick(s, PASS_SETTINGS, PASS_MAX_BIG)
             d.settings.lang = s.optString("lang").takeIf { it in I18n.LANGS } ?: "nl"; d.settings.paused = s.optBoolean("paused"); d.settings.customOrder = s.optBoolean("customOrder"); d.settings.sort = s.optString("sort", "new").takeIf { it in SORTS } ?: "new"; d.settings.personSort = s.optString("personSort", "new").takeIf { it in SORTS } ?: "new"; d.settings.foldersSeeded = s.optBoolean("foldersSeeded"); d.settings.personCopies = s.optBoolean("personCopies")
             d.settings.theme = s.optString("theme", "auto").takeIf { it in setOf("auto", "light", "dark") } ?: "auto"; d.settings.sound = s.optBoolean("sound", true); d.settings.goalsFromHints = s.optBoolean("goalsFromHints"); d.settings.startDates = s.optBoolean("startDates"); d.settings.todayZones = s.optBoolean("todayZones"); d.settings.looseExpanded = s.optBoolean("looseExpanded", true)
             // "energy" (stemming, tot en met 3.10) wordt niet meer gelezen en verdwijnt bij de volgende keer opslaan
@@ -247,24 +288,52 @@ object Json {
             d.settings.monthSort = s.optString("monthSort", "color").takeIf { it in MONTH_SORTS } ?: "color"
             d.settings.iconsSeeded = s.optBoolean("iconsSeeded"); d.settings.pickedSeeded = s.optBoolean("pickedSeeded")
             s.optJSONArray("removedHabits")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { it in STD_HABIT_BY_KEY }?.let { d.settings.removedHabits += it } }
-            d.settings.monthArchiveOpen = s.optBoolean("monthArchiveOpen"); d.settings.people1226 = s.optBoolean("people1226")
+            d.settings.monthArchiveOpen = s.optBoolean("monthArchiveOpen"); d.settings.people1226 = s.optBoolean("people1226"); d.settings.famousDays1412 = s.optBoolean("famousDays1412")
             d.settings.lastExport = s.optLong("lastExport").coerceAtLeast(0); d.settings.exportNag = s.optLong("exportNag").coerceAtLeast(0)
             s.optJSONArray("removedPeople")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { it in STD_PERSON_BY_KEY }?.let { d.settings.removedPeople += it } }
+            s.optJSONArray("pausedCategories")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { ID_RE.matches(it) }?.let { d.settings.pausedCategories += it } }
             s.optJSONArray("blocks")?.let { b -> d.setBlocks((0 until b.length()).map { b.optString(it) }) }
         }
         o.optJSONArray("tasks")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { t ->
             val id = t.str("id")?.takeIf { ID_RE.matches(it) && d.task(it) == null } ?: return@let
+            // 5.10 (G1, gelijk aan web): het to-do-archief bestaat niet meer; gearchiveerde to-do's worden bij het laden verwijderd
+            if (t.optString("status") == "archived") return@let
             val text = d.cleanTask(t.optString("text")).take(TASK_MAX).ifEmpty { return@let }
             val day = t.str("day")?.takeIf { KEY_RE.matches(it) } ?: return@let
             val done = t.optBoolean("done")
-            d.tasks += Task(id, text, done, if (t.optString("status") == "archived") "archived" else "active", day, t.optLong("seq"),
-                dueTime = t.str("dueTime")?.takeIf { validHm(it) }, doneOn = t.str("doneOn")?.takeIf { done && KEY_RE.matches(it) })
+            val comp = t.optJSONArray("completions")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { KEY_RE.matches(it) }.take(5000) }
+            d.tasks += Task(id, text, done, "active", day, t.optLong("seq"),
+                dueTime = t.str("dueTime")?.takeIf { validHm(it) }, doneOn = t.str("doneOn")?.takeIf { done && KEY_RE.matches(it) }, completionDays = comp)
         } }
         o.optJSONObject("dayTimes")?.let { m -> m.keys().forEach { k ->
             val v = m.optString(k); val parts = k.split('|')
             if (validHm(v) && parts.size == 3 && KEY_RE.matches(parts[0]) && HM_RE.matches(parts[2]) && d.habit(parts[1]) != null) d.dayTimes[k] = v
         } }
         d.settings.taskSeq = maxOf(d.settings.taskSeq, d.tasks.maxOfOrNull { it.seq } ?: 0)
+        // briefing 11: volgorde in Gedaan per dag (alleen de laatste DONE_ORDER_DAYS dagen, geldige sleutels)
+        o.optJSONObject("doneOrder")?.let { m ->
+            val sleutel = Regex("^(h:[^|]{1,80}\\|(\\d{2}:\\d{2})?|t:.{1,80})$")
+            for (k in m.keys().asSequence().filter { KEY_RE.matches(it) }.sorted().toList().takeLast(DONE_ORDER_DAYS)) {
+                val a = m.optJSONArray(k) ?: continue
+                val list = (0 until a.length()).map { a.optString(it) }.filter { sleutel.matches(it) }.take(500).distinct()
+                if (list.isNotEmpty()) d.doneOrder[k] = list.toMutableList()
+            }
+        }
+        // 5.10: Leef vandaag als; kapot of onbekend = negeren (zoals web)
+        o.optJSONObject("dayOverride")?.let { ov ->
+            val date = ov.optString("date", ""); val pid: String? = if (ov.isNull("personId")) null else ov.optString("personId", "").takeIf { it.isNotEmpty() }
+            val okPerson = ov.has("personId") && (ov.isNull("personId") || (pid != null && d.person(pid) != null))
+            if (KEY_RE.matches(date) && okPerson) {
+                val done = linkedMapOf<String, MutableList<String>>()
+                ov.optJSONObject("done")?.let { m -> for (k in m.keys()) {
+                    val a = m.optJSONArray(k) ?: continue
+                    val ids = (0 until a.length()).mapNotNull { a.opt(it) as? String }.filter { it.isNotEmpty() && it.length <= 120 }.distinct().take(200)
+                    if (ids.isNotEmpty()) done[k] = ids.toMutableList()
+                } }
+                d.dayOverride = DayOverride(date, pid, done)
+            }
+        }
+        o.optString("lastPerson", "").takeIf { it.isNotEmpty() && d.person(it) != null }?.let { d.lastPersonId = it }
         // habits met een persoon als bron worden koppelingen (oude exports)
         d.habits.forEach { h -> if (h.source.startsWith("person:")) d.person(h.source.removePrefix("person:"))?.let { p -> if (h.id !in p.habitIds) p.habitIds += h.id } }
         return d

@@ -213,6 +213,8 @@ object Ui {
     /** Weergave: Automatisch = volgt Android (donkere modus of zuinige stand = donker); Licht = beige; Donker = donker. */
     fun isDark(): Boolean = when (AppStore.db.settings.theme) { "dark" -> true; "light" -> false; else -> systemDark || powerSave }
     var askNotifPermission: () -> Unit = {}
+    /** 5.10: opent Instellingen (bijv. vanuit de regel over gepauzeerde categorieën bovenaan Dag). */
+    var openSettings: () -> Unit = {}
     val snack = SnackbarHostState()
     /** Scope van het hoofdscherm (voor de snackbar met "Ongedaan maken" vanuit gewone functies). */
     var scope: kotlinx.coroutines.CoroutineScope? = null

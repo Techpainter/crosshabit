@@ -1,0 +1,6 @@
+• Live today as: try a person's schedule for a day, with avatar in Day
+• Search people in a list of 500 role models, with avatars
+• Month: cards with folder colour, percentage and folder filter
+• Finished to-dos appear under Done; pause per category
+• Paste several lines at once; days of famous people
+• Settings in groups; backup reminder after export

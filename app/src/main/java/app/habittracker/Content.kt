@@ -286,7 +286,7 @@ val NO_DAYS: Set<Int> = emptySet()
  * 12-2026: alleen historisch onderbouwde dagen en tijden (zie het commentaar bij [STD_PEOPLE]); anders geen tijd en [NO_DAYS].
  * Sleutel "habit@persoon" voor een gedeelde standaardhabit (nu niet meer in gebruik).
  */
-val PERSON_REC: Map<String, Pair<List<String>, Set<Int>>> = mapOf(
+val PERSON_REC_1226: Map<String, Pair<List<String>, Set<Int>>> = mapOf(
     "p.franklin.1" to (listOf("06:00") to ALL_DAYS),
     "p.franklin.5" to (listOf("12:00") to ALL_DAYS),
     "p.franklin.6" to (listOf("12:00") to ALL_DAYS),
@@ -433,6 +433,43 @@ val PERSON_REC: Map<String, Pair<List<String>, Set<Int>>> = mapOf(
     "p.babbage.14" to (emptyList<String>() to NO_DAYS),
 )
 
+/* ---------------- 5.10: dagen van beroemde personen (gelijk aan de webversie 5.15, punt 37) ---------------- */
+
+/**
+ * Zekerheid van de dagen van een habit bij een bekend persoon (bron: famous-days.json, nagelopen op 14 december 2026).
+ * [certainty]: "documented" (met [sourceUrl]), "likely" of "estimate"; bij de laatste twee toont de app het label Inschatting.
+ * [days]: 1 = maandag tot 7 = zondag. Een habit die niet in het bestand staat (p.dali.1) houdt geen dagen.
+ */
+class FamousDays(val days: List<Int>, val certainty: String, val sources: List<String>, val sourceUrl: String?)
+
+private val FAMOUS_DAYS: Map<String, FamousDays> by lazy {
+    val stream = FamousDays::class.java.classLoader?.getResourceAsStream("famous-days.json") ?: return@lazy emptyMap()
+    val o = org.json.JSONObject(stream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+    val out = linkedMapOf<String, FamousDays>()
+    for (k in o.keys()) {
+        val e = o.optJSONObject(k) ?: continue
+        val da = e.optJSONArray("days") ?: continue
+        val days = (0 until da.length()).map { da.optInt(it) }.filter { it in 1..7 }
+        val cert = e.optString("certainty").takeIf { it == "documented" || it == "likely" || it == "estimate" } ?: continue
+        if (days.isEmpty() || k !in STD_HABIT_BY_KEY) continue
+        val src = e.optJSONArray("sources")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
+        out[k] = FamousDays(days, cert, src, e.optString("sourceUrl").takeIf { it.isNotEmpty() })
+    }
+    out
+}
+fun famousDays(key: String?): FamousDays? = key?.let { FAMOUS_DAYS[it] }
+/** Sleutels met dagen uit het bestand (voor tests). */
+fun famousDaysKeys(): Set<String> = FAMOUS_DAYS.keys
+
+/**
+ * Aanbevolen tijden en dagen voor de habits van bekende personen (1 = maandag tot 7 = zondag): de tijden uit 12-2026 ([PERSON_REC_1226]),
+ * de dagen uit famous-days.json. Zonder regel in dat bestand blijven de dagen van 12-2026 staan.
+ */
+val PERSON_REC: Map<String, Pair<List<String>, Set<Int>>> by lazy {
+    PERSON_REC_1226.mapValues { (k, v) -> famousDays(k)?.let { v.first to it.days.toSet() } ?: v }
+}
+
+
 /**
  * 5.5: de iconen die in 5.4 dubbel waren. Een standaardhabit die nog precies dit oude icoon heeft, krijgt eenmalig zijn nieuwe, unieke icoon
  * (zie [Db.migrateIcons55]); een zelf gekozen icoon blijft altijd staan.
@@ -469,6 +506,12 @@ val OLD_ICONS_54: Map<String, String> = mapOf(
     "p.kafka.2" to "🚶",
     "p.kafka.3" to "✍️")
 
+/** 5.10: korte naam van bekende personen (de wisselknop en meldingen), gelijk aan web. */
+val STD_SHORT_NAMES: Map<String, String> = mapOf(
+    "franklin" to "Franklin", "darwin" to "Darwin", "kant" to "Kant", "murakami" to "Murakami", "beethoven" to "Beethoven", "vangogh" to "Van Gogh",
+    "monet" to "Monet", "davinci" to "Da Vinci", "einstein" to "Einstein", "gandhi" to "Gandhi", "tesla" to "Tesla", "armstrong" to "Armstrong",
+    "dahl" to "Dahl", "dali" to "Dalí", "kafka" to "Kafka", "babbage" to "Babbage",
+)
 /**
  * 5.5: vaste sorteersleutels (achternaam, dan voornaam) voor de bekende personen. Tussenvoegsels (van, da) tellen niet mee:
  * "Vincent van Gogh" staat bij de G, "Leonardo da Vinci" bij de V. Een persoon met een eigen naam gebruikt [surnameKey].

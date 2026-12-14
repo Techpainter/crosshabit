@@ -15,6 +15,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -69,13 +71,20 @@ import java.time.LocalDate
 @Composable fun SettingsScreen() {
     val ctx = LocalContext.current; val db = AppStore.db; val p = LocalPal.current
     Text(tr("settings"), color = p.ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, lineHeight = 36.sp, modifier = Modifier.padding(start = 2.dp, top = 6.dp, bottom = 12.dp).semantics { heading() })
+    // 5.10 (gelijk aan web): kaarten in groepen met een kopje; de kaarttitel vervalt als die hetzelfde zou zeggen als het kopje
+    SGroup(tr("settings_group_language"), "groep-taal") {
+    SCard(null) { LanguageDropdown(db.lang, row = true) { db.setLang(it); Ui.commit(ctx) } }
     CategoriesCard()
-    SCard(tr("appearance"), tr("theme_follows")) {
+    }
+    SGroup(tr("settings_group_appearance"), "groep-weergave") {
+    SCard(null, tr("theme_follows")) {
         val t = db.settings.theme.takeIf { it == "light" || it == "dark" } ?: "auto"
         PillGroup(t, listOf(Pill("light", tr("light"), SUN), Pill("dark", tr("dark"), MOON), Pill("auto", tr("auto"), MONITOR)), Modifier.testTag("weergave")) {
             db.settings.theme = it; Ui.commit(ctx)
         }
     }
+    }
+    SGroup(tr("settings_group_day"), "groep-dag") {
     SCard(tr("day_planner")) {
         PillGroup(if (db.settings.dayView == "large") "large" else "compact", listOf(Pill("compact", tr("view_compact")), Pill("large", tr("view_large"))), Modifier.testTag("dagweergave")) {
             db.settings.dayView = it; Ui.commit(ctx)
@@ -90,18 +99,29 @@ import java.time.LocalDate
         Text(tr("font_sample"), color = p.ink, fontSize = size.sp, fontFamily = dayFontFamily(font), fontWeight = if (font == DayFonts.HAND) FontWeight.SemiBold else FontWeight.Normal,
             textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag("lettertype-voorbeeld").clearAndSetSemantics { })
     }
-    SCard(tr("language")) { LanguageDropdown(db.lang, row = true) { db.setLang(it); Ui.commit(ctx) } }
-    NotificationsCard(); DataCard(); PersonsCard(); DefaultContentCard(); CleanupCard(); StartOverCard()
+    }
+    SGroup(tr("settings_group_notifications"), "groep-meldingen") { NotificationsCard() }
+    SGroup(tr("settings_group_data"), "groep-gegevens") { DataCard(); PersonsCard(); CleanupCard() }
+    SGroup(tr("settings_group_reset"), "groep-herstellen") { DefaultContentCard(); StartOverCard() }
     val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
     Muted("CrossHabit $version", 12.sp, Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp).wrapContentWidth())
 }
 
+/** 5.10: groep in Instellingen: een kopje (15sp, vet, gedempt) boven één of meer kaarten. */
+@Composable fun SGroup(title: String, tag: String, content: @Composable ColumnScope.() -> Unit) {
+    val p = LocalPal.current
+    Column(Modifier.fillMaxWidth().testTag(tag)) {
+        Text(title, color = p.muted, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 8.dp).semantics { heading() })
+        content()
+    }
+}
+
 /** Kaart in de stijl van 5.9: afronding 18, titel (rood bij [danger]), optionele uitleg, inhoud. */
-@Composable fun SCard(title: String, text: String? = null, danger: Boolean = false, tag: String? = null, content: @Composable ColumnScope.() -> Unit) {
+@Composable fun SCard(title: String?, text: String? = null, danger: Boolean = false, tag: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPal.current; val shape = RoundedCornerShape(18.dp)
     Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(16.dp)
         .then(if (tag != null) Modifier.testTag(tag) else Modifier)) {
-        Text(title, color = if (danger) p.remove else p.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 24.sp,
+        if (title != null) Text(title, color = if (danger) p.remove else p.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 24.sp,
             modifier = Modifier.padding(bottom = 4.dp).semantics { heading() })
         if (text != null) Muted(text, 14.sp, Modifier.padding(bottom = 12.dp))
         content()
@@ -319,14 +339,21 @@ object PersonsShareTest { var open: (PersonsShare.PersonsFile) -> Unit = {} }
             } else Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).drawBehind { drawRect(p.line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }
                 .testTag("categorie"), verticalAlignment = Alignment.CenterVertically) {
                 EmojiButton(c.emoji, "", tr("category_icon_for_0", name), size = 34, clearable = true, onPick = { e -> c.emoji = e; Ui.commit(ctx) })
-                Text(name, color = p.ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp))
-                Muted(trn("n_habits", db.categoryUsage(c.id)), 13.sp, Modifier.padding(start = 8.dp))
+                // 5.10 (briefing 7): naam met het aantal eronder (past ook op 360 dp), dan de schakelaar Gepauzeerd
+                Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                    Text(name, color = p.ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Muted(trn("n_habits", db.categoryUsage(c.id)), 13.sp)
+                }
+                Switch(checked = db.isCategoryPaused(c.id), onCheckedChange = { db.setCategoryPaused(c.id, it); Ui.commit(ctx) },
+                    modifier = Modifier.padding(start = 8.dp).semantics { contentDescription = tr("category_paused_switch") + ": " + name }.testTag("categorie-pauze"),
+                    colors = SwitchDefaults.colors(checkedTrackColor = p.acc, checkedThumbColor = p.on, uncheckedBorderColor = p.line))
                 Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { menuId = c.id }
                     .semantics { contentDescription = tr("category_options_for_0", name) }.testTag("categorie-opties"), contentAlignment = Alignment.Center) {
                     SvgPaths(MORE, 24.dp, p.ink, 3f)
                 }
             }
         } }
+        Muted(tr("category_pause_explanation"), 13.sp, Modifier.padding(top = 8.dp))
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(newName, { newName = it.take(40) }, Modifier.aboveKeyboard().weight(1f).testTag("nieuwe-categorie"), singleLine = true,
                 placeholder = { Text(tr("new_category")) },
@@ -394,7 +421,7 @@ private operator fun <T> List<T>.component5() = this[4]
 
 @Composable private fun NotificationsCard() {
     val ctx = LocalContext.current; val db = AppStore.db
-    SCard(tr("notifications")) {
+    SCard(null) {
         SwitchLine(tr("pause"), tr("a_moment_of_rest_no_notifications"), db.settings.paused) { on ->
             Planner.setPaused(db, AppStore.rt, on, System.currentTimeMillis()); Ui.commit(ctx)
             Ui.fb = if (on) tr("pause_is_on") else tr("reminders_follow_your_plan_again")

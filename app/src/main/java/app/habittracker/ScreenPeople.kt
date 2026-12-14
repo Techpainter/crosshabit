@@ -1,5 +1,8 @@
 package app.habittracker
 
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.animation.core.tween
 
 import androidx.compose.ui.graphics.compositeOver
@@ -62,19 +65,27 @@ import kotlinx.coroutines.launch
     var searchFocused by remember { mutableStateOf(false) }
     // 5.7: bij zoeken staan de gevonden personen open; wat je dan dichtklapt onthouden we tot de zoekvraag verandert
     val foldedInSearch = remember { mutableStateListOf<String>() }
+    // 5.10 (gelijk aan web): meerdere regels plakken = personen importeren; dan filtert het veld niet
+    val multi = HabitImport.isMultiLine(query.trim())
+    val view = androidx.compose.ui.platform.LocalView.current
+    fun runImport(): Boolean {
+        val e = ImportFlow.persons(ctx, query.trim())
+        if (e == null) { query = ""; foldedInSearch.clear(); Feedback.haptic(view) } else Ui.fb = e
+        return e == null
+    }
     Row(Modifier.stickyTop().fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        PeopleSearch(query, { searchFocused = it }, Modifier.weight(1f)) { query = it; foldedInSearch.clear() }
+        PeopleSearch(query, multi, { searchFocused = it }, { runImport() }, Modifier.weight(1f)) { query = it; foldedInSearch.clear() }
         // 5.8 (punt 15): alle personen in- of uitklappen, links van het sorteericoon (zelfde knop als in Maand)
-        val visible = db.sortedPersons(if (query.isBlank()) db.persons.toList() else db.persons.filter { personMatches(it, query.trim(), db.lang) })
-        FoldAllButton(visible.any { it.id in open }, enabled = query.isBlank(), tag = "personen-alles") {
+        val visible = db.sortedPersons(if (query.isBlank() || multi) db.persons.toList() else db.persons.filter { personMatches(it, query.trim(), db.lang) })
+        FoldAllButton(visible.any { it.id in open }, enabled = query.isBlank() || multi, tag = "personen-alles") {
             if (visible.any { it.id in open }) open.removeAll(visible.map { it.id }.toSet()) else visible.forEach { if (it.id !in open) open += it.id }
         }
         SortIcon(db.settings.personSort) { db.setPersonSort(it) }
         // 5.7: cirkel (40 dp, tikvlak 48) met persoon-plus; opent alleen het formulier, opslaan pas bij Bevestigen
         // 5.9 (5): groen zoals de plusknop in Habits (licht én donker), icoon in de tekstkleur van die knop, ingedrukt iets donkerder
         val src = remember { MutableInteractionSource() }; val pressed by src.collectIsPressedAsState(); val p = LocalPal.current
-        Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = src, indication = null, role = Role.Button) { adding = true }
-            .semantics { contentDescription = tr("new_person") }.testTag("nieuwe-persoon"), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = src, indication = null, role = Role.Button) { if (multi) runImport() else adding = true }
+            .semantics { contentDescription = if (multi) tr("add") else tr("new_person") }.testTag("nieuwe-persoon"), contentAlignment = Alignment.Center) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(if (pressed) p.add.copy(alpha = .85f).compositeOver(p.ink) else p.add), contentAlignment = Alignment.Center) {
                 SvgPaths(USER_PLUS, 20.dp, p.onAdd) }
         }
@@ -87,11 +98,16 @@ import kotlinx.coroutines.launch
             Ui.fb = tr("0_is_at_the_top_add", name)
         }
     }
+    // 5.10 (gelijk aan web): onder het zoekveld de treffers uit je eigen personen en de ingebouwde lijst, met "+" om toe te voegen
+    if (searchFocused && !multi && query.trim().isNotEmpty()) RoleModelPanel(query.trim()) { pr ->
+        if (pr.id !in open) open += pr.id
+        query = ""; foldedInSearch.clear(); Feedback.haptic(view); Ui.fb = tr("0_is_at_the_top_add", pr.name(db.lang))
+    }
     val showHint = remember { DeviceHints.firstOpenings(ctx, "hint-people") }       // eigen teller, los van die in Habits
     if (db.persons.isEmpty()) {
         if (!adding) Muted(tr("no_people_yet_tap_the_plus"), 13.sp, Modifier.padding(start = 4.dp, bottom = 8.dp))
     } else if (showHint) Muted(tr("tap_a_person_for_the_habits"), 12.sp, Modifier.padding(bottom = 8.dp))
-    val q = query.trim()
+    val q = if (multi) "" else query.trim()
     val shown = db.sortedPersons(if (q.isEmpty()) db.persons.toList() else db.persons.filter { personMatches(it, q, db.lang) })
     if (q.isNotEmpty() && shown.isEmpty()) Muted(tr("no_people_found_for_0", q), 14.sp, Modifier.padding(vertical = 8.dp, horizontal = 4.dp))
     // de volgorde komt uit het sorteermenu; 5.2: bij "Handmatig" (en niet tijdens zoeken) versleep je personen zelf
@@ -186,7 +202,9 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
             Row(Modifier.fillMaxWidth().background(p.surface).then(handle).clickable(role = Role.Button, onClick = onToggle)
                 .semantics { stateDescription = if (isOpen) tr("expanded") else tr("collapsed") }.padding(horizontal = 6.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                EmojiButton(person.emoji(), DEFAULT_PERSON_ICON, if (person.emoji().isEmpty()) tr("choose_icon_for_0", person.name(db.lang))
+                // 5.10: een aangeleverde avatar gaat altijd voor het icoon (dat blijft bewaard); wie er geen heeft, houdt zijn icoon
+                if (Avatars.fileFor(person.name(db.lang)) != null) Box(Modifier.size(48.dp).testTag("persoon-avatar"), contentAlignment = Alignment.Center) { AvatarImage(person.name(db.lang), 40.dp) }
+                else EmojiButton(person.emoji(), DEFAULT_PERSON_ICON, if (person.emoji().isEmpty()) tr("choose_icon_for_0", person.name(db.lang))
                     else tr("icon_0", person.emoji()), size = 40, clearable = true,
                     onPick = { e -> db.setPersonEmoji(person.id, e); Ui.commit(ctx) })
                 Column(Modifier.weight(1f).padding(start = 6.dp)) {
@@ -198,6 +216,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
         }
         Expand(isOpen) { Column {
             Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))       // dun lijntje: alleen de kop is horizontaal veegbaar
+            OvSwitchRow(person)
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)) {
                 // 4.9: alleen de habits; het dagschema (tijden en activiteiten) blijft bewaard maar wordt niet meer getoond
                 Legend(tr("habits"))
@@ -234,6 +253,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
     val bg by androidx.compose.animation.animateColorAsState(if (fresh) pal.acc.copy(alpha = .18f).compositeOver(pal.bg) else pal.bg,
         tween(if (fresh) 150 else 1000), label = "nieuw")
     HabitRow(h, modifier, dragHandle, bg = bg, showPlan = false, onEdit = onEdit, onDelete = onDelete, deleteLabel = tr("delete_0", name),
+        badge = if (db.isEstimatedDays(h)) ({ EstimateBadge() }) else null,      // 5.10: label Inschatting bij ingeschatte dagen
         // 5.6.1: tijd en dagen blijven altijd staan; staat de habit in Habits, dan rechts daarvan "•  In Habits" (alleen een status, geen knop)
         // 5.7: hetzelfde kleine middenpunt als tussen tijd en dagen; geen losse scheidingstekens als er geen planning is
         subline = listOf(planLabel(h, db.lang), if (copy != null) tr("in_habits") else "").filter { it.isNotEmpty() }.joinToString(" · ")) {
@@ -326,10 +346,12 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
 }
 
 /** Zoekbalk in de kopregel: zelfde stijl als het zoekveld in Habits. */
-@Composable private fun PeopleSearch(query: String, onFocus: (Boolean) -> Unit, modifier: Modifier = Modifier, onQuery: (String) -> Unit) {
+@Composable private fun PeopleSearch(query: String, multi: Boolean, onFocus: (Boolean) -> Unit, onImport: () -> Unit, modifier: Modifier = Modifier, onQuery: (String) -> Unit) {
     val p = LocalPal.current; val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val label = tr("search_people")
-    OutlinedTextField(query, { onQuery(it.take(60)) }, modifier.scrollToTopOnFocus(key = query.isEmpty()).onFocusChanged { onFocus(it.isFocused) }, singleLine = true,
+    val label = tr("search_or_type_role_model")
+    // 5.10: bevat de tekst een regeleinde (geplakt), dan groeit het veld (tot 6 regels), geldt de limiet van 60 niet en importeert Enter
+    OutlinedTextField(query, { onQuery(if (it.trim().contains('\n')) it.take(ImportFlow.MAX_CHARS) else it.take(60)) },
+        modifier.scrollToTopOnFocus(key = query.isEmpty()).onFocusChanged { onFocus(it.isFocused) }, singleLine = false, maxLines = 6,
         placeholder = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { SvgPaths(SEARCH_ICON, 20.dp, p.muted) },
         trailingIcon = {
@@ -339,11 +361,82 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
                 SpeechMic(query, 60, label) { onQuery(it) }
             }
         },
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keyboard?.hide() }), shape = RoundedCornerShape(12.dp),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false,
+            imeAction = if (multi) androidx.compose.ui.text.input.ImeAction.Done else androidx.compose.ui.text.input.ImeAction.Search),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keyboard?.hide() }, onDone = { if (multi) onImport() else keyboard?.hide() }), shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedContainerColor = p.surface, unfocusedContainerColor = p.surface,
             focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc, focusedPlaceholderColor = p.muted, unfocusedPlaceholderColor = p.muted))
 }
 
 /** Vergrootglas (24-raster). */
 val SEARCH_ICON = listOf("M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z", "M15.3 15.3L20 20")
+
+/**
+ * 5.10: dropdown onder het zoekveld in Inspiratie, gelijk aan web (RoleModelSearch): hoogstens 5 treffers uit je eigen personen en de
+ * ingebouwde lijst (naam of alias, op woordbegin). "+" voegt toe met rol en jaartallen; de stippellijn voegt de getypte naam toe (rol leeg).
+ * Een naam die al in je lijst staat wordt nooit een tweede rolmodel ("al in je lijst"). Heeft een persoon een aangeleverde avatar, dan staat die voor de naam.
+ */
+@Composable private fun RoleModelPanel(q: String, onAdded: (Person) -> Unit) {
+    val p = LocalPal.current; val db = AppStore.db; val ctx = LocalContext.current
+    var list by remember { mutableStateOf<List<RoleModel>>(emptyList()) }
+    LaunchedEffect(Unit) { list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { RoleModels.list } }
+    val own = db.persons.map { RoleModels.Own(it.id, it.name(db.lang), it.about(db.lang)) }
+    val res = RoleModels.hits(list, own, q, db.lang)
+    if (res.hits.isEmpty() && res.exact) return
+    val anyAvatar = res.hits.any { Avatars.fileFor(it.name) != null }
+    fun add(name: String, about: String) { val pr = AppStore.dbRaw.addRoleModel(name, about) ?: return; Ui.commit(ctx); onAdded(pr) }
+    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp))
+        .padding(4.dp).semantics { contentDescription = tr("search_or_type_role_model") }.testTag("rolmodel-treffers")) {
+        res.hits.forEach { h -> key(h.id) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 10.dp, top = 4.dp, bottom = 4.dp, end = 4.dp).testTag("rolmodel-${h.id}"), verticalAlignment = Alignment.CenterVertically) {
+                if (anyAvatar) Box(Modifier.size(36.dp).padding(end = 0.dp), contentAlignment = Alignment.Center) { AvatarImage(h.name, 36.dp) }
+                Column(Modifier.weight(1f).padding(start = if (anyAvatar) 10.dp else 0.dp)) {
+                    val r = PersonSearch.matchRange(h.name, q)
+                    Text(buildAnnotatedString {
+                        if (r == null) append(h.name) else {
+                            append(h.name.substring(0, r.first)); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(h.name.substring(r.first, r.last + 1)) }; append(h.name.substring(r.last + 1))
+                        }
+                    }, color = p.ink, fontSize = 16.sp, lineHeight = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (h.sub.isNotEmpty()) Muted(h.sub, 13.sp)
+                }
+                if (h.inList) Row(Modifier.widthIn(max = 140.dp).heightIn(min = 44.dp).padding(end = 10.dp).semantics(mergeDescendants = true) { stateDescription = tr("already_in_list"); disabled() },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("already_in_list"), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text("✓", color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
+                } else Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { h.model?.let { add(it.n, RoleModels.roleLine(it, AppStore.dbRaw.lang)) } }
+                    .semantics { contentDescription = tr("add_role_model_0", h.name) }.testTag("rolmodel-plus-${h.id}"), contentAlignment = Alignment.Center) {
+                    Text("+", color = p.acc, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        } }
+        if (!res.exact) AddRow(tr("add_role_model_0", q), "rolmodel-toevoegen-rij") { add(PersonSearch.capitalizeFirst(q), "") }
+    }
+}
+
+/**
+ * 5.10 (gelijk aan web, rolmodellen 8.2): schakelaar "Leef vandaag als [naam]" in de uitgeklapte kaart, met een korte uitleg. Aan: vandaag het schema
+ * van deze persoon in Dag (een andere actieve persoon gaat uit). Zonder habits staat de schakelaar uit, met de reden eronder.
+ * Zet je hem uit, dan blijft de persoon bewaard voor de wisselknop in Dag, zodat je er met één tik naar terug kunt.
+ */
+@Composable private fun OvSwitchRow(person: Person) {
+    val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db; val now = today()
+    val name = person.name(db.lang); val on = db.overridePerson(now)?.id == person.id; val canTry = db.personHabits(person).isNotEmpty()
+    fun flip() {
+        val d = AppStore.dbRaw
+        if (on) { d.endOverride(); Ui.commit(ctx); Ui.scope?.launch { Ui.toast(tr("ov_toast_off")) }; return }
+        if (!canTry) return
+        val prev = d.startOverride(person.id, now); Ui.commit(ctx)
+        Ui.scope?.launch { if (Ui.toast(tr("ov_toast_on_0", person.shortName(d.lang)), tr("undo"))) { AppStore.dbRaw.restoreOverride(prev); Ui.commit(ctx) } }
+    }
+    val sub = if (!canTry) tr("ov_switch_no_habits_0", name) else if (on) tr("ov_switch_on_0", name) else tr("ov_switch_off_0", name)
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
+        .clickable(role = Role.Switch, interactionSource = remember { MutableInteractionSource() }, indication = null) { flip() }
+        .semantics(mergeDescendants = true) { stateDescription = if (on) tr("on") else tr("off"); if (!canTry) disabled() }
+        .padding(horizontal = 12.dp, vertical = 10.dp).testTag("leef-als"), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(tr("ov_on_0", name), color = p.ink, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+            Muted(sub, 12.sp, Modifier.padding(top = 2.dp))
+        }
+        androidx.compose.material3.Switch(on, null, enabled = canTry, colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = p.acc, checkedThumbColor = p.on, uncheckedTrackColor = p.line, uncheckedThumbColor = p.surface, uncheckedBorderColor = p.muted))
+    }
+}

@@ -2,6 +2,19 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 5.10 (selectie uit de webversie 5.15, alleen wat voor Android telt)
+- Dagen van beroemde personen met het label "Inschatting" waar de datum niet vaststaat.
+- Meerdere regels tegelijk plakken in de invoerbalk en bij importeren, ook bij één regel; gegevens uit de webversie blijven bij export en import behouden.
+- Planning en to-do's:
+  - een gedane to-do staat in Gedaan en gaat met een tik op de naam terug naar Taken; de laatst afgevinkte staat bovenaan;
+  - pauze per categorie; eenmalige en overgeslagen dagen per habit;
+  - het to-do-archief is verwijderd, zonder reservekopie (zoals op web).
+- Personen zoeken in een lijst van 500 rolmodellen (plus voegt toe bovenaan, "Zoek of typ een rolmodel"); de 35 aangeleverde avatars staan bij zoekresultaat en persoonskaart, een avatar wint altijd van het icoon.
+- Maand: kaarten met mapkleur links, mapnaam en percentage over geplande dagen, statussen voor afgevinkt, deels, gemist en komend, mappen als knoppen met uitleg (ⓘ), lege habits verborgen met een knop om ze te tonen, weekstart volgens taal.
+- Instellingen: kaarten in groepen met kopjes en een herinnering om een back-up te bewaren na exporteren.
+- Leef vandaag als: schakelaar op de persoonskaart, balk met avatar en "Mezelf" in Dag, tijdelijke vinkjes los van je echte checks, verloopt na middernacht. Na uitzetten blijft "Leef als [naam]" in Dag staan om terug te wisselen.
+- Niet in deze versie: achtergronden en transparantiekaart, deadline (dueDate) voor to-do's, Einstein-foto, gecombineerd filter in Habits, Dag-uitleg kaart.
+
 ## Versie 5.9 (gelijk aan de webversie)
 - Afvinken (Dag): de rij pulseert kort en vervaagt, de rijen eronder veren omhoog, de habit verschijnt zacht in "Gedaan" (1.1).
 - Personen en mappen klappen soepel in en uit, net als Maand (1.3).
