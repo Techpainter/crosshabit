@@ -39,8 +39,24 @@ Zonder die sleutel kan een update niet over de geïnstalleerde app heen. Control
 
 ## Werkwijze en verslag
 
+- Teksten in vijf talen: bewerk de JSON-bestanden in `app/src/main/resources/i18n/` met de hand. Er zijn geen hulpscripts in de repository.
+- Er is geen vaste set testgegevens in de repository; maak die zelf.
+- Stuur geen persoonlijke gegevens van de eigenaar naar externe diensten.
+- Geen concept-pull-requests.
+
 - Noem na elk onderdeel wat er veranderd is en welke tests echt gedraaid zijn.
 - Wijk je af van een briefing, zeg dat dan en waarom.
+
+## Ontwerpkeuzes die nergens in een briefing staan
+
+- Het label "Inschatting" staat alleen bij de habits van personen in Inspiratie, niet in Dag.
+- Plakken in Habits: een habit met een naam die al bestaat, wordt niet nog eens toegevoegd.
+- Plakken herkent alleen uitgeschreven dagen, geen afkortingen als "ma-vr" ("do" zou botsen met het Engelse woord).
+- De balk van Leef vandaag als verdwijnt in Dag als je een andere dag bekijkt.
+- Zet je bij een persoon de schakelaar Leef vandaag als uit, dan verdwijnt ook de knop "Leef als [naam]" in Dag.
+- De kopjes Gepland, Ongepland, Gedaan en To-do's hebben geen balkje erachter.
+- Schakelaars in Instellingen zijn 44 bij 26 en hebben de accentkleur.
+- In het Nederlands heet de knop ook "Reset app", net als in het Engels.
 
 ## Achtergrond
 
