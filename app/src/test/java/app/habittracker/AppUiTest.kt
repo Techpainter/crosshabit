@@ -34,7 +34,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.time.LocalDate
 
-/** Echte schermen in Robolectric: testchecklist van Rik zoveel mogelijk automatisch, plus schermafbeeldingen. */
+/** Echte schermen in Robolectric: testchecklist van Techpainter zoveel mogelijk automatisch, plus schermafbeeldingen. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w400dp-h2600dp-xhdpi")
@@ -1889,7 +1889,7 @@ class AppUiTest {
         rule.onNodeWithText("Geen habit gevonden voor \"xyz\".").assertExists()
     }
 
-    /* ---------- 5.4: acceptatiescenario's A–H uit Riks briefing ---------- */
+    /* ---------- 5.4: acceptatiescenario's A–H uit de briefing van Techpainter ---------- */
 
     @Test fun a_herstelStandaardinhoud_bekendeTerug_eigenInhoudEnVoortgangBlijven() {
         val darwin = db.persons.first { it.key == "darwin" }; val kant = db.persons.first { it.key == "kant" }

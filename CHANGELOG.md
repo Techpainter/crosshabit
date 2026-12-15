@@ -271,7 +271,7 @@ Versiegeschiedenis van CrossHabit (in het Nederlands).
 
 ## Versie 4.7 (365 quotes, vast quotevak, tabbladstreepjes)
 - 365 quotes in vier categorieën: Motivatie & inspiratie (105), Gewoontes & consistentie (90), Discipline & doorzetten (75)
-  en Vooruitgang & persoonlijke groei (95). Alle bestaande quotes zijn behouden; Riks eigen verzameling is erin opgenomen.
+  en Vooruitgang & persoonlijke groei (95). Alle bestaande quotes zijn behouden; de eigen verzameling van Techpainter is erin opgenomen.
   Nieuwe quotes alleen met controleerbare bron (veld `source`); twijfelachtige toeschrijvingen zijn weggelaten of verbeterd.
 - Het quotevak heeft een vaste maat: altijd zo hoog als de langste quote (met auteur) op deze schermbreedte, in deze taal en
   lettergrootte. Wisselen van quote laat niets meer verspringen.

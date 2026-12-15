@@ -270,7 +270,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
 
 /**
  * Bibliotheekknop (4.6): boekjes met rechtsonder een groen rondje met + (in Habits zetten, aan te tikken).
- * 5.6.1 (ontwerp van Rik): na een tik verandert het plusje met een korte, rustige animatie in een vinkje: een boogje draait om het rondje,
+ * 5.6.1 (ontwerp van Techpainter): na een tik verandert het plusje met een korte, rustige animatie in een vinkje: een boogje draait om het rondje,
  * het rondje kleurt naar de kleur van de boeken, achter de boeken verschijnt een zacht rondje en er springen kort een paar streepjes weg.
  * Daarna (en als de habit al in Habits stond): boeken op een zacht rondje met een donker rondje met vinkje, zonder streepjes.
  * Niet aan te tikken als hij al in Habits staat. Met "animaties uit" (Android) meteen de eindstand.
