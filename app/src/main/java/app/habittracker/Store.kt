@@ -23,6 +23,8 @@ object AppStore {
     private const val KEY_RT = "habit-tracker-runtime"
     const val KEY_V1_HABITS = "gewoontes-v1"
     const val KEY_V1_NOTIF = "gewoontes-meldingen-v1"
+    /** 5.11 (audit A-02): de gegevens van vóór de laatste import (één reserve, alleen tot de app opnieuw start). */
+    const val KEY_IMPORT_UNDO = "habit-tracker-voor-import"
     private var prefs: SharedPreferences? = null
     private val main = Handler(Looper.getMainLooper())
 
@@ -49,6 +51,7 @@ object AppStore {
     @Synchronized fun init(ctx: Context) {
         if (prefs != null) return
         val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE); prefs = p
+        if (p.contains(KEY_IMPORT_UNDO)) p.edit().remove(KEY_IMPORT_UNDO).apply(); importUndo = null      // 5.11: de reserve van een import geldt tot de volgende start
         val v2 = p.getString(KEY_V2, null)
         val loaded = v2?.let { Json.load(it) }
         if (v2 != null && loaded?.second != null) {
@@ -109,6 +112,20 @@ object AppStore {
         save()
     }
     fun replaceDb(d: Db) { _db = d; _db.addMissingDefaults() }
+    private var importUndo: String? = null
+    /** 5.11 (audit A-02): import met een reserve van de huidige gegevens, zodat hij ongedaan kan worden. */
+    fun importDb(d: Db) {
+        val prev = Json.writeV2(_db).toString(); importUndo = prev
+        prefs?.edit()?.putString(KEY_IMPORT_UNDO, prev)?.commit()
+        replaceDb(d); rt.cursor = System.currentTimeMillis()
+    }
+    /** 5.11: de laatste import terugdraaien; false = er is niets om terug te zetten. */
+    fun undoImport(): Boolean {
+        val raw = importUndo ?: prefs?.getString(KEY_IMPORT_UNDO, null) ?: return false
+        val d = try { Json.readV2(org.json.JSONObject(raw)) } catch (_: Exception) { null } ?: return false
+        replaceDb(d); rt.cursor = System.currentTimeMillis(); importUndo = null
+        prefs?.edit()?.remove(KEY_IMPORT_UNDO)?.apply(); return true
+    }
     fun bump() { if (Looper.myLooper() == Looper.getMainLooper()) version++ else main.post { version++ } }
     /** Alleen voor tests. */
     @Synchronized fun resetForTests(ctx: Context) { flushForTests(); prefs = null; rescue = null; _db = Db(); rt = Runtime(); init(ctx) }

@@ -2924,6 +2924,18 @@ class AppUiTest {
         assertNull(DataFlow.importing)
     }
 
+    @Test fun p511_importeren_ongedaanMaken_zetDeVorigeGegevensTerug() {
+        val eigen = db.habits.first { it.customName == "Wandelen" }; db.toggleCheck(eigen.id, today); AppStore.save()
+        val ander = Db.seeded("nl"); val file = Json.exportText(ander)
+        show(); DataFlow.importing = file to false; rule.waitForIdle()
+        rule.onNodeWithTag("import-ja").performClick(); rule.waitForIdle()
+        assertTrue("na import is de eigen habit weg", AppStore.dbRaw.habits.none { it.id == eigen.id })
+        rule.onNodeWithText("Ongedaan maken").performClick(); rule.waitForIdle()
+        assertTrue("na ongedaan maken terug", AppStore.dbRaw.habits.any { it.id == eigen.id })
+        assertTrue(AppStore.dbRaw.isChecked(eigen.id, today))
+        assertFalse("maar één keer", AppStore.undoImport())
+    }
+
     @Test fun v58_exportherinnering_na30Dagen_laterSchuiftOp() {
         db.toggleCheck(db.habits.first { it.customName == "Wandelen" }.id, today)      // zonder gegevens geen herinnering
         val now = System.currentTimeMillis(); db.settings.exportNag = now - 31L * 86_400_000; AppStore.save()
