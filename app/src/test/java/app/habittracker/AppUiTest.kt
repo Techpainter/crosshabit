@@ -946,7 +946,7 @@ class AppUiTest {
         val other = db.persons.first { it.key != "darwin" }.name("nl")
         rule.onNodeWithText(other).assertExists()
         field.performTextInput("darwin"); rule.waitForIdle()
-        rule.onNodeWithText("Charles Darwin").assertExists(); rule.onNodeWithText(other).assertDoesNotExist()
+        rule.onAllNodesWithText("Charles Darwin").onFirst().assertExists(); rule.onNodeWithText(other).assertDoesNotExist()   // 5.10: ook in de rolmodel-treffers
         rule.onNode(hasSetTextAction() and hasText("darwin")).performTextReplacement("xyzzy"); rule.waitForIdle()
         rule.onNodeWithText("Geen personen gevonden", substring = true).assertExists()
         rule.onNodeWithContentDescription("Zoekterm wissen").performClick(); rule.waitForIdle()
@@ -1298,7 +1298,7 @@ class AppUiTest {
         rule.onNode(hasSetTextAction() and hasText("Zoek of typ een rolmodel")).performTextInput("kafka"); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
         val field = rule.onNode(hasSetTextAction() and hasText("kafka")).fetchSemanticsNode().boundsInRoot.top; val vp = Ui.viewport!!.top
         assertTrue("zoekveld bovenaan (${field - vp})", field - vp < 60f)
-        rule.onNodeWithText("Franz Kafka").assertExists(); rule.onNodeWithText("Charles Darwin").assertDoesNotExist()
+        rule.onAllNodesWithText("Franz Kafka").onFirst().assertExists(); rule.onNodeWithText("Charles Darwin").assertDoesNotExist()   // 5.10: ook in de rolmodel-treffers
     }
     @Test fun maand_vakjesInDeKleurVanDeMap() {
         val h = db.habits.first { it.customName == "Wandelen" }; val f = db.addFolder("Buiten")!!; db.setFolderColor(f.id, PASTELS.first()); db.setHabitFolder(h.id, f.id)
@@ -1703,7 +1703,7 @@ class AppUiTest {
         val day = LocalDate.now(Reminders.zone).dayOfMonth
         val b = rule.onNodeWithTag("maand-dag-$day", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertEquals("afgevinkte dag gevuld in de mapkleur", want, pixel(b.left + px(3f), b.center.y))
-        rule.onNodeWithText("Buiten", useUnmergedTree = true).assertExists()                                  // mappil onder de naam
+        assertTrue(rule.onAllNodesWithText("Buiten", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())   // mappil onder de naam (5.10: ook bij de mapknoppen)
         shot("55-maand-kleurbalk")
     }
 
@@ -2403,7 +2403,7 @@ class AppUiTest {
         assertEquals("ingeklapt", st("Wandelen")); alles.assertContentDescriptionEquals("Alles uitklappen")
         // zelf één openklappen; dat blijft bewaard
         row("Wandelen").performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
-        assertEquals("uitgeklapt", st("Wandelen")); alles.assertContentDescriptionEquals("Alles inklappen")
+        assertEquals("uitgeklapt", st("Wandelen")); alles.assertContentDescriptionEquals("Alles uitklappen")   // 5.10: pas als alles open staat, gelijk aan web
         assertTrue(db.settings.monthOpen.contains(db.habits.first { it.customName == "Wandelen" }.id))
         // zoeken: alleen de gevonden habits klappen tijdelijk uit; de knop is gedempt
         val field = rule.onNode(hasSetTextAction() and hasText("Habits zoeken"))
@@ -3044,7 +3044,7 @@ class AppUiTest {
     }
     @Test fun p510_personenZoeken_treffersUitLijst_plusVoegtToeBovenaan_avatarAlleenBijAangeleverde() {
         show(); tab("Inspiratie")
-        rule.onAllNodesWithTag("persoon-avatar").assertCountEquals(db.persons.count { Avatars.fileFor(it.name(db.lang)) != null })
+        rule.onAllNodesWithTag("persoon-avatar", useUnmergedTree = true).assertCountEquals(db.persons.count { Avatars.fileFor(it.name(db.lang)) != null })
         rule.onNode(hasSetTextAction() and hasText("Zoek of typ een rolmodel")).performClick()
         rule.onNode(hasSetTextAction() and hasText("Zoek of typ een rolmodel")).performTextInput("newton"); rule.waitForIdle()
         rule.onNodeWithTag("rolmodel-treffers").assertExists()
@@ -3089,7 +3089,8 @@ class AppUiTest {
         rule.onNodeWithTag("maand-legenda-paneel").assertExists(); rule.onNodeWithText("Afgevinkt").assertExists()
         rule.onNodeWithTag("maand-map-${f.id}").performClick(); rule.waitForIdle()
         rule.onNode(hasContentDescription("Wandelen:", substring = true) and hasClickAction()).assertExists()
-        rule.onAllNodes(hasContentDescription(":", substring = true) and hasClickAction() and !hasContentDescription("Wandelen:", substring = true)).assertCountEquals(0)
+        rule.onAllNodes(hasContentDescription(":", substring = true) and hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)
+            and !hasContentDescription("Wandelen:", substring = true)).assertCountEquals(0)                     // alleen maandrijen, niet de knoppen bovenaan
     }
     @Test fun p510_instellingen_kaartenInGroepenMetKopjes() {
         show(); tab("Instellingen"); rule.waitForIdle()
