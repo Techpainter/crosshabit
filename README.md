@@ -48,6 +48,7 @@ Without a signing key the release APK is built unsigned. Tests (logic and Robole
 ## License
 - Code: GNU General Public License v3.0, see [LICENSE](LICENSE).
 - Font Caveat: SIL Open Font License 1.1, see [app/src/main/assets/caveat-OFL.txt](app/src/main/assets/caveat-OFL.txt).
+- Avatars: CC0 1.0, removed on request, see [AVATARS-LICENSE.md](AVATARS-LICENSE.md).
 - Version history (in Dutch): [CHANGELOG.md](CHANGELOG.md).
 
 ---
@@ -102,5 +103,6 @@ Zonder ondertekeningssleutel wordt de release-APK ongetekend gebouwd. Tests (log
 ## Licentie
 - Code: GNU General Public License v3.0, zie [LICENSE](LICENSE).
 - Lettertype Caveat: SIL Open Font License 1.1, zie [app/src/main/assets/caveat-OFL.txt](app/src/main/assets/caveat-OFL.txt).
+- Avatars: CC0 1.0, verwijderen op verzoek, zie [AVATARS-LICENSE.md](AVATARS-LICENSE.md).
 - Versiegeschiedenis (in het Nederlands): [CHANGELOG.md](CHANGELOG.md).
 
