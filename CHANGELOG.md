@@ -2,12 +2,14 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
-## Versie 5.11 (gegevens veiliger, samen met web 5.16)
+## Versie 5.11 (gegevens veiliger, filter en avatars, samen met web 5.16)
 - Importeren is ongedaan te maken: na het importeren staat "Ongedaan maken" in beeld en komen je vorige gegevens terug.
 - Importbestanden groter dan 20 MB worden geweigerd.
 - Exporteren kapt het bestand af en leest het terug; overschrijf je een oudere back-up, dan blijft er niets van over.
 - Leef vandaag als: zet je de schakelaar bij de persoon uit, dan verdwijnt ook de knop "Leef als [naam]" in Dag. "Mezelf" in Dag houdt de knop.
 - Een verwijderde persoon terugzetten met "Ongedaan maken" zet ook Leef vandaag als terug.
+- Habits: in het filter onder "Alles" ook "Actief" (ingepland en niet gepauzeerd) en "Gepauzeerd" (in een gepauzeerde categorie); werkt samen met een categorie.
+- Avatars voor alle 502 rolmodellen uit de lijst, in waterverf; de 35 bestaande zijn vervangen.
 - Alle tests draaien automatisch bij elke wijziging op GitHub.
 
 ## Versie 5.10 (selectie uit de webversie 5.15, alleen wat voor Android telt)

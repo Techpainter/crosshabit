@@ -2,3 +2,5 @@
 • Importbestanden boven 20 MB worden geweigerd
 • Exporteren controleert of de back-up goed is opgeslagen
 • Leef vandaag als: uitzetten bij de persoon haalt ook de knop in Dag weg
+• Habits: filter Actief en Gepauzeerd
+• Avatars voor alle 502 rolmodellen
