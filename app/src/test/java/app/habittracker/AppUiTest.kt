@@ -3059,6 +3059,7 @@ class AppUiTest {
         rule.onAllNodesWithTag("persoon-avatar", useUnmergedTree = true).assertCountEquals(db.persons.count { Avatars.fileFor(it.name(db.lang)) != null })
         rule.onNode(hasSetTextAction() and hasText("Zoek of typ een rolmodel")).performClick()
         rule.onNode(hasSetTextAction() and hasText("Zoek of typ een rolmodel")).performTextInput("newton"); rule.waitForIdle()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("rolmodel-plus-rm:Isaac Newton").fetchSemanticsNodes().isNotEmpty() }   // trage CI: wachten op de treffers
         rule.onNodeWithTag("rolmodel-treffers").assertExists()
         rule.onNodeWithTag("rolmodel-plus-rm:Isaac Newton").performClick(); rule.waitForIdle()
         assertEquals("Isaac Newton", db.persons.first().name("nl")); assertEquals("Natuurkundige, 1643–1727", db.persons.first().about("nl"))
