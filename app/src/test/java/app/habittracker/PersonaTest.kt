@@ -80,6 +80,16 @@ class PersonaTest {
         assertNull(db.overridePerson(T)); assertNull(db.lastPerson())
     }
 
+    @Test fun verwijderenEnOngedaanMaken_zetLeefVandaagAlsTerug() {
+        val db = setup(); db.startOverride("ben", T)
+        val r = db.deletePerson("ben")!!
+        assertNull(db.overridePerson(T)); assertNull(db.lastPerson())
+        db.undoDeletePerson(r)
+        assertEquals("ben", db.overridePerson(T)?.id); assertEquals("ben", db.lastPerson()?.id)
+        val r2 = db.deletePerson("ann")!!; db.undoDeletePerson(r2)                                  // een andere persoon: niets verandert
+        assertEquals("ben", db.overridePerson(T)?.id)
+    }
+
     @Test fun opslaanEnLaden_metValidatie() {
         val db = setup(); db.startOverride("ben", T); db.toggleCheck("p2", T)
         val back = roundTrip(db)

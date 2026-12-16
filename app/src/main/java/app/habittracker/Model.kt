@@ -1285,18 +1285,22 @@ class Db(
         val unchanged = stdLines != null && clean.size == stdLines.size && clean.zip(stdLines.sortedBy { it.first }).all { (a, b) -> a.time == b.first && a.text in b.second.all() }
         p.customLines = if (unchanged) null else clean
     }
-    class RemovedPerson(val index: Int, val person: Person)
+    /** 5.11 (audit A-11): [wasActive]/[wasLast] = Leef vandaag als stond op deze persoon; ongedaan maken zet dat terug. */
+    class RemovedPerson(val index: Int, val person: Person, val wasActive: Boolean = false, val wasLast: Boolean = false)
     fun deletePerson(id: String): RemovedPerson? {
         val i = persons.indexOfFirst { it.id == id }; if (i < 0) return null
+        val wasActive = dayOverride?.personId == id; val wasLast = lastPersonId == id
         persons[i].key?.let { settings.removedPeople += it }          // 5.4: een standaardpersoon blijft weg (tot Herstel standaardinhoud)
         if (dayOverride?.personId == id) dayOverride?.personId = null            // 5.10: Leef vandaag als stopt stil
         if (lastPersonId == id) lastPersonId = null                              // en de wisselknop verdwijnt
-        return RemovedPerson(i, persons.removeAt(i))      // habits blijven in de bibliotheek
+        return RemovedPerson(i, persons.removeAt(i), wasActive, wasLast)      // habits blijven in de bibliotheek
     }
     fun undoDeletePerson(r: RemovedPerson) {
         if (person(r.person.id) != null) return
         if (r.person.key != null && persons.any { it.key == r.person.key }) return          // intussen hersteld
         persons.add(r.index.coerceAtMost(persons.size), r.person); r.person.key?.let { settings.removedPeople -= it }
+        if (r.wasLast) lastPersonId = r.person.id
+        if (r.wasActive && dayOverride != null && dayOverride?.personId == null) dayOverride?.personId = r.person.id     // zelfde dag (verloopt anders vanzelf)
     }
     fun movePerson(from: Int, to: Int) { if (from in persons.indices && to in persons.indices) persons.add(to, persons.removeAt(from)) }
     fun movePersonHabit(personId: String, from: Int, to: Int) {
