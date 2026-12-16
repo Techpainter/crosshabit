@@ -146,7 +146,8 @@ class Choice(val id: String?, val label: String, val color: Color? = null)
  * [pinned] staat vast bovenaan (lichter, met een lijntje eronder), de rest scrolt. Meer dan 10 keuzes: klein zoekveld bovenaan.
  */
 @Composable fun ChoicePopup(fit: MenuFit, maxW: Dp, pinned: Choice, items: List<Choice>, selected: String?, searchPlaceholder: String, emptyText: String,
-                            tag: String, onDismiss: () -> Unit, onPick: (String?) -> Unit) {
+                            tag: String, extra: List<Choice> = emptyList(), extraSelected: String? = null, pinnedSelected: Boolean = selected == pinned.id,
+                            onExtra: (String) -> Unit = {}, onDismiss: () -> Unit, onPick: (String?) -> Unit) {
     val p = LocalPal.current
     var query by rememberSaveable { mutableStateOf("") }
     // 5.4: soepel openen en sluiten: kort uitschuiven vanaf de knop en vervagen (de rest van het venster verschuift niet)
@@ -167,7 +168,9 @@ class Choice(val id: String?, val label: String, val color: Color? = null)
         val shown = if (searchable && q.isNotEmpty()) items.filter { it.label.contains(q, ignoreCase = true) } else items
         Column(Modifier.widthIn(min = 160.dp, max = maxW).width(IntrinsicSize.Max).heightIn(max = fit.height).menuBox(p).testTag(tag)) {
             if (searchable) MenuSearch(query, searchPlaceholder) { query = it }
-            MenuRow(pinned.label, selected == pinned.id, p.softText) { onPick(pinned.id); close(onDismiss) }
+            MenuRow(pinned.label, pinnedSelected, p.softText) { onPick(pinned.id); close(onDismiss) }
+            // Habits: Actief en Gepauzeerd onder Alles
+            extra.forEach { c -> key(c.id) { Box(Modifier.testTag("filter-" + c.id)) { MenuRow(c.label, c.id == extraSelected) { onExtra(c.id!!); close(onDismiss) } } } }
             MenuDivider()
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 if (shown.isEmpty()) Box(Modifier.fillMaxWidth().heightIn(min = MENU_ROW).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
@@ -278,16 +281,28 @@ fun fitDots(text: String, width: Float, measure: (String) -> Float): String {
     var anchor by remember { mutableStateOf<Rect?>(null) }
     val filter = Ui.filters[key] ?: ALL
     val items = db.categories.map { Choice(it.id, (it.emoji?.let { e -> "$e  " } ?: "") + it.name(db.lang)) }
-    val fit = menuFit(anchor, choiceNeed(items.size), MENU_MIN, allowUp = true)
+    val extra = if (key == "insp") listOf(Choice("actief", tr("filter_active")), Choice("gepauzeerd", tr("filter_paused"))) else emptyList()
+    val status = if (key == "insp") Ui.habitStatus else ""
+    val on = filter != ALL || status != ""
+    val fit = menuFit(anchor, choiceNeed(items.size + extra.size), MENU_MIN, allowUp = true)
     val maxW = with(density) { (view.rootView.width - (anchor?.left ?: 0f)).toDp() - 16.dp }.coerceIn(160.dp, 240.dp)
     Box(Modifier.trackAnchor { anchor = it }) {
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.DropdownList) { open = true }
-            .semantics { contentDescription = tr("filter"); stateDescription = db.categoryName(filter.takeIf { it != ALL }) ?: tr("all") },
-            contentAlignment = Alignment.Center) { SvgPaths(FILTER, 22.dp, if (filter != ALL) p.acc else p.muted, if (filter != ALL) 2.4f else 1.8f) }
+            .semantics { contentDescription = tr("filter")
+                stateDescription = listOfNotNull(statusLabel(status), db.categoryName(filter.takeIf { it != ALL })).joinToString(", ").ifEmpty { tr("all") } },
+            contentAlignment = Alignment.Center) { SvgPaths(FILTER, 22.dp, if (on) p.acc else p.muted, if (on) 2.4f else 1.8f) }
         if (open) ChoicePopup(fit, maxW, Choice(ALL, tr("all")), items, filter, tr("search_category"), tr("no_categories_found"),
-            "filtermenu", onDismiss = { open = false }) { Ui.filters[key] = it ?: ALL }
+            "filtermenu", extra = extra, extraSelected = statusId(status), pinnedSelected = !on,
+            onExtra = { Ui.toggleHabitStatus(if (it == "actief") "active" else "paused") }, onDismiss = { open = false }) {
+            Ui.filters[key] = it ?: ALL
+            if (it == ALL && key == "insp") Ui.habitStatus = ""          // Alles wist ook Actief of Gepauzeerd
+        }
     }
 }
+
+/** Tekst en id van de keuze Actief of Gepauzeerd in Habits (null = geen). */
+fun statusLabel(s: String): String? = when (s) { "active" -> tr("filter_active"); "paused" -> tr("filter_paused"); else -> null }
+private fun statusId(s: String): String? = when (s) { "active" -> "actief"; "paused" -> "gepauzeerd"; else -> null }
 
 /** Klein zoekveld in een menu (38dp, zelfde hoeken). Krijgt niet vanzelf focus: dan zou het toetsenbord de helft van de ruimte innemen. */
 @Composable private fun MenuSearch(value: String, placeholder: String, onValue: (String) -> Unit) {

@@ -220,6 +220,9 @@ object Ui {
     var scope: kotlinx.coroutines.CoroutineScope? = null
     /** Categoriefilter per tabblad (ALL = "Alles"). */
     val filters = mutableStateMapOf("today" to ALL, "insp" to ALL, "month" to ALL)
+    /** Habits: alleen actieve of alleen gepauzeerde habits ("" = alles). Werkt samen met de categorie. */
+    var habitStatus by mutableStateOf("")
+    fun toggleHabitStatus(s: String) { habitStatus = if (habitStatus == s) "" else s }
     /** Welke persoon in Dagritmes opengeklapt is (blijft bewaard bij wisselen van tabblad). */
     /** 5.6: welke personen in Inspiratie zijn uitgeklapt; meerdere tegelijk, elk los in en uit te klappen. */
     val openPersons = mutableStateListOf<String>()
@@ -797,17 +800,26 @@ const val DEFAULT_PERSON_ICON = "🌱"
 }
 
 /** Categorie-selector als trechter (48dp): neutraal zonder filter, accentkleur met filter. key = tabblad ("today", "insp", "month"). */
-/** Gekozen categorie als chip met ✕ (wist het filter). Alleen zichtbaar zolang er een filter actief is. */
+/** Gekozen categorie als chip met ✕ (wist het filter). In Habits ook een chip voor Actief of Gepauzeerd. Alleen zichtbaar zolang er een filter actief is. */
 @Composable fun FilterChip(key: String, modifier: Modifier = Modifier.padding(bottom = 8.dp)) {
-    val p = LocalPal.current; val db = AppStore.db
+    val db = AppStore.db
     val filter = Ui.filters[key] ?: ALL
-    if (filter != ALL) db.category(filter)?.let { c ->
-        Row(modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(50)).background(p.chipBg)
-            .clickable(role = Role.Button) { Ui.filters[key] = ALL }.semantics { contentDescription = tr("clear_filter_0", c.name(db.lang)) }
-            .padding(start = 12.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text((c.emoji?.let { "$it " } ?: "") + c.name(db.lang), color = p.chipText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text("  ✕", color = p.chipText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        }
+    val status = if (key == "insp") statusLabel(Ui.habitStatus) else null
+    val cat = if (filter != ALL) db.category(filter) else null
+    if (status == null && cat == null) return
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (status != null) OneChip(status, status, "filter-chip-status") { Ui.habitStatus = "" }
+        if (cat != null) OneChip((cat.emoji?.let { "$it " } ?: "") + cat.name(db.lang), cat.name(db.lang), "filter-chip") { Ui.filters[key] = ALL }
+    }
+}
+
+@Composable private fun OneChip(text: String, name: String, tag: String, onClear: () -> Unit) {
+    val p = LocalPal.current
+    Row(Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(50)).background(p.chipBg).testTag(tag)
+        .clickable(role = Role.Button, onClick = onClear).semantics { contentDescription = tr("clear_filter_0", name) }
+        .padding(start = 12.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, color = p.chipText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text("  ✕", color = p.chipText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
 

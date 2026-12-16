@@ -51,7 +51,7 @@ class AppUiTest {
         Ui.open.clear(); Ui.openPersons.clear(); Ui.overlay = null; Ui.day = null; Ui.taskEdit = null
         app.getSharedPreferences("habit-tracker", 0).edit().clear().commit(); app.getSharedPreferences("device-ui", 0).edit().clear().commit()
         AppStore.resetForTests(app); db.setLang("nl"); Feedback.init(app)      // 5.5: een nieuwe installatie volgt de taal van het toestel; de tests zijn in het Nederlands
-        Ui.filters.keys.toList().forEach { Ui.filters[it] = ALL }; Ui.fb = ""
+        Ui.filters.keys.toList().forEach { Ui.filters[it] = ALL }; Ui.habitStatus = ""; Ui.fb = ""
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val werk = db.categories.first { it.key == "work" }.id
         db.createHabit("Mail opruimen", "08:00", ALL_DAYS, werk).also { db.setActive(it.id, true) }
@@ -2934,6 +2934,32 @@ class AppUiTest {
         assertTrue("na ongedaan maken terug", AppStore.dbRaw.habits.any { it.id == eigen.id })
         assertTrue(AppStore.dbRaw.isChecked(eigen.id, today))
         assertFalse("maar één keer", AppStore.undoImport())
+    }
+
+    @Test fun p511_habitsFilter_actiefEnGepauzeerd_samenMetCategorie() {
+        val eigen = setOf("Mail opruimen", "Wandelen", "Water drinken", "Niet vandaag")
+        db.habits.forEach { it.inLibrary = it.customName in eigen }
+        val werk = db.categories.first { it.key == "work" }.id; db.setCategoryPaused(werk, true); AppStore.save()
+        show(); tab("Habits")
+        fun seen(n: String) = rule.onAllNodesWithText(n).fetchSemanticsNodes().isNotEmpty()
+        fun pick(t: String) { rule.onNodeWithContentDescription("Filter").performClick(); rule.onAllNodesWithText(t).onLast().performClick(); rule.waitForIdle() }
+        // onder Alles: Actief en Gepauzeerd
+        rule.onNodeWithContentDescription("Filter").performClick()
+        val tops = listOf("Alles", "Actief", "Gepauzeerd", "Werk").map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
+        assertEquals(tops.sorted(), tops); rule.onNodeWithText("Actief").performClick(); rule.waitForIdle()
+        // Actief: ingepland en niet in een gepauzeerde categorie
+        assertEquals("active", Ui.habitStatus)
+        assertTrue(seen("Wandelen")); assertTrue(seen("Water drinken")); assertFalse(seen("Mail opruimen")); assertFalse(seen("Niet vandaag"))
+        rule.onNodeWithContentDescription("Filter wissen: Actief").assertExists()
+        // Gepauzeerd: alles in een gepauzeerde categorie
+        pick("Gepauzeerd"); assertEquals("paused", Ui.habitStatus)
+        assertTrue(seen("Mail opruimen")); assertTrue(seen("Niet vandaag")); assertFalse(seen("Wandelen")); assertFalse(seen("Water drinken"))
+        // samen met een categorie: Actief en Vrije tijd
+        pick("Actief"); pick(db.categories.first { it.key == "leisure" }.name("nl"))
+        assertTrue(seen("Wandelen")); assertFalse(seen("Water drinken")); assertEquals("active", Ui.habitStatus)
+        // Alles wist allebei
+        pick("Alles"); assertEquals("", Ui.habitStatus); assertEquals(ALL, Ui.filters["insp"])
+        eigen.forEach { assertTrue(it, seen(it)) }
     }
 
     @Test fun v58_exportherinnering_na30Dagen_laterSchuiftOp() {

@@ -87,7 +87,9 @@ object InspoDrag {
     var editing by remember { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf<String?>(null) }
     var addingFolder by remember { mutableStateOf(false) }
-    val filter = Ui.filters["insp"] ?: ALL
+    val filter = Ui.filters["insp"] ?: ALL; val status = Ui.habitStatus
+    /** Habits van een map met het filter, ook Actief of Gepauzeerd. */
+    fun inFolder(id: String) = db.sortHabits(db.folderHabits(id, filter).filter { db.statusPass(it, status) })
     DisposableEffect(Unit) {
         InspoDrag.targets.clear()
         onDispose { InspoDrag.dragging = null; InspoDrag.hover = null; InspoDrag.targets.clear(); InspoDrag.query = ""; InspoDrag.frozen = null; InspoDrag.searchOpen.clear() }
@@ -127,15 +129,15 @@ object InspoDrag {
     if (query.isEmpty()) {
         // "Ongesorteerd" staat altijd bovenaan; de eigen mappen daaronder herorden je door lang indrukken op de naam
         val unsorted = db.folders.first { it.system }
-        FolderSection(unsorted, db.sortHabits(db.folderHabits(NEW_FOLDER, filter)), unsorted.expanded, { unsorted.expanded = !unsorted.expanded; Ui.commit(ctx) }, null, filter, dragAt, dropAt, scope, null,
+        FolderSection(unsorted, inFolder(NEW_FOLDER), unsorted.expanded, { unsorted.expanded = !unsorted.expanded; Ui.commit(ctx) }, null, filter, dragAt, dropAt, scope, null,
             false, {}, onEdit)
         ReorderColumn(db.userFolders(), { it.id }, { from, to -> db.moveFolder(from, to); Ui.commit(ctx) }) { f, _, handle ->
-            FolderSection(f, db.sortHabits(db.folderHabits(f.id, filter)), f.expanded, { f.expanded = !f.expanded; Ui.commit(ctx) }, null, filter, dragAt, dropAt, scope, handle,
+            FolderSection(f, inFolder(f.id), f.expanded, { f.expanded = !f.expanded; Ui.commit(ctx) }, null, filter, dragAt, dropAt, scope, handle,
                 renaming == f.id, { renaming = if (it) f.id else null }, onEdit)
         }
     } else {
         // zoeken: mappen met een treffer bovenaan en open, de rest ingeklapt; volgorde bevroren tijdens slepen
-        fun hits(folderId: String) = db.sortHabits(db.folderHabits(folderId, filter)).filter { SpotSearch.match(it.id, it.name(db.lang), query) != null }
+        fun hits(folderId: String) = inFolder(folderId).filter { SpotSearch.match(it.id, it.name(db.lang), query) != null }
         val keys = db.folders.map { it.id }
         val withHits = keys.filter { k -> hits(k).isNotEmpty() }
         val order = InspoDrag.frozen ?: (withHits + keys.filter { it !in withHits })
@@ -258,7 +260,7 @@ object InspoDrag {
             }, deleteLabel = tr("delete_folder_0", f.name(db.lang))) { header() }
         }
         Expand(expanded && !renaming) { Column(Modifier.padding(top = 6.dp, start = 10.dp)) {
-            if (habits.isEmpty()) Muted(if (filter == ALL) tr("empty_drag_a_habit_here") else tr("no_habits_in_this_category"), 13.sp, Modifier.padding(6.dp))
+            if (habits.isEmpty()) Muted(if (Ui.habitStatus != "") tr("no_habits_with_this_filter") else if (filter == ALL) tr("empty_drag_a_habit_here") else tr("no_habits_in_this_category"), 13.sp, Modifier.padding(6.dp))
             HabitList(habits, searchLabel, dragAt, dropAt, scope, onEdit)
         } }
     }

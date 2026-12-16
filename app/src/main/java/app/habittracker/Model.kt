@@ -641,6 +641,8 @@ class Db(
     /** Staat deze categorie op pauze? Habits zonder categorie vallen nooit onder een pauze. */
     fun isCategoryPaused(id: String?) = id != null && id in settings.pausedCategories
     fun isPausedHabit(h: Habit) = isCategoryPaused(h.categoryId)
+    /** Habits-filter: "" = alles, "active" = ingepland en niet gepauzeerd, "paused" = in een gepauzeerde categorie. */
+    fun statusPass(h: Habit, s: String): Boolean = when (s) { "paused" -> isPausedHabit(h); "active" -> h.active && !isPausedHabit(h); else -> true }
     fun setCategoryPaused(id: String, on: Boolean) {
         if (category(id) == null) return
         if (on) settings.pausedCategories += id else settings.pausedCategories -= id
