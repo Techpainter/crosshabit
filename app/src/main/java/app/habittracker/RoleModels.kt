@@ -89,8 +89,8 @@ object RoleModels {
 }
 
 /**
- * 5.10: de aangeleverde avatars (assets/avatars, 384 px, al rond bijgesneden) voor personen uit de lijst. Er zijn er niet voor iedereen:
- * wie er geen heeft, houdt zijn icoon. De koppeling gaat op naam (zonder letterkast en accenten), dus ook een bekende persoon of een
+ * 5.10: de aangeleverde avatars (assets/avatars) voor personen uit de lijst. 5.11: voor alle 502 personen, 192 px, vierkant (de cirkel
+ * komt van het knippen in de app). Een eigen persoon zonder avatar houdt zijn icoon. De koppeling gaat op naam (zonder letterkast en accenten), dus ook een bekende persoon of een
  * persoon die je uit de zoeklijst toevoegt krijgt de goede. Een avatar gaat altijd voor het icoon (dat blijft bewaard).
  */
 object Avatars {

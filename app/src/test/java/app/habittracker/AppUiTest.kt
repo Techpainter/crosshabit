@@ -3080,17 +3080,18 @@ class AppUiTest {
         val r0 = db.doneRank(today, doneKeyHabit(hs[0].id, hs[0].time)); val r1 = db.doneRank(today, doneKeyHabit(hs[1].id, hs[1].time))
         assertTrue(r1 < r0)       // de laatst afgevinkte heeft de laagste rang (bovenaan)
     }
-    @Test fun p510_personenZoeken_treffersUitLijst_plusVoegtToeBovenaan_avatarAlleenBijAangeleverde() {
+    @Test fun p510_personenZoeken_treffersUitLijst_plusVoegtToeBovenaan_metAvatar() {
         show(); tab("Inspiratie")
         rule.onAllNodesWithTag("persoon-avatar", useUnmergedTree = true).assertCountEquals(db.persons.count { Avatars.fileFor(it.name(db.lang)) != null })
         rule.onNode(hasSetTextAction() and hasText("Zoek of typ een rolmodel")).performClick()
         rule.onNode(hasSetTextAction() and hasText("Zoek of typ een rolmodel")).performTextInput("newton"); rule.waitForIdle()
         rule.waitUntil(5_000) { rule.onAllNodesWithTag("rolmodel-plus-rm:Isaac Newton").fetchSemanticsNodes().isNotEmpty() }   // trage CI: wachten op de treffers
         rule.onNodeWithTag("rolmodel-treffers").assertExists()
+        shot("p511-rolmodel-treffers")
         rule.onNodeWithTag("rolmodel-plus-rm:Isaac Newton").performClick(); rule.waitForIdle()
         assertEquals("Isaac Newton", db.persons.first().name("nl")); assertEquals("Natuurkundige, 1643–1727", db.persons.first().about("nl"))
-        // Newton heeft geen aangeleverde avatar: geen nieuwe maken, het icoon blijft
-        assertNull(Avatars.fileFor("Isaac Newton"))
+        // 5.11: iedereen uit de lijst heeft een avatar, Newton ook
+        assertEquals("isaac-newton.webp", Avatars.fileFor("Isaac Newton"))
         // een naam die al in je lijst staat: "al in je lijst", geen tweede
         rule.onNode(hasSetTextAction() and hasText("Zoek of typ een rolmodel")).performClick()
         rule.onNode(hasSetTextAction() and hasText("Zoek of typ een rolmodel")).performTextInput("isaac newton"); rule.waitForIdle()
@@ -3149,6 +3150,7 @@ class AppUiTest {
         assertEquals(kant.id, db.overridePerson(today)?.id)
         tab("Dag"); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
         rule.onNodeWithTag("leef-als-balk").assertExists(); rule.onNodeWithText("Leef vandaag als").assertExists(); rule.onNodeWithTag("mezelf").assertExists()
+        shot("p511-dag-leef-als-avatar")
         rule.onNodeWithTag("mezelf").performClick(); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
         assertNull(db.overridePerson(today)); rule.onNodeWithTag("leef-als-balk").assertDoesNotExist()
         rule.onNodeWithTag("leef-als-terug").assertExists()                                                      // wisselknop met de laatste persoon
