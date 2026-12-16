@@ -3127,9 +3127,9 @@ class AppUiTest {
         rule.onNodeWithTag("leef-als-terug").assertExists()                                                      // wisselknop met de laatste persoon
         rule.onNodeWithTag("leef-als-terug").performClick(); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
         assertEquals(kant.id, db.overridePerson(today)?.id)
-        // uitzetten bij de persoon: de wisselknop in Dag blijft bestaan
+        // 5.11: uitzetten bij de persoon haalt ook de wisselknop in Dag weg
         tab("Inspiratie"); rule.onNodeWithTag("leef-als").performScrollTo().performClick(); rule.waitForIdle()
-        assertNull(db.overridePerson(today)); assertEquals(kant.id, db.lastPerson()?.id)
-        tab("Dag"); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle(); rule.onNodeWithTag("leef-als-terug").assertExists()
+        assertNull(db.overridePerson(today)); assertNull(db.lastPerson())
+        tab("Dag"); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle(); rule.onNodeWithTag("leef-als-terug").assertDoesNotExist()
     }
 }

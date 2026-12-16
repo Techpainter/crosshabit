@@ -423,7 +423,7 @@ val SEARCH_ICON = listOf("M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z", "M15.
     val name = person.name(db.lang); val on = db.overridePerson(now)?.id == person.id; val canTry = db.personHabits(person).isNotEmpty()
     fun flip() {
         val d = AppStore.dbRaw
-        if (on) { d.endOverride(); Ui.commit(ctx); Ui.scope?.launch { Ui.toast(tr("ov_toast_off")) }; return }
+        if (on) { d.endOverride(clearLast = true); Ui.commit(ctx); Ui.scope?.launch { Ui.toast(tr("ov_toast_off")) }; return }
         if (!canTry) return
         val prev = d.startOverride(person.id, now); Ui.commit(ctx)
         Ui.scope?.launch { if (Ui.toast(tr("ov_toast_on_0", person.shortName(d.lang)), tr("undo"))) { AppStore.dbRaw.restoreOverride(prev); Ui.commit(ctx) } }

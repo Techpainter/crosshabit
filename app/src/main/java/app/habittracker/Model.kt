@@ -566,7 +566,11 @@ class Db(
         return prev
     }
     /** Terug naar het eigen schema; de tijdelijke vinkjes van vandaag blijven bewaard. */
-    fun endOverride(): DayOverride? { val prev = copyOverride(); dayOverride?.personId = null; return prev }
+    fun endOverride(clearLast: Boolean = false): DayOverride? {
+        val prev = copyOverride(); dayOverride?.personId = null
+        if (clearLast) lastPersonId = null                    // 5.11: uitgezet bij de persoon = ook de wisselknop in Dag weg; "Mezelf" in Dag houdt hem
+        return prev
+    }
     fun restoreOverride(prev: DayOverride?) { dayOverride = prev?.let { DayOverride(it.date, it.personId, it.done.mapValuesTo(linkedMapOf()) { e -> e.value.toMutableList() }) } }
     private fun copyOverride(): DayOverride? = dayOverride?.let { DayOverride(it.date, it.personId, it.done.mapValuesTo(linkedMapOf()) { e -> e.value.toMutableList() }) }
     /** Na middernacht of als de persoon weg is: stil wissen. Geeft true als er iets veranderde. */

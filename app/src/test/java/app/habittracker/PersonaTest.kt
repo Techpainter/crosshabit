@@ -73,6 +73,13 @@ class PersonaTest {
         db.persons.first { it.id == "ben" }.habitIds.clear(); assertNull(db.lastPerson())              // zonder habits geen knop
     }
 
+    @Test fun uitzettenBijDePersoon_haaltDeWisselknopWeg_mezelfNiet() {
+        val db = setup(); db.startOverride("ben", T)
+        db.endOverride(); assertEquals("ben", db.lastPerson()?.id)                                   // "Mezelf" in Dag
+        db.startOverride("ben", T); db.endOverride(clearLast = true)                                 // schakelaar op de persoonskaart
+        assertNull(db.overridePerson(T)); assertNull(db.lastPerson())
+    }
+
     @Test fun opslaanEnLaden_metValidatie() {
         val db = setup(); db.startOverride("ben", T); db.toggleCheck("p2", T)
         val back = roundTrip(db)
