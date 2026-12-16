@@ -1,0 +1,4 @@
+• Import can be undone
+• Import files over 20 MB are refused
+• Export checks that the backup was saved correctly
+• Live today as: switching off at the person also removes the button in Day

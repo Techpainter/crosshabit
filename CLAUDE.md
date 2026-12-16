@@ -1,6 +1,6 @@
 # CrossHabit Android: werkafspraken voor Claude
 
-CrossHabit is een rustige habit tracker voor Android. De webversie staat in `Techpainter/crosshabit-web` en loopt voor (web 5.15, Android 5.10). Wat nog niet op Android staat, staat in `docs/open-punten.md` van de webversie.
+CrossHabit is een rustige habit tracker voor Android. De webversie staat in `Techpainter/crosshabit-web` en loopt voor (web 5.16, Android 5.11). Wat nog niet op Android staat, staat in `docs/open-punten.md` van de webversie.
 Nieuwe functies komen eerst op web en daarna, na akkoord, op Android. Gedrag en uiterlijk volgen de webversie.
 
 Eigenaar: Techpainter (GitHub `Techpainter`). Vraag bij twijfel of iets verstandig is eerst aan hem voordat je verdergaat. Vraag altijd voordat je pusht.

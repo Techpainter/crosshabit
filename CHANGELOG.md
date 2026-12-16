@@ -2,6 +2,14 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 5.11 (gegevens veiliger, samen met web 5.16)
+- Importeren is ongedaan te maken: na het importeren staat "Ongedaan maken" in beeld en komen je vorige gegevens terug.
+- Importbestanden groter dan 20 MB worden geweigerd.
+- Exporteren kapt het bestand af en leest het terug; overschrijf je een oudere back-up, dan blijft er niets van over.
+- Leef vandaag als: zet je de schakelaar bij de persoon uit, dan verdwijnt ook de knop "Leef als [naam]" in Dag. "Mezelf" in Dag houdt de knop.
+- Een verwijderde persoon terugzetten met "Ongedaan maken" zet ook Leef vandaag als terug.
+- Alle tests draaien automatisch bij elke wijziging op GitHub.
+
 ## Versie 5.10 (selectie uit de webversie 5.15, alleen wat voor Android telt)
 - Dagen van beroemde personen met het label "Inschatting" waar de datum niet vaststaat.
 - Meerdere regels tegelijk plakken in de invoerbalk en bij importeren, ook bij één regel; gegevens uit de webversie blijven bij export en import behouden.
