@@ -1,6 +1,6 @@
 # CrossHabit Android: werkafspraken voor Claude
 
-CrossHabit is een rustige habit tracker voor Android. De webversie staat in `Techpainter/crosshabit-web` en loopt voor (web 5.15, Android 5.10). Wat nog niet op Android staat, staat in `docs/open-punten.md` van de webversie.
+CrossHabit is een rustige habit tracker voor Android. De webversie staat in `Techpainter/crosshabit-web` en loopt voor. Web 5.16 is gepubliceerd; Android 5.10 is uitgebracht en 5.11 staat klaar op de branch `release-5.11` (nog niet samengevoegd of uitgebracht). Wat nog niet op Android staat, staat in `docs/open-punten.md` van de webversie.
 Nieuwe functies komen eerst op web en daarna, na akkoord, op Android. Gedrag en uiterlijk volgen de webversie.
 
 Eigenaar: Techpainter (GitHub `Techpainter`). Vraag bij twijfel of iets verstandig is eerst aan hem voordat je verdergaat. Vraag altijd voordat je pusht.
@@ -14,9 +14,13 @@ Eigenaar: Techpainter (GitHub `Techpainter`). Vraag bij twijfel of iets verstand
 ## Bouwen en testen
 
 ```bash
-./gradlew testDebugUnitTest
+./gradlew testDebugUnitTest lintDebug
 ./gradlew assembleRelease
 ```
+
+- Draai voor elke commit de unit- en UI-tests (Robolectric) en lint. GitHub draait hetzelfde bij elke push (`.github/workflows/ci.yml`).
+- Geeft Maven Central op GitHub een 429-fout, start de job dan opnieuw. Gebeurt dat vaak, wijs de build dan naar Google's kopie van Maven Central.
+- In een cloudsessie werken de Robolectric-tests als `maven-central.storage-download.googleapis.com` bereikbaar is (ook als `robolectric.dependency.repo.url`).
 
 Een release-APK wordt ondertekend met de sleutel uit `keystore/` (`habittracker.jks` en `keystore.properties`).
 Die map staat in `.gitignore` en hoort nooit in Git, in een omgeving of in een setup-script. Techpainter bewaart de sleutel in zijn wachtwoordkluis.
@@ -25,9 +29,18 @@ Zonder die sleutel kan een update niet over de geïnstalleerde app heen. Control
 
 ## Branches en releases
 
-- Elke versie op een eigen branch `release-x.y`; daarna samenvoegen in `main`.
-- Een release op GitHub met tag `vx.y` en de APK als bijlage. De wijzigingen staan in `CHANGELOG.md`.
+- Elke versie op een eigen branch `release-x.y`; daarna samenvoegen in `main`. Samenvoegen en uitbrengen alleen na akkoord.
+- Een release op GitHub met tag `vx.y` en de APK als bijlage. De wijzigingen staan in `CHANGELOG.md`, de korte teksten in `fastlane/metadata/android/*/changelogs/`.
 - `fastlane/metadata` is klaar voor F-Droid.
+- Planning: 5.11 = gegevens veiliger, filter Actief en Gepauzeerd, avatars (samen met web 5.16). 5.12 = achtergrondfoto's, zodra de telefoonversies klaar zijn (alleen telefoonformaat, de app wordt ongeveer 30 MB).
+
+## Afbeeldingen en licenties
+
+- Avatars: 502 rolmodellen in `app/src/main/assets/avatars/`, 192 px, vierkant (de cirkel komt van het knippen in de app). De koppeling op naam staat in `app/src/main/resources/avatars.json`; web gebruikt dezelfde bestanden en namen. Een nieuwe of vervangen avatar komt in beide apps tegelijk.
+- Maak zelf geen nieuwe avatars of portretten; gebruik alleen wat Techpainter aanlevert. Laat hem eerst een contactsheet zien.
+- Licentie van de avatars: CC0, gemaakt met Google Gemini, verwijderen op verzoek (`AVATARS-LICENSE.md`, op `release-5.11`).
+- Geen logo's, merken, emblemen, beschermde figuren of kopieën van kunstwerken in avatars en achtergronden. Een lijst met avatars die daarom opnieuw gemaakt worden, staat klaar; de nieuwe vervangen de oude onder dezelfde bestandsnaam.
+- Achtergrondfoto's hebben voor 5.12 nog een licentiebestand en een controle op logo's nodig. Haruki Murakami is de enige levende persoon met een achtergrond.
 
 ## Regels
 
@@ -57,6 +70,10 @@ Zonder die sleutel kan een update niet over de geïnstalleerde app heen. Control
 - De kopjes Gepland, Ongepland, Gedaan en To-do's hebben geen balkje erachter.
 - Schakelaars in Instellingen zijn 44 bij 26 en hebben de accentkleur.
 - In het Nederlands heet de knop ook "Reset app", net als in het Engels.
+- Habits-filter: onder "Alles" staan "Actief" (ingepland met de plus en niet in een gepauzeerde categorie) en "Gepauzeerd" (in een gepauzeerde categorie, ook als hij ingepland is). Eén van de twee tegelijk; nog eens kiezen zet hem uit. Werkt samen met de categorie, krijgt een chip met ✕, en "Alles" wist ook deze keuze. Alleen in Habits, niet in Maand of Dag.
+- Avatar van een persoon: eigen foto gaat voor, dan de aangeleverde avatar bij de naam, dan het icoon, dan de initialen. Ook in de zoeklijst van rolmodellen en in de balk van Leef vandaag als.
+- De avatar in de balk van Leef vandaag als is op web 64 (was 58). Groter niet: de bestanden zijn 192 px. Android volgt dit nog.
+- Importeren is ongedaan te maken (de vorige gegevens worden apart bewaard tot de volgende start); bestanden groter dan 20 MB worden geweigerd.
 
 ## Achtergrond
 
