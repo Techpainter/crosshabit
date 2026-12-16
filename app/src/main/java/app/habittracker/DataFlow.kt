@@ -62,6 +62,18 @@ object DataFlow {
     /** Gekozen importbestand: tekst en of het versleuteld is. */
     var importing by mutableStateOf<Pair<String, Boolean>?>(null)
     internal var startImport: () -> Unit = {}
+    /** 5.11 (audit A-07): grotere bestanden worden niet gelezen (een volledige back-up is ruim kleiner). */
+    const val MAX_IMPORT_BYTES = 20 * 1024 * 1024
+    /** Leest hoogstens [max] bytes als tekst; null als het bestand groter is. */
+    fun readLimited(input: java.io.InputStream, max: Int = MAX_IMPORT_BYTES): String? {
+        val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(64 * 1024); var total = 0
+        while (true) {
+            val n = input.read(buf); if (n < 0) break
+            total += n; if (total > max) return null
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray().decodeToString()
+    }
     fun startExport() { exporting = true }
     fun startImport() = startImport.invoke()
     fun fileName() = "crosshabit-" + LocalDate.now() + ".json"
@@ -88,7 +100,7 @@ object DataFlow {
     }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val text = try { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } } catch (e: Exception) { null }
+        val text = try { ctx.contentResolver.openInputStream(uri)?.use { DataFlow.readLimited(it) } } catch (e: Exception) { null }
         DataFlow.importing = when {
             text == null -> { Ui.fb = tr("this_file_can_t_be_imported"); null }
             ExportCrypto.isEnvelope(text) -> text to true
