@@ -48,6 +48,7 @@ Zonder die sleutel kan een update niet over de geïnstalleerde app heen. Control
 - Respecteer "animaties beperken".
 - Geen klikanimaties of ripples.
 - Geen modelnamen of andere AI-kenmerken in commits, code of documentatie.
+- Commits en publicaties altijd op naam van de eigenaar: `git -c user.name=Techpainter -c user.email=Techpainter@users.noreply.github.com commit ...`. Geen andere auteur en geen `Co-Authored-By`- of sessieregels in de commitboodschap.
 - Teksten in de app: kort en duidelijk, zonder gedachtestreepjes.
 
 ## Werkwijze en verslag
