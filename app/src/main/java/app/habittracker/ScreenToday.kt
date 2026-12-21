@@ -353,7 +353,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                             Column(inner) {
                                 val open = db.settings.timedOpen
                                 GroupHeader(tr("scheduled"), full.timed, open, Modifier) { db.settings.timedOpen = !open; Ui.commit(ctx) }
-                                if (open) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.surface).border(1.5.dp, p.acc.copy(alpha = .4f), RoundedCornerShape(16.dp))
+                                if (open) Column(Modifier.fillMaxWidth().glassCard(p, RoundedCornerShape(16.dp), p.surface)
                                     .semantics { contentDescription = tr("habits_with_a_time"); customActions = blockActions(b, tr("with_time")) }
                                     .animateContentSize(DoneMove.spring())) {      // 5.9: kader krimpt met dezelfde veer, de regel blijft zichtbaar tijdens het schuiven
                                     val timedSlot = parts.timed.any { !it.habit.icon.isNullOrEmpty() }       // 5.6.2: één besluit voor de hele groep
@@ -539,9 +539,9 @@ enum class CardStyle { Plain, Framed, Task, Archived }
     // taken: precies dezelfde kaart als habits (zelfde vlak p.surface, rand en vorm), alleen iets kleinere letters
     val frame = when (style) {
         CardStyle.Plain -> if (tint != null) Modifier.background(tint) else Modifier            // in het kader met tijden: een gekleurde band
-        CardStyle.Framed, CardStyle.Archived -> Modifier.padding(bottom = 6.dp).clip(shape).background(tint ?: p.surface).border(1.dp, p.line, shape)
+        CardStyle.Framed, CardStyle.Archived -> Modifier.padding(bottom = 6.dp).glassCard(p, shape, tint ?: p.surface)
         // 5.6.2: bij een taak staat de ruimte eronder buiten de veegkaart (Tasks.kt), zodat Bewerken/Verwijderen precies even hoog zijn als het blokje
-        CardStyle.Task -> Modifier.clip(shape).background(tint ?: p.surface).border(1.dp, p.line, shape)
+        CardStyle.Task -> Modifier.glassCard(p, shape, tint ?: p.surface)
     }
     // 5.5: één set maten voor heel Dag (habits, Ongepland en taken): Weergave dagplanning Compact of Groot
     val d = DayTokens.of(AppStore.db.settings.dayView)

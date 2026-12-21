@@ -290,7 +290,7 @@ object Json {
         val hasFolders = o.has("folders")
         o.optJSONArray("folders")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { f ->
             val id = f.str("id") ?: return@let; if (d.folder(id) == null) d.folders += Folder(id, f.str("name"), f.optBoolean("expanded", true), f.str("key")?.takeIf { k -> STD_FOLDERS.any { it.key == k } },
-                f.str("color")?.uppercase()?.takeIf { it in PASTELS })
+                f.str("color")?.uppercase()?.takeIf { validPastel(it) })
             d.folder(id)?.paused = f.optBoolean("paused")              // 5.11: pauze per map (ook Ongesorteerd)
         } }
         if (d.folders.none { it.system }) d.folders.add(0, Folder(NEW_FOLDER)) else { val n = d.folders.first { it.system }; d.folders.remove(n); d.folders.add(0, n) }   // "Ongesorteerd" altijd bovenaan

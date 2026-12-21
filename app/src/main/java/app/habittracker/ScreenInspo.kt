@@ -211,9 +211,10 @@ object InspoDrag {
     val p = LocalPal.current
     // 5.5: geen schaalanimatie meer; een map waar je iets op sleept, krijgt alleen een blauwe rand en tint
     Row(Modifier.fillMaxWidth().then(handle ?: Modifier)
-        .clip(RoundedCornerShape(12.dp)).background(if (highlighted) p.acc.copy(alpha = .22f) else (pastel(color, p) ?: p.surface).let { if (fixed) it.copy(alpha = .5f) else it })
-        // 4.9: "Ongesorteerd" (vast, niet te verslepen of te vegen) zonder randje; alleen als sleepdoel wel een rand
-        .then(if (fixed && !highlighted) Modifier else Modifier.border(if (highlighted) 2.dp else 1.dp, if (highlighted) p.acc else p.line, RoundedCornerShape(12.dp)))
+        // 5.11 (gelijk aan web): mapbalk met verloop en korte schaduw, zonder rand; alleen als sleepdoel een blauwe rand.
+        // "Ongesorteerd" (niet te verslepen) heeft altijd de kleur van een map zonder kleur, flink doorzichtiger.
+        .glassCard(p, RoundedCornerShape(12.dp), if (highlighted) p.acc.copy(alpha = .22f) else if (fixed) p.surface.copy(alpha = .4f) else pastel(color, p) ?: p.surface,
+            if (highlighted) androidx.compose.foundation.BorderStroke(2.dp, p.acc) else null, shadow = !fixed)
         .clickable(role = Role.Button, onClick = onToggle)
         .semantics { contentDescription = description; stateDescription = if (expanded) tr("expanded") else tr("collapsed") }
         .padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {

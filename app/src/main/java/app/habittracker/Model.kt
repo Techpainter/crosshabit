@@ -234,8 +234,17 @@ val MONTH_SORTS = listOf("color") + SORTS
 val BLOCKS = listOf("timed", "untimed", "tasks", "done")      // 5.8: "done" = Gedaan, standaard onderaan
 /** 4.3: pastelkleuren voor mappen (hex, zonder #). */
 /** 5.6: 19 tinten in regenboogvolgorde (vier nieuwe: EBD8C8, DCEBC5, C6E5DA, DCD8E6). Bestaande keuzes blijven geldig. */
-val PASTELS = listOf("F8D0C8", "FADCC6", "EBD8C8", "F3E3C3", "F7EBB5", "E3E7CC", "E6F0B8", "DCEBC5", "D3ECD9", "C6E5DA",
-                     "C9ECE6", "CFE4F4", "CDD6F4", "D8D2F4", "DCD8E6", "E0D6F2", "F2D9EC", "F6D6DC", "E4E1DC")
+/** 5.11 (gelijk aan web, 20 dec): frissere tinten. De oude tinten ([OLD_PASTELS]) blijven geldig en worden frisser getoond ([FRESH]). */
+val PASTELS = listOf("FFCBC0", "FFD9B8", "ECDDCF", "F8E6BC", "FFF0A8", "DCEBC4", "E4F7A8", "D6F2BC", "C6F2D5", "B9EDDC",
+                     "BDF2EA", "C4E4FF", "C9D4FF", "D9CEFF", "DAD6EE", "E6D3FF", "FAD2F0", "FFD3DF", "E6E3DE")
+val OLD_PASTELS = listOf("F6D6DC", "F8D0C8", "FADCC6", "F3E3C3", "F7EBB5", "E6F0B8", "E3E7CC", "D3ECD9", "C9ECE6", "CFE4F4", "CDD6F4", "D8D2F4",
+                         "E0D6F2", "F2D9EC", "E4E1DC", "EBD8C8", "DCEBC5", "C6E5DA", "DCD8E6")
+/** Oude tint naar zijn frissere opvolger (alleen bij het tonen; de opgeslagen kleur blijft gelijk). */
+val FRESH = mapOf("F6D6DC" to "FFD3DF", "F8D0C8" to "FFCBC0", "FADCC6" to "FFD9B8", "F3E3C3" to "F8E6BC", "F7EBB5" to "FFF0A8", "E6F0B8" to "E4F7A8",
+    "E3E7CC" to "DCEBC4", "D3ECD9" to "C6F2D5", "C9ECE6" to "BDF2EA", "CFE4F4" to "C4E4FF", "CDD6F4" to "C9D4FF", "D8D2F4" to "D9CEFF", "E0D6F2" to "E6D3FF",
+    "F2D9EC" to "FAD2F0", "E4E1DC" to "E6E3DE", "EBD8C8" to "ECDDCF", "DCEBC5" to "D6F2BC", "C6E5DA" to "B9EDDC", "DCD8E6" to "DAD6EE")
+fun freshHex(hex: String): String { val k = hex.removePrefix("#").uppercase(); return FRESH[k] ?: k }
+fun validPastel(hex: String?): Boolean = hex != null && (hex in PASTELS || hex in OLD_PASTELS)
 const val TASK_MAX = 100
 /** 5.10: zo veel dagen bewaart Dag de volgorde in Gedaan en de overslagen en eenmalige planningen van habits. */
 const val DONE_ORDER_DAYS = 62
@@ -1070,7 +1079,7 @@ class Db(
     /** Pastelkleur van een map (null = geen). Alleen kleuren uit [PASTELS]; "Ongesorteerd" krijgt geen kleur. */
     fun setFolderColor(id: String, color: String?) {
         val f = folder(id) ?: return; if (f.system) return
-        f.color = color?.uppercase()?.takeIf { it in PASTELS }
+        f.color = color?.uppercase()?.takeIf { validPastel(it) }
     }
     /** Kleur van een habit = kleur van zijn map. */
     fun habitColor(h: Habit): String? = folder(h.folderId)?.color

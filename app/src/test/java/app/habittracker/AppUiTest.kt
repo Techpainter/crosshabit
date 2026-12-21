@@ -712,8 +712,11 @@ class AppUiTest {
         rule.waitForIdle()
         val v = rule.activity.window.decorView
         val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(android.graphics.Canvas(bmp))
-        fun bg(text: String): Int { val n = rule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot; return bmp.getPixel((n.left - 4f).toInt(), (n.top + 2f).toInt()) }
-        assertEquals("achtergrond taak = achtergrond habit", bg("Water drinken"), bg("Bellen"))
+        // 5.11: kaarten hebben een verloop; daarom gemeten midden in de hoogte
+        fun bg(text: String): Int { val n = rule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot; return bmp.getPixel((n.left - 4f).toInt(), n.center.y.toInt()) }
+        val hb = bg("Water drinken"); val tb = bg("Bellen")      // 5.11: verloop; kaarten even hoog maar niet op de pixel gelijk
+        fun near(x: Int, y: Int) = listOf(16, 8, 0).all { kotlin.math.abs(((x shr it) and 255) - ((y shr it) and 255)) <= 4 }
+        assertTrue("achtergrond taak = achtergrond habit", near(hb, tb))
         val untimedBottom = rule.onNodeWithText("Stuur iemand een lief bericht").fetchSemanticsNode().boundsInRoot.bottom
         rule.onNodeWithText("Taken").performClick(); rule.waitForIdle()
         rule.onNodeWithContentDescription("Taak toevoegen").assertExists()                                 // 5.6: ook ingeklapt
@@ -891,7 +894,7 @@ class AppUiTest {
         val sel = rule.onNodeWithContentDescription("Dag").fetchSemanticsNode().boundsInRoot
         val d = rule.density.density
         assertEquals("geen vlak achter het gekozen tabblad", DarkPal.bg.toArgb(), pixel(sel.left + 6f, sel.top + 6f))
-        assertEquals("balkje in de accentkleur", DarkPal.acc.toArgb(), pixel(sel.center.x, sel.bottom - 2.5f * d))
+        assertEquals("balkje in salie (5.11)", DarkPal.sage.toArgb(), pixel(sel.center.x, sel.bottom - 2.5f * d))
         shot("29b-tabbladen-donker")
     }
 
@@ -965,14 +968,16 @@ class AppUiTest {
         assertNull("pas bewaard met ✓", f.color)
         rule.onNodeWithContentDescription("Kleur van de map: mint").assertExists()
         rule.onAllNodesWithText("✓").onFirst().performClick(); rule.waitForIdle()
-        assertEquals("D3ECD9", f.color)
-        assertEquals("D3ECD9", Json.readV2(org.json.JSONObject(saved()))!!.folder(f.id)!!.color)
+        assertEquals("C6F2D5", f.color)                                                     // 5.11: frissere mint (gelijk aan web)
+        assertEquals("C6F2D5", Json.readV2(org.json.JSONObject(saved()))!!.folder(f.id)!!.color)
         shot("24-mapkleur")
         // Te doen: Mail opruimen (in die map) krijgt dezelfde kleur, Wandelen niet
         tab("Dag"); rule.waitForIdle()
         val m = rule.onNodeWithText("Mail opruimen").fetchSemanticsNode().boundsInRoot; val w = rule.onNodeWithText("Wandelen").fetchSemanticsNode().boundsInRoot
-        assertEquals(0xFFD3ECD9.toInt(), pixel(m.left - 6f, m.center.y))
-        assertEquals(LightPal.surface.toArgb(), pixel(w.left - 6f, w.center.y))
+        // 5.11: met het verloop is de kleur niet meer precies de mapkleur; wel groen getint, en Wandelen niet
+        val mc = pixel(m.left - 6f, m.center.y); val wc = pixel(w.left - 6f, w.center.y)
+        assertTrue("Mail opruimen groen getint", android.graphics.Color.green(mc) > android.graphics.Color.red(mc) + 15)
+        assertTrue("Wandelen niet groen", kotlin.math.abs(android.graphics.Color.green(wc) - android.graphics.Color.red(wc)) < 15)
         shot("25-mapkleur-vandaag")
     }
 
@@ -1205,18 +1210,17 @@ class AppUiTest {
         assertEquals("Inspiratie 1,3× zo breed", 1.3f, t[2].width / t[0].width, 0.05f)
         assertEquals(t[0].width, t[3].width, 2f)
         val barY = t[0].bottom - 2.5f * d; val lineY = t[0].bottom - 0.5f * d
-        assertEquals("balkje onder Dag", p.acc.toArgb(), pixel(t[0].center.x, barY))
-        assertEquals("balkje is kort (28dp)", p.bg.toArgb(), pixel(t[0].center.x + 16f * d, barY))
+        assertEquals("balkje onder Dag, in salie (5.11)", p.sage.toArgb(), pixel(t[0].center.x, barY))
+        assertEquals("balkje is kort (42dp)", p.bg.toArgb(), pixel(t[0].center.x + 23f * d, barY))
         assertEquals("geen balkje onder Habits", p.bg.toArgb(), pixel(t[1].center.x, barY))
-        assertEquals("dunne lijn over de hele breedte", p.line.toArgb(), pixel(t[1].center.x, lineY))
+        assertEquals("dunne lijn over de hele breedte (5.11: donkerder beige)", p.rule.toArgb(), pixel(t[1].center.x, lineY))
         assertEquals("geen beige vlak achter het actieve tabblad", p.bg.toArgb(), pixel(t[0].left + 4f * d, t[0].top + 3f * d))
         val mid = t[0].top + (t[0].height - 4f * d) / 2f
-        for (i in 1..3) assertEquals("streepje $i", p.tabDivider.toArgb(), pixel(t[i].left + 0.5f * d, mid))
-        assertEquals("streepje is kort", p.bg.toArgb(), pixel(t[1].left + 0.5f * d, t[1].top + 2f * d))
+        for (i in 1..3) assertEquals("5.11: geen streepje tussen de tabbladen ($i)", p.bg.toArgb(), pixel(t[i].left + 0.5f * d, mid))
         shot("29-tabbladen")
         rule.onNodeWithContentDescription("Inspiratie").performClick(); rule.mainClock.advanceTimeBy(400); rule.waitForIdle()
         assertEquals(t[2], b("Inspiratie")); assertEquals(t[0], b("Dag"))
-        assertEquals("balkje is meegeschoven", p.acc.toArgb(), pixel(t[2].center.x, barY))
+        assertEquals("balkje is meegeschoven", p.sage.toArgb(), pixel(t[2].center.x, barY))
         assertEquals(p.bg.toArgb(), pixel(t[0].center.x, barY))
     }
 
@@ -1840,8 +1844,8 @@ class AppUiTest {
             return pixel(n.left - px(12f) + px(1.8f), n.center.y)
         }
         val a = edge(on); val b = edge(off)
-        assertTrue("5.5: rand in de planning is ook op 1,8dp nog Hindeloopen blauw", android.graphics.Color.blue(a) > android.graphics.Color.red(a) + 25)
-        assertTrue("gewone rand is dun (1dp)", android.graphics.Color.red(b) > 180)
+        assertTrue("5.11: groene rand zolang de habit in de planning staat", android.graphics.Color.green(a) > android.graphics.Color.red(a) + 25)
+        assertTrue("5.11: zonder planning geen rand", android.graphics.Color.green(b) < android.graphics.Color.red(b) + 25)
         shot("60-rand-planning")
     }
 

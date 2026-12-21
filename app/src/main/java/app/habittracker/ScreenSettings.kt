@@ -346,7 +346,7 @@ object PersonsShareTest { var open: (PersonsShare.PersonsFile) -> Unit = {} }
                 }
                 Switch(checked = db.isCategoryPaused(c.id), onCheckedChange = { db.setCategoryPaused(c.id, it); Ui.commit(ctx) },
                     modifier = Modifier.padding(start = 8.dp).semantics { contentDescription = tr("category_paused_switch") + ": " + name }.testTag("categorie-pauze"),
-                    colors = SwitchDefaults.colors(checkedTrackColor = p.acc, checkedThumbColor = p.on, uncheckedBorderColor = p.line))
+                    colors = appSwitchColors())
                 Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { menuId = c.id }
                     .semantics { contentDescription = tr("category_options_for_0", name) }.testTag("categorie-opties"), contentAlignment = Alignment.Center) {
                     SvgPaths(MORE, 24.dp, p.ink, 3f)

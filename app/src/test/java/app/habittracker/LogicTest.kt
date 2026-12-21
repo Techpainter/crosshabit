@@ -775,11 +775,10 @@ class LogicTest {
     }
     @Test fun pastels_negentien_duidelijkVerschillend_ookInDonker_leesbaar() {
         assertEquals(19, PASTELS.size); assertEquals(19, PASTELS.toSet().size)
-        // 5.6: de 15 oude tinten blijven geldig (bestaande mapkleuren), plus vier nieuwe
-        assertTrue(PASTELS.containsAll(listOf("F6D6DC", "F8D0C8", "FADCC6", "F3E3C3", "F7EBB5", "E6F0B8", "E3E7CC", "D3ECD9", "C9ECE6", "CFE4F4", "CDD6F4", "D8D2F4", "E0D6F2", "F2D9EC", "E4E1DC")))
-        assertTrue(PASTELS.containsAll(listOf("EBD8C8", "DCEBC5", "C6E5DA", "DCD8E6")))
-        assertEquals("regenboogvolgorde", listOf("F8D0C8", "FADCC6", "EBD8C8", "F3E3C3", "F7EBB5", "E3E7CC", "E6F0B8", "DCEBC5", "D3ECD9", "C6E5DA",
-            "C9ECE6", "CFE4F4", "CDD6F4", "D8D2F4", "DCD8E6", "E0D6F2", "F2D9EC", "F6D6DC", "E4E1DC"), PASTELS)
+        // 5.11 (gelijk aan web): frissere tinten; de oude blijven geldig en worden frisser getoond
+        assertEquals("regenboogvolgorde", listOf("FFCBC0", "FFD9B8", "ECDDCF", "F8E6BC", "FFF0A8", "DCEBC4", "E4F7A8", "D6F2BC", "C6F2D5", "B9EDDC",
+            "BDF2EA", "C4E4FF", "C9D4FF", "D9CEFF", "DAD6EE", "E6D3FF", "FAD2F0", "FFD3DF", "E6E3DE"), PASTELS)
+        assertEquals(19, OLD_PASTELS.size); assertTrue(OLD_PASTELS.all { validPastel(it) && freshHex(it) in PASTELS })
         fun rl(c: androidx.compose.ui.graphics.Color): Double {
             fun ch(v: Float) = if (v <= 0.03928f) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4)
             return 0.2126 * ch(c.red) + 0.7152 * ch(c.green) + 0.0722 * ch(c.blue)

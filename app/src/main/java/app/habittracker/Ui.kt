@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -99,20 +100,45 @@ data class Pal(
     val green: Color = Color(0xFF2E7B46),
     /** 5.5: algemene toevoegknoppen (personen en habits toevoegen): alleen een plusteken, donker beige; wit in de donkere modus. */
     val addPlus: Color = Color(0xFF6A6052),
+    /** 5.11 (gelijk aan web, 21 dec): gedempt salie: actief tabblad en het balkje eronder, schakelaars aan, quote- en instellingenknop als ze open zijn. */
+    val sage: Color = Color(0xFF6F8F78),
+    /** 5.11: de lijn onder de tabbladen en tussen onderdelen in Instellingen: donkerder beige (licht), lichter grijs (donker). */
+    val rule: Color = Color(0xFFC9BAA1),
+    /** 5.11: verloop over kaarten en balken: licht bovenaan, iets donkerder onderaan (over de kaartkleur heen). */
+    val sheenHi: Color = Color(0x61FFFFFF), val sheenLo: Color = Color(0x243C2814),
+    /** 5.11: korte schaduw onder habits, mappen en groepen in Dag. */
+    val shadow: Color = Color(0x663C2D19),
 )
+/**
+ * 5.11 (gelijk aan web, 20-21 dec): kaart of balk in de nieuwe stijl: korte schaduw eronder, de vlakkleur met een verloop
+ * (licht bovenaan, iets donkerder onderaan) en een dun licht randje bovenaan. Geen rand rondom, behalve [border].
+ */
+fun Modifier.glassCard(p: Pal, shape: androidx.compose.ui.graphics.Shape, base: Color, border: BorderStroke? = null, shadow: Boolean = true): Modifier =
+    (if (shadow) this.shadow(3.dp, shape, clip = false, ambientColor = p.shadow, spotColor = p.shadow) else this)
+        .clip(shape).background(base)
+        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.sheenHi, p.sheenLo)))
+        .drawBehind { drawRect(Color.White.copy(alpha = if (p.dark) .13f else .6f), Offset.Zero, Size(size.width, 1.5f.dp.toPx())) }
+        .then(if (border != null) Modifier.border(border, shape) else Modifier)
+
+/** 5.11 (gelijk aan web): schakelaars aan in gedempt salie met een witte knop. */
+@Composable fun appSwitchColors(): SwitchColors { val p = LocalPal.current
+    return SwitchDefaults.colors(checkedTrackColor = p.sage, checkedThumbColor = Color.White, checkedBorderColor = p.sage,
+        uncheckedTrackColor = if (p.dark) Color(0xFF3A3F47) else Color(0xFFE6DED0), uncheckedThumbColor = Color.White, uncheckedBorderColor = if (p.dark) Color(0xFF4A505A) else Color(0xFFD3C6B1)) }
 /** 5.5: Hindeloopen blauw, de centrale accentkleur (was turquoise): tabbladen, vinkjes en nieuwe tijden in Dag, accenten. */
 val HINDELOOPEN = Color(0xFF7895AC)
-val LightPal = Pal(Color(0xFFF3EDE2), Color(0xFFFFFCF6), Color(0xFF2A241C), Color(0xFF6B6152), Color(0xFFE2D8C6),
+val LightPal = Pal(Color(0xFFF3EDE2), Color(0xFFFFFCF5), Color(0xFF2B2620), Color(0xFF4A443C), Color(0xFFE2D8C6),
     HINDELOOPEN, Color(0xFFFFFFFF), Color(0xFF2F7D47), Color(0xFFFFFFFF), Color(0xFFB03F37), Color(0xFFFFFFFF),
-    Color(0xFF55738A), Color(0xFFE2D8C6), Color(0xFF5E5446), Color(0x267895AC), HINDELOOPEN, Color(0xFFE8E0D2),
-    listOf(HINDELOOPEN, Color(0xFFF2B134), Color(0xFFE4572E), Color(0xFF7BC47F), Color(0xFF6C8CFF)), dark = false)
-val DarkPal = Pal(Color(0xFF1B1814), Color(0xFF25211B), Color(0xFFEFE8DC), Color(0xFFA99E8D), Color(0xFF3A3329),
-    HINDELOOPEN, Color(0xFF1B1814), Color(0xFF5FC07C), Color(0xFF1B1814), Color(0xFFE07A70), Color(0xFF1B1814),
-    Color(0xFF55738A), Color(0xFF3A3329), Color(0xFFC9BFAE), Color(0x267895AC), HINDELOOPEN, Color(0xFF2C2721),
+    Color(0xFF55738A), Color(0xFFE2D8C6), Color(0xFF5E5446), Color(0x267895AC), Color(0xFF4F6B80), Color(0xFFE8E0D2),
+    listOf(HINDELOOPEN, Color(0xFFF2B134), Color(0xFFE4572E), Color(0xFF7BC47F), Color(0xFF6C8CFF)), dark = false, softText = Color(0xFF766B5E))
+// 5.11 (gelijk aan web): donker is neutraal grijsblauw in plaats van bruin; de achtergrond is iets lichter dan de kaarten
+val DarkPal = Pal(Color(0xFF2B3036), Color(0xFF23272D), Color(0xFFEEF1F4), Color(0xFFAEB6C0), Color(0xFF3A3F47),
+    HINDELOOPEN, Color(0xFF16191D), Color(0xFF5FC07C), Color(0xFF16191D), Color(0xFFE07A70), Color(0xFF16191D),
+    Color(0xFF55738A), Color(0xFF3A3F47), Color(0xFFC3CAD3), Color(0x267895AC), Color(0xFF8FA9BD), Color(0xFF333840),
     listOf(HINDELOOPEN, Color(0xFFF2B134), Color(0xFFE4572E), Color(0xFF7BC47F), Color(0xFF8CA4FF)), dark = true,
-    tabText = Color(0xFFD2C8B7), tabDivider = Color(0xFF4A4237),
-    menuBg = Color(0xFF2A251F), menuLine = Color(0x1FEFE8DC), selTint = Color(0xFF3A352E), softText = Color(0xFF948A7C), todayCell = Color(0xFF4D4539),
-    addPlus = Color(0xFFFFFFFF))
+    tabText = Color(0xFFD5DBE2), tabDivider = Color(0xFF454B54),
+    menuBg = Color(0xFF2A2E35), menuLine = Color(0x1FEEF1F4), selTint = Color(0xFF363B43), softText = Color(0xFF9AA3AD), todayCell = Color(0xFF4A515B),
+    addPlus = Color(0xFFFFFFFF), sage = Color(0xFF93B59C), rule = Color(0xFF5E6570),
+    sheenHi = Color(0x29FFFFFF), sheenLo = Color(0x57000000), shadow = Color(0xE0000000))
 val LocalPal = staticCompositionLocalOf { LightPal }
 /** Handgeschreven lettertype (Caveat, OFL), meegeleverd: alleen voor habitnamen in Vandaag. */
 val HandFont = FontFamily(Font(R.font.caveat))
@@ -330,14 +356,14 @@ fun Modifier.stickyTop(): Modifier = composed {
  * duidelijk van elkaar te onderscheiden zijn én de lichte tekst goed leesbaar blijft.
  */
 fun pastel(hex: String?, p: Pal): Color? {
-    val c = hex?.toLongOrNull(16)?.let { Color(0xFF000000 or it) } ?: return null
+    val c = hex?.let { freshHex(it) }?.toLongOrNull(16)?.let { Color(0xFF000000 or it) } ?: return null
     if (!p.dark) return c
     val r = c.red; val g = c.green; val b = c.blue
     val max = maxOf(r, g, b); val min = minOf(r, g, b); val l = (max + min) / 2f; val d = max - min
     val s = if (d == 0f) 0f else d / (1f - kotlin.math.abs(2f * l - 1f))
     val h = when { d == 0f -> 0f; max == r -> 60f * (((g - b) / d) % 6f); max == g -> 60f * ((b - r) / d + 2f); else -> 60f * ((r - g) / d + 4f) }.let { if (it < 0f) it + 360f else it }
     // zo licht mogelijk (goed te zien), maar altijd met genoeg contrast voor de lichte tekst (minstens 4,6 : 1)
-    val sat = (0.12f + 0.5f * s).coerceAtMost(0.55f)
+    val sat = (0.16f + 0.38f * s).coerceAtMost(0.48f)      // 5.11 (gelijk aan web): voller dan vroeger, maar niet fel
     var lt = 0.36f; var out = Color.hsl(h, sat, lt)
     while (lt > 0.18f && contrastRatio(out, p.ink) < 4.6) { lt -= 0.01f; out = Color.hsl(h, sat, lt) }
     return out
@@ -348,8 +374,9 @@ fun contrastRatio(a: Color, b: Color): Double {
     fun rl(c: Color) = 0.2126 * ch(c.red) + 0.7152 * ch(c.green) + 0.0722 * ch(c.blue)
     val x = rl(a); val y = rl(b); return (maxOf(x, y) + 0.05) / (minOf(x, y) + 0.05)
 }
-/** Namen van de pasteltinten (voor de schermlezer). */
-fun pastelName(hex: String): String = when (hex) {
+/** Namen van de pasteltinten (voor de schermlezer); nieuwe tinten via hun oude naam. */
+private val OLD_BY_FRESH = FRESH.entries.associate { (o, n) -> n to o }
+fun pastelName(hex: String): String = when (OLD_BY_FRESH[freshHex(hex)] ?: hex) {
     "F6D6DC" -> tr("pink"); "F8D0C8" -> tr("coral"); "FADCC6" -> tr("peach"); "F3E3C3" -> tr("sand")
     "F7EBB5" -> tr("yellow"); "E6F0B8" -> tr("lime"); "E3E7CC" -> tr("sage"); "D3ECD9" -> tr("mint")
     "C9ECE6" -> tr("aqua"); "CFE4F4" -> tr("blue"); "CDD6F4" -> tr("cornflower"); "D8D2F4" -> tr("lavender")
@@ -486,7 +513,7 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
     val p = LocalPal.current
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(role = Role.Switch) { onChange(!checked) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 8.dp)) { Body(title, 14.sp); if (desc != null) Muted(desc, 12.sp) }
-        Switch(checked = checked, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedTrackColor = p.acc, checkedThumbColor = p.on, uncheckedBorderColor = p.line))
+        Switch(checked = checked, onCheckedChange = onChange, colors = appSwitchColors())
     }
 }
 /** Tijdknop: toont "09:00" of "--:--", opent de tijdkiezer; optioneel wissen (= geen tijdstip). */

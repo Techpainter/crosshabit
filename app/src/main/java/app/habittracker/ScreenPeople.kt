@@ -437,6 +437,6 @@ val SEARCH_ICON = listOf("M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z", "M15.
             Text(tr("ov_on_0", name), color = p.ink, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
             Muted(sub, 12.sp, Modifier.padding(top = 2.dp))
         }
-        androidx.compose.material3.Switch(on, null, enabled = canTry, colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = p.acc, checkedThumbColor = p.on, uncheckedTrackColor = p.line, uncheckedThumbColor = p.surface, uncheckedBorderColor = p.muted))
+        androidx.compose.material3.Switch(on, null, enabled = canTry, colors = appSwitchColors())
     }
 }
