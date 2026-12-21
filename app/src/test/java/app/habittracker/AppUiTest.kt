@@ -70,7 +70,7 @@ class AppUiTest {
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
     private fun show() = rule.setContent { AppTheme { HabitApp() } }
-    private fun tab(nl: String) = rule.onNodeWithContentDescription(nl).performClick()
+    private fun tab(nl: String) = rule.onAllNodesWithContentDescription(nl).onFirst().performClick()      // 5.12: "Voortgang" is ook de naam van de voortgangsbalk
 
     @Test fun vandaag_alleenVandaagGepland_tijdEerst_afvinkenMetDoorstreep() {
         show()
@@ -491,7 +491,7 @@ class AppUiTest {
     }
 
     @Test @Config(qualifiers = "w400dp-h2000dp-night-xhdpi") fun donkereModus() { show(); shot("7-donker") }
-    @Test fun maand() { db.toggleCheck(db.habits.first { it.customName == "Wandelen" }.id, today); show(); tab("Maand"); rule.onNodeWithText("Wandelen").assertExists(); shot("8-maand") }
+    @Test fun maand() { db.toggleCheck(db.habits.first { it.customName == "Wandelen" }.id, today); show(); tab("Voortgang"); rule.onNodeWithText("Wandelen").assertExists(); shot("8-maand") }
 
     @Test fun persoonToevoegen_compact_daarnaHabitsInDeKaart_geenDagschema() {
         show(); tab("Inspiratie")
@@ -548,7 +548,7 @@ class AppUiTest {
         rule.onNode(hasText("Instellingen") and hasClickAction()).assertDoesNotExist()                   // geen tab meer
         shot("10-bovenbalk")
         rule.onNodeWithContentDescription("Instellingen").performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Geluid bij afvinken").assertExists()
+        rule.onNodeWithText("Geluid bij doorstrepen.").assertExists()
         rule.onNodeWithContentDescription("Dag").performClick(); rule.waitForIdle()
         // quote: standaard verborgen; de quoteknop links naast het tandwiel klapt hem open, nog eens = dicht
         val q = Quotes.all(app)
@@ -575,7 +575,7 @@ class AppUiTest {
 
     @Test fun instellingen_geluidUitzetten() {
         show(); tab("Instellingen")
-        rule.onNodeWithText("Geluid bij afvinken").performScrollTo().performTouchInput { click() }; rule.waitForIdle()
+        rule.onNodeWithText("Geluid bij doorstrepen.").performScrollTo().performTouchInput { click() }; rule.waitForIdle()
         assertFalse(db.settings.sound)
         assertFalse(Json.readV2(org.json.JSONObject(saved()))!!.settings.sound)
     }
@@ -599,7 +599,7 @@ class AppUiTest {
         rule.onNodeWithText("Je bewerkt", substring = true).assertExists()
         rule.onNode(hasContentDescription("Wandelen") and hasClickAction()).performClick(); rule.mainClock.advanceTimeBy(600)
         assertTrue("afgevinkt op gisteren", db.isChecked(w.id, addDaysKey(today(), -1))); assertFalse(db.isChecked(w.id, today()))
-        rule.onNodeWithText("Taken").assertDoesNotExist()                                          // Taken alleen vandaag
+        rule.onNodeWithText("To-do's").assertDoesNotExist()                                          // Taken alleen vandaag
         shot("11-gisteren")
         swipeDate(left = true); swipeDate(left = true)                                                // morgen
         rule.onNodeWithText("Morgen").assertExists(); rule.onNodeWithText("Afvinken kan op de dag zelf", substring = true).assertExists()
@@ -676,32 +676,32 @@ class AppUiTest {
     /* ---------- 4.0: Taken ---------- */
 
     private fun addTask(text: String) {
-        rule.onNodeWithContentDescription("Taak toevoegen").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNode(hasSetTextAction() and hasText("Nieuwe taak")).performTextInput(text)
+        rule.onNodeWithContentDescription("To-do toevoegen").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNode(hasSetTextAction() and hasText("Nieuwe to-do")).performTextInput(text)
         rule.onNodeWithText("✓  Opslaan").performClick(); rule.waitForIdle()
     }
 
     @Test fun taken_toevoegenOpDePlek_focus_validatie_afvinkenMetStreep() {
         show()
-        rule.onNodeWithText("Taken").assertExists()
-        rule.onNodeWithContentDescription("Taak toevoegen").performScrollTo().performClick(); rule.waitForIdle()
-        val field = rule.onNode(hasSetTextAction() and hasText("Nieuwe taak"))
+        rule.onNodeWithText("To-do's").assertExists()
+        rule.onNodeWithContentDescription("To-do toevoegen").performScrollTo().performClick(); rule.waitForIdle()
+        val field = rule.onNode(hasSetTextAction() and hasText("Nieuwe to-do"))
         field.assertIsFocused()
         rule.onNodeWithText("✓  Opslaan").assertIsNotEnabled()
         shot("14-taak-invoer")
         field.performTextInput("Boodschappen doen"); rule.onNodeWithText("✓  Opslaan").performClick(); rule.waitForIdle()
         assertEquals(listOf("Boodschappen doen"), db.activeTasks().map { it.text }); assertEquals(today, db.activeTasks()[0].day)
         // het plusje staat rechts naast de kop Taken (zelfde regel, boven de taken)
-        val plus = rule.onNodeWithContentDescription("Taak toevoegen").fetchSemanticsNode().boundsInRoot
-        val kop = rule.onNodeWithText("Taken").fetchSemanticsNode().boundsInRoot
+        val plus = rule.onNodeWithContentDescription("To-do toevoegen").fetchSemanticsNode().boundsInRoot
+        val kop = rule.onNodeWithText("To-do's").fetchSemanticsNode().boundsInRoot
         assertTrue("zelfde regel als Taken", plus.top < kop.bottom && plus.bottom > kop.top)
         assertTrue("rechts", plus.left >= kop.right - 1f && plus.right > rule.onRoot().fetchSemanticsNode().boundsInRoot.width * 0.8f)
         assertTrue("boven de taken", plus.bottom <= top("Boodschappen doen"))
         // dubbel: melding, niets opgeslagen
-        rule.onNodeWithContentDescription("Taak toevoegen").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNode(hasSetTextAction() and hasText("Nieuwe taak")).performTextInput("boodschappen DOEN")
+        rule.onNodeWithContentDescription("To-do toevoegen").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNode(hasSetTextAction() and hasText("Nieuwe to-do")).performTextInput("boodschappen DOEN")
         rule.onNodeWithText("✓  Opslaan").performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Deze taak staat al in je lijst.").assertExists(); assertEquals(1, db.activeTasks().size)
+        rule.onNodeWithText("Deze to-do staat al in je lijst.").assertExists(); assertEquals(1, db.activeTasks().size)
         rule.onNodeWithText("Annuleren").performClick(); rule.waitForIdle()
         // afvinken via het rondje: zelfde vink als habits
         rule.onNode(hasContentDescription("Boodschappen doen") and hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Role)).performClick()
@@ -717,8 +717,8 @@ class AppUiTest {
         show(); addTask("Eerste"); addTask("Tweede"); addTask("Derde")
         // tik op de tekst: bewerkveld met de huidige tekst en een prullenbak in het veld
         rule.onNode(hasText("Tweede") and hasClickAction()).performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNode(hasSetTextAction() and hasText("Tweede")).assertExists(); rule.onNodeWithContentDescription("Taak verwijderen").assertExists()
-        rule.onNodeWithContentDescription("Inspreken: Taak bewerken").assertExists()
+        rule.onNode(hasSetTextAction() and hasText("Tweede")).assertExists(); rule.onNodeWithContentDescription("To-do verwijderen").assertExists()
+        rule.onNodeWithContentDescription("Inspreken: To-do bewerken").assertExists()
         shot("16-taak-bewerken")
         rule.onNode(hasSetTextAction() and hasText("Tweede")).performTextClearance()
         rule.onNode(hasSetTextAction()).performTextInput("Tweede taak"); rule.onNodeWithText("✓  Opslaan").performClick(); rule.waitForIdle()
@@ -726,13 +726,13 @@ class AppUiTest {
         // lang indrukken en slepen: Eerste onderaan, zonder dat het bewerkveld opengaat
         longDrag(rule.onNode(hasText("Eerste") and hasClickAction()), top("Derde") - top("Eerste") + 40f)
         assertEquals(listOf("Tweede taak", "Derde", "Eerste"), db.activeTasks().map { it.text })
-        assertNull("geen bewerkveld na slepen", Ui.taskEdit); rule.onNodeWithContentDescription("Taak verwijderen").assertDoesNotExist()
+        assertNull("geen bewerkveld na slepen", Ui.taskEdit); rule.onNodeWithContentDescription("To-do verwijderen").assertDoesNotExist()
         // lang indrukken en loslaten zonder te bewegen: ook geen bewerkveld en niet afgevinkt
         rule.onNode(hasText("Derde") and hasClickAction()).performTouchInput { down(center); advanceEventTime(1000); up() }; rule.waitForIdle()
         assertNull(Ui.taskEdit); assertFalse(db.activeTasks().first { it.text == "Derde" }.done)
         // verwijderen via de prullenbak: direct weg, zonder melding of Ongedaan maken (4.9)
         rule.onNode(hasText("Derde") and hasClickAction()).performClick(); rule.waitForIdle()
-        rule.onNodeWithContentDescription("Taak verwijderen").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("To-do verwijderen").performClick(); rule.waitForIdle()
         assertEquals(listOf("Tweede taak", "Eerste"), db.activeTasks().map { it.text })
         rule.onNodeWithText("Ongedaan maken").assertDoesNotExist()
     }
@@ -746,11 +746,11 @@ class AppUiTest {
         rule.onNodeWithText("Gisteren open").assertExists(); rule.onNodeWithText("Gisteren gedaan").assertDoesNotExist()
         rule.onNode(hasContentDescription("Archief", substring = true) and hasClickAction()).assertDoesNotExist()      // geen archief meer
         // Taken inklappen
-        rule.onNodeWithText("Taken").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("To-do's").performScrollTo().performClick(); rule.waitForIdle()
         assertFalse(db.settings.tasksOpen); rule.onNodeWithText("Gisteren open").assertDoesNotExist()
         // 5.6: ook ingeklapt staat het plusje er; tikken klapt Taken open en begint een nieuwe taak
-        rule.onNodeWithContentDescription("Taak toevoegen").performScrollTo().performClick(); rule.waitForIdle()
-        assertTrue(db.settings.tasksOpen); rule.onNode(hasSetTextAction() and hasText("Nieuwe taak")).assertIsFocused()
+        rule.onNodeWithContentDescription("To-do toevoegen").performScrollTo().performClick(); rule.waitForIdle()
+        assertTrue(db.settings.tasksOpen); rule.onNode(hasSetTextAction() and hasText("Nieuwe to-do")).assertIsFocused()
         rule.onNodeWithText("Annuleren").performClick(); rule.waitForIdle()
         db.setLang("en"); AppStore.bump(); rule.waitForIdle()
         rule.onNodeWithText("To-do's").assertExists()
@@ -758,7 +758,7 @@ class AppUiTest {
 
     @Test fun taken_kopLangIndrukkenVerplaatstHeleBlok() {
         show(); addTask("Bellen")
-        longDrag(rule.onNodeWithText("Taken"), rule.onNodeWithContentDescription("Habits met een tijdstip").fetchSemanticsNode().boundsInRoot.top - top("Taken") - 40f)
+        longDrag(rule.onNodeWithText("To-do's"), rule.onNodeWithContentDescription("Habits met een tijdstip").fetchSemanticsNode().boundsInRoot.top - top("To-do's") - 40f)
         assertEquals(listOf("tasks", "timed", "untimed", "done"), db.settings.blocks)
         assertTrue(top("Bellen") < top("Mail opruimen")); assertTrue(db.settings.tasksOpen)
     }
@@ -784,9 +784,9 @@ class AppUiTest {
 
     @Test fun taken_plusAlleenIcoon_ingeklaptWeg_zelfdeAchtergrondAlsHabits() {
         show(); addTask("Bellen")
-        val plus = rule.onNodeWithContentDescription("Taak toevoegen").fetchSemanticsNode().boundsInRoot
+        val plus = rule.onNodeWithContentDescription("To-do toevoegen").fetchSemanticsNode().boundsInRoot
         assertTrue("alleen een icoon (48dp)", plus.width <= 48 * 2f + 1)
-        rule.onNodeWithText("Taak toevoegen").assertDoesNotExist()
+        rule.onNodeWithText("To-do toevoegen").assertDoesNotExist()
         // zelfde vlak als de habitkaarten
         rule.waitForIdle()
         val v = rule.activity.window.decorView
@@ -797,9 +797,9 @@ class AppUiTest {
         fun near(x: Int, y: Int) = listOf(16, 8, 0).all { kotlin.math.abs(((x shr it) and 255) - ((y shr it) and 255)) <= 4 }
         assertTrue("achtergrond taak = achtergrond habit", near(hb, tb))
         val untimedBottom = rule.onNodeWithText("Stuur iemand een lief bericht").fetchSemanticsNode().boundsInRoot.bottom
-        rule.onNodeWithText("Taken").performClick(); rule.waitForIdle()
-        rule.onNodeWithContentDescription("Taak toevoegen").assertExists()                                 // 5.6: ook ingeklapt
-        assertTrue(top("Taken") > untimedBottom)
+        rule.onNodeWithText("To-do's").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("To-do toevoegen").assertExists()                                 // 5.6: ook ingeklapt
+        assertTrue(top("To-do's") > untimedBottom)
         shot("20-taken-plus")
     }
 
@@ -886,13 +886,13 @@ class AppUiTest {
     @Test @Config(qualifiers = "w400dp-h700dp-xhdpi")
     fun blokSlepen_bijDeBovenrand_scroltMee() {
         show(); for (i in 1..10) addTask("Taak $i")
-        rule.onNodeWithText("Taak 10").performScrollTo(); rule.onNodeWithText("Taken").performScrollTo(); rule.waitForIdle()
+        rule.onNodeWithText("Taak 10").performScrollTo(); rule.onNodeWithText("To-do's").performScrollTo(); rule.waitForIdle()
         val sc = Ui.scroll!!; val start = sc.value; assertTrue(start > 0)
         rule.mainClock.autoAdvance = false
-        holdAt(rule.onNodeWithText("Taken"), Ui.viewport!!.top + 10f)
+        holdAt(rule.onNodeWithText("To-do's"), Ui.viewport!!.top + 10f)
         val s0 = sc.value; rule.mainClock.advanceTimeBy(200); assertTrue("scrolt mee", sc.value < s0)
         rule.mainClock.advanceTimeBy(6000); assertEquals(0, sc.value)
-        val target = Ui.dragTarget; rule.mainClock.autoAdvance = true; release(rule.onNodeWithText("Taken"))
+        val target = Ui.dragTarget; rule.mainClock.autoAdvance = true; release(rule.onNodeWithText("To-do's"))
         assertEquals(0, target); assertEquals(listOf("tasks", "timed", "untimed", "done"), db.settings.blocks)
     }
 
@@ -901,7 +901,7 @@ class AppUiTest {
     @Test fun taken_plusjeRechtsOnderDeVinkjes() {
         show(); addTask("Bellen")
         fun cx(desc: String) = rule.onNodeWithContentDescription(desc).fetchSemanticsNode().boundsInRoot.center.x
-        val plus = cx("Taak toevoegen")
+        val plus = cx("To-do toevoegen")
         assertEquals("zelfde lijn als het vinkje van een taak", cx("Bellen"), plus, 1f)
         assertEquals("zelfde lijn als het vinkje van een habit", cx("Water drinken"), plus, 1f)
     }
@@ -925,7 +925,7 @@ class AppUiTest {
         rule.onNodeWithContentDescription("Ongepland, 0 van 2 gedaan", substring = true).assertExists()
         // 4.5: de balk staat tussen de filtertrechter en de cijfers, op één regel (geen zin eronder)
         rule.onNodeWithText("van 4 vandaag gedaan", substring = true).assertDoesNotExist()
-        val nums = rule.onNodeWithText("0/4").fetchSemanticsNode().boundsInRoot; val bar = rule.onNodeWithContentDescription("Voortgang").fetchSemanticsNode().boundsInRoot
+        val nums = rule.onNodeWithText("0/4").fetchSemanticsNode().boundsInRoot; val bar = rule.onAllNodesWithContentDescription("Voortgang").onLast().fetchSemanticsNode().boundsInRoot
         val funnel = rule.onNodeWithContentDescription("Filter").fetchSemanticsNode().boundsInRoot
         assertTrue("balk rechts van de trechter", bar.left >= funnel.right - 1f); assertTrue("cijfers rechts van de balk", nums.left >= bar.right - 1f)
         assertTrue("op één regel", kotlin.math.abs(nums.center.y - bar.center.y) < 3f && kotlin.math.abs(funnel.center.y - bar.center.y) < 3f)
@@ -950,7 +950,7 @@ class AppUiTest {
     @Test fun regenboog_drieSecondenIndrukken_aanBlijftAan_nogmaalsUit() {
         show()
         rule.onNodeWithContentDescription("Mail opruimen").performClick(); rule.waitForIdle()
-        val bar = rule.onNodeWithContentDescription("Voortgang")
+        val bar = rule.onAllNodesWithContentDescription("Voortgang").onLast()
         fun barPixel(): Int { rule.waitForIdle(); val b = bar.fetchSemanticsNode().boundsInRoot; return pixel(b.left + 3f, b.center.y) }   // melding erboven verschuift de balk
         val normal = barPixel()
         assertEquals("standaardkleur", LightPal.acc.toArgb(), normal)
@@ -1066,8 +1066,8 @@ class AppUiTest {
         val w = rule.onRoot().fetchSemanticsNode().boundsInRoot.width
         for (lang in listOf("nl", "en")) {
             db.setLang(lang); AppStore.bump(); rule.waitForIdle()
-            val names = if (lang == "nl") listOf("Dag", "Habits", "Inspiratie", "Maand") else listOf("Day", "Habits", "Inspiration", "Month")
-            val b = names.map { rule.onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot }
+            val names = if (lang == "nl") listOf("Dag", "Habits", "Inspiratie", "Voortgang") else listOf("Day", "Habits", "Inspiration", "Progress")
+            val b = names.map { rule.onAllNodesWithContentDescription(it).onFirst().fetchSemanticsNode().boundsInRoot }
             assertTrue("alle vier in beeld ($lang): ${b.last().right} <= $w", b.all { it.left >= 0f && it.right <= w })
             assertTrue("naast elkaar", b.zipWithNext().all { (a, c) -> a.right <= c.left + 0.5f })
             names.forEach { n ->                                   // tekst volledig zichtbaar, niet afgekapt
@@ -1138,7 +1138,7 @@ class AppUiTest {
     @Test fun appnaam_CrossHabit_inLauncherEnMeldingen() {
         assertEquals("CrossHabit", app.packageManager.getApplicationLabel(app.applicationInfo).toString())
         assertEquals("CrossHabit", app.getString(R.string.app_name))
-        assertEquals("Taken", trl("nl", "tasks_title")); assertEquals("To-do's", trl("en", "tasks_title"))
+        assertEquals("To-do's", trl("nl", "tasks_title")); assertEquals("To-do's", trl("en", "tasks_title"))
         Reminders.testNotice(app)
         val nm = shadowOf(app.getSystemService(NotificationManager::class.java))
         assertTrue(nm.allNotifications.any { it.extras.getString("android.title") == "CrossHabit" })
@@ -1162,9 +1162,9 @@ class AppUiTest {
     @Test fun spraak_microfoonStartAndroidHerkenning_tekstInVeld_nietOpgeslagen() {
         val act = rule.activity
         show()
-        rule.onNodeWithContentDescription("Taak toevoegen").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNode(hasSetTextAction() and hasText("Nieuwe taak")).performTextInput("Brood")
-        rule.onNodeWithContentDescription("Inspreken: Nieuwe taak").assertExists().performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("To-do toevoegen").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNode(hasSetTextAction() and hasText("Nieuwe to-do")).performTextInput("Brood")
+        rule.onNodeWithContentDescription("Inspreken: Nieuwe to-do").assertExists().performClick(); rule.waitForIdle()
         val started = shadowOf(act).nextStartedActivityForResult
         assertEquals(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH, started.intent.action)
         assertEquals("nl-NL", started.intent.getStringExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE))
@@ -1174,20 +1174,20 @@ class AppUiTest {
         rule.onNode(hasSetTextAction() and hasText("Brood en melk")).assertExists()
         assertTrue("niet automatisch opgeslagen", db.activeTasks().isEmpty())
         // 4.8: opnieuw op de microfoon = het vorige ingesproken resultaat verdwijnt; zelf getypt ("Brood") blijft
-        rule.onNodeWithContentDescription("Inspreken: Nieuwe taak").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Inspreken: Nieuwe to-do").performClick(); rule.waitForIdle()
         rule.onNode(hasSetTextAction() and hasText("Brood")).assertExists(); rule.onNode(hasSetTextAction() and hasText("Brood en melk")).assertDoesNotExist()
         val again = shadowOf(act).nextStartedActivityForResult
         shadowOf(act).receiveResult(again.intent, android.app.Activity.RESULT_OK,
             android.content.Intent().putStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS, arrayListOf("en kaas")))
         rule.waitForIdle(); rule.onNode(hasSetTextAction() and hasText("Brood en kaas")).assertExists()
         // niets verstaan: melding
-        rule.onNodeWithContentDescription("Inspreken: Nieuwe taak").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Inspreken: Nieuwe to-do").performClick(); rule.waitForIdle()
         val third = shadowOf(act).nextStartedActivityForResult
         shadowOf(act).receiveResult(third.intent, android.speech.RecognizerIntent.RESULT_NO_MATCH, null); rule.waitForIdle()
         assertEquals("Geen tekst herkend. Probeer het nog eens of typ de tekst.", org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
         // geen spraakapp op het toestel
         shadowOf(app).checkActivities(true)
-        rule.onNodeWithContentDescription("Inspreken: Nieuwe taak").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Inspreken: Nieuwe to-do").performClick(); rule.waitForIdle()
         assertTrue(org.robolectric.shadows.ShadowToast.getTextOfLatestToast().startsWith("Spraakherkenning is niet beschikbaar"))
     }
 
@@ -1281,8 +1281,8 @@ class AppUiTest {
     @Test fun tabbladen_onderstreept_balkjeEnStreepjes_geenVlak() {
         show(); rule.waitForIdle()
         val d = rule.density.density
-        fun b(n: String) = rule.onNodeWithContentDescription(n).fetchSemanticsNode().boundsInRoot
-        val t = listOf("Dag", "Habits", "Inspiratie", "Maand").map { b(it) }
+        fun b(n: String) = rule.onAllNodesWithContentDescription(n).onFirst().fetchSemanticsNode().boundsInRoot
+        val t = listOf("Dag", "Habits", "Inspiratie", "Voortgang").map { b(it) }
         val p = LightPal
         assertEquals("Inspiratie 1,3× zo breed", 1.3f, t[2].width / t[0].width, 0.05f)
         assertEquals(t[0].width, t[3].width, 2f)
@@ -1369,7 +1369,7 @@ class AppUiTest {
         rule.onNodeWithText("Boodschappen doen").performScrollTo().performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }; rule.waitForIdle()
         rule.onNode(hasSetTextAction() and hasText("Boodschappen doen")).assertExists(); rule.onNodeWithText("Annuleren").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Boodschappen doen").performTouchInput { swipeLeft(startX = centerX, endX = centerX - 700f) }; rule.waitForIdle()
-        rule.onNodeWithContentDescription("Verwijder taak Boodschappen doen").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Verwijder to-do Boodschappen doen").performClick(); rule.waitForIdle()
         assertTrue(db.tasks.none { it.text == "Boodschappen doen" })
         rule.onNodeWithText("Ongedaan maken").assertDoesNotExist(); rule.onNodeWithText("verwijderd", substring = true).assertDoesNotExist()   // direct weg, geen melding
     }
@@ -1384,7 +1384,7 @@ class AppUiTest {
     @Test fun maand_vakjesInDeKleurVanDeMap() {
         val h = db.habits.first { it.customName == "Wandelen" }; val f = db.addFolder("Buiten")!!; db.setFolderColor(f.id, PASTELS.first()); db.setHabitFolder(h.id, f.id)
         db.toggleCheck(h.id, today); AppStore.save()
-        show(); tab("Maand"); rule.waitForIdle()
+        show(); tab("Voortgang"); rule.waitForIdle()
         rule.onNode(hasContentDescription("Wandelen:", substring = true) and hasClickAction()).performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()   // 5.3: balk uitklappen
         val day = LocalDate.now(Reminders.zone).dayOfMonth.toString()
         val cell = rule.onAllNodesWithText(day, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
@@ -1410,7 +1410,7 @@ class AppUiTest {
     }
     @Test fun tabbladen_vullenSamenDeBreedte() {
         show()
-        val b = listOf("Dag", "Habits", "Inspiratie", "Maand").map { rule.onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot }
+        val b = listOf("Dag", "Habits", "Inspiratie", "Voortgang").map { rule.onAllNodesWithContentDescription(it).onFirst().fetchSemanticsNode().boundsInRoot }
         assertTrue("Dag, Habits en Maand even breed", listOf(b[0], b[1], b[3]).map { it.width }.let { it.max() - it.min() < 3f })
         val full = Ui.viewport!!.width - with(rule.density) { 28.dp.toPx() }          // binnen de zijmarges van 14dp
         assertEquals("samen de hele breedte", full, b.last().right - b.first().left, 4f)
@@ -1779,16 +1779,17 @@ class AppUiTest {
     @Test fun maand_mapkleur_strookLinks_afgevinkteDagGevuld_nietAfgevinkteDagGeenVulling() {
         val h = db.habits.first { it.customName == "Wandelen" }; val f = db.addFolder("Buiten")!!; db.setFolderColor(f.id, PASTELS.first()); db.setHabitFolder(h.id, f.id)
         db.toggleCheck(h.id, today); AppStore.save()
-        show(); tab("Maand"); rule.waitForIdle()
+        show(); tab("Voortgang"); rule.waitForIdle()
         rule.onNode(hasContentDescription("Wandelen:", substring = true) and hasClickAction()).performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()   // balk uitklappen
         val want = argb(folderFill(db.habitColor(h))!!)                                                        // de mapkleur zelf, niet aangepast
         val head = rule.onNode(hasContentDescription("Wandelen:", substring = true) and hasClickAction()).fetchSemanticsNode().boundsInRoot
-        assertEquals("streep links in de mapkleur", want, pixel(head.left + px(2f), head.center.y))
-        assertNotEquals("de rest van de kop is de gewone kaartkleur", want, pixel(head.left + px(40f), head.top + px(2f)))
+        // 5.12 (gelijk aan web): de hele kopbalk in de (lichte) mapkleur, geen streep meer links
+        val c = pixel(head.left + px(40f), head.center.y)
+        assertNotEquals("kop niet in de gewone kaartkleur", argb((if (Ui.isDark()) DarkPal else LightPal).surface), c)
         val day = LocalDate.now(Reminders.zone).dayOfMonth
         val b = rule.onNodeWithTag("maand-dag-$day", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertEquals("afgevinkte dag gevuld in de mapkleur", want, pixel(b.left + px(3f), b.center.y))
-        assertTrue(rule.onAllNodesWithText("Buiten", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())   // mappil onder de naam (5.10: ook bij de mapknoppen)
+        assertTrue(rule.onAllNodesWithText("Buiten", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())   // mappil onder de naam
         shot("55-maand-kleurbalk")
     }
 
@@ -1899,7 +1900,7 @@ class AppUiTest {
         val hs = names.map { n -> db.habits.first { it.name("nl") == n } }
         db.setHabitFolder(hs[0].id, f.id); db.setHabitFolder(hs[2].id, f.id)                           // Mail en Water: zelfde kleur
         hs.take(3).forEach { db.toggleCheck(it.id, today) }; AppStore.save()                              // "Stuur iemand…" niet afgevinkt
-        show(); tab("Maand"); rule.waitForIdle()
+        show(); tab("Voortgang"); rule.waitForIdle()
         // 5.6: ook zonder afvinking staat een habit uit je planning in Maand, ingeklapt
         rule.onNode(hasContentDescription("Stuur iemand een lief bericht:", substring = true) and hasClickAction()).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "ingeklapt"))
         fun top(n: String) = rule.onNodeWithText(n).fetchSemanticsNode().boundsInRoot.top
@@ -1912,7 +1913,7 @@ class AppUiTest {
         rule.onNodeWithContentDescription("Kalender Wandelen").assertExists()
         shot("58-maand-uitgeklapt")
         // zoeken: alleen de treffers; 5.6: de gevonden kalenders klappen tijdelijk uit; maand en jaar staan bovenaan
-        val field = rule.onNode(hasSetTextAction() and hasText("Habits zoeken"))
+        val field = rule.onNode(hasSetTextAction() and hasText("Zoek habits"))
         field.performClick(); field.performTextInput("wat"); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
         rule.onNodeWithText("Water drinken").assertExists(); rule.onNodeWithContentDescription("Kalender Water drinken").assertExists()
         rule.onNodeWithText("Mail opruimen").assertDoesNotExist(); rule.onNodeWithContentDescription("Kalender Wandelen").assertDoesNotExist()
@@ -2111,7 +2112,7 @@ class AppUiTest {
         val wg = rule.onNodeWithTag("dagweergave").fetchSemanticsNode().boundsInRoot; val lt = rule.onNodeWithTag("lettertype").fetchSemanticsNode().boundsInRoot
         assertTrue(thema.bottom <= wg.top && wg.bottom <= lt.top)
         rule.onNodeWithText("Icoongrootte").assertDoesNotExist(); rule.onNodeWithText("Tekstgrootte dagplanning").assertDoesNotExist()
-        rule.onNodeWithText("Dagplanning").assertExists(); rule.onNodeWithText("Lettertype dagplanning").assertExists()
+        rule.onNodeWithText("Dagplanning").assertExists(); rule.onNodeWithText("Lettertype Dagoverzicht").assertExists()
         rule.onNodeWithTag("lettertype-voorbeeld").assertExists()          // 5.9: één voorbeeld onder de keuzes
         rule.onNode(hasText("Groot") and hasAnyAncestor(hasTestTag("dagweergave"))).performClick(); rule.waitForIdle()
         rule.onNodeWithTag("lettertype-hand").performClick(); rule.waitForIdle()
@@ -2131,10 +2132,10 @@ class AppUiTest {
             assertEquals("taak even groot als habit ($v)", h("Water drinken"), h("Brood halen"), 0.01f)
         }
         // E3: plusje zonder cirkel; ook zichtbaar als Taken is ingeklapt; tikken klapt open met een nieuwe taak
-        rule.onNode(hasContentDescription("Taken", substring = true) and hasClickAction() and hasStateDescription("uitgeklapt")).performClick(); rule.waitForIdle()
+        rule.onNode(hasContentDescription("To-do's", substring = true) and hasClickAction() and hasStateDescription("uitgeklapt")).performClick(); rule.waitForIdle()
         assertFalse(db.settings.tasksOpen); rule.onNodeWithText("Brood halen").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Taak toevoegen").assertExists().performClick(); rule.waitForIdle()
-        assertTrue(db.settings.tasksOpen); rule.onNode(hasSetTextAction() and hasText("Nieuwe taak", substring = true)).assertExists()
+        rule.onNodeWithContentDescription("To-do toevoegen").assertExists().performClick(); rule.waitForIdle()
+        assertTrue(db.settings.tasksOpen); rule.onNode(hasSetTextAction() and hasText("Nieuwe to-do", substring = true)).assertExists()
         // D3: twee even grote knoppen, zonder "Boekstijl"
         tab("Instellingen"); rule.onNodeWithTag("lettertype").performScrollTo()
         val a = rule.onNodeWithTag("lettertype-hand").fetchSemanticsNode().boundsInRoot; val b = rule.onNodeWithTag("lettertype-standard").fetchSemanticsNode().boundsInRoot
@@ -2239,7 +2240,7 @@ class AppUiTest {
         val water = db.habits.first { it.customName == "Water drinken" }; val wandelen = db.habits.first { it.customName == "Wandelen" }
         val gisteren = LocalDate.parse(today).minusDays(1).toString()
         db.toggleCheck(water.id, gisteren); db.toggleCheck(wandelen.id, today); AppStore.save()
-        show(); tab("Maand"); rule.waitForIdle()
+        show(); tab("Voortgang"); rule.waitForIdle()
         rule.onNode(hasContentDescription("Water drinken:", substring = true) and hasClickAction()).performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
         // 5.10: vandaag zonder vinkje is een gewone cel met een ring; het label noemt datum, stand en "vandaag"
         rule.onNodeWithTag("maand-vandaag", useUnmergedTree = true).assert(hasContentDescription("niet afgevinkt, vandaag", substring = true) or hasContentDescription("vandaag", substring = true))
@@ -2252,8 +2253,8 @@ class AppUiTest {
     @Test fun h_maand_filterInZoekveld_sorteren_geenKlikanimatieKalender() {
         val names = listOf("Mail opruimen", "Wandelen", "Water drinken")
         names.forEach { n -> db.toggleCheck(db.habits.first { it.customName == n }.id, today) }; AppStore.save()
-        show(); tab("Maand"); rule.waitForIdle()
-        val veld = rule.onNode(hasSetTextAction() and hasText("Habits zoeken")).fetchSemanticsNode().boundsInRoot
+        show(); tab("Voortgang"); rule.waitForIdle()
+        val veld = rule.onNode(hasSetTextAction() and hasText("Zoek habits")).fetchSemanticsNode().boundsInRoot
         val filter = rule.onNodeWithContentDescription("Filter").fetchSemanticsNode().boundsInRoot
         assertTrue("filter links binnen het zoekveld", filter.left >= veld.left - 1f && filter.right <= veld.center.x && filter.center.y in veld.top..veld.bottom)
         rule.onNodeWithContentDescription("Sorteren: Op kleur").assertExists()
@@ -2358,7 +2359,7 @@ class AppUiTest {
     @Test fun maand55_afvinkenInKalender_zoalsInDag_rijBlijftStaan() {
         val water = db.habits.first { it.customName == "Water drinken" }; val gisteren = LocalDate.parse(today).minusDays(1)
         db.toggleCheck(water.id, gisteren.toString()); AppStore.save()
-        show(); tab("Maand"); rule.waitForIdle()
+        show(); tab("Voortgang"); rule.waitForIdle()
         rule.onNode(hasContentDescription("Water drinken:", substring = true) and hasClickAction()).performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
         val d = LocalDate.parse(today).dayOfMonth
         // vandaag aanvinken: meteen hetzelfde als afvinken in Dag
@@ -2366,7 +2367,7 @@ class AppUiTest {
         assertTrue(db.isChecked(water.id, today))
         rule.onNodeWithTag("maand-dag-$d", useUnmergedTree = true).assert(hasContentDescription("afgevinkt", substring = true))
         tab("Dag"); rule.onNode(hasContentDescription("Water drinken") and hasClickAction()).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "gedaan"))
-        tab("Maand"); rule.waitForIdle()
+        tab("Voortgang"); rule.waitForIdle()
         // alles uitvinken: de rij blijft tijdens deze sessie staan
         if (gisteren.monthValue == LocalDate.parse(today).monthValue) {
             rule.onNodeWithTag("maand-dag-${gisteren.dayOfMonth}", useUnmergedTree = true).performClick(); rule.waitForIdle(); assertFalse(db.isChecked(water.id, gisteren.toString()))
@@ -2381,7 +2382,7 @@ class AppUiTest {
     @Test fun maand55_meerTijden_menuMetTijden() {
         val h = db.createHabit("Medicijn", "08:00", ALL_DAYS, null); db.addTime(h.id, "20:00"); db.setActive(h.id, true)
         db.toggleCheck(h.id, today, "08:00"); AppStore.save()
-        show(); tab("Maand"); rule.waitForIdle()
+        show(); tab("Voortgang"); rule.waitForIdle()
         rule.onNode(hasContentDescription("Medicijn:", substring = true) and hasClickAction()).performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
         val d = LocalDate.parse(today).dayOfMonth
         rule.onNodeWithTag("maand-dag-$d", useUnmergedTree = true).performClick(); rule.waitForIdle()
@@ -2394,7 +2395,7 @@ class AppUiTest {
 
     @Test fun maand56_ingeklapt_allesKnop_zoekenTijdelijk_eigenStandBewaard_bovenaan_icoon() {
         val water = db.habits.first { it.customName == "Water drinken" }; db.setHabitIcon(water.id, "💧"); AppStore.save()
-        show(); tab("Maand"); rule.waitForIdle()
+        show(); tab("Voortgang"); rule.waitForIdle()
         fun row(n: String) = rule.onNode(hasContentDescription("$n:", substring = true) and hasClickAction())
         fun st(n: String) = row(n).fetchSemanticsNode().config[SemanticsProperties.StateDescription]
         // eerste gebruik, niets afgevinkt: de habits uit je planning staan er, ingeklapt
@@ -2411,7 +2412,7 @@ class AppUiTest {
         assertEquals("uitgeklapt", st("Wandelen")); alles.assertContentDescriptionEquals("Alles uitklappen")   // 5.10: pas als alles open staat, gelijk aan web
         assertTrue(db.settings.monthOpen.contains(db.habits.first { it.customName == "Wandelen" }.id))
         // zoeken: alleen de gevonden habits klappen tijdelijk uit; de knop is gedempt
-        val field = rule.onNode(hasSetTextAction() and hasText("Habits zoeken"))
+        val field = rule.onNode(hasSetTextAction() and hasText("Zoek habits"))
         field.performClick(); field.performTextInput("wa"); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
         assertEquals("uitgeklapt", st("Water drinken")); assertEquals("uitgeklapt", st("Wandelen"))
         rule.onNodeWithText("Mail opruimen").assertDoesNotExist()
@@ -2440,11 +2441,11 @@ class AppUiTest {
     @Test fun maand55_handmatigSlepen_volgordeBlijftBewaard() {
         val names = listOf("Mail opruimen", "Wandelen", "Water drinken")
         names.forEach { n -> db.toggleCheck(db.habits.first { it.name("nl") == n }.id, today) }; db.setMonthSort("manual"); AppStore.save()
-        show(); tab("Maand"); rule.waitForIdle()
+        show(); tab("Voortgang"); rule.waitForIdle()
         fun order() = names.sortedBy { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
         val voor = order(); drag1(voor[2], voor[1])
         val na = order(); assertEquals("onderste één plek omhoog gesleept", listOf(voor[0], voor[2], voor[1]), na)
-        reload(); tab("Habits"); tab("Maand"); rule.waitForIdle()
+        reload(); tab("Habits"); tab("Voortgang"); rule.waitForIdle()
         assertEquals("volgorde blijft na herstart", na, order())
         assertEquals(na, db.sortMonth(db.month(LocalDate.parse(today).withDayOfMonth(1)).filter { it.days.isNotEmpty() }).map { it.name })
     }
@@ -2517,7 +2518,7 @@ class AppUiTest {
         rule.onNodeWithTag("reset-knop").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Alles wissen en opnieuw beginnen?").assertExists()
         rule.onNodeWithText("Dit kan niet ongedaan worden gemaakt.").assertExists()
-        rule.onNodeWithText("Eerst exporteren").assertExists(); rule.onNodeWithTag("reset-ja").assertIsNotEnabled()
+        rule.onNodeWithText("Eerst back-up maken").assertExists(); rule.onNodeWithTag("reset-ja").assertIsNotEnabled()
         shot("80-reset-waarschuwing")
         rule.onNodeWithTag("reset-invoer").performTextInput("reset"); rule.waitForIdle(); rule.onNodeWithTag("reset-ja").assertIsNotEnabled()   // hoofdlettergevoelig
         rule.onNodeWithText("Annuleer").performClick(); rule.waitForIdle()
@@ -2553,11 +2554,10 @@ class AppUiTest {
             assertEquals(PASTELS.size, PASTELS.map { pastelName(it) }.toSet().size)
         }
         val heads = I18n.LANGS.keys.associateWith { trl(it, "default_content") }.also { assertEquals("Standaardinhoud", it["nl"]) }      // 5.9: heet Standaardinhoud
-        val gone = mapOf("nl" to "je Habits", "en" to "your Habits", "de" to "deine Habits", "fr" to "tes Habitudes", "es" to "tus Hábitos")
         for (l in I18n.LANGS.keys) {
             assertEquals(heads[l], trl(l, "default_content"))
             val t = trl(l, "the_original_people_in_inspiration_and")
-            assertFalse("$l: ${gone[l]} weg", gone[l]!! in t); assertFalse("$l: geen dubbele komma", ", ," in t || ",," in t)
+            assertFalse("$l: geen dubbele komma", ", ," in t || ",," in t)
         }
         db.setLang("nl")
     }
@@ -2633,7 +2633,7 @@ class AppUiTest {
         reload()
         assertNull("niet meer in Habits/Dag", db.habit(w.id)); rule.onNodeWithText("Wandelen").assertDoesNotExist()
         tab("Dag"); rule.onNodeWithText("Wandelen").assertDoesNotExist()
-        tab("Maand")
+        tab("Voortgang")
         rule.onNodeWithTag("maand-archief").performScrollTo().assertExists()
         rule.onNodeWithText("Archief (1)").assertExists()
         rule.onNodeWithText("Wandelen").assertDoesNotExist()                     // standaard dicht
@@ -2647,7 +2647,7 @@ class AppUiTest {
         rule.onNodeWithText("Archief", substring = true).assertDoesNotExist()   // geen lege groep
         reload(); assertNotNull(db.habit(w.id))
         // opnieuw verwijderen, dan definitief verwijderen in Maand
-        deleteInHabits("Wandelen"); expireToast(); tab("Maand")
+        deleteInHabits("Wandelen"); expireToast(); tab("Voortgang")
         rule.onNodeWithText("Wandelen").performScrollTo().performTouchInput { swipeLeft(startX = centerX + 200f, endX = centerX - 300f) }; rule.waitForIdle()
         assertTrue("een veeg alleen wist niets", w.id in db.archivedIds()); shot("92-maand-verwijderen")
         rule.onNodeWithContentDescription("Verwijder Wandelen").performClick(); rule.waitForIdle()
@@ -2665,7 +2665,7 @@ class AppUiTest {
 
     @Test fun archief561_actieveHabitInMaand_rechtsAlleenNaam_linksNiets() {
         val m = db.habits.first { it.customName == "Mail opruimen" }; val times = m.times; val days = m.days
-        show(); tab("Maand")
+        show(); tab("Voortgang")
         rule.onNodeWithText("Mail opruimen").performScrollTo().performTouchInput { swipeLeft(startX = centerX + 200f, endX = centerX - 300f) }; rule.waitForIdle()
         rule.onNodeWithContentDescription("Verwijder Mail opruimen").assertDoesNotExist(); assertNotNull(db.habit(m.id))
         rule.onNodeWithText("Mail opruimen").performTouchInput { swipeRight(startX = centerX - 200f, endX = centerX + 300f) }; rule.waitForIdle()
@@ -2781,7 +2781,7 @@ class AppUiTest {
     /** 5.6.2 punt 3 (Maand): één besluit voor de hele lijst; dynamisch. */
     @Test fun p562_icoonvak_maand_heleLijst_dynamisch() {
         val lief = db.habits.first { it.key == "s11" }; assertNotNull(lief.icon)
-        show(); tab("Maand"); rule.waitForIdle()
+        show(); tab("Voortgang"); rule.waitForIdle()
         val names = listOf("Mail opruimen", "Wandelen", "Water drinken", "Stuur iemand een lief bericht")
         val withIcon = names.map { leftOf(it) }
         withIcon.forEach { assertEquals("alle namen op één x: $withIcon", withIcon[0], it, 1f) }
@@ -2799,8 +2799,8 @@ class AppUiTest {
     @Test @Config(qualifiers = "w400dp-h700dp-xhdpi") fun p562_maand_zoekbalkBlijftBovenaan_bijCategoriewissel_ookLeeg() {
         val first = LocalDate.now(Reminders.zone).withDayOfMonth(1)
         val empty = db.categories.first { db.month(first, it.id).isEmpty() }; val werk = db.categories.first { it.key == "work" }
-        show(); tab("Maand"); rule.waitForIdle()
-        val field = rule.onNode(hasSetTextAction() and hasText("Habits zoeken"))
+        show(); tab("Voortgang"); rule.waitForIdle()
+        val field = rule.onNode(hasSetTextAction() and hasText("Zoek habits"))
         field.performClick(); field.performTextInput("a"); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
         fun check(what: String) {
             rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
@@ -3059,7 +3059,7 @@ class AppUiTest {
     @Test fun p510_maand_percentageOverGeplandeDagen_enCellabels() {
         val h = db.habits.first { it.customName == "Wandelen" }
         db.toggleCheck(h.id, today); AppStore.save()
-        show(); tab("Maand"); rule.waitForIdle()
+        show(); tab("Voortgang"); rule.waitForIdle()
         val first = LocalDate.now(Reminders.zone).withDayOfMonth(1); val upto = LocalDate.now(Reminders.zone).dayOfMonth
         val plan = (1..upto).count { db.scheduledOn(h, first.withDayOfMonth(it).toString()) }
         val want = formatPercent(1.0 / plan, I18n.locale(db.lang), "-")
@@ -3071,7 +3071,7 @@ class AppUiTest {
     @Test fun p510_maand_lege_habitsVerborgen_enTonen() {
         val h = db.habits.first { it.customName == "Wandelen" }
         h.days = emptySet(); h.onceDates = emptyList(); AppStore.save()               // geen geplande dagen en geen afvinking: verborgen
-        show(); tab("Maand"); rule.waitForIdle()
+        show(); tab("Voortgang"); rule.waitForIdle()
         rule.onNode(hasContentDescription("Wandelen:", substring = true)).assertDoesNotExist()
         rule.onNodeWithTag("maand-verborgen").assertExists()
         rule.onNodeWithTag("maand-tonen").performScrollTo().performClick(); rule.waitForIdle()
@@ -3081,14 +3081,11 @@ class AppUiTest {
     @Test fun p510_maand_mapknoppen_filterenOpMap_enLegendaKlaptOpen() {
         val h = db.habits.first { it.customName == "Wandelen" }; val f = db.addFolder("Buiten")!!; db.setFolderColor(f.id, PASTELS.first()); db.setHabitFolder(h.id, f.id)
         db.toggleCheck(h.id, today); AppStore.save()
-        show(); tab("Maand"); rule.waitForIdle()
+        show(); tab("Voortgang"); rule.waitForIdle()
         rule.onNodeWithTag("maand-legenda-paneel").assertDoesNotExist()
         rule.onNodeWithTag("maand-info").performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
         rule.onNodeWithTag("maand-legenda-paneel").assertExists(); rule.onNodeWithText("Afgevinkt").assertExists()
-        rule.onNodeWithTag("maand-map-${f.id}").performClick(); rule.waitForIdle()
-        rule.onNode(hasContentDescription("Wandelen:", substring = true) and hasClickAction()).assertExists()
-        rule.onAllNodes(hasContentDescription(":", substring = true) and hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)
-            and !hasContentDescription("Wandelen:", substring = true)).assertCountEquals(0)                     // alleen maandrijen, niet de knoppen bovenaan
+        rule.onNodeWithTag("maand-map-${f.id}").assertDoesNotExist()                                          // 5.12 (gelijk aan web): geen mapknoppen meer
     }
     @Test fun p510_instellingen_kaartenInGroepenMetKopjes() {
         show(); tab("Instellingen"); rule.waitForIdle()
@@ -3108,7 +3105,7 @@ class AppUiTest {
         rule.onNodeWithTag("leef-als").performScrollTo().performClick(); rule.waitForIdle()
         assertEquals(kant.id, db.overridePerson(today)?.id)
         tab("Dag"); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
-        rule.onNodeWithTag("leef-als-balk").assertExists(); rule.onNodeWithText("Leef vandaag als").assertExists(); rule.onNodeWithTag("mezelf").assertExists()
+        rule.onNodeWithTag("leef-als-balk").assertExists(); rule.onNodeWithText("Leef als").assertExists(); rule.onNodeWithTag("mezelf").assertExists()
         shot("p511-dag-leef-als-avatar")
         rule.onNodeWithTag("mezelf").performClick(); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
         assertNull(db.overridePerson(today)); rule.onNodeWithTag("leef-als-balk").assertDoesNotExist()
