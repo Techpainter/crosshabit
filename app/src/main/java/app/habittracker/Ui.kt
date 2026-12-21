@@ -248,7 +248,7 @@ object Ui {
     /** Welke taak open staat om te bewerken ("new" = de invoerregel voor een nieuwe taak). */
     var taskEdit by mutableStateOf<String?>(null)
     /** Bewaar, plan meldingen opnieuw, en teken bij. */
-    fun commit(ctx: Context) { AppStore.save(); Reminders.herplanMeldingen(ctx); AppStore.bump() }
+    fun commit(ctx: Context) { AppStore.saveSoon(); Reminders.herplanMeldingen(ctx); AppStore.bump() }
     fun resetFilters(categoryId: String) { filters.keys.toList().forEach { if (filters[it] == categoryId) filters[it] = ALL } }
 }
 

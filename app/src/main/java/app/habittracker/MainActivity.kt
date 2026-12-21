@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() { try { unregisterReceiver(powerReceiver); unregisterReceiver(clockReceiver) } catch (e: Exception) { }; super.onDestroy() }
     // openen: nieuwe dag controleren (taken archiveren), tonen wat nu aan de beurt is (niets inhalen) en de uurtik starten
     override fun onResume() { super.onResume(); updatePowerSave(); dayCheck(this); Reminders.deliver(this); scheduleTick() }
-    override fun onPause() { handler.removeCallbacks(tick); super.onPause() }
+    override fun onPause() { handler.removeCallbacks(tick); AppStore.flush(); super.onPause() }      // A-06: wat nog klaarstaat meteen opslaan
 
     /** Statusbalk- en navigatiebalkiconen en vensterachtergrond volgen het gekozen thema (live). */
     @Composable private fun SystemBars() {

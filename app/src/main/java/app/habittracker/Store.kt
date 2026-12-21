@@ -80,16 +80,33 @@ object AppStore {
      * lukt het niet, dan krijgt de gebruiker één keer een melding met de vraag te exporteren.
      */
     @Synchronized fun save() {
+        cancelSoon()
         val p = prefs ?: return
         if (rescue?.kept == false) return            // onleesbare gegevens konden niet apart bewaard worden: niets overschrijven tot de gebruiker koos
-        val data = Json.writeV2(_db).toString(); val run = Json.writeRuntime(rt).toString()
+        // 5.11 (fase 4, A-06): hier alleen de JSON-boom opbouwen (een kopie, los van de gegevens); omzetten naar tekst en wegschrijven
+        // gebeuren op de schrijfthread. Zo blijft de hoofdthread vrij, ook bij veel gegevens.
+        val data = Json.writeV2(_db); val run = Json.writeRuntime(rt)
         writer.execute {
-            val ok = runCatching { p.edit().putString(KEY_V2, data).putString(KEY_RT, run).commit() }.getOrDefault(false)
+            val ok = runCatching { p.edit().putString(KEY_V2, data.toString()).putString(KEY_RT, run.toString()).commit() }.getOrDefault(false)
             if (!ok && !saveFailedShown) { saveFailedShown = true; main.post { onSaveFailed?.invoke() } }
         }
     }
+    /**
+     * 5.11 (A-06): opslaan na een tik in de app. Snel na elkaar (slepen, veel afvinken) wordt dat één opslag, kort daarna.
+     * Gaat de app naar de achtergrond, dan wordt meteen opgeslagen ([flush]). Meldingen en andere achtergrondtaken gebruiken [save].
+     */
+    fun saveSoon() {
+        if (Looper.myLooper() != Looper.getMainLooper()) { save(); return }
+        if (soon != null) return
+        val r = Runnable { soon = null; save() }; soon = r; main.postDelayed(r, SAVE_DELAY_MS)
+    }
+    private var soon: Runnable? = null
+    private const val SAVE_DELAY_MS = 300L
+    private fun cancelSoon() { soon?.let { main.removeCallbacks(it) }; soon = null }
+    /** Wat nog klaarstaat meteen opslaan (de app gaat naar de achtergrond). */
+    fun flush() { if (soon != null) save() }
     /** Alleen voor tests: wachten tot alles is weggeschreven. */
-    fun flushForTests() { writer.submit {}.get() }
+    fun flushForTests() { flush(); writer.submit {}.get() }
     /**
      * 5.6 (H1): een sleep (habit of groep) of het in- of uitklappen van een groep in Dag. Bij de tweede keer verdwijnt de uitleg
      * meteen en komt hij niet meer terug (ook niet bij een volgende opening). Telt alleen zolang de uitleg er staat.
@@ -116,7 +133,7 @@ object AppStore {
     /** 5.11 (audit A-02): import met een reserve van de huidige gegevens, zodat hij ongedaan kan worden. */
     fun importDb(d: Db) {
         val prev = Json.writeV2(_db).toString(); importUndo = prev
-        prefs?.edit()?.putString(KEY_IMPORT_UNDO, prev)?.commit()
+        val p = prefs; if (p != null) writer.execute { p.edit().putString(KEY_IMPORT_UNDO, prev).commit() }      // A-06: niet op de hoofdthread
         replaceDb(d); rt.cursor = System.currentTimeMillis()
     }
     /** 5.11: de laatste import terugdraaien; false = er is niets om terug te zetten. */
