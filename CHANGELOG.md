@@ -2,6 +2,22 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 5.12 (de volledige webversie op Android, met je agenda)
+- Agenda: afspraken uit de agenda-apps op je toestel (zoals Google Agenda) staan in Dag op hun tijd tussen de geplande habits; hele dagen als smalle regel erboven. Alleen lezen, met toestemming, live bijgewerkt. Aan en uit in Instellingen onder Meldingen. Er gaat niets mee in de export.
+- Habits:
+  - één veld "Zoek of voeg habits toe": hoogstens 3 treffers uit je eigen habits en de standaardhabits, de stippelrij voegt de getypte tekst toe (met tijd en dagen), meer regels plakken importeert; de eerste keer een kleine uitleg over plakken;
+  - een treffer die "al in je lijst" staat, springt naar die habit en laat hem even iets groter worden;
+  - nieuwe habitkaart: icoonvak, naam met tijd, v-tje, schakelaar voor Dag; opengeklapt het doel, de dagknoppen als één balk, Once en het potlood;
+  - mappen pauzeren met de knop in de kop, ook Ongesorteerd; Dag toont dan één regel die naar de map leidt;
+  - kalenderknop: dagknoppen bij alle habits tonen of verbergen;
+  - bewerken met de schakelaar Gepland, dagen per tijdstip en een samenvatting; geen categorie meer.
+- Dag: een nu-lijn in Gepland, een deadline met vlaggetje bij to-do's (rood als hij voorbij is), de balk Leef vandaag als met een avatar van 72 en een knop met verloop.
+- Inspiratie: personen als kaarten met theatericoon en v-tje, een groene puls zolang je als die persoon leeft; geen plusknop meer (toevoegen via het zoekveld); habits bij een persoon zonder dagen of bewerken, de tijd klein achter de naam.
+- Voortgang (was Maand): kopbalk in de mapkleur met v-tje; geen mapknoppen meer, filteren via het filtericoon.
+- Instellingen: groepen met een rond icoon en een korte samenvatting die je openklapt, één tegelijk; geen categorieën meer.
+- Lichte zoekvelden en teksten gelijk aan web (onder andere Voortgang en To-do's).
+- Nog niet op Android: de achtergrondfoto's van bekende personen (wachten op het licentiebestand).
+
 ## Versie 5.11 (gegevens veiliger, filter en avatars, samen met web 5.16)
 - Importeren is ongedaan te maken: na het importeren staat "Ongedaan maken" in beeld en komen je vorige gegevens terug.
 - Importbestanden groter dan 20 MB worden geweigerd.

@@ -1,5 +1,11 @@
 package app.habittracker
 
+import androidx.compose.runtime.setValue
+
+import androidx.compose.runtime.getValue
+
+import androidx.compose.ui.graphics.graphicsLayer
+
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,13 +76,13 @@ import java.time.LocalDate
  */
 @Composable fun SettingsScreen() {
     val ctx = LocalContext.current; val db = AppStore.db; val p = LocalPal.current
-    Text(tr("settings"), color = p.ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, lineHeight = 36.sp, modifier = Modifier.padding(start = 2.dp, top = 6.dp, bottom = 12.dp).semantics { heading() })
-    // 5.10 (gelijk aan web): kaarten in groepen met een kopje; de kaarttitel vervalt als die hetzelfde zou zeggen als het kopje
-    SGroup(tr("settings_group_language"), "groep-taal") {
+    // 5.12 (gelijk aan web): geen zichtbare titel (het tandwiel staat al aan); de kop blijft voor de schermlezer
+    Text(tr("settings"), modifier = Modifier.size(1.dp).semantics { heading() }, fontSize = 1.sp, color = androidx.compose.ui.graphics.Color.Transparent)
+    // geen categorieën meer (wens van Techpainter, 19 dec): pauzeren gaat per map in Habits
+    SGroup(tr("settings_group_language"), "groep-taal", I18n.LANGS[db.lang] ?: db.lang) {
     SCard(null) { LanguageDropdown(db.lang, row = true) { db.setLang(it); Ui.commit(ctx) } }
-    CategoriesCard()
     }
-    SGroup(tr("settings_group_appearance"), "groep-weergave") {
+    SGroup(tr("settings_group_appearance"), "groep-weergave", tr(when (db.settings.theme) { "light" -> "light"; "dark" -> "dark"; else -> "auto" })) {
     SCard(null, tr("theme_follows")) {
         val t = db.settings.theme.takeIf { it == "light" || it == "dark" } ?: "auto"
         PillGroup(t, listOf(Pill("light", tr("light"), SUN), Pill("dark", tr("dark"), MOON), Pill("auto", tr("auto"), MONITOR)), Modifier.testTag("weergave")) {
@@ -84,7 +90,7 @@ import java.time.LocalDate
         }
     }
     }
-    SGroup(tr("settings_group_day"), "groep-dag") {
+    SGroup(tr("settings_group_day"), "groep-dag", tr("sg_sum_day")) {
     SCard(tr("day_planner")) {
         PillGroup(if (db.settings.dayView == "large") "large" else "compact", listOf(Pill("compact", tr("view_compact")), Pill("large", tr("view_large"))), Modifier.testTag("dagweergave")) {
             db.settings.dayView = it; Ui.commit(ctx)
@@ -100,9 +106,9 @@ import java.time.LocalDate
             textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag("lettertype-voorbeeld").clearAndSetSemantics { })
     }
     }
-    SGroup(tr("settings_group_notifications"), "groep-meldingen") { NotificationsCard() }
-    SGroup(tr("settings_group_data"), "groep-gegevens") { DataCard(); PersonsCard(); CleanupCard() }
-    SGroup(tr("settings_group_reset"), "groep-herstellen") { DefaultContentCard(); StartOverCard() }
+    SGroup(tr("settings_group_notifications"), "groep-meldingen", tr("sg_sum_notifications")) { NotificationsCard(); AgendaCard() }
+    SGroup(tr("settings_group_data"), "groep-gegevens", tr("sg_sum_data")) { DataCard(); PersonsCard(); CleanupCard() }
+    SGroup(tr("settings_group_reset"), "groep-herstellen", tr("sg_sum_reset")) { DefaultContentCard(); StartOverCard() }
     val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
     // 5.11 (Techpainter, gelijk aan web): tik op de versie = wat er nieuw is
     var log by remember { mutableStateOf(false) }
@@ -112,21 +118,103 @@ import java.time.LocalDate
     SheetHost(log) { ChangelogSheet { log = false } }
 }
 
-/** 5.10: groep in Instellingen: een kopje (15sp, vet, gedempt) boven één of meer kaarten. */
-@Composable fun SGroup(title: String, tag: String, content: @Composable ColumnScope.() -> Unit) {
-    val p = LocalPal.current
-    Column(Modifier.fillMaxWidth().testTag(tag)) {
-        Text(title, color = p.muted, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 8.dp).semantics { heading() })
-        content()
+/**
+ * 5.12 (wens van Techpainter): afspraken uit de agenda-apps van dit toestel in Dag. Aan = toestemming vragen (READ_CALENDAR);
+ * geweigerd = uitleg en een knop naar de Android-instellingen van de app. Alleen lezen, live, niet in de export.
+ */
+@Composable fun AgendaCard() {
+    val p = LocalPal.current; val ctx = LocalContext.current
+    Agenda.load(ctx)
+    var denied by remember { mutableStateOf(false) }
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        denied = !ok; if (ok) Agenda.set(ctx, true)
+    }
+    val on = Agenda.on && Agenda.granted(ctx)
+    SCard(tr("agenda_title"), tr("agenda_intro"), tag = "agenda-kaart") {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+            .clickable(role = androidx.compose.ui.semantics.Role.Switch) {
+                if (on) Agenda.set(ctx, false)
+                else if (Agenda.granted(ctx)) Agenda.set(ctx, true)
+                else ask.launch(android.Manifest.permission.READ_CALENDAR)
+            }
+            .semantics(mergeDescendants = true) { stateDescription = if (on) tr("on") else tr("off") }.testTag("agenda-schakelaar"),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("agenda_android_on"), color = p.ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            MiniSwitch(on)
+        }
+        if (on) {
+            val n = remember(Agenda.version) { Agenda.itemsOn(ctx, today()).size }
+            Muted(tr("agenda_android_today_0", n), 13.sp, Modifier.padding(top = 4.dp).testTag("agenda-stand"))
+        }
+        if (denied && !Agenda.granted(ctx)) {
+            Text(tr("agenda_android_denied"), color = p.remove, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+            Btn(tr("agenda_android_open"), modifier = Modifier.padding(top = 6.dp)) {
+                runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        }
+        Muted(tr("agenda_android_note"), 12.sp, Modifier.padding(top = 8.dp))
     }
 }
 
-/** Kaart in de stijl van 5.9: afronding 18, titel (rood bij [danger]), optionele uitleg, inhoud. */
+/** 5.12 (gelijk aan web): welke groep open staat; er staat er hoogstens één open, zo blijft Instellingen kort. */
+object SettingsGroups {
+    var open by mutableStateOf<String?>(null)
+    /** Alleen voor tests: alle groepen open, zodat een test elke kaart direct kan bereiken. */
+    var allOpen = false
+}
+private val LocalInGroup = androidx.compose.runtime.compositionLocalOf { false }
+
+private val GROUP_ICONS = mapOf(
+    "groep-taal" to listOf("M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z", "M3.5 12h17", "M12 3c2.6 2.8 2.6 15.2 0 18", "M12 3c-2.6 2.8-2.6 15.2 0 18"),
+    "groep-weergave" to listOf("M19.5 14.6A7.8 7.8 0 1 1 9.4 4.5a6.2 6.2 0 0 0 10.1 10.1z"),
+    "groep-dag" to listOf("M6.5 5.5h11a2.5 2.5 0 0 1 2.5 2.5v9.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5V8a2.5 2.5 0 0 1 2.5-2.5z", "M4 10.2h16", "M8.5 3.5v4M15.5 3.5v4"),
+    "groep-meldingen" to listOf("M6.2 16.5V11a5.8 5.8 0 0 1 11.6 0v5.5l1.6 2H4.6z", "M10 20.5a2 2 0 0 0 4 0"),
+    "groep-gegevens" to listOf("M12 3.6c3.9 0 7 1.2 7 2.6s-3.1 2.6-7 2.6-7-1.2-7-2.6 3.1-2.6 7-2.6z", "M5 6.2v11.6c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6V6.2", "M5 12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6"),
+    "groep-herstellen" to listOf("M4.6 12a7.4 7.4 0 1 0 2.2-5.2", "M4.6 4.4v3.8h3.8"))
+
+/**
+ * 5.12 (gelijk aan web, versie 26): elke groep is een kaart met een rond beige icoon, titel, een korte regel over wat erin zit en het v-tje
+ * van de habitkaart. Alle groepen zijn inklapbaar; er staat er één tegelijk open. De kaarten in een groep staan zonder eigen vlak onder elkaar.
+ */
+@Composable fun SGroup(title: String, tag: String, summary: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    val p = LocalPal.current; val reduced = rememberReducedMotion()
+    val open = SettingsGroups.allOpen || SettingsGroups.open == tag
+    val rot by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f,
+        if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(dampingRatio = .62f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow), label = "sg-chev")
+    val shape = RoundedCornerShape(16.dp)
+    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).glassCard(p, shape, p.surface).testTag(tag)) {
+        Row(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.sheenHi, if (p.dark) Color.Black.copy(alpha = .26f) else Color(0x1A46464B))))
+            .clickable(role = androidx.compose.ui.semantics.Role.Button) { SettingsGroups.open = if (open) null else tag }
+            .semantics(mergeDescendants = true) { heading(); stateDescription = if (open) tr("expanded") else tr("collapsed") }.testTag("$tag-kop")
+            .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(34.dp).clip(CircleShape).background(if (p.dark) Color(0xFF3A3F47) else Color(0xFFEDE4D4)), contentAlignment = Alignment.Center) {
+                SvgPaths(GROUP_ICONS[tag] ?: emptyList(), 20.dp, if (p.dark) p.muted else Color(0xFF6D5E4B), 1.8f)
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(title, color = p.ink, fontSize = 15.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+                if (!summary.isNullOrEmpty()) Text(summary, color = p.muted, fontSize = 12.5.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            androidx.compose.foundation.Canvas(Modifier.size(20.dp).graphicsLayer { rotationZ = rot }) {
+                val w = 2.dp.toPx(); val s = size.width / 24f
+                drawLine(p.ink, Offset(6 * s, 9 * s), Offset(12 * s, 15 * s), w, androidx.compose.ui.graphics.StrokeCap.Round)
+                drawLine(p.ink, Offset(12 * s, 15 * s), Offset(18 * s, 9 * s), w, androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+        }
+        androidx.compose.animation.AnimatedVisibility(open, enter = if (reduced) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(0)) else androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
+            exit = if (reduced) androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(0)) else androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()) {
+            Column(Modifier.fillMaxWidth()) { androidx.compose.runtime.CompositionLocalProvider(LocalInGroup provides true) { content() } }
+        }
+    }
+}
+
+/** Kaart: titel (rood bij [danger]), optionele uitleg, inhoud. In een groep zonder eigen vlak, met een fijne lijn erboven. */
 @Composable fun SCard(title: String?, text: String? = null, danger: Boolean = false, tag: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    val p = LocalPal.current; val shape = RoundedCornerShape(18.dp)
-    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(shape).background(p.surface).border(1.dp, p.line, shape).padding(16.dp)
+    val p = LocalPal.current; val shape = RoundedCornerShape(18.dp); val inGroup = LocalInGroup.current
+    val rule = if (p.dark) Color(0xFF4A505A) else Color(0xFFC9BAA1)
+    Column(Modifier.fillMaxWidth().then(if (inGroup) Modifier.drawBehind { drawRect(rule, Offset.Zero, androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
+            else Modifier.padding(bottom = 12.dp).clip(shape).background(p.surface).border(1.dp, p.line, shape)).padding(16.dp)
         .then(if (tag != null) Modifier.testTag(tag) else Modifier)) {
-        if (title != null) Text(title, color = if (danger) p.remove else p.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 24.sp,
+        if (title != null) Text(title, color = if (danger) p.remove else p.ink, fontSize = if (inGroup) 15.sp else 18.sp, fontWeight = FontWeight.Bold, lineHeight = if (inGroup) 20.sp else 24.sp,
             modifier = Modifier.padding(bottom = 4.dp).semantics { heading() })
         if (text != null) Muted(text, 14.sp, Modifier.padding(bottom = 12.dp))
         content()

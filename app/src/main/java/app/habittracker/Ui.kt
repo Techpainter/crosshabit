@@ -241,6 +241,8 @@ object Ui {
     var askNotifPermission: () -> Unit = {}
     /** 5.10: opent Instellingen (bijv. vanuit de regel over gepauzeerde categorieën bovenaan Dag). */
     var openSettings: () -> Unit = {}
+    /** 5.12: naar een tab (0 Dag, 1 Habits, 2 Inspiratie, 3 Voortgang). */
+    var openTab: (Int) -> Unit = {}
     val snack = SnackbarHostState()
     /** Scope van het hoofdscherm (voor de snackbar met "Ongedaan maken" vanuit gewone functies). */
     var scope: kotlinx.coroutines.CoroutineScope? = null
@@ -451,6 +453,11 @@ val CLOCK_PLUS = listOf("M18 11A8 8 0 1 0 11 19", "M10 6.5V10.5l2.8 1.8", "M18.5
 val FOLDER = listOf("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z")
 /** Map met plusje: "Nieuwe map". */
 val FOLDER_PLUS = FOLDER + listOf("M12 10.5v5M9.5 13h5")
+// 5.12 (gelijk aan web): kalender met v-tje (dagknoppen bij alle habits), pauze en afspelen (map pauzeren)
+val CAL_DAYS = listOf("M5.5 5.5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2z", "M3.5 10h17", "M8 3.5v4", "M16 3.5v4", "M9 14l3 3 3-3")
+val PAUSE = listOf("M9 6.5v11", "M15 6.5v11")
+val PLAY = listOf("M8.5 6v12l9.5-6z")
+val CAL_ICON = listOf("M5.5 5.5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2z", "M3.5 10h17", "M8 3.5v4", "M16 3.5v4")
 /** 4.9: sorteericoon (drie streepjes, steeds korter) en chevron omlaag. */
 val SORT = listOf("M4 7h16", "M4 12h11", "M4 17h6")
 /** 5.7: persoon met plus (nieuwe persoon toevoegen). */
@@ -556,16 +563,18 @@ fun pickDate(ctx: Context, initial: String, min: String? = null, onPick: (String
 
 /** Categorieselector: overal dezelfde. ALL = "Alles", null = geen categorie. */
 /** Weekdagen Ma t/m Zo aan te tikken. */
-@Composable fun WeekdayPicker(days: Set<Int>, onChange: (Set<Int>) -> Unit) {
+@Composable fun WeekdayPicker(days: Set<Int>, off: Boolean = false, onChange: (Set<Int>) -> Unit) {
     val p = LocalPal.current; val letters = dayLetters(AppStore.db.lang)
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (d in 1..7) {
             val on = d in days
-            Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(8.dp)).background(if (on) p.accBtn else p.surface)
-                .border(1.dp, if (on) p.accBtn else p.line, RoundedCornerShape(8.dp))
+            // 5.12 (gelijk aan web): staat het schema uit, dan zijn de onthouden dagen grijsblauw
+            val fill = if (on && off) wkPickColor(p) else if (on) p.accBtn else p.surface
+            Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(8.dp)).background(fill)
+                .border(1.dp, if (on && !off) p.accBtn else p.line, RoundedCornerShape(8.dp))
                 .clickable(role = Role.Checkbox) { onChange(if (on) days - d else days + d) }
                 .semantics { contentDescription = letters[d - 1]; stateDescription = if (on) tr("on") else tr("off") }, contentAlignment = Alignment.Center) {
-                Text(letters[d - 1], color = if (on) p.onBtn else p.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(letters[d - 1], color = if (on && !off) p.onBtn else p.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -576,74 +585,124 @@ fun pickDate(ctx: Context, initial: String, min: String? = null, onPick: (String
  * Habit bewerken, zo compact mogelijk: naam, tijden als kleine chips (tik = wijzigen, ✕ = weg, "+ Tijd" = extra melding),
  * Doel (altijd een veld), weekdagen, categorie (en eventueel map). Elke tijd = eigen melding en eigen regel in Vandaag.
  */
+/** Korte samenvatting van dagen en tijden onder de dagenrij (gelijk aan web planSummary). */
+fun planSummary(days: Set<Int>, times: List<String>, lang: String): String {
+    val d = days.sorted()
+    if (d.isEmpty()) return trl(lang, "habit_not_scheduled")
+    if (d.size == 7 && times.isEmpty()) return trl(lang, "habit_every_day_no_time")
+    val which = if (d.size == 7) trl(lang, "every_day").replaceFirstChar { it.titlecase() } else d.joinToString(", ") { dayLetters(lang)[it - 1] }
+    return if (times.isEmpty()) trl(lang, "habit_days_no_time", which) else trl(lang, "habit_days_at", which, times.joinToString(", "))
+}
+
+/**
+ * Habit bewerken (5.12, gelijk aan web): naam met icoon, Doel, tijden als chips, dagenrij met rechts de schakelaar "Gepland",
+ * samenvatting eronder en de map. Geen categorie meer. Tik op een tijd: de dagenrij geldt dan alleen voor die tijd; nog een tik = tijd wijzigen.
+ * Zonder dagen of met Gepland uit is de habit niet gepland; alleen een lege naam blokkeert Opslaan.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun HabitForm(initName: String = "", initTimes: List<String> = emptyList(), initDays: Set<Int> = ALL_DAYS, initCat: String? = null, initGoal: String? = null,
                           initIcon: String? = null, onCancel: (() -> Unit)? = null, extra: @Composable () -> Unit = {}, modifier: Modifier = Modifier,
-                          onSave: (name: String, times: List<String>, days: Set<Int>, cat: String?, goal: String?, icon: String?) -> Unit) {
-    val p = LocalPal.current; val ctx = LocalContext.current
+                          scheduleSwitch: Boolean = false, initScheduled: Boolean? = null, initTimeDays: Map<String, List<Int>> = emptyMap(),
+                          onSave: (name: String, times: List<String>, days: Set<Int>, cat: String?, goal: String?, icon: String?, scheduled: Boolean, timeDays: Map<String, List<Int>>) -> Unit) {
+    val p = LocalPal.current; val ctx = LocalContext.current; val lang = AppStore.db.lang
     var name by remember { mutableStateOf(initName) }; val times = remember { mutableStateListOf<String>().apply { addAll(normTimes(initTimes)) } }
     var icon by remember { mutableStateOf(initIcon) }
-    var days by remember { mutableStateOf(initDays) }; var cat by remember { mutableStateOf(initCat) }
+    var days by remember { mutableStateOf(initDays) }; val cat = initCat
     var goal by remember { mutableStateOf(initGoal ?: "") }
+    var scheduled by remember { mutableStateOf(initScheduled ?: initDays.isNotEmpty()) }
+    val timeDays = remember { mutableStateMapOf<String, List<Int>>().apply { putAll(initTimeDays) } }
+    var selTime by remember { mutableStateOf<String?>(null) }
     val field = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line)
     fun setTimes(l: List<String?>) { val n = normTimes(l); times.clear(); times.addAll(n) }
-    // 5.7: een tijd die er al staat wordt niet dubbel toegevoegd: zeg dat in het formulier zelf (3 s; de melding bovenin valt achter het venster)
+    fun cleanTD(): Map<String, List<Int>> = times.mapNotNull { t -> val v = (timeDays[t] ?: emptyList()).filter { it in days }.sorted(); if (v.isNotEmpty() && v.size < days.size) t to v else null }.toMap()
     var timeMsg by remember { mutableStateOf("") }
     LaunchedEffect(timeMsg) { if (timeMsg.isNotEmpty()) { kotlinx.coroutines.delay(3000); timeMsg = "" } }
-    // Alleen de velden scrollen; Opslaan en Annuleren blijven altijd zichtbaar, ook boven het toetsenbord.
-    // 5.4: categorie en map staan vast boven Opslaan zolang daar ruimte voor is; op een heel klein scherm (of met heel grote letters) scrollen ze mee
-    val pickers = @Composable {
-        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            CategoryDropdown(cat, includeAll = false, includeNone = true, label = tr("category_2"), block = true) { cat = it }
-            extra()
-        }
-    }
+    val noDays = if (scheduleSwitch) !scheduled || days.isEmpty() else days.isEmpty()
+    val letters = dayLetters(lang)
+    val summary = if (scheduleSwitch && !scheduled) (if (days.isNotEmpty()) tr("schedule_off_days_0", days.sorted().joinToString(", ") { letters[it - 1] }) else tr("habit_not_scheduled"))
+        else planSummary(days, times.toList(), lang)
+    // geen categorie meer (wens van Techpainter, 19 dec): alleen de map
+    val pickers = @Composable { Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { extra() } }
     BoxWithConstraints(modifier) {
-    val fixed = maxHeight >= (150.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) + 130.dp
+    val fixed = maxHeight >= (90.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) + 130.dp
     Column {
       Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-        // 5.4: icoonkiezer direct links van de naam (ook "Geen icoon"); het icoon staat in Dag links van de naam
         Row(verticalAlignment = Alignment.CenterVertically) {
             EmojiButton(icon, "", if (icon.isNullOrEmpty()) tr("choose_icon") else tr("icon_0_2", icon), size = 40, clearable = true, onPick = { icon = it })
             OutlinedTextField(name, { name = it.take(60) }, Modifier.aboveKeyboard().weight(1f).padding(start = 4.dp), singleLine = true, label = { Text(tr("name")) },
                 trailingIcon = { SpeechMic(name, 60, tr("name")) { name = it } }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), shape = RoundedCornerShape(12.dp), colors = field)
         }
-        // Doel is altijd meteen een invulveld (ook bij een net toegevoegde habit)
-        OutlinedTextField(goal, { goal = it.take(80) }, Modifier.aboveKeyboard().fillMaxWidth().padding(top = 6.dp), singleLine = true,
+        OutlinedTextField(goal, { goal = it.take(80) }, Modifier.aboveKeyboard().fillMaxWidth().padding(top = 6.dp).testTag("doelveld"), singleLine = true,
             label = { Text(tr("goal_optional")) }, placeholder = { Text(tr("goal_placeholder")) },
             trailingIcon = { SpeechMic(goal, 80, tr("goal")) { goal = it } },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), shape = RoundedCornerShape(12.dp), colors = field)
-        // tijden en "+ Tijd" in één compacte rij die alleen meegroeit als het nodig is
         FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             times.toList().forEach { tm ->
-                Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(p.chipBg), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.fillMaxHeight().clickable(role = Role.Button) { pickTime(ctx, tm) { nv -> if (nv != tm && nv in times) timeMsg = tr("time_exists", nv) else setTimes(times.map { if (it == tm) nv else it }) } }
-                        .semantics { contentDescription = tr("change_time_0", tm) }.padding(start = 12.dp, end = 4.dp), contentAlignment = Alignment.Center) {
-                        Text(tm, color = p.chipText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                val sel = selTime == tm
+                Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(if (sel) wkOnColor(p) else p.chipBg)
+                    .then(if (sel) Modifier.border(2.dp, p.sage, RoundedCornerShape(20.dp)) else Modifier), verticalAlignment = Alignment.CenterVertically) {
+                    // eerste tik kiest de tijd (de dagenrij geldt dan voor die tijd); nog een tik wijzigt de tijd
+                    Box(Modifier.fillMaxHeight().clickable(role = Role.Button) {
+                        if (!sel) selTime = tm
+                        else pickTime(ctx, tm) { nv ->
+                            if (nv == tm) return@pickTime
+                            if (nv in times) timeMsg = tr("time_exists", nv)
+                            else { setTimes(times.map { if (it == tm) nv else it }); timeDays.remove(tm)?.let { timeDays[nv] = it }; selTime = nv }
+                        }
+                    }.semantics { contentDescription = if (sel) tr("change_time_0", tm) else tr("days_for_time_0", tm); stateDescription = if (sel) tr("on") else "" }
+                        .testTag("tijdchip-$tm").padding(start = 12.dp, end = 4.dp), contentAlignment = Alignment.Center) {
+                        Text(tm, color = if (sel) wkOnInk(p) else p.chipText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { times.remove(tm) }
-                        .semantics { contentDescription = tr("remove_time_0", tm) }, contentAlignment = Alignment.Center) { Text("✕", color = p.chipText, fontSize = 13.sp) }
+                    Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { times.remove(tm); timeDays.remove(tm); if (sel) selTime = null }
+                        .semantics { contentDescription = tr("remove_time_0", tm) }, contentAlignment = Alignment.Center) { Text("✕", color = if (sel) wkOnInk(p) else p.chipText, fontSize = 13.sp) }
                 }
             }
             SmallChip("+ " + tr("time"), tr("add_time")) {
-                                pickTime(ctx, suggestNextTime(times)) { nv -> if (nv in times) timeMsg = tr("time_exists", nv) else setTimes(times + nv) }
+                pickTime(ctx, suggestNextTime(times)) { nv -> if (nv in times) timeMsg = tr("time_exists", nv) else { setTimes(times + nv); selTime = nv } }
             }
         }
         if (timeMsg.isNotEmpty()) Text(timeMsg, color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp).testTag("tijd-melding")
             .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
-        // 5.4: de regel "Zonder tijdstip: geen melding." is weg (meer ruimte voor categorie en map)
-        Legend(tr("weekdays")); WeekdayPicker(days) { days = it }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
+            Box(Modifier.weight(1f)) { selTime?.let { Legend(tr("days_for_time_0", it)) } ?: Legend(tr("weekdays")) }
+            if (scheduleSwitch) Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp))
+                .clickable(role = Role.Switch) { if (scheduled) scheduled = false else { scheduled = true; if (days.isEmpty()) days = ALL_DAYS } }
+                .semantics(mergeDescendants = true) { stateDescription = if (scheduled) tr("on") else tr("off") }.testTag("gepland-schakelaar")
+                .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("scheduled"), color = p.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 8.dp))
+                MiniSwitch(scheduled)
+            } else Btn(tr(if (noDays) "habit_days_all_on" else "habit_days_all_off"), modifier = Modifier.testTag("dagen-alles-uit")) {
+                if (noDays) days = ALL_DAYS else { days = emptySet(); times.clear() }
+            }
+        }
+        val st = selTime
+        if (st != null) WeekdayPicker(timeDays[st]?.takeIf { it.isNotEmpty() }?.toSet() ?: days, off = scheduleSwitch && !scheduled) { d ->
+            if (d.isNotEmpty()) { days = days + d; if (scheduleSwitch && !scheduled) scheduled = true; timeDays[st] = d.sorted() }
+        } else WeekdayPicker(days, off = scheduleSwitch && !scheduled) { d ->
+            if (scheduleSwitch) { if (!scheduled) scheduled = true; days = d; if (d.isEmpty()) scheduled = false } else { days = d; if (d.isEmpty()) times.clear() }
+        }
+        Text(summary, color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp).testTag("plan-samenvatting")
+            .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
         if (!fixed) pickers()
       }
-        // 5.4: categorie en map vast boven Opslaan (buiten het scrollende deel), dus altijd in beeld; de map altijd onder de categorie (5.3)
         if (fixed) pickers()
-        // past het niet naast elkaar (grote letters), dan schuift Annuleren naar een eigen regel; Opslaan blijft altijd eerst en in beeld
-        FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Btn("✓  " + tr("save"), primary = true, enabled = name.isNotBlank() && days.isNotEmpty()) { onSave(name.trim(), times.toList(), days, cat, goal.trim().ifEmpty { null }, icon) }
+        // Annuleren links van Opslaan, beide rechts uitgelijnd (web U9)
+        FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (onCancel != null) Btn(tr("cancel"), onClick = onCancel)
+            Btn("✓  " + tr("save"), primary = true, enabled = name.isNotBlank()) {
+                onSave(name.trim(), times.toList(), days, cat, goal.trim().ifEmpty { null }, icon, if (scheduleSwitch) scheduled && days.isNotEmpty() else days.isNotEmpty(), cleanTD())
+            }
         }
-        if (days.isEmpty()) Muted(tr("choose_at_least_one_day"), 12.sp, Modifier.padding(top = 4.dp))
     }
+    }
+}
+
+/** Kleine schakelaar (44 bij 26, salie), alleen om te tonen; de rij eromheen is de knop. */
+@Composable fun MiniSwitch(on: Boolean) {
+    val p = LocalPal.current
+    val x by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, label = "mini-sw")
+    Box(Modifier.size(44.dp, 26.dp).clip(RoundedCornerShape(13.dp)).background(if (on) p.sage else if (p.dark) Color(0xFF3A3F47) else Color(0xFFE6DED0))) {
+        Box(Modifier.offset(x = 3.dp + 18.dp * x, y = 3.dp).size(20.dp).clip(CircleShape).background(Color.White))
     }
 }
 @Composable fun SmallChip(text: String, description: String, onClick: () -> Unit) {

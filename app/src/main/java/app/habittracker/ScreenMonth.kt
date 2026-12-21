@@ -1,5 +1,9 @@
 package app.habittracker
 
+import androidx.compose.runtime.getValue
+
+import androidx.compose.ui.graphics.graphicsLayer
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -191,14 +195,14 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
  * 5.6: één klein icoon naast de zoekbalk, zonder menu. Staat er een kalender open: twee chevrons naar elkaar toe (alles inklappen);
  * alles dicht: twee chevrons van elkaar af (alles uitklappen). Tijdens zoeken gedempt en zonder functie.
  */
-@Composable fun FoldAllButton(anyOpen: Boolean, enabled: Boolean, tag: String = "maand-alles", onClick: () -> Unit) {
+@Composable fun FoldAllButton(anyOpen: Boolean, enabled: Boolean, tag: String = "maand-alles", modifier: Modifier = Modifier.size(44.dp), onClick: () -> Unit) {
     val p = LocalPal.current
     val reduce = rememberReducedMotion()
     // 0 = van elkaar af (uitklappen), 1 = naar elkaar toe (inklappen); veert zacht mee
     val k by androidx.compose.animation.core.animateFloatAsState(if (anyOpen) 1f else 0f,
         if (reduce) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(dampingRatio = .6f, stiffness = 500f), label = "fold-all")
     val label = if (anyOpen) tr("collapse_all") else tr("expand_all")
-    Box(Modifier.size(44.dp).alpha(if (enabled) 1f else .35f).clip(androidx.compose.foundation.shape.CircleShape)
+    Box(modifier.alpha(if (enabled) 1f else .35f).clip(androidx.compose.foundation.shape.CircleShape)
         .then(if (enabled) Modifier.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick) else Modifier)
         .semantics { contentDescription = label; if (!enabled) disabled() }.testTag(tag), contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
@@ -324,7 +328,11 @@ private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, wid
     val dayFmt = DateTimeFormatter.ofPattern("d MMMM", loc)
     Column(Modifier.fillMaxWidth().then(handle).glassCard(p, RoundedCornerShape(12.dp), p.surface)) {      // 5.11: verloop, licht randje bovenin en korte schaduw (gelijk aan web)
         // 5.4: geen klikanimatie (geen rimpel) bij tikken op de kop; de mapkleur staat als smalle streep links
-        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).drawBehind { drawRect(ff, size = androidx.compose.ui.geometry.Size(4.dp.toPx(), size.height)) }
+        // 5.12 (gelijk aan web): de kopbalk heeft de mapkleur (licht, met verloop); een map zonder kleur krijgt een rustige beige balk
+        val head = pastel(habit?.let { db.folder(it.folderId ?: NEW_FOLDER)?.color }, p) ?: if (p.dark) androidx.compose.ui.graphics.Color(0xFF333840) else androidx.compose.ui.graphics.Color(0xFFE8E0D2)
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).background(head).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.sheenHi, p.sheenLo)))
+            .drawBehind { drawRect(androidx.compose.ui.graphics.Color.White.copy(alpha = if (p.dark) .13f else .6f), size = androidx.compose.ui.geometry.Size(size.width, 1.5f.dp.toPx())) }
+            .testTag("maand-kop")
             .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onToggle)
             .semantics { contentDescription = "${r.name}: ${if (folderName != null) "$folderName, " else ""}$count"
                 stateDescription = if (open) tr("expanded") else tr("collapsed") }
@@ -339,7 +347,10 @@ private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, wid
                     Text(count, color = p.ink, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.testTag("maand-telling"))
                 }
             }
-            Text(if (open) "▴" else "▾", color = p.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp))
+            // hetzelfde v-tje als op de habitkaart
+            val reduced = rememberReducedMotion()
+            val rot by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(dampingRatio = .62f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow), label = "mchev")
+            Box(Modifier.padding(start = 10.dp).size(20.dp).graphicsLayer { rotationZ = rot }, contentAlignment = Alignment.Center) { SvgPaths(listOf("M6 9l6 6 6-6"), 18.dp, p.ink, 2f) }
         }
         Expand(open) {      // 5.4: rustig uitklappen zonder na te veren (5.9: gedeeld met Habits en Inspiratie)
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 12.dp, bottom = 14.dp)) {
@@ -434,8 +445,7 @@ private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, wid
         },
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences, autoCorrectEnabled = false, imeAction = androidx.compose.ui.text.input.ImeAction.Search),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keyboard?.hide() }), shape = RoundedCornerShape(12.dp),
-        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedContainerColor = p.surface, unfocusedContainerColor = p.surface,
-            focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc, focusedPlaceholderColor = p.muted, unfocusedPlaceholderColor = p.muted))
+        colors = searchFieldColors(p))
 }
 
 @Composable private fun NavBtn(txt: String, label: String, enabled: Boolean, onClick: () -> Unit) {
@@ -447,7 +457,7 @@ private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, wid
 /** Mappil: bolletje in de mapkleur en de naam, op een lichte tint van die kleur. */
 @Composable private fun FolderPill(name: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
     val p = LocalPal.current
-    Row(modifier.heightIn(min = 24.dp).clip(androidx.compose.foundation.shape.CircleShape).background(color.copy(alpha = .16f)).padding(horizontal = 10.dp),
+    Row(modifier.heightIn(min = 24.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (p.dark) androidx.compose.ui.graphics.Color.Black.copy(alpha = .25f) else androidx.compose.ui.graphics.Color.White.copy(alpha = .55f)).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(color).border(1.dp, color.copy(alpha = .55f).compositeOver(p.ink.copy(alpha = .2f)), androidx.compose.foundation.shape.CircleShape))
         Text(name, color = p.ink, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -461,13 +471,9 @@ private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, wid
 @Composable private fun MonthLegend(first: LocalDate, sel: List<String>, onToggle: (String) -> Unit) {
     val p = LocalPal.current; val db = AppStore.db
     var info by rememberSaveable { mutableStateOf(false) }
-    val ids = LinkedHashSet<String>()
-    for (r in db.month(first, ALL, MonthKeep)) { if (r.archived) continue; ids += db.habit(r.habitId)?.folderId ?: NEW_FOLDER }
-    val folders = db.folders.filter { it.id in ids }
     Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).testTag("maand-legenda")) {
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (folders.isNotEmpty()) Text(tr("filter_folders"), color = p.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 2.dp).semantics { heading() })
-            Spacer(Modifier.weight(1f))
+            // 5.12 (gelijk aan web, versie 25): geen rij Mappen meer; filteren gaat via het filtericoon, zoals in Habits
             Box(Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape)
                 .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button) { info = !info }
                 .semantics { contentDescription = tr("month_legend_info"); stateDescription = if (info) tr("expanded") else tr("collapsed") }.testTag("maand-info"), contentAlignment = Alignment.Center) {
@@ -476,19 +482,6 @@ private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, wid
                     drawCircle(c, radius = size.width * .42f, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
                     drawLine(c, androidx.compose.ui.geometry.Offset(size.width / 2, size.height * .44f), androidx.compose.ui.geometry.Offset(size.width / 2, size.height * .72f), sw * 1.1f, androidx.compose.ui.graphics.StrokeCap.Round)
                     drawCircle(c, radius = sw * .7f, center = androidx.compose.ui.geometry.Offset(size.width / 2, size.height * .3f))
-                }
-            }
-        }
-        if (folders.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (f in folders) key(f.id) {
-                val on = f.id in sel; val name = f.name(db.lang); val c = folderFill(f.color) ?: p.acc
-                Row(Modifier.heightIn(min = 32.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.copy(alpha = .30f).compositeOver(p.surface))
-                    .then(if (on) Modifier.border(1.5.dp, p.ink, androidx.compose.foundation.shape.CircleShape) else Modifier)
-                    .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button) { onToggle(f.id) }
-                    .semantics { contentDescription = tr("month_filter_folder_0", name); selected = on }.testTag("maand-map-${f.id}")
-                    .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c))
-                    Text(name, color = p.ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
         }

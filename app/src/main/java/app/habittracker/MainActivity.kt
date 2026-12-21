@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onDestroy() { try { unregisterReceiver(powerReceiver); unregisterReceiver(clockReceiver) } catch (e: Exception) { }; super.onDestroy() }
     // openen: nieuwe dag controleren (taken archiveren), tonen wat nu aan de beurt is (niets inhalen) en de uurtik starten
-    override fun onResume() { super.onResume(); updatePowerSave(); dayCheck(this); Reminders.deliver(this); scheduleTick() }
+    override fun onResume() { super.onResume(); updatePowerSave(); dayCheck(this); Reminders.deliver(this); scheduleTick(); Agenda.watch(this); Agenda.version++ }      // 5.12: toestemming of agenda kan intussen veranderd zijn
     override fun onPause() { handler.removeCallbacks(tick); AppStore.flush(); super.onPause() }      // A-06: wat nog klaarstaat meteen opslaan
 
     /** Statusbalk- en navigatiebalkiconen en vensterachtergrond volgen het gekozen thema (live). */
@@ -138,6 +138,7 @@ fun dayCheck(ctx: android.content.Context) {
     var confetti by remember { mutableIntStateOf(0) }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Ui.commit(ctx) }
     LaunchedEffect(Unit) { Ui.openSettings = { tab = 4; Ui.fb = ""; Ui.openSwipe = null } }
+    LaunchedEffect(Unit) { Ui.openTab = { tab = it; Ui.fb = ""; Ui.openSwipe = null } }
     LaunchedEffect(Unit) { Ui.askNotifPermission = { if (Build.VERSION.SDK_INT >= 33 && !Reminders.canPost(ctx)) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) } }
     // Instellingen (tab 4) zit niet meer in de tabrij maar achter het tandwiel rechtsboven
     val tabs = listOf(tr("day"), tr("habits"), tr("inspiration"), tr("month"))      // 4.9: nieuwe namen

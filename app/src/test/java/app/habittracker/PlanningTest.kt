@@ -78,29 +78,29 @@ class PlanningTest {
 
     @Test fun pauze_geenRegelAlsErVandaagNietsVerborgenIs() {
         val s = setup(); s.a.days = setOf(1); s.b.days = setOf(1)                     // 11 dec 2026 is een vrijdag
-        s.d.setCategoryPaused(s.work.id, true); assertNull(s.d.pausedToday(FRI))
+        s.d.pauseCat(s.work.id, true); assertNull(s.d.pausedToday(FRI))
     }
     @Test fun pauze_verborgenHabitsTellenOokAfgevinkt_enStaanNietInDag() {
         val s = setup(); s.d.toggleCheck(s.b.id, FRI)
-        s.d.setCategoryPaused(s.work.id, true)
+        s.d.pauseCat(s.work.id, true)
         val p = s.d.pausedToday(FRI)!!; assertEquals(listOf("Kantoor"), p.names); assertEquals(2, p.hidden)
         val ids = s.d.todayParts(FRI).all.map { it.habit.id }
         assertFalse(s.a.id in ids); assertFalse(s.b.id in ids); assertTrue(s.free.id in ids)
     }
     @Test fun pauze_tweeCategorieenInEenRegelMetDeSom() {
-        val s = setup(); s.d.setCategoryPaused(s.work.id, true); s.d.setCategoryPaused(s.hol.id, true)
+        val s = setup(); s.d.pauseCat(s.work.id, true); s.d.pauseCat(s.hol.id, true)
         val p = s.d.pausedToday(FRI)!!; assertEquals(listOf("Kantoor", "Reizen"), p.names); assertEquals(3, p.hidden)
     }
     @Test fun pauze_voortgangTeltAlleenNietGepauzeerdeHabits() {
         val s = setup(); val before = s.d.progress(FRI).second
-        s.d.setCategoryPaused(s.work.id, true); assertEquals(before - 2, s.d.progress(FRI).second)
+        s.d.pauseCat(s.work.id, true); assertEquals(before - 2, s.d.progress(FRI).second)
     }
     @Test fun pauze_geenMeldingen_uitIsWeerIngepland() {
         val s = setup(); val from = java.time.Instant.parse(FRI + "T06:00:00Z").toEpochMilli()
         fun has() = Planner.upcoming(s.d, from, ZoneId.of("UTC"), 2).any { it.first == s.a.id }
         assertTrue(has())
-        s.d.setCategoryPaused(s.work.id, true); assertFalse(has())
-        s.d.setCategoryPaused(s.work.id, false); assertTrue(has())
+        s.d.pauseCat(s.work.id, true); assertFalse(has())
+        s.d.pauseCat(s.work.id, false); assertTrue(has())
     }
     @Test fun pauze_naarMeldingenKijktOokNaarEenmaligEnOverslaan() {
         val s = setup(); val from = java.time.Instant.parse(FRI + "T06:00:00Z").toEpochMilli()

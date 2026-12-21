@@ -1,0 +1,192 @@
+package app.habittracker
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+
+/*
+ * 5.12 (gelijk aan web, D3 en versie 25-27, Techpainter): één veld "Zoek of voeg een habit toe" in Habits.
+ * Typen filtert je habits eronder en opent een lijst met hoogstens 3 treffers uit je eigen habits en de standaardhabits,
+ * met daaronder de stippelrij "Habit toevoegen". Een treffer die al in je lijst staat, springt ernaartoe (de kaart wordt even iets groter).
+ * Enter: de eerste toevoegbare treffer, anders de getypte tekst (met tijd en dagen). Meer regels plakken = importeren.
+ * De eerste keer staat er bij een tik in het lege veld een kleine uitleg over plakken.
+ */
+
+/** Lichte zoekvelden (web 21 dec): bijna wit met een fijn randje; in donker licht doorschijnend. */
+@Composable fun searchFieldColors(p: Pal): TextFieldColors {
+    val bg = if (p.dark) Color.White.copy(alpha = .12f) else Color.White.copy(alpha = .82f)
+    val line = if (p.dark) Color.White.copy(alpha = .08f) else Color(0xFF281E0F).copy(alpha = .10f)
+    return OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = line, focusedContainerColor = bg, unfocusedContainerColor = bg,
+        focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc, focusedPlaceholderColor = p.muted, unfocusedPlaceholderColor = p.muted)
+}
+
+/** Naar een habit springen: Habits klapt de map open, de kaart schuift in beeld en wordt even iets groter. */
+object HabitJump {
+    var id by mutableStateOf<String?>(null)
+    var n by mutableIntStateOf(0)
+    fun to(habitId: String) { id = habitId; n++ }
+}
+
+private const val MAX_HITS = 3
+private const val MS = 280
+
+private fun habitCandidates(db: Db): List<PersonSearch.Candidate> {
+    val lang = db.lang; val lib = db.library()
+    val names = lib.map { PersonSearch.norm(it.name(lang)) }.toSet(); val keys = lib.mapNotNull { it.key }.toSet()
+    return lib.map { PersonSearch.Candidate(it.id, it.name(lang), true) } +
+        STD_HABITS.filter { !it.key.startsWith("p.") && it.key !in keys }.map { val n = it.name.of(lang); PersonSearch.Candidate("std:" + it.key, n, PersonSearch.norm(n) in names) }
+}
+
+@Composable fun HabitSearchBar(query: String, setQuery: (String) -> Unit, icons: @Composable RowScope.() -> Unit) {
+    val p = LocalPal.current; val db = AppStore.db; val ctx = LocalContext.current; val view = LocalView.current
+    val focusManager = LocalFocusManager.current; val reduced = rememberReducedMotion()
+    var focused by remember { mutableStateOf(false) }
+    var live by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    val multi = query.trim().contains('\n')
+    val q = if (multi) "" else query.trim()
+    val res = PersonSearch.search(habitCandidates(db), q, MAX_HITS)
+    val open = focused && q.isNotEmpty()
+    // de uitleg over plakken alleen de eerste keer: zodra de lijst met uitleg een keer dicht gaat, komt hij niet terug
+    val hintKey = "search-hint-habits-zoekveld"
+    val hintOn = remember { !DeviceHints.seen(ctx, hintKey) }
+    var hintShown by remember { mutableStateOf(false) }
+    val hintOnly = focused && q.isEmpty() && !multi && hintOn
+    val shown = open || hintOnly
+    LaunchedEffect(shown) { if (shown && hintOn) hintShown = true else if (!shown && hintShown) DeviceHints.done(ctx, hintKey) }
+    LaunchedEffect(live) { if (live.isNotEmpty()) { delay(2500); live = "" } }
+    BackHandler(enabled = open) { focusManager.clearFocus() }
+
+    fun after(name: String?) {
+        if (name == null) { live = tr("already_in_list"); Ui.fb = live; return }
+        Ui.commit(ctx); Feedback.haptic(view); setQuery(""); live = tr("0_added", name); Ui.fb = live
+        runCatching { focus.requestFocus() }
+    }
+    fun jump(id: String) {
+        val d = AppStore.dbRaw; val h = d.habit(id) ?: return
+        d.folder(h.folderId ?: NEW_FOLDER)?.expanded = true; InspoDrag.searchOpen[h.folderId ?: NEW_FOLDER] = true
+        focusManager.clearFocus(); Ui.commit(ctx); HabitJump.to(id)
+    }
+    fun add(c: PersonSearch.Candidate) {
+        if (c.atPerson) { if (c.id.startsWith("std:")) live = tr("already_in_list") else jump(c.id); return }
+        val h = if (c.id.startsWith("std:")) AppStore.dbRaw.addStdToLibrary(c.id.removePrefix("std:")) else null
+        after(h?.name(AppStore.dbRaw.lang))
+    }
+    fun create() {
+        val r = ImportFlow.habitLine(ctx, PersonSearch.capitalizeFirst(q))
+        if (r == null) { Feedback.haptic(view); setQuery(""); live = tr("0_added", PersonSearch.capitalizeFirst(q)); runCatching { focus.requestFocus() } } else Ui.fb = r
+    }
+    fun onDone() {
+        if (multi) { val r = ImportFlow.habits(ctx, query.trim()); if (r == null) { Feedback.haptic(view); setQuery("") } else Ui.fb = r; return }
+        if (q.isEmpty()) return
+        val first = res.hits.firstOrNull { !it.atPerson }
+        if (first != null) add(first) else if (res.showAdd) create() else live = tr("already_in_list")
+        runCatching { focus.requestFocus() }
+    }
+
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(query, { setQuery(if (it.trim().contains('\n')) it.take(ImportFlow.MAX_CHARS) else it.take(60)) },
+                Modifier.scrollToTopOnFocus().weight(1f).focusRequester(focus).onFocusChanged { focused = it.isFocused }
+                    .semantics { stateDescription = if (open) trn("n_results", res.hits.size) else "" }.testTag("habits-zoekveld"),
+                singleLine = false, maxLines = if (multi) 6 else 1,
+                placeholder = { Text(tr("search_or_add_habits"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { FilterButton("insp") },
+                trailingIcon = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (query.isNotEmpty()) Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) { setQuery("") }
+                            .semantics { contentDescription = tr("clear_search") }, contentAlignment = Alignment.Center) { Text("✕", color = p.muted, fontSize = 15.sp) }
+                        // op een smal scherm alleen de microfoon zolang het veld focus heeft (web: max-width 430)
+                        if (focused || query.isNotEmpty()) SpeechMic(query, 60, tr("search_or_add_habits")) { setQuery(it) }
+                    }
+                },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onDone() }), shape = RoundedCornerShape(12.dp), colors = searchFieldColors(p))
+            icons()
+        }
+        AnimatedVisibility(shown,
+            enter = if (reduced) fadeIn(tween(100)) else expandVertically(tween(MS, easing = PanelEasing), expandFrom = Alignment.Top) + fadeIn(tween(MS)),
+            exit = if (reduced) fadeOut(tween(100)) else shrinkVertically(tween(MS, easing = PanelEasing), shrinkTowards = Alignment.Top) + fadeOut(tween(180))) {
+            Column(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp))
+                .padding(4.dp).semantics { contentDescription = tr("search_or_add_habits") }.testTag("habit-treffers")) {
+                if (hintOn && hintShown) Text(tr("paste_hint_habits"), color = p.muted, fontSize = 11.5.sp, lineHeight = 16.sp,
+                    modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 4.dp).testTag("zoek-uitleg"))
+                if (open) {
+                    res.hits.forEachIndexed { i, c -> key(c.id) { HitRow(c, q, i, reduced) { add(c) } } }
+                    if (res.showAdd) AddRow(tr("add_habit_0", q), tag = "toevoegen-rij") { create() }
+                }
+            }
+        }
+        Box(Modifier.size(1.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = listOf(if (open) trn("n_results", res.hits.size) else "", live).filter { it.isNotEmpty() }.joinToString(" ") })
+    }
+}
+
+@Composable private fun HitRow(c: PersonSearch.Candidate, q: String, index: Int, reduced: Boolean, onClick: () -> Unit) {
+    val p = LocalPal.current
+    val enter = remember { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(Unit) { if (!reduced) { delay(index * 40L); enter.animateTo(1f, tween(180, easing = PanelEasing)) } }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).graphicsLayer { alpha = enter.value; translationY = (1 - enter.value) * 6.dp.toPx() }
+        .clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick)
+        .semantics(mergeDescendants = true) { if (c.atPerson) stateDescription = tr("already_in_list") }
+        .padding(start = 10.dp, top = 4.dp, bottom = 4.dp, end = 4.dp).testTag("treffer"), verticalAlignment = Alignment.CenterVertically) {
+        val r = PersonSearch.matchRange(c.name, q)
+        Text(buildAnnotatedString {
+            if (r == null) append(c.name) else {
+                append(c.name.substring(0, r.first)); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(c.name.substring(r.first, r.last + 1)) }; append(c.name.substring(r.last + 1))
+            }
+        }, color = p.ink, fontSize = 16.sp, lineHeight = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (c.atPerson) Row(Modifier.heightIn(min = 44.dp).padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("already_in_list"), color = p.muted, fontSize = 13.sp, maxLines = 1)
+            Text("✓", color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
+        } else Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = tr("add_0", c.name) }.testTag("treffer-plus"), contentAlignment = Alignment.Center) {
+            Text("+", color = p.acc, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
