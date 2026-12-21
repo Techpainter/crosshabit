@@ -1,6 +1,8 @@
-• Import can be undone
-• Import files over 20 MB are refused
-• Export checks that the backup was saved correctly
-• Live today as: switching off at the person also removes the button in Day
+• New style like the web version: sage tabs and switches, cards with a soft gradient and short shadow
+• Fresher folder colours; dark mode in grey blue
+• Tap the version in Settings to see what's new
+• Import can be undone; files over 20 MB are refused
+• Export checks that the backup was saved
 • Habits: filter Active and Paused
 • Avatars for all 502 role models
+• Data from the web version is kept on export and import

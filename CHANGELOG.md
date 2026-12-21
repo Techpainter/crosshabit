@@ -11,6 +11,13 @@ Versiegeschiedenis van CrossHabit (in het Nederlands).
 - Habits: in het filter onder "Alles" ook "Actief" (ingepland en niet gepauzeerd) en "Gepauzeerd" (in een gepauzeerde categorie); werkt samen met een categorie.
 - Avatars voor alle 502 rolmodellen uit de lijst, in waterverf; de 35 bestaande zijn vervangen.
 - Alle tests draaien automatisch bij elke wijziging op GitHub.
+- Nieuwe stijl zoals op web: salie tabbladen en schakelaars, kaarten met een zacht verloop, een licht randje bovenin en een korte schaduw; geen streepjes tussen de tabbladen; geen vlak achter de datum.
+- Frissere mapkleuren (de oude blijven geldig); donkere modus in grijsblauw, met de achtergrond iets lichter dan de kaarten.
+- Tik op "CrossHabit 5.11" onderaan Instellingen voor wat er nieuw is, in vijf talen.
+- Geen label "Inschatting" meer bij de habits van bekende personen.
+- Opslaan gebeurt op de achtergrond; snel na elkaar tikken wordt één opslag.
+- Velden uit de webversie (dagen per tijdstip, pauze per map, icoon in plaats van avatar, deadline) blijven bewaard bij export en import.
+- Tests voor zomertijd en wintertijd.
 
 ## Versie 5.10 (selectie uit de webversie 5.15, alleen wat voor Android telt)
 - Dagen van beroemde personen met het label "Inschatting" waar de datum niet vaststaat.
