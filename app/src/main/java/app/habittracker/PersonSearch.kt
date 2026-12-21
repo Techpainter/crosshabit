@@ -219,8 +219,7 @@ private fun candidates(db: Db, person: Person): List<PersonSearch.Candidate> {
             trailingIcon = { SpeechMic(v, 60, tr("search_or_type_habit")) { v = it } },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = false, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onDone() }), shape = RoundedCornerShape(12.dp),
-            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedContainerColor = p.surface, unfocusedContainerColor = p.surface,
-                focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc))
+            colors = searchFieldColors(p))
         AnimatedVisibility(open,
             enter = if (reduced) fadeIn(tween(100)) else expandVertically(tween(MS, easing = PanelEasing), expandFrom = Alignment.Top) + fadeIn(tween(MS)),
             exit = if (reduced) fadeOut(tween(100)) else shrinkVertically(tween(MS, easing = PanelEasing), shrinkTowards = Alignment.Top) + fadeOut(tween(180))) {

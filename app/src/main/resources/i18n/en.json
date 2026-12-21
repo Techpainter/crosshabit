@@ -1064,5 +1064,6 @@
  "sg_sum_notifications": "Pause, calendar and import",
  "sg_sum_data": "Export, share and clean up",
  "sg_sum_reset": "Default content or start over",
- "day_help_title": "Dragging and folding"
+ "day_help_title": "Dragging and folding",
+ "search_or_add_people": "Search or add people…"
 }

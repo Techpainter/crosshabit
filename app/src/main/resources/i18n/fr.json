@@ -1064,5 +1064,6 @@
  "sg_sum_notifications": "Pause, agenda et importation",
  "sg_sum_data": "Exporter, partager et nettoyer",
  "sg_sum_reset": "Contenu par défaut ou recommencer",
- "day_help_title": "Glisser et replier"
+ "day_help_title": "Glisser et replier",
+ "search_or_add_people": "Chercher ou ajouter des personnes…"
 }

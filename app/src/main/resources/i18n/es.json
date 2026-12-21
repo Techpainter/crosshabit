@@ -1064,5 +1064,6 @@
  "sg_sum_notifications": "Pausa, calendario e importación",
  "sg_sum_data": "Exportar, compartir y limpiar",
  "sg_sum_reset": "Contenido predeterminado o empezar de nuevo",
- "day_help_title": "Arrastrar y plegar"
+ "day_help_title": "Arrastrar y plegar",
+ "search_or_add_people": "Buscar o añadir personas…"
 }

@@ -1,5 +1,15 @@
 package app.habittracker
 
+import androidx.compose.animation.core.animateFloat
+
+import androidx.compose.runtime.getValue
+
+import androidx.compose.ui.composed
+
+import androidx.compose.ui.draw.drawBehind
+
+import androidx.compose.ui.graphics.graphicsLayer
+
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -81,14 +91,7 @@ import kotlinx.coroutines.launch
             if (visible.any { it.id in open }) open.removeAll(visible.map { it.id }.toSet()) else visible.forEach { if (it.id !in open) open += it.id }
         }
         SortIcon(db.settings.personSort) { db.setPersonSort(it) }
-        // 5.7: cirkel (40 dp, tikvlak 48) met persoon-plus; opent alleen het formulier, opslaan pas bij Bevestigen
-        // 5.9 (5): groen zoals de plusknop in Habits (licht én donker), icoon in de tekstkleur van die knop, ingedrukt iets donkerder
-        val src = remember { MutableInteractionSource() }; val pressed by src.collectIsPressedAsState(); val p = LocalPal.current
-        Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = src, indication = null, role = Role.Button) { if (multi) runImport() else adding = true }
-            .semantics { contentDescription = if (multi) tr("add") else tr("new_person") }.testTag("nieuwe-persoon"), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(40.dp).clip(CircleShape).background(if (pressed) p.add.copy(alpha = .85f).compositeOver(p.ink) else p.add), contentAlignment = Alignment.Center) {
-                SvgPaths(USER_PLUS, 20.dp, p.onAdd) }
-        }
+        // 5.12 (gelijk aan web, D4): geen groene knop "Persoon toevoegen" meer; toevoegen gaat via het zoekveld (de stippelrij)
     }
     // nieuwe persoon: dezelfde compacte rij als bewerken, direct onder de kopregel; daarna habits in de kaart zelf
     if (adding) Column(Modifier.padding(bottom = 8.dp)) {
@@ -191,7 +194,10 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
     val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db
     var editHabit by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(14.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(14.dp))) {
+    // 5.12 (gelijk aan web): glaskaart; kop met verloop, avatar 56 (groene puls zolang je vandaag als deze persoon leeft), theatericoon als status, v-tje
+    val trying = db.overridePerson(today())?.id == person.id
+    val reduced = rememberReducedMotion()
+    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).glassCard(p, RoundedCornerShape(16.dp), p.surface).testTag("persoon-kaart")) {
         if (isEditing) Column(Modifier.padding(12.dp)) {
             NameRoleEditor(person.name(db.lang), person.about(db.lang), onCancel = onEditDone) { name, role ->
                 db.setPersonNameAndRole(person.id, name, role); Ui.commit(ctx); onEditDone()
@@ -199,19 +205,28 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
         }
         // veeg op de kop (naam + rol): → alleen naam en rol bewerken, ← knop "Verwijderen"
         else SwipeCard(onEdit = onEdit, onDelete = onDelete, deleteLabel = tr("delete_0", person.name(db.lang))) {
-            Row(Modifier.fillMaxWidth().background(p.surface).then(handle).clickable(role = Role.Button, onClick = onToggle)
-                .semantics { stateDescription = if (isOpen) tr("expanded") else tr("collapsed") }.padding(horizontal = 6.dp, vertical = 8.dp),
+            Row(Modifier.fillMaxWidth().background(p.surface).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.sheenHi, if (p.dark) Color.Black.copy(alpha = .26f) else Color(0x1A46464B))))
+                .then(handle).clickable(role = Role.Button, onClick = onToggle)
+                .semantics { stateDescription = if (isOpen) tr("expanded") else tr("collapsed") }.testTag("persoon-kop").padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                // 5.10: een aangeleverde avatar gaat altijd voor het icoon (dat blijft bewaard); wie er geen heeft, houdt zijn icoon
-                if (Avatars.fileFor(person.name(db.lang)) != null) Box(Modifier.size(48.dp).testTag("persoon-avatar"), contentAlignment = Alignment.Center) { AvatarImage(person.name(db.lang), 40.dp) }
-                else EmojiButton(person.emoji(), DEFAULT_PERSON_ICON, if (person.emoji().isEmpty()) tr("choose_icon_for_0", person.name(db.lang))
-                    else tr("icon_0", person.emoji()), size = 40, clearable = true,
-                    onPick = { e -> db.setPersonEmoji(person.id, e); Ui.commit(ctx) })
-                Column(Modifier.weight(1f).padding(start = 6.dp)) {
+                Box(Modifier.size(56.dp).ovPulse(trying && !reduced, p), contentAlignment = Alignment.Center) {
+                    // 5.10: een aangeleverde avatar gaat altijd voor het icoon (dat blijft bewaard); wie er geen heeft, houdt zijn icoon
+                    if (Avatars.fileFor(person.name(db.lang)) != null) Box(Modifier.size(56.dp).testTag("persoon-avatar"), contentAlignment = Alignment.Center) { AvatarImage(person.name(db.lang), 56.dp) }
+                    else EmojiButton(person.emoji(), DEFAULT_PERSON_ICON, if (person.emoji().isEmpty()) tr("choose_icon_for_0", person.name(db.lang))
+                        else tr("icon_0", person.emoji()), size = 48, clearable = true,
+                        onPick = { e -> db.setPersonEmoji(person.id, e); Ui.commit(ctx) })
+                }
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Body(person.name(db.lang), 17.sp, FontWeight.Bold)
                     person.about(db.lang).takeIf { it.isNotEmpty() }?.let { Muted(it, 13.sp) }
                 }
-                Text(if (isOpen) "▴" else "▾", color = p.muted, fontSize = 16.sp, modifier = Modifier.padding(end = 6.dp))
+                // het theatericoon is alleen een status (aan = groen, uit = grijs); bedienen gaat met de schakelaar
+                val green = if (p.dark) Color(0xFF7FCB95) else p.add
+                val tint by androidx.compose.animation.animateColorAsState(if (trying) green else p.muted, tween(if (reduced) 0 else 400), label = "theater")
+                Box(Modifier.size(32.dp).semantics { contentDescription = tr(if (trying) "ov_status_on_0" else "ov_status_off_0", person.name(db.lang)) }.testTag("leef-als-status"),
+                    contentAlignment = Alignment.Center) { FilledIcon(THEATER, 22.dp, tint) }
+                val rot by androidx.compose.animation.core.animateFloatAsState(if (isOpen) 180f else 0f, if (reduced) tween(0) else androidx.compose.animation.core.spring(dampingRatio = .62f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow), label = "pchev")
+                Box(Modifier.size(36.dp).graphicsLayer { rotationZ = rot }, contentAlignment = Alignment.Center) { SvgPaths(listOf("M6 9l6 6 6-6"), 16.dp, p.ink, 2.2f) }
             }
         }
         Expand(isOpen) { Column {
@@ -252,11 +267,10 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
     val pal = LocalPal.current; val fresh = PersonBar.justAdded == h.id
     val bg by androidx.compose.animation.animateColorAsState(if (fresh) pal.acc.copy(alpha = .18f).compositeOver(pal.bg) else pal.bg,
         tween(if (fresh) 150 else 1000), label = "nieuw")
-    HabitRow(h, modifier, dragHandle, bg = bg, showPlan = false, onEdit = onEdit, onDelete = onDelete, deleteLabel = tr("delete_0", name),
-        // 5.11 (Techpainter, 21 dec): geen label Inschatting meer
-        // 5.6.1: tijd en dagen blijven altijd staan; staat de habit in Habits, dan rechts daarvan "•  In Habits" (alleen een status, geen knop)
-        // 5.7: hetzelfde kleine middenpunt als tussen tijd en dagen; geen losse scheidingstekens als er geen planning is
-        subline = listOf(planLabel(h, db.lang), if (copy != null) tr("in_habits") else "").filter { it.isNotEmpty() }.joinToString(" · ")) {
+    // 5.12 (gelijk aan web, versie 25): geen dagknoppen en geen bewerken in Inspiratie (bewerken alleen in Habits); de tijd klein achter de naam
+    val insp = if (pal.dark) Color(0xFF2E333A) else Color(0xFFEDE5D6)
+    HabitRow(h, modifier, dragHandle, bg = if (fresh) bg else insp, showPlan = false, onEdit = null, onDelete = onDelete, deleteLabel = tr("delete_0", name),
+        subline = null, titleTime = h.times.joinToString(", ").ifEmpty { null }) {
         LibraryToggle(copy != null, addLabel = tr("add_0_to_habits", name), presentLabel = tr("0_is_in_your_habits_library", name)) {
             val n = db.habits.size; HabitLinks.addToLibrary(db, h.id); Ui.commit(ctx)
             // 5.4: geen melding bovenaan (die liet het scherm verspringen); een korte melding onderin. Bestond hij al, dan alleen het vinkje.
@@ -348,10 +362,10 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
 /** Zoekbalk in de kopregel: zelfde stijl als het zoekveld in Habits. */
 @Composable private fun PeopleSearch(query: String, multi: Boolean, onFocus: (Boolean) -> Unit, onImport: () -> Unit, modifier: Modifier = Modifier, onQuery: (String) -> Unit) {
     val p = LocalPal.current; val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val label = tr("search_or_type_role_model")
+    val label = tr("search_or_add_people")
     // 5.10: bevat de tekst een regeleinde (geplakt), dan groeit het veld (tot 6 regels), geldt de limiet van 60 niet en importeert Enter
     OutlinedTextField(query, { onQuery(if (it.trim().contains('\n')) it.take(ImportFlow.MAX_CHARS) else it.take(60)) },
-        modifier.scrollToTopOnFocus(key = query.isEmpty()).onFocusChanged { onFocus(it.isFocused) }, singleLine = false, maxLines = 6,
+        modifier.scrollToTopOnFocus(key = query.isEmpty()).onFocusChanged { onFocus(it.isFocused) }.testTag("personen-zoekveld"), singleLine = false, maxLines = 6,
         placeholder = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { SvgPaths(SEARCH_ICON, 20.dp, p.muted) },
         trailingIcon = {
@@ -364,8 +378,32 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false,
             imeAction = if (multi) androidx.compose.ui.text.input.ImeAction.Done else androidx.compose.ui.text.input.ImeAction.Search),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keyboard?.hide() }, onDone = { if (multi) onImport() else keyboard?.hide() }), shape = RoundedCornerShape(12.dp),
-        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedContainerColor = p.surface, unfocusedContainerColor = p.surface,
-            focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc, focusedPlaceholderColor = p.muted, unfocusedPlaceholderColor = p.muted))
+        colors = searchFieldColors(p))
+}
+
+/** Theatermaskers (Material-symbool, gevuld; viewBox 0 -960 960 960), gelijk aan web TheaterIcon. */
+val THEATER = "M760-660q17 0 28.5-11.5T800-700q0-17-11.5-28.5T760-740q-17 0-28.5 11.5T720-700q0 17 11.5 28.5T760-660Zm-160 0q17 0 28.5-11.5T640-700q0-17-11.5-28.5T600-740q-17 0-28.5 11.5T560-700q0 17 11.5 28.5T600-660Zm-20 136h200q0-35-30.5-55.5T680-600q-39 0-69.5 20.5T580-524ZM280-80q-100 0-170-70T40-320v-280h480v280q0 100-70 170T280-80Zm0-80q66 0 113-47t47-113v-200H120v200q0 66 47 113t113 47Zm400-200q-26 0-51.5-5.5T580-382v-94q22 17 47.5 26.5T680-440q66 0 113-47t47-113v-200H520v140h-80v-220h480v280q0 100-70 170t-170 70Zm-480-20q17 0 28.5-11.5T240-420q0-17-11.5-28.5T200-460q-17 0-28.5 11.5T160-420q0 17 11.5 28.5T200-380Zm160 0q17 0 28.5-11.5T400-420q0-17-11.5-28.5T360-460q-17 0-28.5 11.5T320-420q0 17 11.5 28.5T360-380Zm-80 136q39 0 69.5-20.5T380-320H180q0 35 30.5 55.5T280-244Zm0-96Zm400-280Z"
+
+/** Gevuld icoon uit een pad met viewBox 0 -960 960 960. */
+@Composable fun FilledIcon(path: String, size: androidx.compose.ui.unit.Dp, color: Color) {
+    val parsed = remember(path) { androidx.compose.ui.graphics.vector.PathParser().parsePathString(path).toPath() }
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val k = this.size.minDimension / 960f
+        drawContext.transform.scale(k, k, androidx.compose.ui.geometry.Offset.Zero); drawContext.transform.translate(0f, 960f)
+        drawPath(parsed, color)
+    }
+}
+
+/** 5.12 (gelijk aan web .ov-ring::after): zachte groene puls om de avatar zolang je vandaag als deze persoon leeft (alleen in Inspiratie). */
+fun Modifier.ovPulse(on: Boolean, p: Pal): Modifier = if (!on) this else composed {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "ov").animateFloat(0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable<Float>(tween(2200, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, .6f, .35f, 1f))), label = "ovp")
+    val green = if (p.dark) Color(0xFF7FCB95) else p.add
+    drawBehind {
+        val k = t.value; val a = if (k < .8f) .85f * (1f - k / .8f) else 0f
+        val r: Float = size.minDimension / 2f * (1f + .22f * k) + 1.5f * density
+        drawCircle(green.copy(alpha = a), radius = r, style = androidx.compose.ui.graphics.drawscope.Stroke((2f - k) * density))
+    }
 }
 
 /** Vergrootglas (24-raster). */
