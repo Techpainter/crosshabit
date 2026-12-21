@@ -367,15 +367,20 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                                     .animateContentSize(DoneMove.spring())) {      // 5.9: kader krimpt met dezelfde veer, de regel blijft zichtbaar tijdens het schuiven
                                     val timedSlot = parts.timed.any { !it.habit.icon.isNullOrEmpty() }       // 5.6.2: één besluit voor de hele groep
                                     // 5.12: afspraken uit je agenda op hun tijd tussen de habits (alleen lezen, tellen niet mee)
+                                    // 5.12 (gelijk aan web): op vandaag de lijn "Nu 13:00" op de plek van het huidige tijdstip
+                                    val nowHm = if (date == today()) remember(Ui.clock) { java.time.LocalTime.now().let { "%02d:%02d".format(it.hour, it.minute) } } else null
+                                    var nowShown = nowHm == null
                                     var n = 0; var ai = 0
                                     @Composable fun divider() { if (n++ > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(0.5.dp).background(p.line)) }
+                                    @Composable fun nowBefore(t: String) { if (!nowShown && nowHm!! < t) { nowShown = true; NowLine(nowHm); n = 0 } }
                                     parts.timed.forEach { sl ->
                                         val t = Planner.shownTime(AppStore.rt, sl.dateOn(date), sl.habit.id, sl.time, db) ?: sl.time ?: ""
-                                        while (ai < timedAgenda.size && timedAgenda[ai].start < t) { val a = timedAgenda[ai++]; divider(); key("ag:" + a.key) { AgendaRow(a) } }
-                                        divider()
+                                        while (ai < timedAgenda.size && timedAgenda[ai].start < t) { val a = timedAgenda[ai++]; nowBefore(a.start); divider(); key("ag:" + a.key) { AgendaRow(a) } }
+                                        nowBefore(t); divider()
                                         key(sl.id) { Box(Modifier.springPlace(dragId == null).doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = false, iconSlot = timedSlot, readOnly = readOnly) { toggled(sl, it) } } }
                                     }
-                                    while (ai < timedAgenda.size) { val a = timedAgenda[ai++]; divider(); key("ag:" + a.key) { AgendaRow(a) } }
+                                    while (ai < timedAgenda.size) { val a = timedAgenda[ai++]; nowBefore(a.start); divider(); key("ag:" + a.key) { AgendaRow(a) } }
+                                    if (!nowShown) NowLine(nowHm!!)
                                 }
                             }
                         }
@@ -678,5 +683,17 @@ fun dayFontScale(font: String) = DayFonts.scale(font)
     val p = LocalPal.current
     Box(Modifier.clip(RoundedCornerShape(6.dp)).background(p.chipBg).padding(horizontal = 6.dp, vertical = 1.dp)) {
         Text(text, color = p.chipText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+/** 5.12 (gelijk aan web): lijn op de plek van het huidige tijdstip in Gepland, met links een pil "Nu 13:00". */
+@Composable fun NowLine(hm: String) {
+    val p = LocalPal.current; val label = tr("now_0", hm)
+    Row(Modifier.fillMaxWidth().height(22.dp).padding(start = 10.dp, end = 12.dp).semantics { contentDescription = label }.testTag("nu-lijn"),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.clip(CircleShape).background(p.accBtn).padding(horizontal = 8.dp, vertical = 1.dp)) {
+            Text(label, color = Color.White, fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
+        }
+        Box(Modifier.padding(start = 6.dp).weight(1f).height(2.dp).clip(RoundedCornerShape(1.dp)).background(p.accBtn))
     }
 }

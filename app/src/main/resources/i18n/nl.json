@@ -1054,5 +1054,10 @@
  "agenda_android_note": "CrossHabit leest de agenda's op dit toestel, zoals Google Agenda. Wijzigingen zie je meteen. Er gaat niets mee in de export.",
  "agenda_android_denied": "Geen toegang tot je agenda. Geef toegang in de instellingen van Android.",
  "agenda_android_today_0": "Vandaag: {0} afspraken",
- "agenda_android_open": "Android-instellingen"
+ "agenda_android_open": "Android-instellingen",
+ "now_0": "Nu {0}",
+ "task_deadline": "Deadline",
+ "remove_deadline": "Deadline weghalen",
+ "deadline_passed_0": "Deadline voorbij: {0}",
+ "deadline_0": "Deadline {0}"
 }

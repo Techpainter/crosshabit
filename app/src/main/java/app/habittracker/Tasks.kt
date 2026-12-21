@@ -145,6 +145,7 @@ fun taskProblemText(problem: String?): String? = when (problem) {
     val now = today()
     var time by remember { mutableStateOf(task?.dueTime) }
     var day by remember { mutableStateOf(task?.day ?: if (date >= now) date else now) }
+    var deadline by remember { mutableStateOf(task?.deadline) }          // 5.12 (gelijk aan web): deadline naast Tijd en Dag
     val focus = remember { FocusRequester() }; val bring = remember { BringIntoViewRequester() }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val ime = WindowInsets.ime.getBottom(density)
@@ -155,8 +156,8 @@ fun taskProblemText(problem: String?): String? = when (problem) {
     fun save() {
         val problem = db.taskProblem(text, task?.id, day)
         if (problem != null) { error = taskProblemText(problem); return }
-        if (task == null) db.addTask(text, day, time)
-        else { db.editTask(task.id, text); db.setTaskTime(task.id, time); if (task.active) db.setTaskDay(task.id, day, now) }
+        if (task == null) db.addTask(text, day, time)?.let { it.deadline = deadline }
+        else { db.editTask(task.id, text); db.setTaskTime(task.id, time); db.task(task.id)?.deadline = deadline; if (task.active) db.setTaskDay(task.id, day, now) }
         Ui.taskEdit = null; Ui.commit(ctx)
         if (day != date) Ui.fb = tr("to_do_planned_on_0", Days.label(day, now, db.lang))
     }
@@ -187,6 +188,16 @@ fun taskProblemText(problem: String?): String? = when (problem) {
                     .clickable(role = Role.Button) { pickDate(ctx, day, min = now) { k -> if (k < now) Ui.fb = tr("task_day_past") else day = k } }
                     .semantics { contentDescription = tr("task_day") + " " + Days.long(day, now, db.lang) }
                     .padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) { Text(Days.label(day, now, db.lang), color = p.ink, fontSize = 15.sp) }
+            }
+            // deadline: klein vlaggetje naast de to-do; voorbij en nog niet af = rood
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Body(tr("task_deadline"), 14.sp, modifier = Modifier.padding(end = 6.dp))
+                Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).background(p.bg).border(androidx.compose.foundation.BorderStroke(1.dp, p.line), RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button) { pickDate(ctx, deadline ?: day, min = now) { k -> deadline = k } }
+                    .semantics { contentDescription = tr("task_deadline") + " " + (deadline?.let { Days.spoken(it, db.lang) } ?: tr("none")) }.testTag("taak-deadline")
+                    .padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) { Text(deadline?.let { Days.label(it, now, db.lang) } ?: "--", color = p.ink, fontSize = 15.sp) }
+                if (deadline != null) Box(Modifier.size(36.dp, 44.dp).clickable(role = Role.Button) { deadline = null }.semantics { contentDescription = tr("remove_deadline") },
+                    contentAlignment = Alignment.Center) { Text("✕", color = p.muted, fontSize = 13.sp) }
             }
         }
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -220,9 +231,23 @@ fun taskProblemText(problem: String?): String? = when (problem) {
 }
 
 @Composable private fun TaskTime(task: Task) {
+    TaskDeadline(task)
     val t = task.dueTime ?: return; val s = AppStore.db.settings; val d = DayTokens.of(s.dayView); val p = LocalPal.current
     Text(t, color = p.ink.copy(alpha = if (task.done) .55f else .8f), fontFamily = dayFontFamily(s.dayFont),
         fontSize = (d.taskSp * dayFontScale(s.dayFont) * .82f).sp, modifier = Modifier.padding(horizontal = 6.dp))
+}
+
+/** 5.12 (gelijk aan web): deadline klein links van het afvinkrondje, met een vlaggetje; voorbij en nog niet af = rood. */
+@Composable private fun TaskDeadline(task: Task) {
+    val dl = task.deadline ?: return; val p = LocalPal.current; val now = today(); val lang = AppStore.db.lang
+    val late = !task.done && dl < now
+    Row(Modifier.padding(start = 6.dp, end = 4.dp).semantics(mergeDescendants = true) { contentDescription = tr(if (late) "deadline_passed_0" else "deadline_0", Days.spoken(dl, lang)) }
+        .testTag("taak-deadline-label"), verticalAlignment = Alignment.CenterVertically) {
+        val c = if (late) p.remove else p.muted
+        SvgPaths(listOf("M6 21V4M6 4h10l-2 4 2 4H6"), 12.dp, c, 2f)
+        Text(Days.label(dl, now, lang), color = c, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = if (late) FontWeight.Bold else FontWeight.Medium, maxLines = 1,
+            modifier = Modifier.padding(start = 3.dp))
+    }
 }
 
 /** Prullenbak in het bewerkveld of vegen naar links: taak direct weg (4.9: zonder melding of Ongedaan maken). */

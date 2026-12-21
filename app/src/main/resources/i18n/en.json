@@ -1054,5 +1054,10 @@
  "agenda_android_note": "CrossHabit reads the calendars on this device, such as Google Calendar. Changes show up right away. Nothing goes into the export.",
  "agenda_android_denied": "No access to your calendar. Allow it in the Android settings.",
  "agenda_android_today_0": "Today: {0} appointments",
- "agenda_android_open": "Android settings"
+ "agenda_android_open": "Android settings",
+ "now_0": "Now {0}",
+ "task_deadline": "Deadline",
+ "remove_deadline": "Remove deadline",
+ "deadline_passed_0": "Deadline passed: {0}",
+ "deadline_0": "Deadline {0}"
 }

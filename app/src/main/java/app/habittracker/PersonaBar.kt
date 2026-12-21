@@ -1,5 +1,11 @@
 package app.habittracker
 
+import androidx.compose.ui.draw.drawBehind
+
+import androidx.compose.ui.draw.shadow
+
+import androidx.compose.ui.draw.drawWithContent
+
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -84,27 +90,46 @@ private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color(0x
             val t = shownFor[k]
             if (k.startsWith("none") || t == null) Spacer(Modifier.height(0.dp))
             else if (k.startsWith("bar")) Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 64.dp).testTag("leef-als-balk"), verticalAlignment = Alignment.CenterVertically) {
-                PersonAvatar(t, lang, 58.dp)
+                // 5.12 (gelijk aan web): avatar 72, alleen een schaduw aan de binnenkant (geen slagschaduw)
+                Box(Modifier.size(72.dp).innerShadowCircle(p.dark)) { PersonAvatar(t, lang, 72.dp) }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp).testTag("leef-als-tekst")) {
                     Text(tr("ov_bar_line1"), color = barText, fontSize = 15.sp, lineHeight = 20.sp, fontStyle = FontStyle.Italic)
                     Text(t.name(lang), color = barText, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
-                PersonaButton(tr("ov_me"), "›", tr("ov_me_description"), !busy, barText, banner, "mezelf", onMe)
+                PersonaButton(tr("ov_me"), CHEVRON_R, tr("ov_me_description"), !busy, barText, banner, "mezelf", onMe)
             } else Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.End) {
-                PersonaButton(tr("ov_back_0", backName(t, lang)), "↺", tr("ov_back_description_0", t.name(lang)), !busy, barText, banner, "leef-als-terug", onBack)
+                PersonaButton(tr("ov_back_0", backName(t, lang)), BACK_ROUND, tr("ov_back_description_0", t.name(lang)), !busy, barText, banner, "leef-als-terug", onBack)
             }
         }
     }
 }
 
-@Composable private fun PersonaButton(text: String, icon: String, description: String, enabled: Boolean, ink: Color, bg: Color, tag: String, onClick: () -> Unit) {
+private val CHEVRON_R = listOf("M9 6l6 6-6 6")
+private val BACK_ROUND = listOf("M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5")
+
+/** Schaduw aan de binnenkant van een ronde avatar (bovenaan iets dieper), zoals web .persona-bar .pavatar::after. */
+fun Modifier.innerShadowCircle(dark: Boolean): Modifier = this.drawWithContent {
+    drawContent()
+    val r = size.minDimension / 2f; val c = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f + 2.5.dp.toPx())
+    val edge = if (dark) .75f else .50f
+    drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(0f to Color.Transparent, .78f to Color.Transparent, 1f to Color(0f, 0f, 0f, edge * .8f), center = c, radius = r + 1.dp.toPx()),
+        radius = r, center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f))
+    drawCircle(Color(0f, 0f, 0f, if (dark) .3f else .14f), radius = r - .5.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+}
+
+/** 5.12 (gelijk aan web): knop met een licht verloop, glasrandje en korte schaduw (geen lijn eromheen); rechts een lijnicoon. */
+@Composable private fun PersonaButton(text: String, icon: List<String>, description: String, enabled: Boolean, ink: Color, @Suppress("UNUSED_PARAMETER") bg: Color, tag: String, onClick: () -> Unit) {
+    val p = LocalPal.current
+    val top = androidx.compose.ui.graphics.lerp(p.surface, Color.White, if (p.dark) .12f else .04f)
+    val bottom = androidx.compose.ui.graphics.lerp(p.surface, if (p.dark) Color.Black else Color(0xFF6B5638), .20f)
     Box(Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp), contentAlignment = Alignment.Center) {
-        Row(Modifier.heightIn(min = 36.dp).clip(CircleShape).background(bg).border(1.dp, ink.copy(alpha = .35f), CircleShape)
+        Row(Modifier.heightIn(min = 36.dp).shadow(3.dp, CircleShape, clip = false, ambientColor = p.shadow, spotColor = p.shadow).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, bottom)))
+            .drawBehind { drawRect(Color.White.copy(alpha = if (p.dark) .13f else .6f), androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Size(size.width, 1.5f.dp.toPx())) }
             .clickable(enabled = enabled, role = Role.Button, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = onClick)
             .semantics { contentDescription = description; if (!enabled) disabled() }.testTag(tag)
-            .padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            .padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(text, color = ink, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            Text(icon, color = ink, fontSize = 16.sp, lineHeight = 18.sp)
+            SvgPaths(icon, 16.dp, ink, 2f)
         }
     }
 }

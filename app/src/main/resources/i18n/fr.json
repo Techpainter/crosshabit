@@ -1054,5 +1054,10 @@
  "agenda_android_note": "CrossHabit lit les agendas de cet appareil, comme Google Agenda. Les modifications apparaissent tout de suite. Rien ne part dans l'export.",
  "agenda_android_denied": "Pas d'accès à ton agenda. Autorise-le dans les réglages d'Android.",
  "agenda_android_today_0": "Aujourd'hui : {0} rendez-vous",
- "agenda_android_open": "Réglages Android"
+ "agenda_android_open": "Réglages Android",
+ "now_0": "Maintenant {0}",
+ "task_deadline": "Échéance",
+ "remove_deadline": "Retirer l'échéance",
+ "deadline_passed_0": "Échéance dépassée : {0}",
+ "deadline_0": "Échéance {0}"
 }

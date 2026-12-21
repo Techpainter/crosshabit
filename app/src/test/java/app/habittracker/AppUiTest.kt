@@ -207,6 +207,22 @@ class AppUiTest {
         } finally { Agenda.source = null; Agenda.set(app, false) }
     }
 
+    /** 5.12 (gelijk aan web): nu-lijn in Gepland, deadline bij een to-do (rood als hij voorbij is), balk Leef vandaag als. */
+    @Test fun p512_dag_nuLijn_deadline_leefAls() {
+        val t = db.addTask("Belastingaangifte", today)!!; t.deadline = java.time.LocalDate.parse(today).minusDays(1).toString()
+        val u = db.addTask("Cadeau kopen", today)!!; u.deadline = java.time.LocalDate.parse(today).plusDays(3).toString(); AppStore.save()
+        show(); rule.waitForIdle()
+        rule.onNodeWithTag("nu-lijn").assertExists()
+        val labels = rule.onAllNodesWithTag("taak-deadline-label").fetchSemanticsNodes().map { it.config[SemanticsProperties.ContentDescription].first() }
+        assertTrue(labels.any { it.startsWith("Deadline voorbij") || it.contains("voorbij") }); assertEquals(2, labels.size)
+        shot("p512-dag-nu-deadline")
+        val darwin = db.persons.first { it.key == "darwin" }
+        rule.runOnIdle { db.startOverride(darwin.id, today); Ui.commit(app) }; rule.waitForIdle()
+        rule.onNodeWithTag("leef-als-balk").assertExists(); rule.onNodeWithTag("mezelf").assertExists()
+        rule.onNodeWithTag("agenda-afspraak").assertDoesNotExist()
+        shot("p512-dag-leef-als")
+    }
+
     /** 5.12 (gelijk aan web): de schakelaar zonder dagen zet de habit op alle dagen aan; uit onthoudt de dagen. */
     @Test fun p512_schakelaar_zonderDagenAlleDagen_uitOnthoudtDagen() {
         val h = db.habits.first { it.customName == "Wandelen" }; db.setActive(h.id, false)
