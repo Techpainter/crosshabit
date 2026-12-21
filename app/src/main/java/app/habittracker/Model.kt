@@ -653,6 +653,46 @@ class Db(
     /** Ongedaan van [setInToday]. */
     fun restoreToday(id: String, before: TodayState) { habit(id)?.let { it.onceDates = before.once.toList(); it.skipDates = before.skip.toList() } }
 
+    /* ---------------- 5.12 (gelijk aan web, versie 25-27): dagknoppen en Once op de habitkaart ---------------- */
+
+    /** Schema aan: actief met minstens één dag. */
+    fun schedOn(h: Habit) = h.active && h.days.isNotEmpty()
+    /** Eenmalig toegevoegd op [date] (en die dag is geen vaste dag). */
+    fun onceAdded(h: Habit, date: String) = date in h.onceDates && !weeklyOn(h, date)
+    /** In de agenda: schema aan of eenmalig toegevoegd (groene rand). */
+    fun inAgenda(h: Habit, date: String) = schedOn(h) || onceAdded(h, date)
+    /** Dagen zoals de dagknoppen ze tonen: bij een habit die ooit gepland was (ook uit = onthouden dagen). */
+    fun formDays(h: Habit): Set<Int> = if (h.active || h.startDate != null) h.days else emptySet()
+    /** Schema aan of uit, met [days] (leeg = dagen houden). Aan zonder dagen = elke dag. */
+    fun setSchedule(id: String, on: Boolean, days: Set<Int>, from: String) {
+        val h = habit(id) ?: return
+        if (days.isNotEmpty()) h.days = days.toSet()
+        if (on) {
+            if (h.days.isEmpty()) h.days = ALL_DAYS
+            if (!h.active) { h.startDate = h.startDate?.takeIf { it <= from } ?: from; h.active = true }
+            h.inLibrary = true
+        } else h.active = false
+    }
+    /**
+     * Dagknop: een gekozen dag eraf, een andere erbij. Eén of meer dagen = meteen actief; geen dagen = niet actief.
+     * Staat de schakelaar uit met onthouden dagen, dan verandert een tik alleen die dagen.
+     */
+    fun toggleDay(id: String, day: Int, date: String) {
+        val h = habit(id) ?: return
+        val before = formDays(h)
+        val days = before.toMutableSet().apply { if (!remove(day)) add(day) }
+        if (days.isEmpty()) { h.days = days; h.active = false; if (h.startDate == null) h.startDate = date; return }
+        if (!schedOn(h) && before.isNotEmpty()) { h.days = days; if (h.startDate == null) h.startDate = date; return }
+        setSchedule(id, true, days, date)
+        if (weekday(date) in days) h.skipDates = h.skipDates.filter { it != date }
+    }
+    /** Once: vandaag eenmalig in Dag (of weer weg). */
+    fun setOnce(id: String, on: Boolean, date: String) { setInToday(id, on, date) }
+    /** Geldt tijd [t] op weekdag [wd]? Zonder eigen dagen per tijd: ja. */
+    fun timeOnDay(h: Habit, t: String, wd: Int): Boolean { val d = h.timeDays[t]; return d.isNullOrEmpty() || wd in d }
+    /** De tijden die op [date] gelden. */
+    fun timesOn(h: Habit, date: String): List<String> { val wd = weekday(date); return h.times.filter { timeOnDay(h, it, wd) } }
+
     /* ---------------- 5.10 (briefing 7): categorie pauzeren ---------------- */
 
     /** Staat deze categorie op pauze? Habits zonder categorie vallen nooit onder een pauze. */
