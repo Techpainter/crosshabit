@@ -657,8 +657,6 @@
  "edit_to_do": "Modifier la tâche",
  "empty_drag_a_habit_here": "Vide. Fais glisser une habitude ici.",
  "encrypting": "Chiffrement…",
- "estimated_days": "Estimation",
- "estimated_days_hint": "Ces jours sont une estimation, non attestée par des sources.",
  "every_day": "chaque jour",
  "exact_alarm_12": "Android 12 demande une autorisation distincte pour les heures précises. Sans elle, les rappels peuvent arriver quelques minutes plus tard.",
  "exact_alarm_off": "Les heures précises sont désactivées pour CrossHabit. Les rappels peuvent donc arriver en retard.",

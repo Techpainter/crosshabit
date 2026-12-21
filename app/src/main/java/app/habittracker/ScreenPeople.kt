@@ -253,7 +253,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
     val bg by androidx.compose.animation.animateColorAsState(if (fresh) pal.acc.copy(alpha = .18f).compositeOver(pal.bg) else pal.bg,
         tween(if (fresh) 150 else 1000), label = "nieuw")
     HabitRow(h, modifier, dragHandle, bg = bg, showPlan = false, onEdit = onEdit, onDelete = onDelete, deleteLabel = tr("delete_0", name),
-        badge = if (db.isEstimatedDays(h)) ({ EstimateBadge() }) else null,      // 5.10: label Inschatting bij ingeschatte dagen
+        // 5.11 (Techpainter, 21 dec): geen label Inschatting meer
         // 5.6.1: tijd en dagen blijven altijd staan; staat de habit in Habits, dan rechts daarvan "•  In Habits" (alleen een status, geen knop)
         // 5.7: hetzelfde kleine middenpunt als tussen tijd en dagen; geen losse scheidingstekens als er geen planning is
         subline = listOf(planLabel(h, db.lang), if (copy != null) tr("in_habits") else "").filter { it.isNotEmpty() }.joinToString(" · ")) {

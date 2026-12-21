@@ -71,21 +71,6 @@ import androidx.compose.ui.unit.sp
     else Box(modifier) { content() }
 }
 
-/**
- * 5.10: label "Inschatting" naast de dagen van een habit bij een bekend persoon waarvan de dagen niet in bronnen zijn vastgelegd.
- * Tikken toont een korte uitleg onderin. Geen tikanimatie (zoals overal); het tikvlak is 32 dp hoog, het label zelf klein.
- */
-@Composable fun EstimateBadge() {
-    val p = LocalPal.current; val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val label = tr("estimated_days"); val hint = tr("estimated_days_hint")
-    Box(Modifier.padding(start = 8.dp).heightIn(min = 32.dp)
-        .clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
-            role = Role.Button) { scope.launch { Ui.toast(hint) } }
-        .semantics { contentDescription = "$label. $hint" }.testTag("inschatting"), contentAlignment = Alignment.Center) {
-        Text(label, color = p.chipText, fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.clip(RoundedCornerShape(50)).background(p.chipBg).padding(horizontal = 8.dp, vertical = 1.dp))
-    }
-}
 
 /**
  * 5.6.2: icoon vóór een naam in een lijst (Dag en Maand). [slot] = minstens één habit in deze lijst heeft een icoon:

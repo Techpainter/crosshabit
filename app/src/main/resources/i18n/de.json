@@ -657,8 +657,6 @@
  "edit_to_do": "Aufgabe bearbeiten",
  "empty_drag_a_habit_here": "Noch leer. Zieh ein Habit hierher.",
  "encrypting": "Wird verschlüsselt…",
- "estimated_days": "Schätzung",
- "estimated_days_hint": "Diese Tage sind eine Schätzung und nicht in Quellen belegt.",
  "every_day": "jeden Tag",
  "exact_alarm_12": "Android 12 fragt separat nach der Erlaubnis für genaue Zeiten. Ohne sie können Erinnerungen ein paar Minuten später kommen.",
  "exact_alarm_off": "Genaue Zeiten sind für CrossHabit ausgeschaltet. Erinnerungen können dadurch später kommen.",

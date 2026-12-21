@@ -49,7 +49,7 @@ Zonder die sleutel kan een update niet over de geïnstalleerde app heen. Control
 
 ## Ontwerpkeuzes die nergens in een briefing staan
 
-- Het label "Inschatting" staat alleen bij de habits van personen in Inspiratie, niet in Dag.
+- Er is geen label "Inschatting" meer (21 december); de ingeschatte dagen staan alleen in `famous-days.json` en de documentatie.
 - Plakken in Habits: een habit met een naam die al bestaat, wordt niet nog eens toegevoegd.
 - Plakken herkent alleen uitgeschreven dagen, geen afkortingen als "ma-vr" ("do" zou botsen met het Engelse woord).
 - De balk van Leef vandaag als verdwijnt in Dag als je een andere dag bekijkt.

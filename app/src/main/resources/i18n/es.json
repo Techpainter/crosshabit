@@ -657,8 +657,6 @@
  "edit_to_do": "Editar tarea",
  "empty_drag_a_habit_here": "Vacío. Arrastra un hábito aquí.",
  "encrypting": "Cifrando…",
- "estimated_days": "Estimación",
- "estimated_days_hint": "Estos días son una estimación, no constan en fuentes.",
  "every_day": "todos los días",
  "exact_alarm_12": "Android 12 pide un permiso aparte para horas exactas. Sin él, los recordatorios pueden llegar unos minutos tarde.",
  "exact_alarm_off": "Las horas exactas están desactivadas para CrossHabit. Los recordatorios pueden llegar tarde.",

@@ -657,8 +657,6 @@
  "edit_to_do": "Edit to-do",
  "empty_drag_a_habit_here": "Empty. Drag a habit here.",
  "encrypting": "Encrypting…",
- "estimated_days": "Estimate",
- "estimated_days_hint": "These days are an estimate, not recorded in sources.",
  "every_day": "every day",
  "exact_alarm_12": "Android 12 asks for separate permission for exact times. Without it, reminders may arrive a few minutes late.",
  "exact_alarm_off": "Exact times are turned off for CrossHabit. Reminders may arrive late.",
