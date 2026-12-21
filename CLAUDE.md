@@ -61,3 +61,11 @@ Zonder die sleutel kan een update niet over de geïnstalleerde app heen. Control
 ## Achtergrond
 
 Alle briefings en de open punten staan in de web-repository: `docs/briefings/` en `docs/open-punten.md`.
+
+## Fase 4 (Android, 21 december 2026, op release-5.11)
+
+- Velden die web in de export zet, worden gelezen en ongewijzigd teruggeschreven: `habits[].timeDays`, `folders[].paused` (ook Ongesorteerd), `persons[].iconFirst`, `tasks[].deadline`. Android gebruikt ze nog niet; dat komt met de schermen. Test: `WebFieldsTest` met een echte webexport (`web517-export.json`).
+- A-06: `AppStore.save()` bouwt alleen de JSON-boom; omzetten naar tekst en wegschrijven gebeuren op de schrijfthread. Tikken in de app gaan via `saveSoon()` (samengevoegd, 300 ms); `onPause` slaat meteen op. Meldingen en achtergrondtaken gebruiken `save()`.
+- A-15: `DstTest` met dezelfde zomer- en wintertijdgevallen als web (`src/core/dst.test.ts`).
+- A-05: besluit van Techpainter: zo laten. Geen Android-back-up (`allowBackup=false`) en geen automatische export; zelf exporteren met de herinnering na 30 dagen.
+- Lint geeft in een cloudsessie (offline) "MainActivity must extend android.app.Activity"; dat komt door de offline omgeving, niet door de code. Op GitHub draait lint gewoon.
