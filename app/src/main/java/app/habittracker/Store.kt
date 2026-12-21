@@ -172,8 +172,10 @@ object Json {
             put("id", p.id); put("key", p.key ?: JSONObject.NULL); put("name", p.customName ?: JSONObject.NULL); put("about", p.customAbout ?: JSONObject.NULL)
             put("lines", p.customLines?.let { l -> JSONArray().apply { l.forEach { put(JSONObject().put("time", it.time).put("text", it.text)) } } } ?: JSONObject.NULL)
             put("habits", JSONArray(p.habitIds)); p.customEmoji?.let { put("emoji", it) }
+            if (p.iconFirst) put("iconFirst", true)                 // 5.11: alleen als hij aan staat (gelijk aan web)
         }) } })
-        put("folders", JSONArray().apply { d.folders.forEach { f -> put(JSONObject().put("id", f.id).put("name", f.name ?: JSONObject.NULL).put("expanded", f.expanded).put("key", f.key ?: JSONObject.NULL).put("color", f.color ?: JSONObject.NULL)) } })
+        put("folders", JSONArray().apply { d.folders.forEach { f -> put(JSONObject().put("id", f.id).put("name", f.name ?: JSONObject.NULL).put("expanded", f.expanded).put("key", f.key ?: JSONObject.NULL).put("color", f.color ?: JSONObject.NULL)
+            .apply { if (f.paused) put("paused", true) }) } })
         put("settings", JSONObject().put("lang", d.settings.lang).put("paused", d.settings.paused).put("customOrder", d.settings.customOrder).put("sort", d.settings.sort).put("personSort", d.settings.personSort).put("foldersSeeded", d.settings.foldersSeeded).put("personCopies", d.settings.personCopies).put("theme", d.settings.theme).put("sound", d.settings.sound).put("goalsFromHints", d.settings.goalsFromHints).put("startDates", d.settings.startDates).put("todayZones", d.settings.todayZones).put("looseExpanded", d.settings.looseExpanded)
             .put("tasksOpen", d.settings.tasksOpen).put("archiveOpen", d.settings.archiveOpen).put("blocks", JSONArray(d.settings.blocks)).put("blocksSeeded", d.settings.blocksSeeded).put("taskSeq", d.settings.taskSeq)
             .put("timedOpen", d.settings.timedOpen).put("untimedOpen", d.settings.untimedOpen).put("rainbow", d.settings.rainbow).put("quotes", d.settings.quotes)
@@ -189,7 +191,7 @@ object Json {
         put("dayTimes", JSONObject(d.dayTimes as Map<*, *>))
         // 4.0: taken (actief en archief) in één lijst; de volgorde is de volgorde van de actieve taken
         put("tasks", JSONArray().apply { d.tasks.forEach { t -> put(JSONObject().put("id", t.id).put("text", t.text).put("done", t.done).put("status", t.status).put("day", t.day).put("seq", t.seq)
-            .apply { t.dueTime?.let { put("dueTime", it) }; t.doneOn?.let { put("doneOn", it) } }
+            .apply { t.dueTime?.let { put("dueTime", it) }; t.doneOn?.let { put("doneOn", it) }; t.deadline?.let { put("deadline", it) } }
             // briefing 13: alle afrondingen, alleen als ze afwijken van wat uit done, doneOn en day volgt (gelijk aan web)
             .apply { if (t.completions != defaultCompletions(t)) put("completions", JSONArray(t.completions)) }) } })      // 5.8: alleen als ze gezet zijn
         // briefing 11: volgorde in Gedaan per dag (alleen als er een is)
@@ -210,6 +212,21 @@ object Json {
             if (h.onceDates.isNotEmpty()) put("once", JSONArray(h.onceDates)); if (h.skipDates.isNotEmpty()) put("skip", JSONArray(h.skipDates))
             put("active", h.active); put("source", h.source)
             put("inLibrary", h.inLibrary); h.folderId?.let { put("folder", it) }; h.legacyIcon?.let { put("icon", it) }; h.legacyEmoji?.let { put("emoji", it) }
+            // 5.11: dagen per tijdstip, alleen als er zijn (gelijk aan web)
+            if (h.timeDays.isNotEmpty()) put("timeDays", JSONObject().apply { h.timeDays.forEach { (k, v) -> put(k, JSONArray(v)) } })
+    }
+
+    /** 5.11 (gelijk aan web): dagen per tijdstip; alleen "HH:mm" met dagen 1 tot en met 7, uniek en oplopend. */
+    private fun timeDaysOf(o: JSONObject): Map<String, List<Int>> {
+        val v = o.optJSONObject("timeDays") ?: return emptyMap()
+        val out = linkedMapOf<String, List<Int>>()
+        v.keys().forEach { k ->
+            val a = v.optJSONArray(k) ?: return@forEach
+            if (!HM_RE.matches(k)) return@forEach
+            val days = (0 until a.length()).mapNotNull { i -> a.opt(i).let { x -> if (x is Number && x.toDouble() == x.toInt().toDouble()) x.toInt() else null } }.filter { it in 1..7 }.distinct().sorted()
+            if (days.isNotEmpty()) out[k] = days
+        }
+        return out
     }
 
     /** Lijst van datums ("yyyy-MM-dd"), uniek en oplopend; ongeldige waarden vallen weg. */
@@ -229,7 +246,7 @@ object Json {
                 goal = h.str("goal"), startDate = h.str("start")?.takeIf { KEY_RE.matches(it) }, below = h.optBoolean("below"),
                 created = if (h.has("created")) h.optLong("created") else createdFromId(id), origin = h.str("origin"),
                 icon = h.str("symbol"), pickedFrom = h.str("picked"), libraryHabitId = h.str("libraryId"),
-                onceDates = dateList(h, "once"), skipDates = dateList(h, "skip"))
+                onceDates = dateList(h, "once"), skipDates = dateList(h, "skip"), timeDays = timeDaysOf(h))
     }
 
     /**
@@ -257,6 +274,7 @@ object Json {
         o.optJSONArray("folders")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { f ->
             val id = f.str("id") ?: return@let; if (d.folder(id) == null) d.folders += Folder(id, f.str("name"), f.optBoolean("expanded", true), f.str("key")?.takeIf { k -> STD_FOLDERS.any { it.key == k } },
                 f.str("color")?.uppercase()?.takeIf { it in PASTELS })
+            d.folder(id)?.paused = f.optBoolean("paused")              // 5.11: pauze per map (ook Ongesorteerd)
         } }
         if (d.folders.none { it.system }) d.folders.add(0, Folder(NEW_FOLDER)) else { val n = d.folders.first { it.system }; d.folders.remove(n); d.folders.add(0, n) }   // "Ongesorteerd" altijd bovenaan
         a@ for (i in 0 until (o.optJSONArray("habits")?.length() ?: 0)) {
@@ -283,6 +301,7 @@ object Json {
                 l.str("time")?.takeIf { HM_RE.matches(it) }?.let { t -> Line(t, l.optString("text")) } } }
             val hids = p.optJSONArray("habits")?.let { ha -> (0 until ha.length()).map { ha.optString(it) }.filter { d.habit(it) != null } } ?: emptyList()
             d.persons += Person(id, p.str("key")?.takeIf { it in STD_PERSON_BY_KEY }, p.str("name"), p.str("about"), lines, hids.toMutableList(), if (p.has("emoji") && !p.isNull("emoji")) p.optString("emoji") else null)   // "" = bewust geen icoon
+            d.persons.last().iconFirst = p.optBoolean("iconFirst")       // 5.11: icoon in plaats van de avatar (gelijk aan web)
         } }
         o.optJSONObject("settings")?.let { s ->
             d.extraSettings = pick(s, PASS_SETTINGS, PASS_MAX_BIG)
@@ -320,7 +339,8 @@ object Json {
             val done = t.optBoolean("done")
             val comp = t.optJSONArray("completions")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { KEY_RE.matches(it) }.take(5000) }
             d.tasks += Task(id, text, done, "active", day, t.optLong("seq"),
-                dueTime = t.str("dueTime")?.takeIf { validHm(it) }, doneOn = t.str("doneOn")?.takeIf { done && KEY_RE.matches(it) }, completionDays = comp)
+                dueTime = t.str("dueTime")?.takeIf { validHm(it) }, doneOn = t.str("doneOn")?.takeIf { done && KEY_RE.matches(it) }, completionDays = comp,
+                deadline = t.str("deadline")?.takeIf { KEY_RE.matches(it) })
         } }
         o.optJSONObject("dayTimes")?.let { m -> m.keys().forEach { k ->
             val v = m.optString(k); val parts = k.split('|')

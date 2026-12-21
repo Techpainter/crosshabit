@@ -64,6 +64,8 @@ class Habit(
     var onceDates: List<String> = emptyList(),
     /** 5.10: op deze dagen overgeslagen (min in de lijst van vandaag), terwijl de vaste weekdagen hem plannen. Oplopend, uniek. */
     var skipDates: List<String> = emptyList(),
+    /** 5.11 (van web, 19 dec): dagen per tijdstip ("07:00" -> [1..5]); leeg = alle tijden op [days]. Nu alleen gelezen en bewaard. */
+    var timeDays: Map<String, List<Int>> = emptyMap(),
 ) {
     /** Eerste tijdstip (handig voor plekken met één tijd); zetten vervangt alle tijden door deze ene. */
     var time: String?
@@ -133,6 +135,8 @@ class Person(
     var customLines: List<Line>? = null,
     val habitIds: MutableList<String> = mutableListOf(),
     var customEmoji: String? = null,
+    /** 5.11 (van web, 19 dec): icoon in plaats van de avatar tonen. Nu alleen gelezen en bewaard. */
+    var iconFirst: Boolean = false,
 ) {
     private val std get() = key?.let { STD_PERSON_BY_KEY[it] }
     fun name(lang: String) = customName ?: std?.name ?: ""
@@ -250,7 +254,9 @@ class Task(val id: String, var text: String, var done: Boolean = false, var stat
            /** 5.8: dag waarop de taak is afgerond (voor opschonen); null = niet afgerond of van vóór 5.8. */
            var doneOn: String? = null,
            /** Elke afronding als datum (oplopend, uniek); null = afleiden uit done, doneOn en day (oudere taken). */
-           completionDays: List<String>? = null) {
+           completionDays: List<String>? = null,
+           /** 5.11 (van web, 19 dec): deadline "yyyy-MM-dd" of null. Nu alleen gelezen en bewaard. */
+           var deadline: String? = null) {
     val active get() = status == "active"
     /** 5.10 (gelijk aan web, briefing 13): alle dagen waarop de to-do is afgerond, zoals afvinkingen bij habits. Terugzetten voegt er een toe. */
     var completions: List<String> = completionDays?.distinct()?.sorted() ?: if (done) listOfNotNull((doneOn ?: day).takeIf { it.isNotEmpty() }) else emptyList()
@@ -265,7 +271,9 @@ class Task(val id: String, var text: String, var done: Boolean = false, var stat
 const val NEW_FOLDER = "folder:new"
 class Folder(val id: String, var name: String? = null, var expanded: Boolean = true, val key: String? = null,
              /** 4.3: pastelkleur van de map (hex "RRGGBB", zie [PASTELS]) of null = geen kleur. Kleurt de map en haar habits, ook in Te doen. */
-             var color: String? = null) {
+             var color: String? = null,
+             /** 5.11 (van web, 19 dec): map gepauzeerd (ook Ongesorteerd). Nu alleen gelezen en bewaard. */
+             var paused: Boolean = false) {
     val system get() = id == NEW_FOLDER
     /** Startmappen vertalen mee; een zelf gekozen of hernoemde naam niet. */
     fun name(lang: String) = if (system) trl(lang, "unsorted") else name ?: STD_FOLDERS.firstOrNull { it.key == key }?.name?.of(lang) ?: ""
