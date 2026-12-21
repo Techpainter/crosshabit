@@ -1042,5 +1042,17 @@
  "habit_days_all_off": "Quitar todos",
  "habit_every_day_no_time": "Todos los días, sin hora",
  "habit_days_no_time": "{0}, sin hora",
- "habit_days_at": "{0} a las {1}"
+ "habit_days_at": "{0} a las {1}",
+ "agenda_title": "Citas de tu calendario",
+ "agenda_intro": "Ve tus citas entre tus hábitos planificados. Aquí no se pueden cambiar.",
+ "chip_cal": "Cal",
+ "agenda_all_day": "Todo el día",
+ "agenda_item_0": "Cita de tu calendario: {0}",
+ "agenda_tap_0_1": "Cita de tu calendario, de {0} a {1}",
+ "agenda_tap_at_0": "Cita de tu calendario, a las {0}",
+ "agenda_android_on": "Mostrar citas en Día",
+ "agenda_android_note": "CrossHabit lee los calendarios de este dispositivo, como Google Calendar. Los cambios se ven al momento. Nada va en la exportación.",
+ "agenda_android_denied": "Sin acceso a tu calendario. Permítelo en los ajustes de Android.",
+ "agenda_android_today_0": "Hoy: {0} citas",
+ "agenda_android_open": "Ajustes de Android"
 }

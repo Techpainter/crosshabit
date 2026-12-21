@@ -183,7 +183,10 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
         Ui.commit(ctx)
         if (nowDone && allDone && date == now) onAllDone()
     }
-    TodayList(open, parts, doneSlots, date, !future, toggled, showTasks = date >= now, readOnly = trying != null, openTasks = openTasks, doneTasks = doneTasks, allTasks = dayTasks)
+    // 5.12: afspraken uit de agenda-apps van dit toestel (live; niet in Leef vandaag als)
+    LaunchedEffect(Agenda.on) { Agenda.watch(ctx) }
+    val agenda = if (trying != null) emptyList() else remember(date, Agenda.version, Agenda.on, Ui.clock) { Agenda.itemsOn(ctx, date) }
+    TodayList(open, parts, doneSlots, date, !future, toggled, showTasks = date >= now, readOnly = trying != null, openTasks = openTasks, doneTasks = doneTasks, allTasks = dayTasks, agenda = agenda)
     // 5.5: de uitleg staat er alleen tijdens de eerste 5 keer dat de app wordt geopend; wie 5.4 al had, ziet hem niet meer
     if (AppStore.introThisOpening) Muted(tr("tap_a_header_to_fold_or"), 11.sp, Modifier.padding(top = 6.dp))
 }
@@ -224,7 +227,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
  * Een lijntje in de accentkleur toont de neerzetplek.
  */
 @Composable private fun TodayList(parts: Db.TodayParts, full: Db.TodayParts, done: List<Slot>, date: String, canCheck: Boolean, toggled: (Slot, Boolean) -> Unit, showTasks: Boolean,
-                                  openTasks: List<Task>, doneTasks: List<Task>, allTasks: List<Task>, readOnly: Boolean = false) {
+                                  openTasks: List<Task>, doneTasks: List<Task>, allTasks: List<Task>, readOnly: Boolean = false, agenda: List<AgItem> = emptyList()) {
     val p = LocalPal.current; val ctx = LocalContext.current; val view = LocalView.current; val db = AppStore.db
     val density = androidx.compose.ui.platform.LocalDensity.current
     // plekken op het scherm, altijd gemeten op de vaste buitenkant (nooit op de meebewegende, gesleepte laag)
@@ -238,7 +241,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     var target by remember { mutableStateOf<(() -> Pair<Int, Float>?)?>(null) }   // dé neerzetberekening van de huidige sleep
     val gap = 12.dp; val half = with(density) { gap.toPx() / 2f }; val rowGap = with(density) { 3.dp.toPx() }
     val tasks = openTasks                  // 5.8: de to-do's van de gekozen dag (met tijd eerst); 5.10: alleen de open, de afgevinkte staan in Gedaan
-    val visible = db.settings.blocks.filter { when (it) { "timed" -> parts.timed.isNotEmpty(); "untimed" -> parts.untimed.isNotEmpty(); "done" -> done.isNotEmpty() || doneTasks.isNotEmpty(); else -> showTasks } }
+    val visible = db.settings.blocks.filter { when (it) { "timed" -> parts.timed.isNotEmpty() || agenda.isNotEmpty(); "untimed" -> parts.untimed.isNotEmpty(); "done" -> done.isNotEmpty() || doneTasks.isNotEmpty(); else -> showTasks } }
 
     /**
      * Meetpunt van het gesleepte item (volgt alleen de vinger, ook tijdens meescrollen): omhoog de bovenrand, omlaag de onderrand.
@@ -356,14 +359,23 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                             Column(inner) {
                                 val open = db.settings.timedOpen
                                 GroupHeader(tr("scheduled"), full.timed, open, Modifier) { db.settings.timedOpen = !open; Ui.commit(ctx) }
-                                if (open) Column(Modifier.fillMaxWidth().glassCard(p, RoundedCornerShape(16.dp), p.surface)
+                                // 5.12: hele-dag-afspraken uit je agenda als smalle regel boven de geplande habits
+                                if (open) for (a in agenda.filter { it.allDay }) key("ag:" + a.key) { AgendaAllDay(a) }
+                                val timedAgenda = agenda.filter { !it.allDay }
+                                if (open && (parts.timed.isNotEmpty() || timedAgenda.isNotEmpty())) Column(Modifier.fillMaxWidth().glassCard(p, RoundedCornerShape(16.dp), p.surface)
                                     .semantics { contentDescription = tr("habits_with_a_time"); customActions = blockActions(b, tr("with_time")) }
                                     .animateContentSize(DoneMove.spring())) {      // 5.9: kader krimpt met dezelfde veer, de regel blijft zichtbaar tijdens het schuiven
                                     val timedSlot = parts.timed.any { !it.habit.icon.isNullOrEmpty() }       // 5.6.2: één besluit voor de hele groep
-                                    parts.timed.forEachIndexed { i, sl ->
-                                        if (i > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(0.5.dp).background(p.line))
+                                    // 5.12: afspraken uit je agenda op hun tijd tussen de habits (alleen lezen, tellen niet mee)
+                                    var n = 0; var ai = 0
+                                    @Composable fun divider() { if (n++ > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(0.5.dp).background(p.line)) }
+                                    parts.timed.forEach { sl ->
+                                        val t = Planner.shownTime(AppStore.rt, sl.dateOn(date), sl.habit.id, sl.time, db) ?: sl.time ?: ""
+                                        while (ai < timedAgenda.size && timedAgenda[ai].start < t) { val a = timedAgenda[ai++]; divider(); key("ag:" + a.key) { AgendaRow(a) } }
+                                        divider()
                                         key(sl.id) { Box(Modifier.springPlace(dragId == null).doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = false, iconSlot = timedSlot, readOnly = readOnly) { toggled(sl, it) } } }
                                     }
+                                    while (ai < timedAgenda.size) { val a = timedAgenda[ai++]; divider(); key("ag:" + a.key) { AgendaRow(a) } }
                                 }
                             }
                         }
@@ -625,3 +637,46 @@ data class DayTokens(val nameSp: Float, val taskSp: Float, val iconFactor: Float
 /** Lettertype en schaal van de namen in Dag (zie [DayFonts]). */
 fun dayFontFamily(font: String) = DayFonts.family(font)
 fun dayFontScale(font: String) = DayFonts.scale(font)
+
+/** 5.12 (gelijk aan web): afspraak uit je agenda tussen de geplande habits: alleen lezen, met een licht verloop; tik = tijd (en notities). */
+@Composable fun AgendaRow(item: AgItem) {
+    val p = LocalPal.current; val s = AppStore.db.settings; val d = DayTokens.of(s.dayView)
+    val range = if (item.end.isNotEmpty()) "${item.start} – ${item.end}" else item.start
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp)
+        .background(Brush.verticalGradient(listOf(p.sheenHi, p.sheenLo))).background(p.acc.copy(alpha = .08f))
+        .clickable(role = Role.Button) {
+            Ui.fb = if (item.notes.isNotEmpty()) "$range · ${item.notes}" else if (item.end.isNotEmpty()) tr("agenda_tap_0_1", item.start, item.end) else tr("agenda_tap_at_0", item.start)
+        }
+        .semantics(mergeDescendants = true) { contentDescription = tr("agenda_item_0", item.title + ", " + range + if (item.loc.isNotEmpty()) ", " + item.loc else "") }
+        .padding(start = 12.dp, top = 4.dp, bottom = 4.dp).testTag("agenda-afspraak"), verticalAlignment = Alignment.CenterVertically) {
+        SvgPaths(CAL_ICON, 14.dp, p.muted)
+        Text(item.title, color = p.ink, fontSize = (d.taskSp * dayFontScale(s.dayFont)).sp, fontFamily = dayFontFamily(s.dayFont), lineHeight = (d.taskSp * dayFontScale(s.dayFont) * 1.25f).sp,
+            modifier = Modifier.weight(1f).padding(start = 6.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+        RowChip(tr("chip_cal"))
+        Text(item.start, color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
+        Spacer(Modifier.width(44.dp))
+    }
+}
+
+/** 5.12 (gelijk aan web): hele-dag-afspraak als smalle regel boven de geplande habits. */
+@Composable fun AgendaAllDay(item: AgItem) {
+    val p = LocalPal.current
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).heightIn(min = 34.dp).clip(RoundedCornerShape(10.dp))
+        .background(Brush.verticalGradient(listOf(p.sheenHi, p.sheenLo))).background(p.acc.copy(alpha = .08f))
+        .clickable(role = Role.Button) { val t = item.notes.ifEmpty { item.loc }; if (t.isNotEmpty()) Ui.fb = t }
+        .semantics(mergeDescendants = true) { contentDescription = tr("agenda_item_0", item.title + ", " + tr("agenda_all_day")) }
+        .padding(start = 12.dp, end = 12.dp).testTag("agenda-hele-dag"), verticalAlignment = Alignment.CenterVertically) {
+        SvgPaths(CAL_ICON, 14.dp, p.muted)
+        Text(item.title, color = p.ink, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(start = 8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(tr("agenda_all_day"), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 8.dp))
+        RowChip(tr("chip_cal"))
+    }
+}
+
+/** Klein label in een regel (gelijk aan web .rowchip). */
+@Composable fun RowChip(text: String) {
+    val p = LocalPal.current
+    Box(Modifier.clip(RoundedCornerShape(6.dp)).background(p.chipBg).padding(horizontal = 6.dp, vertical = 1.dp)) {
+        Text(text, color = p.chipText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}

@@ -457,6 +457,7 @@ val FOLDER_PLUS = FOLDER + listOf("M12 10.5v5M9.5 13h5")
 val CAL_DAYS = listOf("M5.5 5.5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2z", "M3.5 10h17", "M8 3.5v4", "M16 3.5v4", "M9 14l3 3 3-3")
 val PAUSE = listOf("M9 6.5v11", "M15 6.5v11")
 val PLAY = listOf("M8.5 6v12l9.5-6z")
+val CAL_ICON = listOf("M5.5 5.5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2z", "M3.5 10h17", "M8 3.5v4", "M16 3.5v4")
 /** 4.9: sorteericoon (drie streepjes, steeds korter) en chevron omlaag. */
 val SORT = listOf("M4 7h16", "M4 12h11", "M4 17h6")
 /** 5.7: persoon met plus (nieuwe persoon toevoegen). */

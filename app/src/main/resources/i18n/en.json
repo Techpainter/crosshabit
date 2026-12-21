@@ -1042,5 +1042,17 @@
  "habit_days_all_off": "All off",
  "habit_every_day_no_time": "Every day, no time",
  "habit_days_no_time": "{0}, no time",
- "habit_days_at": "{0} at {1}"
+ "habit_days_at": "{0} at {1}",
+ "agenda_title": "Appointments from your calendar",
+ "agenda_intro": "See your appointments between your scheduled habits. You can't change them here.",
+ "chip_cal": "Cal",
+ "agenda_all_day": "All day",
+ "agenda_item_0": "Appointment from your calendar: {0}",
+ "agenda_tap_0_1": "Appointment from your calendar, {0} to {1}",
+ "agenda_tap_at_0": "Appointment from your calendar, at {0}",
+ "agenda_android_on": "Show appointments in Day",
+ "agenda_android_note": "CrossHabit reads the calendars on this device, such as Google Calendar. Changes show up right away. Nothing goes into the export.",
+ "agenda_android_denied": "No access to your calendar. Allow it in the Android settings.",
+ "agenda_android_today_0": "Today: {0} appointments",
+ "agenda_android_open": "Android settings"
 }

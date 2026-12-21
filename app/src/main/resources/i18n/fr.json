@@ -1042,5 +1042,17 @@
  "habit_days_all_off": "Tout désactiver",
  "habit_every_day_no_time": "Chaque jour, sans heure",
  "habit_days_no_time": "{0}, sans heure",
- "habit_days_at": "{0} à {1}"
+ "habit_days_at": "{0} à {1}",
+ "agenda_title": "Rendez-vous de ton agenda",
+ "agenda_intro": "Vois tes rendez-vous entre tes habitudes prévues. Tu ne peux pas les modifier ici.",
+ "chip_cal": "Agd",
+ "agenda_all_day": "Toute la journée",
+ "agenda_item_0": "Rendez-vous de ton agenda : {0}",
+ "agenda_tap_0_1": "Rendez-vous de ton agenda, de {0} à {1}",
+ "agenda_tap_at_0": "Rendez-vous de ton agenda, à {0}",
+ "agenda_android_on": "Afficher les rendez-vous dans Jour",
+ "agenda_android_note": "CrossHabit lit les agendas de cet appareil, comme Google Agenda. Les modifications apparaissent tout de suite. Rien ne part dans l'export.",
+ "agenda_android_denied": "Pas d'accès à ton agenda. Autorise-le dans les réglages d'Android.",
+ "agenda_android_today_0": "Aujourd'hui : {0} rendez-vous",
+ "agenda_android_open": "Réglages Android"
 }

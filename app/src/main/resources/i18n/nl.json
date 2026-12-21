@@ -1042,5 +1042,17 @@
  "habit_days_all_off": "Alles uit",
  "habit_every_day_no_time": "Elke dag, zonder tijd",
  "habit_days_no_time": "{0}, zonder tijd",
- "habit_days_at": "{0} om {1}"
+ "habit_days_at": "{0} om {1}",
+ "agenda_title": "Afspraken uit je agenda",
+ "agenda_intro": "Zie je afspraken tussen je geplande habits. Wijzigen kan hier niet.",
+ "chip_cal": "Cal",
+ "agenda_all_day": "Hele dag",
+ "agenda_item_0": "Afspraak uit je agenda: {0}",
+ "agenda_tap_0_1": "Afspraak uit je agenda, {0} tot {1}",
+ "agenda_tap_at_0": "Afspraak uit je agenda, om {0}",
+ "agenda_android_on": "Afspraken tonen in Dag",
+ "agenda_android_note": "CrossHabit leest de agenda's op dit toestel, zoals Google Agenda. Wijzigingen zie je meteen. Er gaat niets mee in de export.",
+ "agenda_android_denied": "Geen toegang tot je agenda. Geef toegang in de instellingen van Android.",
+ "agenda_android_today_0": "Vandaag: {0} afspraken",
+ "agenda_android_open": "Android-instellingen"
 }

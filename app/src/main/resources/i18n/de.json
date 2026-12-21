@@ -1042,5 +1042,17 @@
  "habit_days_all_off": "Alle aus",
  "habit_every_day_no_time": "Jeden Tag, ohne Uhrzeit",
  "habit_days_no_time": "{0}, ohne Uhrzeit",
- "habit_days_at": "{0} um {1}"
+ "habit_days_at": "{0} um {1}",
+ "agenda_title": "Termine aus deinem Kalender",
+ "agenda_intro": "Sieh deine Termine zwischen deinen geplanten Habits. Ändern geht hier nicht.",
+ "chip_cal": "Kal",
+ "agenda_all_day": "Ganztägig",
+ "agenda_item_0": "Termin aus deinem Kalender: {0}",
+ "agenda_tap_0_1": "Termin aus deinem Kalender, {0} bis {1}",
+ "agenda_tap_at_0": "Termin aus deinem Kalender, um {0}",
+ "agenda_android_on": "Termine in Tag zeigen",
+ "agenda_android_note": "CrossHabit liest die Kalender auf diesem Gerät, etwa Google Kalender. Änderungen siehst du sofort. Nichts davon kommt in den Export.",
+ "agenda_android_denied": "Kein Zugriff auf deinen Kalender. Erlaube ihn in den Android-Einstellungen.",
+ "agenda_android_today_0": "Heute: {0} Termine",
+ "agenda_android_open": "Android-Einstellungen"
 }

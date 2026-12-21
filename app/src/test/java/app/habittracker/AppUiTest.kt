@@ -179,6 +179,34 @@ class AppUiTest {
         assertFalse("Gepland uit", db.habits.first { it.customName == "Wandelen" }.active)
     }
 
+    /** 5.12: afspraken uit de agenda van het toestel staan in Dag op hun tijd tussen de habits; hele dagen erboven; uit = weg. */
+    @Test fun p512_agenda_inDag_opTijd_heleDag_uitZetten() {
+        val z = java.time.ZoneId.systemDefault(); val d = java.time.LocalDate.parse(today)
+        fun at(h: Int, m: Int) = d.atTime(h, m).atZone(z).toInstant().toEpochMilli()
+        val utc0 = d.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        Agenda.source = { _, _ -> listOf(AgRow(1, "Tandarts", "Centrum", false, at(10, 0), at(10, 30), null), AgRow(2, "Verjaardag Oma", "", true, utc0, utc0 + 86_400_000L, null)) }
+        Agenda.set(app, true)
+        try {
+            show(); rule.waitForIdle()
+            rule.onNodeWithTag("agenda-afspraak").performScrollTo().assertExists()
+            rule.onNodeWithTag("agenda-hele-dag").assertExists()
+            // tussen de habits: na Mail opruimen (08:00), voor Wandelen (12:30)
+            fun top(t: String) = rule.onAllNodesWithText(t, substring = true).onFirst().fetchSemanticsNode().boundsInRoot.top
+            val ag = rule.onNodeWithTag("agenda-afspraak").fetchSemanticsNode().boundsInRoot.top
+            assertTrue(top("Mail opruimen") < ag && ag < top("Wandelen"))
+            rule.onNodeWithTag("agenda-afspraak").performClick(); rule.waitForIdle()
+            rule.onNodeWithText("Afspraak uit je agenda, 10:00 tot 10:30").assertExists()
+            shot("p512-agenda-dag")
+            // uit in Instellingen: weg uit Dag
+            rule.onNodeWithContentDescription("Instellingen").performClick(); rule.waitForIdle()
+            rule.onNodeWithTag("agenda-schakelaar").performScrollTo().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "aan"))
+            rule.onNodeWithTag("agenda-stand", useUnmergedTree = true).assertExists()
+            shot("p512-agenda-instellingen")
+            rule.onNodeWithTag("agenda-schakelaar").performClick(); rule.waitForIdle()
+            assertFalse(Agenda.on); tab("Dag"); rule.onNodeWithTag("agenda-afspraak").assertDoesNotExist()
+        } finally { Agenda.source = null; Agenda.set(app, false) }
+    }
+
     /** 5.12 (gelijk aan web): de schakelaar zonder dagen zet de habit op alle dagen aan; uit onthoudt de dagen. */
     @Test fun p512_schakelaar_zonderDagenAlleDagen_uitOnthoudtDagen() {
         val h = db.habits.first { it.customName == "Wandelen" }; db.setActive(h.id, false)

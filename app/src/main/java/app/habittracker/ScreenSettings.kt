@@ -99,6 +99,7 @@ import java.time.LocalDate
         Text(tr("font_sample"), color = p.ink, fontSize = size.sp, fontFamily = dayFontFamily(font), fontWeight = if (font == DayFonts.HAND) FontWeight.SemiBold else FontWeight.Normal,
             textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag("lettertype-voorbeeld").clearAndSetSemantics { })
     }
+    AgendaCard()
     }
     SGroup(tr("settings_group_notifications"), "groep-meldingen") { NotificationsCard() }
     SGroup(tr("settings_group_data"), "groep-gegevens") { DataCard(); PersonsCard(); CleanupCard() }
@@ -110,6 +111,44 @@ import java.time.LocalDate
     Muted("CrossHabit $version", 12.sp, Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp).wrapContentWidth()
         .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = openLabel) { log = true }.padding(8.dp).testTag("versie"))
     SheetHost(log) { ChangelogSheet { log = false } }
+}
+
+/**
+ * 5.12 (wens van Techpainter): afspraken uit de agenda-apps van dit toestel in Dag. Aan = toestemming vragen (READ_CALENDAR);
+ * geweigerd = uitleg en een knop naar de Android-instellingen van de app. Alleen lezen, live, niet in de export.
+ */
+@Composable fun AgendaCard() {
+    val p = LocalPal.current; val ctx = LocalContext.current
+    Agenda.load(ctx)
+    var denied by remember { mutableStateOf(false) }
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        denied = !ok; if (ok) Agenda.set(ctx, true)
+    }
+    val on = Agenda.on && Agenda.granted(ctx)
+    SCard(tr("agenda_title"), tr("agenda_intro"), tag = "agenda-kaart") {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+            .clickable(role = androidx.compose.ui.semantics.Role.Switch) {
+                if (on) Agenda.set(ctx, false)
+                else if (Agenda.granted(ctx)) Agenda.set(ctx, true)
+                else ask.launch(android.Manifest.permission.READ_CALENDAR)
+            }
+            .semantics(mergeDescendants = true) { stateDescription = if (on) tr("on") else tr("off") }.testTag("agenda-schakelaar"),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("agenda_android_on"), color = p.ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            MiniSwitch(on)
+        }
+        if (on) {
+            val n = remember(Agenda.version) { Agenda.itemsOn(ctx, today()).size }
+            Muted(tr("agenda_android_today_0", n), 13.sp, Modifier.padding(top = 4.dp).testTag("agenda-stand"))
+        }
+        if (denied && !Agenda.granted(ctx)) {
+            Text(tr("agenda_android_denied"), color = p.remove, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+            Btn(tr("agenda_android_open"), modifier = Modifier.padding(top = 6.dp)) {
+                runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        }
+        Muted(tr("agenda_android_note"), 12.sp, Modifier.padding(top = 8.dp))
+    }
 }
 
 /** 5.10: groep in Instellingen: een kopje (15sp, vet, gedempt) boven één of meer kaarten. */
