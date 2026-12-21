@@ -116,19 +116,37 @@ class AppUiTest {
     }
 
     /** 5.7: daglijstknop omlijnd (36 dp); zonder dagen eerst het bewerkscherm, na opslaan met dagen staat de habit op de daglijst. */
-    @Test fun p57_daglijstknop_zonderDagenEerstBewerken_daarnaOpDaglijst() {
+    /** 5.12 (gelijk aan web): opengeklapte kaart met doel, dagknoppen, Once en potlood; licht en donker. */
+    @Test fun p512_habitkaart_open_dagknoppenEnOnce() {
+        val w = db.habits.first { it.customName == "Wandelen" }; w.goal = "30 minuten buiten"; w.icon = "🚶"
+        val m = db.habits.first { it.customName == "Water drinken" }; db.setActive(m.id, false); m.days = setOf(1, 3); AppStore.save()
+        show(); tab("Habits")
+        rule.onNode(hasTestTag("hc-name") and hasText("Wandelen")).performScrollTo().performClick()
+        rule.onNode(hasTestTag("hc-name") and hasText("Water drinken")).performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("30 minuten buiten").assertExists()
+        rule.onAllNodesWithTag("dagknoppen").assertCountEquals(2)
+        shot("p512-habitkaart-licht")
+        // een dag uitzetten bij een geplande habit; Once staat er alleen als vandaag geen gekozen dag is
+        val wd = db.weekday(today)
+        rule.onAllNodesWithTag("dagknop-$wd").onFirst().performClick(); rule.waitForIdle()
+        assertFalse(wd in db.habit(w.id)!!.days)
+        rule.onAllNodesWithTag("once-knop").onFirst().assertExists().performClick(); rule.waitForIdle()
+        assertTrue("Once zet hem vandaag in Dag", db.onceAdded(db.habit(w.id)!!, today))
+        rule.runOnIdle { db.settings.theme = "dark"; Ui.commit(app) }; rule.waitForIdle()
+        shot("p512-habitkaart-donker")
+    }
+
+    /** 5.12 (gelijk aan web): de schakelaar zonder dagen zet de habit op alle dagen aan; uit onthoudt de dagen. */
+    @Test fun p512_schakelaar_zonderDagenAlleDagen_uitOnthoudtDagen() {
         val h = db.habits.first { it.customName == "Wandelen" }; db.setActive(h.id, false)
-        h.days = emptySet(); AppStore.save()                                  // zoals na "Alle dagen uit" of een import zonder dagen
+        h.days = emptySet(); AppStore.save()
         show(); tab("Habits")
         val knop = rule.onNodeWithContentDescription("Op daglijst zetten: Wandelen").performScrollTo()
         val r = knop.fetchSemanticsNode().boundsInRoot; assertEquals("tikvlak 48", px(48f), r.width, 1.5f)
         knop.performClick(); rule.waitForIdle()
-        rule.onNode(editPane).assertExists(); assertFalse("nog niet op de daglijst", db.habit(h.id)!!.active)
-        rule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "uit")).onFirst().performClick()
-        rule.onAllNodesWithText("✓  Opslaan").onLast().performClick(); rule.waitForIdle()
-        assertTrue("na opslaan met dagen op de daglijst", db.habit(h.id)!!.active)
+        assertTrue("aan", db.habit(h.id)!!.active); assertEquals(ALL_DAYS, db.habit(h.id)!!.days)
         rule.onNodeWithContentDescription("Van daglijst halen: Wandelen").performScrollTo().performClick(); rule.waitForIdle()
-        assertFalse(db.habit(h.id)!!.active); rule.onNodeWithText("Van je daglijst gehaald").assertExists()
+        assertFalse(db.habit(h.id)!!.active); assertEquals("dagen onthouden", ALL_DAYS, db.formDays(db.habit(h.id)!!))
     }
 
     @Test fun inspiratie_vegenLinksToontVerwijderknop_undo_rechtsBewerkt_omlaagNiets() {
@@ -194,7 +212,6 @@ class AppUiTest {
         rule.onNode(hasSetTextAction() and hasText("Habits zoeken")).performTextInput(naam.split(" ").first { it.length > 3 })
         rule.waitForIdle()
         rule.onNodeWithText(naam).assertExists()
-        rule.onNodeWithText("📁 ${rust.name("nl")}", substring = true).assertExists()                  // naam van de map bij de treffer
         // map met treffer staat bovenaan en is open; een map zonder treffer is ingeklapt
         val tops = rule.onAllNodes(hasContentDescription("Map ", substring = true)).fetchSemanticsNodes().sortedBy { it.boundsInRoot.top }
         assertEquals("Map ${rust.name("nl")}", tops.first().config[SemanticsProperties.ContentDescription].first())
@@ -534,7 +551,8 @@ class AppUiTest {
         val w = db.habits.first { it.customName == "Wandelen" }; w.goal = "30 minuten"; AppStore.save()
         show()
         rule.onNodeWithText("Wandelen").assertExists(); rule.onNodeWithText("30 minuten").assertDoesNotExist()   // Vandaag: alleen handgeschreven namen
-        tab("Habits"); rule.onNodeWithText("30 minuten").assertExists()
+        tab("Habits"); rule.onNode(hasTestTag("hc-name") and hasText("Wandelen")).performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("30 minuten").assertExists()                                           // 5.12: het doel staat in de opengeklapte kaart
         swipeDate(left = false); rule.onNodeWithText("Je bewerkt", substring = true).assertExists()     // terug op Vandaag
     }
 
@@ -1840,8 +1858,9 @@ class AppUiTest {
         db.setActive(on.id, true); db.setActive(off.id, false); db.setHabitFolder(off.id, on.folderId); AppStore.save()
         show(); tab("Habits")
         fun edge(h: Habit): Int {
-            val n = rule.onNodeWithText(h.name("nl")).performScrollTo().fetchSemanticsNode().boundsInRoot
-            return pixel(n.left - px(12f) + px(1.8f), n.center.y)
+            rule.onNodeWithText(h.name("nl")).performScrollTo()
+            val n = rule.onAllNodesWithTag("habitkaart").fetchSemanticsNodes().first { c -> c.boundsInRoot.contains(rule.onNodeWithText(h.name("nl")).fetchSemanticsNode().boundsInRoot.center) }.boundsInRoot
+            return pixel(n.left + px(1f), n.center.y)            // 5.12: de rand van de kaart zelf
         }
         val a = edge(on); val b = edge(off)
         assertTrue("5.11: groene rand zolang de habit in de planning staat", android.graphics.Color.green(a) > android.graphics.Color.red(a) + 25)
@@ -2341,19 +2360,6 @@ class AppUiTest {
         assertTrue("streepje door CrossHabit in het app-icoon: #7895AC", "#7895AC" in icon && "#1F9E9A" !in icon)
     }
 
-    @Test fun habits55_kleinIcoontjeLinksonder_nietKlikbaar_geenRuimteZonderIcoon() {
-        db.setHabitIcon(db.habits.first { it.customName == "Water drinken" }.id, "💧"); AppStore.save()
-        show(); tab("Habits")
-        rule.onAllNodesWithTag("habit-icoontje", useUnmergedTree = true).assertCountEquals(1)          // alleen bij de habit met een icoon
-        val naam = rule.onNodeWithText("Water drinken").performScrollTo().fetchSemanticsNode().boundsInRoot
-        val ic = rule.onAllNodesWithTag("habit-icoontje", useUnmergedTree = true).fetchSemanticsNodes()
-            .map { it.boundsInRoot }.minBy { kotlin.math.abs(it.top - naam.bottom) }
-        assertTrue("linksonder, onder de naam ($ic / $naam)", ic.top >= naam.bottom - 1f && kotlin.math.abs(ic.left - naam.left) < px(2f))
-        assertTrue("klein (5.7: iets groter, 16 sp)", ic.height < px(22f))
-        rule.onAllNodesWithTag("habit-icoontje", useUnmergedTree = true).onFirst().assert(SemanticsMatcher.keyNotDefined(androidx.compose.ui.semantics.SemanticsActions.OnClick))
-        shot("82-habits-klein-icoontje")
-    }
-
     @Test fun maand55_afvinkenInKalender_zoalsInDag_rijBlijftStaan() {
         val water = db.habits.first { it.customName == "Water drinken" }; val gisteren = LocalDate.parse(today).minusDays(1)
         db.toggleCheck(water.id, gisteren.toString()); AppStore.save()
@@ -2825,50 +2831,6 @@ class AppUiTest {
         val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>(); n.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(l); l.first() }
 
     /** 5.6.2 punt 5: in de tab Habits "· In dag" achter tijd en dagen, alleen bij habits in je planning; zelfde letter en kleur; direct bijgewerkt. */
-    @Test fun p562_habits_labelInDag_alleenInPlanning_zelfdeStijl() {
-        val wandelen = db.habits.first { it.customName == "Wandelen" }
-        show(); tab("Habits"); rule.waitForIdle()
-        val label = (listOf("12:30", "elke dag", "In Dag")).joinToString("\u00A0· ") { it.replace(' ', '\u00A0') }
-        assertEquals("12:30 · elke dag · In Dag", label.replace('\u00A0', ' '))
-        rule.onNodeWithText(label, useUnmergedTree = true).performScrollTo().assertExists()
-        // zelfde stijl als de gewone inforegel
-        val lay = infolines().first { it.layoutInput.text.text == label }
-        // een habit buiten je planning: gewone regel zonder label, en precies dezelfde letter en kleur
-        val los = db.habits.first { it.customName == "Mail opruimen" }; rule.runOnIdle { db.setActive(los.id, false); Ui.commit(app) }; rule.waitForIdle()
-        val plainNode = rule.onAllNodes(hasText(planLabel(los, "nl")), useUnmergedTree = true).onFirst().fetchSemanticsNode()
-        val pl = mutableListOf<androidx.compose.ui.text.TextLayoutResult>(); plainNode.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(pl)
-        assertEquals(pl.first().layoutInput.style.fontSize, lay.layoutInput.style.fontSize); assertEquals(pl.first().layoutInput.style.color, lay.layoutInput.style.color)
-        assertEquals(pl.first().layoutInput.style.fontWeight, lay.layoutInput.style.fontWeight)
-        assertTrue("geen label buiten de planning", infolines().none { it.layoutInput.text.text.startsWith(planLabel(los, "nl").replace(' ', '\u00A0')) })
-        // uit de planning halen: label direct weg; terugzetten: direct terug
-        rule.runOnIdle { db.setActive(wandelen.id, false); Ui.commit(app) }; rule.waitForIdle()
-        rule.onNodeWithText(label, useUnmergedTree = true).assertDoesNotExist(); rule.onAllNodes(hasText("12:30 · elke dag"), useUnmergedTree = true).onFirst().assertExists()
-        rule.runOnIdle { db.setActive(wandelen.id, true); Ui.commit(app) }; rule.waitForIdle()
-        rule.onNodeWithText(label, useUnmergedTree = true).assertExists()
-        shot("99-habits-in-dag")
-    }
-
-    /** 5.6.2 punt 5: op een smal scherm loopt de regel netjes door, alleen na een middenpunt en zonder afkappen (vijf talen). */
-    @Test @Config(qualifiers = "w320dp-h2600dp-xhdpi") fun p562_habits_labelInDag_smalScherm_netjesDoorlopen() {
-        val wandelen = db.habits.first { it.customName == "Wandelen" }; wandelen.days = setOf(1, 2, 3, 4, 6); AppStore.save()
-        org.robolectric.RuntimeEnvironment.setFontScale(1.3f)          // grotere systeemletters: zo moet de regel zeker doorlopen
-        show(); tab("Habits"); rule.waitForIdle()
-        for (l in I18n.LANGS.keys) {
-            rule.runOnIdle { db.setLang(l); Ui.commit(app) }; rule.waitForIdle()
-            val lines = infolines(); assertTrue("$l: labels", lines.isNotEmpty())
-            var wrapped = false
-            for (t in lines) {
-                val txt = t.layoutInput.text.text
-                assertTrue("$l: eindigt op het label ($txt)", txt.endsWith(trl(l, "in_day").replace(' ', '\u00A0')))
-                assertFalse("$l: niet afgekapt ($txt)", t.isLineEllipsized(t.lineCount - 1) || t.didOverflowHeight || t.getLineEnd(t.lineCount - 1) < txt.length)
-                for (k in 0 until t.lineCount) assertTrue("$l: binnen de kaart ($txt)", t.getLineRight(k) <= t.layoutInput.constraints.maxWidth + 0.5f)
-                for (k in 0 until t.lineCount - 1) { wrapped = true
-                    assertTrue("$l: alleen na een middenpunt afbreken ($txt)", txt.substring(0, t.getLineEnd(k)).trimEnd().endsWith("·")) }
-            }
-            if (l == "nl") { assertTrue("op 320dp met grotere letters loopt minstens één regel door", wrapped); shot("99-habits-in-dag-smal") }
-        }
-        rule.runOnIdle { db.setLang("nl"); Ui.commit(app) }
-    }
 
     /* ---------- 5.8 ---------- */
 

@@ -1024,5 +1024,7 @@
  "you_are_looking_ahead_to_0": "Je kijkt vooruit naar {0}. Afvinken kan op de dag zelf.",
  "your_data_stays_on_this_device": "Je gegevens staan alleen op dit apparaat en werken ook zonder internet.",
  "changelog_title": "Wat is er nieuw",
- "changelog_open": "Wat is er nieuw in deze versie"
+ "changelog_open": "Wat is er nieuw in deze versie",
+ "chip_once": "Eenmalig",
+ "chip_once_sr": "Eenmalig toegevoegd voor vandaag"
 }

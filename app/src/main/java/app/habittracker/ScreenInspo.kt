@@ -275,8 +275,8 @@ object InspoDrag {
     val manual = db.settings.sort == "manual" && searchLabel == null
     val ids = habits.map { it.id }
     ReorderColumn(habits, { it.id }, { from, to -> if (manual) { db.moveWithin(ids, from, to); Ui.commit(ctx) } }, dragAt, dropAt) { h, _, dragHandle ->
-        HabitRow(h, Modifier.padding(bottom = 6.dp), dragHandle, onEdit = { onEdit(h.id) }, onDelete = { deleteWithUndo(ctx, scope, h.id) },
-            subline = searchLabel?.let { "📁 $it · " + planLabel(h, db.lang) }, inDay = true) { PlanToggle(h) }
+        // 5.12 (gelijk aan web): de nieuwe habitkaart met icoonvak, dagknoppen, Once en de agendaschakelaar
+        HabitCard(h, Modifier.padding(bottom = 6.dp), dragHandle, onEdit = { onEdit(h.id) }, onDelete = { deleteWithUndo(ctx, scope, h.id) })
     }
 }
 

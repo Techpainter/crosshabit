@@ -1024,5 +1024,7 @@
  "you_are_looking_ahead_to_0": "Estás viendo {0} por adelantado. Podrás marcarlo ese mismo día.",
  "your_data_stays_on_this_device": "Tus datos se quedan solo en este dispositivo y funcionan sin internet.",
  "changelog_title": "Novedades",
- "changelog_open": "Novedades de esta versión"
+ "changelog_open": "Novedades de esta versión",
+ "chip_once": "Una vez",
+ "chip_once_sr": "Añadido una vez para hoy"
 }
