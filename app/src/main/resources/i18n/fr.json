@@ -1059,5 +1059,10 @@
  "task_deadline": "Échéance",
  "remove_deadline": "Retirer l'échéance",
  "deadline_passed_0": "Échéance dépassée : {0}",
- "deadline_0": "Échéance {0}"
+ "deadline_0": "Échéance {0}",
+ "sg_sum_day": "Planning, police et son",
+ "sg_sum_notifications": "Pause, agenda et importation",
+ "sg_sum_data": "Exporter, partager et nettoyer",
+ "sg_sum_reset": "Contenu par défaut ou recommencer",
+ "day_help_title": "Glisser et replier"
 }

@@ -1059,5 +1059,10 @@
  "task_deadline": "Deadline",
  "remove_deadline": "Remove deadline",
  "deadline_passed_0": "Deadline passed: {0}",
- "deadline_0": "Deadline {0}"
+ "deadline_0": "Deadline {0}",
+ "sg_sum_day": "Planning, font and sound",
+ "sg_sum_notifications": "Pause, calendar and import",
+ "sg_sum_data": "Export, share and clean up",
+ "sg_sum_reset": "Default content or start over",
+ "day_help_title": "Dragging and folding"
 }

@@ -1059,5 +1059,10 @@
  "task_deadline": "Frist",
  "remove_deadline": "Frist entfernen",
  "deadline_passed_0": "Frist abgelaufen: {0}",
- "deadline_0": "Frist {0}"
+ "deadline_0": "Frist {0}",
+ "sg_sum_day": "Planung, Schrift und Ton",
+ "sg_sum_notifications": "Pause, Kalender und Import",
+ "sg_sum_data": "Exportieren, teilen und aufräumen",
+ "sg_sum_reset": "Standardinhalte oder neu beginnen",
+ "day_help_title": "Ziehen und einklappen"
 }

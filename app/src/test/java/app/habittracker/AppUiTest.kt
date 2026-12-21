@@ -53,6 +53,7 @@ class AppUiTest {
         app.getSharedPreferences("habit-tracker", 0).edit().clear().commit(); app.getSharedPreferences("device-ui", 0).edit().clear().commit()
         AppStore.resetForTests(app); db.setLang("nl"); Feedback.init(app)      // 5.5: een nieuwe installatie volgt de taal van het toestel; de tests zijn in het Nederlands
         Ui.filters.keys.toList().forEach { Ui.filters[it] = ALL }; Ui.habitStatus = ""; Ui.fb = ""
+        SettingsGroups.allOpen = true; SettingsGroups.open = null; HabitCardState.open.clear(); HabitCardState.all = false      // 5.12: groepen in Instellingen open
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val werk = db.categories.first { it.key == "work" }.id
         db.createHabit("Mail opruimen", "08:00", ALL_DAYS, werk).also { db.setActive(it.id, true) }
@@ -223,6 +224,21 @@ class AppUiTest {
         shot("p512-dag-leef-als")
     }
 
+    /** 5.12 (gelijk aan web): Instellingen als groepen die je openklapt; er staat er één tegelijk open. */
+    @Test fun p512_instellingen_groepenKlappen_eenTegelijk() {
+        SettingsGroups.allOpen = false
+        show(); tab("Instellingen"); rule.waitForIdle()
+        rule.onNodeWithTag("lettertype").assertDoesNotExist()
+        shot("p512-instellingen-dicht")
+        rule.onNodeWithTag("groep-dag-kop").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("lettertype").assertExists(); rule.onNodeWithTag("agenda-kaart").assertDoesNotExist()
+        shot("p512-instellingen-dag")
+        rule.onNodeWithTag("groep-gegevens-kop").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("lettertype").assertDoesNotExist(); rule.onNodeWithTag("exporteren").assertExists()
+        rule.onNodeWithTag("groep-gegevens-kop").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("exporteren").assertDoesNotExist()
+    }
+
     /** 5.12 (gelijk aan web): de schakelaar zonder dagen zet de habit op alle dagen aan; uit onthoudt de dagen. */
     @Test fun p512_schakelaar_zonderDagenAlleDagen_uitOnthoudtDagen() {
         val h = db.habits.first { it.customName == "Wandelen" }; db.setActive(h.id, false)
@@ -325,14 +341,6 @@ class AppUiTest {
         assertEquals("Map Ongesorteerd", tops.first().config[SemanticsProperties.ContentDescription].first())
         rule.onNodeWithText("Wandelen").assertExists()                                                // eigen habit staat in Ongesorteerd
         shot("2a-ongesorteerd")
-    }
-
-    @Test fun categorie_icoonKiezen_smileyMetPlus() {
-        val c = db.categories.first(); c.emoji = null; AppStore.save()
-        show(); tab("Instellingen")
-        rule.onNodeWithContentDescription("Icoon kiezen voor ${c.name("nl")}", substring = true).performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Kies een icoon").assertExists()
-        rule.onNodeWithText("Zoek met het toetsenbord").assertDoesNotExist(); rule.onAllNodes(hasSetTextAction() and hasText("")).assertCountEquals(1)   // alleen "+ Nieuwe categorie"
     }
 
     @Test fun dagritmes_habitBijPersoon_vegenBewerkenEnVerwijderen_kopieBlijft() {
@@ -439,47 +447,6 @@ class AppUiTest {
         db.setPersonEmoji(darwin.id, "🦉"); assertEquals("🦉", darwin.emoji())
         tab("Habits"); rule.onNodeWithText("Werk in ongestoorde blokken met volledige aandacht").assertExists(); rule.onNodeWithText("Kevers verzamelen").assertDoesNotExist()
         tab("Dag"); rule.onNodeWithText("Werk in ongestoorde blokken met volledige aandacht").assertDoesNotExist()
-    }
-
-    @Test fun instellingen_categorieenTaalPauze() {
-        show(); tab("Instellingen")
-        rule.onNodeWithText("Herinneringen").assertDoesNotExist(); rule.onNodeWithText("Logboek").assertDoesNotExist()
-        rule.onNodeWithText("Tik op het icoon", substring = true).assertDoesNotExist()           // 5.9: geen uitlegtekst
-        rule.onNodeWithTag("categorie-toevoegen").assertIsNotEnabled()
-        rule.onNodeWithTag("nieuwe-categorie").performTextInput("Sport"); rule.onNodeWithTag("categorie-toevoegen").performClick()
-        assertNotNull(db.categories.firstOrNull { it.customName == "Sport" })
-        rule.onNodeWithTag("nieuwe-categorie").performTextInput("sport"); rule.onNodeWithTag("nieuwe-categorie").performImeAction()
-        assertEquals(1, db.categories.count { it.name("nl").equals("sport", true) })
-        // 5.9: ⋯ opent een onderblad met Hernoemen, Icoon kiezen en Verwijderen (in die volgorde) en Annuleer
-        Ui.filters["today"] = db.categories.first { it.key == "work" }.id
-        rule.onNodeWithContentDescription("Opties voor Werk").performScrollTo().performClick(); rule.waitForIdle()
-        val tops = listOf("categorie-hernoemen", "categorie-icoon", "categorie-verwijderen").map { rule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot.top }
-        assertEquals(tops.sorted(), tops); shot("5a-categorie-opties")
-        rule.onNodeWithTag("categorie-verwijderen").performClick(); rule.waitForIdle()
-        assertTrue(db.categories.none { it.key == "work" }); assertNotNull(db.habits.firstOrNull { it.customName == "Mail opruimen" }); assertEquals(ALL, Ui.filters["today"])
-        assertNull(db.habits.first { it.customName == "Mail opruimen" }.categoryId)               // habit krijgt "Geen categorie"
-        rule.onNodeWithText("Ongedaan maken").performClick(); rule.waitForIdle()
-        assertNotNull(db.categories.firstOrNull { it.key == "work" })
-        // Hernoemen = inline bewerken met Bevestigen / Annuleer
-        rule.onNodeWithContentDescription("Opties voor Werk").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithTag("categorie-hernoemen").performClick(); rule.waitForIdle()
-        rule.onNodeWithTag("categorie-bewerken").assertExists(); rule.onNodeWithText("Annuleer").performClick(); rule.waitForIdle()
-        rule.onNodeWithTag("categorie-bewerken").assertDoesNotExist()
-        // weergave: pillen met icoon; donker wordt bewaard
-        rule.onNodeWithText("Donker").performScrollTo().performClick(); assertEquals("dark", db.settings.theme); assertTrue(Ui.isDark())
-        shot("5b-donker")
-        rule.onNodeWithText("Auto").performClick(); assertEquals("auto", db.settings.theme)
-        // pauze aan: blijft bewaard
-        rule.onNodeWithText("Pauze").performClick(); assertTrue(db.settings.paused)
-        assertTrue(Json.readV2(org.json.JSONObject(saved()))!!.settings.paused)
-        shot("5-instellingen")
-        // 5.5: taal kiezen in een keuzemenu (zoals de sortering), elke taal in zijn eigen naam
-        rule.onNodeWithContentDescription("Taal: Nederlands").performScrollTo().performClick(); rule.waitForIdle()
-        listOf("Nederlands", "English", "Deutsch", "Français", "Español").forEach { rule.onNode(hasText(it) and hasAnyAncestor(hasTestTag("taalmenu"))).assertExists() }
-        rule.onNode(hasText("English") and hasAnyAncestor(hasTestTag("taalmenu"))).performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Language").assertExists(); rule.onNodeWithContentDescription("Day").assertExists()
-        tab("Day"); rule.onNodeWithText("Send someone a kind message").assertExists()
-        shot("6-english")
     }
 
     @Test fun meldingen_uitPlanning_pauzeStilt_testGeluidWerktTochl() {
@@ -1296,9 +1263,8 @@ class AppUiTest {
     }
 
     @Test fun icoonkiezer_schermvullend_sluiten() {
-        val c = db.categories.first(); c.emoji = null; AppStore.save()
-        show(); tab("Instellingen")
-        rule.onNodeWithContentDescription("Icoon kiezen voor ${c.name("nl")}", substring = true).performScrollTo().performClick(); rule.waitForIdle()
+        show(); tab("Habits")                                                                          // 5.12: geen categorieën meer; het icoonvak van een habit
+        rule.onAllNodesWithTag("ri-emoji").onFirst().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Kies een icoon").assertIsDisplayed()
         rule.onNodeWithContentDescription("Sluiten").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Kies een icoon").assertDoesNotExist()
@@ -2141,7 +2107,7 @@ class AppUiTest {
         assertEquals("Habits ongewijzigd", h1, h2, 0.5f)
         // keuzes in Instellingen, onder Licht/Donker/Auto; de oude losse groottes zijn weg
         tab("Instellingen")
-        val thema = rule.onNodeWithText("Auto").fetchSemanticsNode().boundsInRoot
+        val thema = rule.onNode(hasText("Auto") and hasAnyAncestor(hasTestTag("weergave"))).fetchSemanticsNode().boundsInRoot
         val wg = rule.onNodeWithTag("dagweergave").fetchSemanticsNode().boundsInRoot; val lt = rule.onNodeWithTag("lettertype").fetchSemanticsNode().boundsInRoot
         assertTrue(thema.bottom <= wg.top && wg.bottom <= lt.top)
         rule.onNodeWithText("Icoongrootte").assertDoesNotExist(); rule.onNodeWithText("Tekstgrootte dagplanning").assertDoesNotExist()
@@ -3144,8 +3110,9 @@ class AppUiTest {
             rule.onNodeWithTag(tag).performScrollTo().assertExists()
             rule.onNode(hasText(title) and hasAnyAncestor(hasTestTag(tag))).assertExists()
         }
-        // de categorieën staan nu onder het kopje Taal, de gegevenskaarten onder Gegevensbeheer
-        rule.onNode(hasTestTag("categorieen") and hasAnyAncestor(hasTestTag("groep-taal")), useUnmergedTree = true).assertExists()
+        // 5.12: geen categorieën meer; de gegevenskaarten onder Gegevensbeheer, de agenda onder Dag
+        rule.onNode(hasTestTag("categorieen"), useUnmergedTree = true).assertDoesNotExist()
+        rule.onNode(hasTestTag("agenda-kaart") and hasAnyAncestor(hasTestTag("groep-meldingen")), useUnmergedTree = true).assertExists()
         rule.onNode(hasTestTag("exporteren") and hasAnyAncestor(hasTestTag("groep-gegevens")), useUnmergedTree = true).assertExists()
     }
     @Test fun p510_leefVandaagAls_schakelaar_balk_mezelf_enWisselknop() {

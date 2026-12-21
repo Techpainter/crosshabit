@@ -1059,5 +1059,10 @@
  "task_deadline": "Deadline",
  "remove_deadline": "Deadline weghalen",
  "deadline_passed_0": "Deadline voorbij: {0}",
- "deadline_0": "Deadline {0}"
+ "deadline_0": "Deadline {0}",
+ "sg_sum_day": "Planning, lettertype en geluid",
+ "sg_sum_notifications": "Pauze, agenda en importeren",
+ "sg_sum_data": "Exporteren, delen en opschonen",
+ "sg_sum_reset": "Standaardinhoud of opnieuw beginnen",
+ "day_help_title": "Slepen en inklappen"
 }
