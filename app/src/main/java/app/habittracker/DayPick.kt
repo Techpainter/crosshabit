@@ -104,7 +104,7 @@ fun selectDay(key: String) { Ui.day = if (key == today()) null else key }
                                 CustomAccessibilityAction(tr("next_day")) { go(Days.shift(sel, 1)); true })
                         }, contentAlignment = Alignment.Center) {
                     FitText(Days.label(sel, now, lang), 20f, 13f, p.ink, weight = FontWeight.Bold,      // 5.5: lange woorden (Aujourd'hui) worden kleiner, niet afgekapt
-                        modifier = Modifier.clip(RoundedCornerShape(50)).background(p.dateBg).padding(horizontal = 14.dp, vertical = 4.dp))
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))      // 5.11 (gelijk aan web): geen vlak achter de datum
                 }
                 DayArrow("\u203A", tr("next_day")) { go(Days.shift(sel, 1)) }
             }

@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() { try { unregisterReceiver(powerReceiver); unregisterReceiver(clockReceiver) } catch (e: Exception) { }; super.onDestroy() }
     // openen: nieuwe dag controleren (taken archiveren), tonen wat nu aan de beurt is (niets inhalen) en de uurtik starten
     override fun onResume() { super.onResume(); updatePowerSave(); dayCheck(this); Reminders.deliver(this); scheduleTick() }
-    override fun onPause() { handler.removeCallbacks(tick); super.onPause() }
+    override fun onPause() { handler.removeCallbacks(tick); AppStore.flush(); super.onPause() }      // A-06: wat nog klaarstaat meteen opslaan
 
     /** Statusbalk- en navigatiebalkiconen en vensterachtergrond volgen het gekozen thema (live). */
     @Composable private fun SystemBars() {
@@ -209,10 +209,10 @@ fun dayCheck(ctx: android.content.Context) {
             val open = db.settings.quotes
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { db.settings.quotes = !open; Ui.commit(ctx) }
                 .semantics { contentDescription = tr("quotes"); stateDescription = if (open) tr("shown") else tr("hidden") },
-                contentAlignment = Alignment.Center) { QuoteIcon(if (open) p.acc else p.ink) }
+                contentAlignment = Alignment.Center) { QuoteIcon(if (open) p.sage else p.ink) }
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onSettings)
                 .semantics { contentDescription = tr("settings"); stateDescription = if (settingsOpen) tr("open") else "" },
-                contentAlignment = Alignment.Center) { SvgPaths(GEAR, 24.dp, if (settingsOpen) p.acc else p.ink, if (settingsOpen) 2.2f else 1.8f) }
+                contentAlignment = Alignment.Center) { SvgPaths(GEAR, 26.dp, if (settingsOpen) p.sage else p.ink, if (settingsOpen) 2.2f else 1.8f) }
         }
     }
 }
@@ -300,10 +300,10 @@ fun dayCheck(ctx: android.content.Context) {
             val (fs, pad) = remember(tabs, avail, density, base) {
                 // gemeten met het zwaarste gewicht (actief), zodat geen enkel tabblad afgekapt wordt
                 fun fits(sp: Float, padDp: Float) = tabs.indices.all { i ->
-                    measurer.measure(tabs[i], base.merge(TextStyle(fontSize = sp.sp, fontWeight = FontWeight.Medium)), maxLines = 1, softWrap = false).size.width +
+                    measurer.measure(tabs[i], base.merge(TextStyle(fontSize = sp.sp, fontWeight = FontWeight.Bold)), maxLines = 1, softWrap = false).size.width +
                         with(density) { (padDp * 2).dp.roundToPx() } <= avail * weights[i] / sum
                 }
-                var sp = 14f; var pd = 8f
+                var sp = 15f; var pd = 8f
                 while (pd > 2f && !fits(sp, pd)) pd -= 1f
                 while (sp > 9f && !fits(sp, pd)) sp -= 0.5f
                 sp to pd
@@ -318,13 +318,11 @@ fun dayCheck(ctx: android.content.Context) {
             val barX = bar.value
             Row(Modifier.fillMaxWidth().drawBehind {
                 // dunne lijn over de hele breedte, met daarop het balkje (afgeronde bovenhoeken, vlakke onderkant)
-                drawRect(p.line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx()))
+                // 5.11 (gelijk aan web): lijn in een donkerder beige; balkje in salie, 42 breed en 4 hoog met ronde uiteinden
+                drawRect(p.rule, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx()))
                 if (barX >= 0f) {
-                    val w = 28.dp.toPx(); val h = 3.dp.toPx(); val r = 1.5f.dp.toPx()
-                    drawPath(androidx.compose.ui.graphics.Path().apply {
-                        addRoundRect(androidx.compose.ui.geometry.RoundRect(barX - w / 2, size.height - h, barX + w / 2, size.height,
-                            topLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(r), topRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(r)))
-                    }, p.acc)
+                    val w = 42.dp.toPx(); val h = 4.dp.toPx(); val r = 2.dp.toPx()
+                    drawRoundRect(p.sage, Offset(barX - w / 2, size.height - h), Size(w, h), androidx.compose.ui.geometry.CornerRadius(r))
                 }
             }, verticalAlignment = Alignment.Top) {
                 // 5.5: handgetekende groene cirkel (zie [TabCircle]); het omcirkelde woord wordt tegelijk iets groter
@@ -333,15 +331,12 @@ fun dayCheck(ctx: android.content.Context) {
                     val chosen = i == sel
                     Box(Modifier.weight(weights[i]).heightIn(min = 44.dp)
                         .onGloballyPositioned { centers[i] = it.positionInParent().x + it.size.width / 2f }
-                        // kort streepje links (tussen elk paar tabbladen), verticaal midden op het label
-                        .drawBehind { if (i > 0) { val lh = 16.dp.toPx(); val mid = (size.height - 4.dp.toPx()) / 2f
-                            drawRect(p.tabDivider, Offset(0f, mid - lh / 2f), Size(1.dp.toPx(), lh)) } }
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSel(i) }
                         .semantics { contentDescription = label; stateDescription = if (chosen) tr("selected") else "" }
                         .padding(top = 10.dp, bottom = 14.dp), contentAlignment = Alignment.Center) {
                         var tl by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
                         val mine = Ui.circleTab == i
-                        Text(label, color = p.tabText, fontSize = fs.sp, fontWeight = if (chosen) FontWeight.Medium else FontWeight.Normal, maxLines = 1, softWrap = false,
+                        Text(label, color = if (chosen) p.sage else p.tabText, fontSize = fs.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
                             textAlign = TextAlign.Center, onTextLayout = { tl = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = pad.dp)
                                 .then(if (mine) Modifier.graphicsLayer { scaleX = circle.scale; scaleY = circle.scale } else Modifier)
                                 .then(if (mine) Modifier.drawBehind { tl?.let { drawTabCircle(it, circle, p.green) } } else Modifier)

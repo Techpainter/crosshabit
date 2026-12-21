@@ -104,7 +104,12 @@ import java.time.LocalDate
     SGroup(tr("settings_group_data"), "groep-gegevens") { DataCard(); PersonsCard(); CleanupCard() }
     SGroup(tr("settings_group_reset"), "groep-herstellen") { DefaultContentCard(); StartOverCard() }
     val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
-    Muted("CrossHabit $version", 12.sp, Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp).wrapContentWidth())
+    // 5.11 (Techpainter, gelijk aan web): tik op de versie = wat er nieuw is
+    var log by remember { mutableStateOf(false) }
+    val openLabel = tr("changelog_open")
+    Muted("CrossHabit $version", 12.sp, Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp).wrapContentWidth()
+        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = openLabel) { log = true }.padding(8.dp).testTag("versie"))
+    SheetHost(log) { ChangelogSheet { log = false } }
 }
 
 /** 5.10: groep in Instellingen: een kopje (15sp, vet, gedempt) boven één of meer kaarten. */
@@ -346,7 +351,7 @@ object PersonsShareTest { var open: (PersonsShare.PersonsFile) -> Unit = {} }
                 }
                 Switch(checked = db.isCategoryPaused(c.id), onCheckedChange = { db.setCategoryPaused(c.id, it); Ui.commit(ctx) },
                     modifier = Modifier.padding(start = 8.dp).semantics { contentDescription = tr("category_paused_switch") + ": " + name }.testTag("categorie-pauze"),
-                    colors = SwitchDefaults.colors(checkedTrackColor = p.acc, checkedThumbColor = p.on, uncheckedBorderColor = p.line))
+                    colors = appSwitchColors())
                 Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { menuId = c.id }
                     .semantics { contentDescription = tr("category_options_for_0", name) }.testTag("categorie-opties"), contentAlignment = Alignment.Center) {
                     SvgPaths(MORE, 24.dp, p.ink, 3f)

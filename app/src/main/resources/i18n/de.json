@@ -657,8 +657,6 @@
  "edit_to_do": "Aufgabe bearbeiten",
  "empty_drag_a_habit_here": "Noch leer. Zieh ein Habit hierher.",
  "encrypting": "Wird verschlüsselt…",
- "estimated_days": "Schätzung",
- "estimated_days_hint": "Diese Tage sind eine Schätzung und nicht in Quellen belegt.",
  "every_day": "jeden Tag",
  "exact_alarm_12": "Android 12 fragt separat nach der Erlaubnis für genaue Zeiten. Ohne sie können Erinnerungen ein paar Minuten später kommen.",
  "exact_alarm_off": "Genaue Zeiten sind für CrossHabit ausgeschaltet. Erinnerungen können dadurch später kommen.",
@@ -678,7 +676,9 @@
  "export_saved": "Export gespeichert.",
  "export_without_password": "Ohne Passwort",
  "filter": "Filter",
+ "filter_active": "Aktiv",
  "filter_folders": "Ordner",
+ "filter_paused": "Pausiert",
  "finished_todos": "Erledigte To-dos",
  "folder": "Ordner: ",
  "folder_0": "Ordner: {0}",
@@ -820,6 +820,7 @@
  "no_habits_planned_for_this_day": "Für diesen Tag sind keine Habits geplant.",
  "no_habits_planned_for_today": "Für heute sind keine Habits geplant.",
  "no_habits_planned_yet_pick_habits": "Noch keine Habits geplant. Wähle Habits in Habits mit dem grünen +.",
+ "no_habits_with_this_filter": "Keine Habits mit diesem Filter.",
  "no_icon": "Kein Symbol",
  "no_people_found_for_0": "Keine Personen für \"{0}\" gefunden.",
  "no_people_yet_tap_the_plus": "Noch keine Personen. Tippe auf das Plus, um eine hinzuzufügen.",
@@ -1021,5 +1022,7 @@
  "yesterday": "Gestern",
  "you_are_editing_0": "Du bearbeitest {0}.",
  "you_are_looking_ahead_to_0": "Du schaust voraus auf {0}. Abhaken geht am Tag selbst.",
- "your_data_stays_on_this_device": "Deine Daten bleiben nur auf diesem Gerät und funktionieren auch offline."
+ "your_data_stays_on_this_device": "Deine Daten bleiben nur auf diesem Gerät und funktionieren auch offline.",
+ "changelog_title": "Was ist neu",
+ "changelog_open": "Was ist neu in dieser Version"
 }

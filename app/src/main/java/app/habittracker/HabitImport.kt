@@ -125,7 +125,7 @@ object HabitImport {
         while (i < s.length && WS_CHAR(s[i])) i++
         return i
     }
-    private fun WS_CHAR(c: Char) = c.isWhitespace() || c == ' ' || c == '﻿'
+    private fun WS_CHAR(c: Char) = c.isWhitespace() || c == ' ' || c == '\uFEFF'
 
     private class Lead(val text: String, val marked: Boolean)
     /** Haalt opsommingstekens, nummers, checkboxes en emoji aan het begin weg; [marked] = er stond een opsommingsteken of nummer. */

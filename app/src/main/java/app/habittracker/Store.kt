@@ -23,6 +23,8 @@ object AppStore {
     private const val KEY_RT = "habit-tracker-runtime"
     const val KEY_V1_HABITS = "gewoontes-v1"
     const val KEY_V1_NOTIF = "gewoontes-meldingen-v1"
+    /** 5.11 (audit A-02): de gegevens van vóór de laatste import (één reserve, alleen tot de app opnieuw start). */
+    const val KEY_IMPORT_UNDO = "habit-tracker-voor-import"
     private var prefs: SharedPreferences? = null
     private val main = Handler(Looper.getMainLooper())
 
@@ -49,6 +51,7 @@ object AppStore {
     @Synchronized fun init(ctx: Context) {
         if (prefs != null) return
         val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE); prefs = p
+        if (p.contains(KEY_IMPORT_UNDO)) p.edit().remove(KEY_IMPORT_UNDO).apply(); importUndo = null      // 5.11: de reserve van een import geldt tot de volgende start
         val v2 = p.getString(KEY_V2, null)
         val loaded = v2?.let { Json.load(it) }
         if (v2 != null && loaded?.second != null) {
@@ -77,16 +80,33 @@ object AppStore {
      * lukt het niet, dan krijgt de gebruiker één keer een melding met de vraag te exporteren.
      */
     @Synchronized fun save() {
+        cancelSoon()
         val p = prefs ?: return
         if (rescue?.kept == false) return            // onleesbare gegevens konden niet apart bewaard worden: niets overschrijven tot de gebruiker koos
-        val data = Json.writeV2(_db).toString(); val run = Json.writeRuntime(rt).toString()
+        // 5.11 (fase 4, A-06): hier alleen de JSON-boom opbouwen (een kopie, los van de gegevens); omzetten naar tekst en wegschrijven
+        // gebeuren op de schrijfthread. Zo blijft de hoofdthread vrij, ook bij veel gegevens.
+        val data = Json.writeV2(_db); val run = Json.writeRuntime(rt)
         writer.execute {
-            val ok = runCatching { p.edit().putString(KEY_V2, data).putString(KEY_RT, run).commit() }.getOrDefault(false)
+            val ok = runCatching { p.edit().putString(KEY_V2, data.toString()).putString(KEY_RT, run.toString()).commit() }.getOrDefault(false)
             if (!ok && !saveFailedShown) { saveFailedShown = true; main.post { onSaveFailed?.invoke() } }
         }
     }
+    /**
+     * 5.11 (A-06): opslaan na een tik in de app. Snel na elkaar (slepen, veel afvinken) wordt dat één opslag, kort daarna.
+     * Gaat de app naar de achtergrond, dan wordt meteen opgeslagen ([flush]). Meldingen en andere achtergrondtaken gebruiken [save].
+     */
+    fun saveSoon() {
+        if (Looper.myLooper() != Looper.getMainLooper()) { save(); return }
+        if (soon != null) return
+        val r = Runnable { soon = null; save() }; soon = r; main.postDelayed(r, SAVE_DELAY_MS)
+    }
+    private var soon: Runnable? = null
+    private const val SAVE_DELAY_MS = 300L
+    private fun cancelSoon() { soon?.let { main.removeCallbacks(it) }; soon = null }
+    /** Wat nog klaarstaat meteen opslaan (de app gaat naar de achtergrond). */
+    fun flush() { if (soon != null) save() }
     /** Alleen voor tests: wachten tot alles is weggeschreven. */
-    fun flushForTests() { writer.submit {}.get() }
+    fun flushForTests() { flush(); writer.submit {}.get() }
     /**
      * 5.6 (H1): een sleep (habit of groep) of het in- of uitklappen van een groep in Dag. Bij de tweede keer verdwijnt de uitleg
      * meteen en komt hij niet meer terug (ook niet bij een volgende opening). Telt alleen zolang de uitleg er staat.
@@ -109,6 +129,20 @@ object AppStore {
         save()
     }
     fun replaceDb(d: Db) { _db = d; _db.addMissingDefaults() }
+    private var importUndo: String? = null
+    /** 5.11 (audit A-02): import met een reserve van de huidige gegevens, zodat hij ongedaan kan worden. */
+    fun importDb(d: Db) {
+        val prev = Json.writeV2(_db).toString(); importUndo = prev
+        val p = prefs; if (p != null) writer.execute { p.edit().putString(KEY_IMPORT_UNDO, prev).commit() }      // A-06: niet op de hoofdthread
+        replaceDb(d); rt.cursor = System.currentTimeMillis()
+    }
+    /** 5.11: de laatste import terugdraaien; false = er is niets om terug te zetten. */
+    fun undoImport(): Boolean {
+        val raw = importUndo ?: prefs?.getString(KEY_IMPORT_UNDO, null) ?: return false
+        val d = try { Json.readV2(org.json.JSONObject(raw)) } catch (_: Exception) { null } ?: return false
+        replaceDb(d); rt.cursor = System.currentTimeMillis(); importUndo = null
+        prefs?.edit()?.remove(KEY_IMPORT_UNDO)?.apply(); return true
+    }
     fun bump() { if (Looper.myLooper() == Looper.getMainLooper()) version++ else main.post { version++ } }
     /** Alleen voor tests. */
     @Synchronized fun resetForTests(ctx: Context) { flushForTests(); prefs = null; rescue = null; _db = Db(); rt = Runtime(); init(ctx) }
@@ -155,8 +189,10 @@ object Json {
             put("id", p.id); put("key", p.key ?: JSONObject.NULL); put("name", p.customName ?: JSONObject.NULL); put("about", p.customAbout ?: JSONObject.NULL)
             put("lines", p.customLines?.let { l -> JSONArray().apply { l.forEach { put(JSONObject().put("time", it.time).put("text", it.text)) } } } ?: JSONObject.NULL)
             put("habits", JSONArray(p.habitIds)); p.customEmoji?.let { put("emoji", it) }
+            if (p.iconFirst) put("iconFirst", true)                 // 5.11: alleen als hij aan staat (gelijk aan web)
         }) } })
-        put("folders", JSONArray().apply { d.folders.forEach { f -> put(JSONObject().put("id", f.id).put("name", f.name ?: JSONObject.NULL).put("expanded", f.expanded).put("key", f.key ?: JSONObject.NULL).put("color", f.color ?: JSONObject.NULL)) } })
+        put("folders", JSONArray().apply { d.folders.forEach { f -> put(JSONObject().put("id", f.id).put("name", f.name ?: JSONObject.NULL).put("expanded", f.expanded).put("key", f.key ?: JSONObject.NULL).put("color", f.color ?: JSONObject.NULL)
+            .apply { if (f.paused) put("paused", true) }) } })
         put("settings", JSONObject().put("lang", d.settings.lang).put("paused", d.settings.paused).put("customOrder", d.settings.customOrder).put("sort", d.settings.sort).put("personSort", d.settings.personSort).put("foldersSeeded", d.settings.foldersSeeded).put("personCopies", d.settings.personCopies).put("theme", d.settings.theme).put("sound", d.settings.sound).put("goalsFromHints", d.settings.goalsFromHints).put("startDates", d.settings.startDates).put("todayZones", d.settings.todayZones).put("looseExpanded", d.settings.looseExpanded)
             .put("tasksOpen", d.settings.tasksOpen).put("archiveOpen", d.settings.archiveOpen).put("blocks", JSONArray(d.settings.blocks)).put("blocksSeeded", d.settings.blocksSeeded).put("taskSeq", d.settings.taskSeq)
             .put("timedOpen", d.settings.timedOpen).put("untimedOpen", d.settings.untimedOpen).put("rainbow", d.settings.rainbow).put("quotes", d.settings.quotes)
@@ -172,7 +208,7 @@ object Json {
         put("dayTimes", JSONObject(d.dayTimes as Map<*, *>))
         // 4.0: taken (actief en archief) in één lijst; de volgorde is de volgorde van de actieve taken
         put("tasks", JSONArray().apply { d.tasks.forEach { t -> put(JSONObject().put("id", t.id).put("text", t.text).put("done", t.done).put("status", t.status).put("day", t.day).put("seq", t.seq)
-            .apply { t.dueTime?.let { put("dueTime", it) }; t.doneOn?.let { put("doneOn", it) } }
+            .apply { t.dueTime?.let { put("dueTime", it) }; t.doneOn?.let { put("doneOn", it) }; t.deadline?.let { put("deadline", it) } }
             // briefing 13: alle afrondingen, alleen als ze afwijken van wat uit done, doneOn en day volgt (gelijk aan web)
             .apply { if (t.completions != defaultCompletions(t)) put("completions", JSONArray(t.completions)) }) } })      // 5.8: alleen als ze gezet zijn
         // briefing 11: volgorde in Gedaan per dag (alleen als er een is)
@@ -193,6 +229,21 @@ object Json {
             if (h.onceDates.isNotEmpty()) put("once", JSONArray(h.onceDates)); if (h.skipDates.isNotEmpty()) put("skip", JSONArray(h.skipDates))
             put("active", h.active); put("source", h.source)
             put("inLibrary", h.inLibrary); h.folderId?.let { put("folder", it) }; h.legacyIcon?.let { put("icon", it) }; h.legacyEmoji?.let { put("emoji", it) }
+            // 5.11: dagen per tijdstip, alleen als er zijn (gelijk aan web)
+            if (h.timeDays.isNotEmpty()) put("timeDays", JSONObject().apply { h.timeDays.forEach { (k, v) -> put(k, JSONArray(v)) } })
+    }
+
+    /** 5.11 (gelijk aan web): dagen per tijdstip; alleen "HH:mm" met dagen 1 tot en met 7, uniek en oplopend. */
+    private fun timeDaysOf(o: JSONObject): Map<String, List<Int>> {
+        val v = o.optJSONObject("timeDays") ?: return emptyMap()
+        val out = linkedMapOf<String, List<Int>>()
+        v.keys().forEach { k ->
+            val a = v.optJSONArray(k) ?: return@forEach
+            if (!HM_RE.matches(k)) return@forEach
+            val days = (0 until a.length()).mapNotNull { i -> a.opt(i).let { x -> if (x is Number && x.toDouble() == x.toInt().toDouble()) x.toInt() else null } }.filter { it in 1..7 }.distinct().sorted()
+            if (days.isNotEmpty()) out[k] = days
+        }
+        return out
     }
 
     /** Lijst van datums ("yyyy-MM-dd"), uniek en oplopend; ongeldige waarden vallen weg. */
@@ -212,7 +263,7 @@ object Json {
                 goal = h.str("goal"), startDate = h.str("start")?.takeIf { KEY_RE.matches(it) }, below = h.optBoolean("below"),
                 created = if (h.has("created")) h.optLong("created") else createdFromId(id), origin = h.str("origin"),
                 icon = h.str("symbol"), pickedFrom = h.str("picked"), libraryHabitId = h.str("libraryId"),
-                onceDates = dateList(h, "once"), skipDates = dateList(h, "skip"))
+                onceDates = dateList(h, "once"), skipDates = dateList(h, "skip"), timeDays = timeDaysOf(h))
     }
 
     /**
@@ -239,7 +290,8 @@ object Json {
         val hasFolders = o.has("folders")
         o.optJSONArray("folders")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { f ->
             val id = f.str("id") ?: return@let; if (d.folder(id) == null) d.folders += Folder(id, f.str("name"), f.optBoolean("expanded", true), f.str("key")?.takeIf { k -> STD_FOLDERS.any { it.key == k } },
-                f.str("color")?.uppercase()?.takeIf { it in PASTELS })
+                f.str("color")?.uppercase()?.takeIf { validPastel(it) })
+            d.folder(id)?.paused = f.optBoolean("paused")              // 5.11: pauze per map (ook Ongesorteerd)
         } }
         if (d.folders.none { it.system }) d.folders.add(0, Folder(NEW_FOLDER)) else { val n = d.folders.first { it.system }; d.folders.remove(n); d.folders.add(0, n) }   // "Ongesorteerd" altijd bovenaan
         a@ for (i in 0 until (o.optJSONArray("habits")?.length() ?: 0)) {
@@ -266,6 +318,7 @@ object Json {
                 l.str("time")?.takeIf { HM_RE.matches(it) }?.let { t -> Line(t, l.optString("text")) } } }
             val hids = p.optJSONArray("habits")?.let { ha -> (0 until ha.length()).map { ha.optString(it) }.filter { d.habit(it) != null } } ?: emptyList()
             d.persons += Person(id, p.str("key")?.takeIf { it in STD_PERSON_BY_KEY }, p.str("name"), p.str("about"), lines, hids.toMutableList(), if (p.has("emoji") && !p.isNull("emoji")) p.optString("emoji") else null)   // "" = bewust geen icoon
+            d.persons.last().iconFirst = p.optBoolean("iconFirst")       // 5.11: icoon in plaats van de avatar (gelijk aan web)
         } }
         o.optJSONObject("settings")?.let { s ->
             d.extraSettings = pick(s, PASS_SETTINGS, PASS_MAX_BIG)
@@ -303,7 +356,8 @@ object Json {
             val done = t.optBoolean("done")
             val comp = t.optJSONArray("completions")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { KEY_RE.matches(it) }.take(5000) }
             d.tasks += Task(id, text, done, "active", day, t.optLong("seq"),
-                dueTime = t.str("dueTime")?.takeIf { validHm(it) }, doneOn = t.str("doneOn")?.takeIf { done && KEY_RE.matches(it) }, completionDays = comp)
+                dueTime = t.str("dueTime")?.takeIf { validHm(it) }, doneOn = t.str("doneOn")?.takeIf { done && KEY_RE.matches(it) }, completionDays = comp,
+                deadline = t.str("deadline")?.takeIf { KEY_RE.matches(it) })
         } }
         o.optJSONObject("dayTimes")?.let { m -> m.keys().forEach { k ->
             val v = m.optString(k); val parts = k.split('|')

@@ -253,7 +253,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
     val bg by androidx.compose.animation.animateColorAsState(if (fresh) pal.acc.copy(alpha = .18f).compositeOver(pal.bg) else pal.bg,
         tween(if (fresh) 150 else 1000), label = "nieuw")
     HabitRow(h, modifier, dragHandle, bg = bg, showPlan = false, onEdit = onEdit, onDelete = onDelete, deleteLabel = tr("delete_0", name),
-        badge = if (db.isEstimatedDays(h)) ({ EstimateBadge() }) else null,      // 5.10: label Inschatting bij ingeschatte dagen
+        // 5.11 (Techpainter, 21 dec): geen label Inschatting meer
         // 5.6.1: tijd en dagen blijven altijd staan; staat de habit in Habits, dan rechts daarvan "•  In Habits" (alleen een status, geen knop)
         // 5.7: hetzelfde kleine middenpunt als tussen tijd en dagen; geen losse scheidingstekens als er geen planning is
         subline = listOf(planLabel(h, db.lang), if (copy != null) tr("in_habits") else "").filter { it.isNotEmpty() }.joinToString(" · ")) {
@@ -423,7 +423,7 @@ val SEARCH_ICON = listOf("M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z", "M15.
     val name = person.name(db.lang); val on = db.overridePerson(now)?.id == person.id; val canTry = db.personHabits(person).isNotEmpty()
     fun flip() {
         val d = AppStore.dbRaw
-        if (on) { d.endOverride(); Ui.commit(ctx); Ui.scope?.launch { Ui.toast(tr("ov_toast_off")) }; return }
+        if (on) { d.endOverride(clearLast = true); Ui.commit(ctx); Ui.scope?.launch { Ui.toast(tr("ov_toast_off")) }; return }
         if (!canTry) return
         val prev = d.startOverride(person.id, now); Ui.commit(ctx)
         Ui.scope?.launch { if (Ui.toast(tr("ov_toast_on_0", person.shortName(d.lang)), tr("undo"))) { AppStore.dbRaw.restoreOverride(prev); Ui.commit(ctx) } }
@@ -437,6 +437,6 @@ val SEARCH_ICON = listOf("M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z", "M15.
             Text(tr("ov_on_0", name), color = p.ink, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
             Muted(sub, 12.sp, Modifier.padding(top = 2.dp))
         }
-        androidx.compose.material3.Switch(on, null, enabled = canTry, colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = p.acc, checkedThumbColor = p.on, uncheckedTrackColor = p.line, uncheckedThumbColor = p.surface, uncheckedBorderColor = p.muted))
+        androidx.compose.material3.Switch(on, null, enabled = canTry, colors = appSwitchColors())
     }
 }

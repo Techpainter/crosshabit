@@ -64,6 +64,8 @@ class Habit(
     var onceDates: List<String> = emptyList(),
     /** 5.10: op deze dagen overgeslagen (min in de lijst van vandaag), terwijl de vaste weekdagen hem plannen. Oplopend, uniek. */
     var skipDates: List<String> = emptyList(),
+    /** 5.11 (van web, 19 dec): dagen per tijdstip ("07:00" -> [1..5]); leeg = alle tijden op [days]. Nu alleen gelezen en bewaard. */
+    var timeDays: Map<String, List<Int>> = emptyMap(),
 ) {
     /** Eerste tijdstip (handig voor plekken met één tijd); zetten vervangt alle tijden door deze ene. */
     var time: String?
@@ -133,6 +135,8 @@ class Person(
     var customLines: List<Line>? = null,
     val habitIds: MutableList<String> = mutableListOf(),
     var customEmoji: String? = null,
+    /** 5.11 (van web, 19 dec): icoon in plaats van de avatar tonen. Nu alleen gelezen en bewaard. */
+    var iconFirst: Boolean = false,
 ) {
     private val std get() = key?.let { STD_PERSON_BY_KEY[it] }
     fun name(lang: String) = customName ?: std?.name ?: ""
@@ -230,8 +234,17 @@ val MONTH_SORTS = listOf("color") + SORTS
 val BLOCKS = listOf("timed", "untimed", "tasks", "done")      // 5.8: "done" = Gedaan, standaard onderaan
 /** 4.3: pastelkleuren voor mappen (hex, zonder #). */
 /** 5.6: 19 tinten in regenboogvolgorde (vier nieuwe: EBD8C8, DCEBC5, C6E5DA, DCD8E6). Bestaande keuzes blijven geldig. */
-val PASTELS = listOf("F8D0C8", "FADCC6", "EBD8C8", "F3E3C3", "F7EBB5", "E3E7CC", "E6F0B8", "DCEBC5", "D3ECD9", "C6E5DA",
-                     "C9ECE6", "CFE4F4", "CDD6F4", "D8D2F4", "DCD8E6", "E0D6F2", "F2D9EC", "F6D6DC", "E4E1DC")
+/** 5.11 (gelijk aan web, 20 dec): frissere tinten. De oude tinten ([OLD_PASTELS]) blijven geldig en worden frisser getoond ([FRESH]). */
+val PASTELS = listOf("FFCBC0", "FFD9B8", "ECDDCF", "F8E6BC", "FFF0A8", "DCEBC4", "E4F7A8", "D6F2BC", "C6F2D5", "B9EDDC",
+                     "BDF2EA", "C4E4FF", "C9D4FF", "D9CEFF", "DAD6EE", "E6D3FF", "FAD2F0", "FFD3DF", "E6E3DE")
+val OLD_PASTELS = listOf("F6D6DC", "F8D0C8", "FADCC6", "F3E3C3", "F7EBB5", "E6F0B8", "E3E7CC", "D3ECD9", "C9ECE6", "CFE4F4", "CDD6F4", "D8D2F4",
+                         "E0D6F2", "F2D9EC", "E4E1DC", "EBD8C8", "DCEBC5", "C6E5DA", "DCD8E6")
+/** Oude tint naar zijn frissere opvolger (alleen bij het tonen; de opgeslagen kleur blijft gelijk). */
+val FRESH = mapOf("F6D6DC" to "FFD3DF", "F8D0C8" to "FFCBC0", "FADCC6" to "FFD9B8", "F3E3C3" to "F8E6BC", "F7EBB5" to "FFF0A8", "E6F0B8" to "E4F7A8",
+    "E3E7CC" to "DCEBC4", "D3ECD9" to "C6F2D5", "C9ECE6" to "BDF2EA", "CFE4F4" to "C4E4FF", "CDD6F4" to "C9D4FF", "D8D2F4" to "D9CEFF", "E0D6F2" to "E6D3FF",
+    "F2D9EC" to "FAD2F0", "E4E1DC" to "E6E3DE", "EBD8C8" to "ECDDCF", "DCEBC5" to "D6F2BC", "C6E5DA" to "B9EDDC", "DCD8E6" to "DAD6EE")
+fun freshHex(hex: String): String { val k = hex.removePrefix("#").uppercase(); return FRESH[k] ?: k }
+fun validPastel(hex: String?): Boolean = hex != null && (hex in PASTELS || hex in OLD_PASTELS)
 const val TASK_MAX = 100
 /** 5.10: zo veel dagen bewaart Dag de volgorde in Gedaan en de overslagen en eenmalige planningen van habits. */
 const val DONE_ORDER_DAYS = 62
@@ -250,7 +263,9 @@ class Task(val id: String, var text: String, var done: Boolean = false, var stat
            /** 5.8: dag waarop de taak is afgerond (voor opschonen); null = niet afgerond of van vóór 5.8. */
            var doneOn: String? = null,
            /** Elke afronding als datum (oplopend, uniek); null = afleiden uit done, doneOn en day (oudere taken). */
-           completionDays: List<String>? = null) {
+           completionDays: List<String>? = null,
+           /** 5.11 (van web, 19 dec): deadline "yyyy-MM-dd" of null. Nu alleen gelezen en bewaard. */
+           var deadline: String? = null) {
     val active get() = status == "active"
     /** 5.10 (gelijk aan web, briefing 13): alle dagen waarop de to-do is afgerond, zoals afvinkingen bij habits. Terugzetten voegt er een toe. */
     var completions: List<String> = completionDays?.distinct()?.sorted() ?: if (done) listOfNotNull((doneOn ?: day).takeIf { it.isNotEmpty() }) else emptyList()
@@ -265,7 +280,9 @@ class Task(val id: String, var text: String, var done: Boolean = false, var stat
 const val NEW_FOLDER = "folder:new"
 class Folder(val id: String, var name: String? = null, var expanded: Boolean = true, val key: String? = null,
              /** 4.3: pastelkleur van de map (hex "RRGGBB", zie [PASTELS]) of null = geen kleur. Kleurt de map en haar habits, ook in Te doen. */
-             var color: String? = null) {
+             var color: String? = null,
+             /** 5.11 (van web, 19 dec): map gepauzeerd (ook Ongesorteerd). Nu alleen gelezen en bewaard. */
+             var paused: Boolean = false) {
     val system get() = id == NEW_FOLDER
     /** Startmappen vertalen mee; een zelf gekozen of hernoemde naam niet. */
     fun name(lang: String) = if (system) trl(lang, "unsorted") else name ?: STD_FOLDERS.firstOrNull { it.key == key }?.name?.of(lang) ?: ""
@@ -566,7 +583,11 @@ class Db(
         return prev
     }
     /** Terug naar het eigen schema; de tijdelijke vinkjes van vandaag blijven bewaard. */
-    fun endOverride(): DayOverride? { val prev = copyOverride(); dayOverride?.personId = null; return prev }
+    fun endOverride(clearLast: Boolean = false): DayOverride? {
+        val prev = copyOverride(); dayOverride?.personId = null
+        if (clearLast) lastPersonId = null                    // 5.11: uitgezet bij de persoon = ook de wisselknop in Dag weg; "Mezelf" in Dag houdt hem
+        return prev
+    }
     fun restoreOverride(prev: DayOverride?) { dayOverride = prev?.let { DayOverride(it.date, it.personId, it.done.mapValuesTo(linkedMapOf()) { e -> e.value.toMutableList() }) } }
     private fun copyOverride(): DayOverride? = dayOverride?.let { DayOverride(it.date, it.personId, it.done.mapValuesTo(linkedMapOf()) { e -> e.value.toMutableList() }) }
     /** Na middernacht of als de persoon weg is: stil wissen. Geeft true als er iets veranderde. */
@@ -637,6 +658,8 @@ class Db(
     /** Staat deze categorie op pauze? Habits zonder categorie vallen nooit onder een pauze. */
     fun isCategoryPaused(id: String?) = id != null && id in settings.pausedCategories
     fun isPausedHabit(h: Habit) = isCategoryPaused(h.categoryId)
+    /** Habits-filter: "" = alles, "active" = ingepland en niet gepauzeerd, "paused" = in een gepauzeerde categorie. */
+    fun statusPass(h: Habit, s: String): Boolean = when (s) { "paused" -> isPausedHabit(h); "active" -> h.active && !isPausedHabit(h); else -> true }
     fun setCategoryPaused(id: String, on: Boolean) {
         if (category(id) == null) return
         if (on) settings.pausedCategories += id else settings.pausedCategories -= id
@@ -1056,7 +1079,7 @@ class Db(
     /** Pastelkleur van een map (null = geen). Alleen kleuren uit [PASTELS]; "Ongesorteerd" krijgt geen kleur. */
     fun setFolderColor(id: String, color: String?) {
         val f = folder(id) ?: return; if (f.system) return
-        f.color = color?.uppercase()?.takeIf { it in PASTELS }
+        f.color = color?.uppercase()?.takeIf { validPastel(it) }
     }
     /** Kleur van een habit = kleur van zijn map. */
     fun habitColor(h: Habit): String? = folder(h.folderId)?.color
@@ -1281,18 +1304,22 @@ class Db(
         val unchanged = stdLines != null && clean.size == stdLines.size && clean.zip(stdLines.sortedBy { it.first }).all { (a, b) -> a.time == b.first && a.text in b.second.all() }
         p.customLines = if (unchanged) null else clean
     }
-    class RemovedPerson(val index: Int, val person: Person)
+    /** 5.11 (audit A-11): [wasActive]/[wasLast] = Leef vandaag als stond op deze persoon; ongedaan maken zet dat terug. */
+    class RemovedPerson(val index: Int, val person: Person, val wasActive: Boolean = false, val wasLast: Boolean = false)
     fun deletePerson(id: String): RemovedPerson? {
         val i = persons.indexOfFirst { it.id == id }; if (i < 0) return null
+        val wasActive = dayOverride?.personId == id; val wasLast = lastPersonId == id
         persons[i].key?.let { settings.removedPeople += it }          // 5.4: een standaardpersoon blijft weg (tot Herstel standaardinhoud)
         if (dayOverride?.personId == id) dayOverride?.personId = null            // 5.10: Leef vandaag als stopt stil
         if (lastPersonId == id) lastPersonId = null                              // en de wisselknop verdwijnt
-        return RemovedPerson(i, persons.removeAt(i))      // habits blijven in de bibliotheek
+        return RemovedPerson(i, persons.removeAt(i), wasActive, wasLast)      // habits blijven in de bibliotheek
     }
     fun undoDeletePerson(r: RemovedPerson) {
         if (person(r.person.id) != null) return
         if (r.person.key != null && persons.any { it.key == r.person.key }) return          // intussen hersteld
         persons.add(r.index.coerceAtMost(persons.size), r.person); r.person.key?.let { settings.removedPeople -= it }
+        if (r.wasLast) lastPersonId = r.person.id
+        if (r.wasActive && dayOverride != null && dayOverride?.personId == null) dayOverride?.personId = r.person.id     // zelfde dag (verloopt anders vanzelf)
     }
     fun movePerson(from: Int, to: Int) { if (from in persons.indices && to in persons.indices) persons.add(to, persons.removeAt(from)) }
     fun movePersonHabit(personId: String, from: Int, to: Int) {

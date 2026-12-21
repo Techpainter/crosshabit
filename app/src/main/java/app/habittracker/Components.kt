@@ -38,8 +38,8 @@ import androidx.compose.ui.unit.sp
                          badge: (@Composable () -> Unit)? = null, trailing: @Composable () -> Unit = {}) {
     val p = LocalPal.current; val db = AppStore.db; val name = h.name(db.lang)
     val content = @Composable {
-        Row(Modifier.fillMaxWidth().then(dragHandle).heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).background(bg)
-            .border(if (h.active) 2.5.dp else 1.dp, if (h.active) p.acc.copy(alpha = .7f) else p.line, RoundedCornerShape(12.dp))      // 5.3: dikkere rand = staat in je planning
+        // 5.11 (gelijk aan web): kaart met verloop en korte schaduw; groene rand zolang de habit in je planning staat
+        Row(Modifier.fillMaxWidth().then(dragHandle).heightIn(min = 56.dp).glassCard(p, RoundedCornerShape(12.dp), bg, if (h.active) androidx.compose.foundation.BorderStroke(2.dp, p.add) else null)
             .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 // 5.7: naam en doel altijd volledig (geen afkappen); lange teksten lopen door op meer regels; de naam is groter dan het doel
@@ -71,21 +71,6 @@ import androidx.compose.ui.unit.sp
     else Box(modifier) { content() }
 }
 
-/**
- * 5.10: label "Inschatting" naast de dagen van een habit bij een bekend persoon waarvan de dagen niet in bronnen zijn vastgelegd.
- * Tikken toont een korte uitleg onderin. Geen tikanimatie (zoals overal); het tikvlak is 32 dp hoog, het label zelf klein.
- */
-@Composable fun EstimateBadge() {
-    val p = LocalPal.current; val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val label = tr("estimated_days"); val hint = tr("estimated_days_hint")
-    Box(Modifier.padding(start = 8.dp).heightIn(min = 32.dp)
-        .clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
-            role = Role.Button) { scope.launch { Ui.toast(hint) } }
-        .semantics { contentDescription = "$label. $hint" }.testTag("inschatting"), contentAlignment = Alignment.Center) {
-        Text(label, color = p.chipText, fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.clip(RoundedCornerShape(50)).background(p.chipBg).padding(horizontal = 8.dp, vertical = 1.dp))
-    }
-}
 
 /**
  * 5.6.2: icoon vóór een naam in een lijst (Dag en Maand). [slot] = minstens één habit in deze lijst heeft een icoon:

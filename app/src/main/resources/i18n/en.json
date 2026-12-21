@@ -657,8 +657,6 @@
  "edit_to_do": "Edit to-do",
  "empty_drag_a_habit_here": "Empty. Drag a habit here.",
  "encrypting": "Encrypting…",
- "estimated_days": "Estimate",
- "estimated_days_hint": "These days are an estimate, not recorded in sources.",
  "every_day": "every day",
  "exact_alarm_12": "Android 12 asks for separate permission for exact times. Without it, reminders may arrive a few minutes late.",
  "exact_alarm_off": "Exact times are turned off for CrossHabit. Reminders may arrive late.",
@@ -678,7 +676,9 @@
  "export_saved": "Export saved.",
  "export_without_password": "Without password",
  "filter": "Filter",
+ "filter_active": "Active",
  "filter_folders": "Folders",
+ "filter_paused": "Paused",
  "finished_todos": "Finished to-dos",
  "folder": "Folder: ",
  "folder_0": "Folder: {0}",
@@ -820,6 +820,7 @@
  "no_habits_planned_for_this_day": "No habits planned for this day.",
  "no_habits_planned_for_today": "No habits planned for today.",
  "no_habits_planned_yet_pick_habits": "No habits planned yet. Pick habits in Habits with the green +.",
+ "no_habits_with_this_filter": "No habits with this filter.",
  "no_icon": "No icon",
  "no_people_found_for_0": "No people found for \"{0}\".",
  "no_people_yet_tap_the_plus": "No people yet. Tap the plus to add one.",
@@ -1021,5 +1022,7 @@
  "yesterday": "Yesterday",
  "you_are_editing_0": "You are editing {0}.",
  "you_are_looking_ahead_to_0": "You are looking ahead to {0}. You can tick off on the day itself.",
- "your_data_stays_on_this_device": "Your data stays on this device and works offline."
+ "your_data_stays_on_this_device": "Your data stays on this device and works offline.",
+ "changelog_title": "What's new",
+ "changelog_open": "What's new in this version"
 }

@@ -48,11 +48,12 @@ class RoleModelsTest {
 
     @Test fun avatars_bestandenBestaan_enElkeNaamStaatInDeLijst() {
         val dir = File("src/main/assets/avatars"); assertTrue("map ontbreekt: ${dir.absolutePath}", dir.isDirectory)
-        assertEquals(35, Avatars.files.size)
+        assertEquals(502, Avatars.files.size)
         for (f in Avatars.files) assertTrue("$f ontbreekt", File(dir, f).isFile)
         assertEquals(Avatars.files.toSet(), dir.list()!!.toSet())                                      // geen losse bestanden
         val names = list.map { PersonSearch.norm(it.n) }.toSet()
         for (n in Avatars.names) assertTrue("$n staat niet in de lijst", n in names)
+        assertEquals("iedereen uit de lijst heeft een avatar", names, Avatars.names)                    // 5.11
     }
 
     @Test fun avatars_bekendePersonenKrijgenDeGoede_opNaam() {
@@ -60,7 +61,8 @@ class RoleModelsTest {
         assertEquals("einstein.webp", Avatars.fileFor("Albert Einstein")); assertEquals("dali.webp", Avatars.fileFor("salvador dali"))
         assertEquals("pablo-picasso.webp", Avatars.fileFor("Pablo Picasso")); assertEquals("richard-feynman.webp", Avatars.fileFor("Richard Feynman"))
         assertEquals("pieter-zeeman.webp", Avatars.fileFor("Pieter Zeeman")); assertEquals("theodore-roosevelt.webp", Avatars.fileFor("Theodore Roosevelt"))
-        assertNull(Avatars.fileFor("Isaac Newton"))                                                    // geen avatar aangeleverd: geen nieuwe maken
+        assertEquals("isaac-newton.webp", Avatars.fileFor("Isaac Newton")); assertEquals("nicolaus-copernicus.webp", Avatars.fileFor("Nicolaus Copernicus"))
+        assertNull(Avatars.fileFor("Mijn Buurman"))                                                    // eigen persoon: geen avatar
         assertNull(Avatars.fileFor(""))
     }
 

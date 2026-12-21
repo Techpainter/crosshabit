@@ -87,7 +87,9 @@ object InspoDrag {
     var editing by remember { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf<String?>(null) }
     var addingFolder by remember { mutableStateOf(false) }
-    val filter = Ui.filters["insp"] ?: ALL
+    val filter = Ui.filters["insp"] ?: ALL; val status = Ui.habitStatus
+    /** Habits van een map met het filter, ook Actief of Gepauzeerd. */
+    fun inFolder(id: String) = db.sortHabits(db.folderHabits(id, filter).filter { db.statusPass(it, status) })
     DisposableEffect(Unit) {
         InspoDrag.targets.clear()
         onDispose { InspoDrag.dragging = null; InspoDrag.hover = null; InspoDrag.targets.clear(); InspoDrag.query = ""; InspoDrag.frozen = null; InspoDrag.searchOpen.clear() }
@@ -127,15 +129,15 @@ object InspoDrag {
     if (query.isEmpty()) {
         // "Ongesorteerd" staat altijd bovenaan; de eigen mappen daaronder herorden je door lang indrukken op de naam
         val unsorted = db.folders.first { it.system }
-        FolderSection(unsorted, db.sortHabits(db.folderHabits(NEW_FOLDER, filter)), unsorted.expanded, { unsorted.expanded = !unsorted.expanded; Ui.commit(ctx) }, null, filter, dragAt, dropAt, scope, null,
+        FolderSection(unsorted, inFolder(NEW_FOLDER), unsorted.expanded, { unsorted.expanded = !unsorted.expanded; Ui.commit(ctx) }, null, filter, dragAt, dropAt, scope, null,
             false, {}, onEdit)
         ReorderColumn(db.userFolders(), { it.id }, { from, to -> db.moveFolder(from, to); Ui.commit(ctx) }) { f, _, handle ->
-            FolderSection(f, db.sortHabits(db.folderHabits(f.id, filter)), f.expanded, { f.expanded = !f.expanded; Ui.commit(ctx) }, null, filter, dragAt, dropAt, scope, handle,
+            FolderSection(f, inFolder(f.id), f.expanded, { f.expanded = !f.expanded; Ui.commit(ctx) }, null, filter, dragAt, dropAt, scope, handle,
                 renaming == f.id, { renaming = if (it) f.id else null }, onEdit)
         }
     } else {
         // zoeken: mappen met een treffer bovenaan en open, de rest ingeklapt; volgorde bevroren tijdens slepen
-        fun hits(folderId: String) = db.sortHabits(db.folderHabits(folderId, filter)).filter { SpotSearch.match(it.id, it.name(db.lang), query) != null }
+        fun hits(folderId: String) = inFolder(folderId).filter { SpotSearch.match(it.id, it.name(db.lang), query) != null }
         val keys = db.folders.map { it.id }
         val withHits = keys.filter { k -> hits(k).isNotEmpty() }
         val order = InspoDrag.frozen ?: (withHits + keys.filter { it !in withHits })
@@ -209,9 +211,10 @@ object InspoDrag {
     val p = LocalPal.current
     // 5.5: geen schaalanimatie meer; een map waar je iets op sleept, krijgt alleen een blauwe rand en tint
     Row(Modifier.fillMaxWidth().then(handle ?: Modifier)
-        .clip(RoundedCornerShape(12.dp)).background(if (highlighted) p.acc.copy(alpha = .22f) else (pastel(color, p) ?: p.surface).let { if (fixed) it.copy(alpha = .5f) else it })
-        // 4.9: "Ongesorteerd" (vast, niet te verslepen of te vegen) zonder randje; alleen als sleepdoel wel een rand
-        .then(if (fixed && !highlighted) Modifier else Modifier.border(if (highlighted) 2.dp else 1.dp, if (highlighted) p.acc else p.line, RoundedCornerShape(12.dp)))
+        // 5.11 (gelijk aan web): mapbalk met verloop en korte schaduw, zonder rand; alleen als sleepdoel een blauwe rand.
+        // "Ongesorteerd" (niet te verslepen) heeft altijd de kleur van een map zonder kleur, flink doorzichtiger.
+        .glassCard(p, RoundedCornerShape(12.dp), if (highlighted) p.acc.copy(alpha = .22f) else if (fixed) p.surface.copy(alpha = .4f) else pastel(color, p) ?: p.surface,
+            if (highlighted) androidx.compose.foundation.BorderStroke(2.dp, p.acc) else null, shadow = !fixed)
         .clickable(role = Role.Button, onClick = onToggle)
         .semantics { contentDescription = description; stateDescription = if (expanded) tr("expanded") else tr("collapsed") }
         .padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -258,7 +261,7 @@ object InspoDrag {
             }, deleteLabel = tr("delete_folder_0", f.name(db.lang))) { header() }
         }
         Expand(expanded && !renaming) { Column(Modifier.padding(top = 6.dp, start = 10.dp)) {
-            if (habits.isEmpty()) Muted(if (filter == ALL) tr("empty_drag_a_habit_here") else tr("no_habits_in_this_category"), 13.sp, Modifier.padding(6.dp))
+            if (habits.isEmpty()) Muted(if (Ui.habitStatus != "") tr("no_habits_with_this_filter") else if (filter == ALL) tr("empty_drag_a_habit_here") else tr("no_habits_in_this_category"), 13.sp, Modifier.padding(6.dp))
             HabitList(habits, searchLabel, dragAt, dropAt, scope, onEdit)
         } }
     }
