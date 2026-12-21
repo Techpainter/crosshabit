@@ -104,7 +104,12 @@ import java.time.LocalDate
     SGroup(tr("settings_group_data"), "groep-gegevens") { DataCard(); PersonsCard(); CleanupCard() }
     SGroup(tr("settings_group_reset"), "groep-herstellen") { DefaultContentCard(); StartOverCard() }
     val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
-    Muted("CrossHabit $version", 12.sp, Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp).wrapContentWidth())
+    // 5.11 (Techpainter, gelijk aan web): tik op de versie = wat er nieuw is
+    var log by remember { mutableStateOf(false) }
+    val openLabel = tr("changelog_open")
+    Muted("CrossHabit $version", 12.sp, Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp).wrapContentWidth()
+        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = openLabel) { log = true }.padding(8.dp).testTag("versie"))
+    SheetHost(log) { ChangelogSheet { log = false } }
 }
 
 /** 5.10: groep in Instellingen: een kopje (15sp, vet, gedempt) boven één of meer kaarten. */

@@ -1022,5 +1022,7 @@
  "yesterday": "Yesterday",
  "you_are_editing_0": "You are editing {0}.",
  "you_are_looking_ahead_to_0": "You are looking ahead to {0}. You can tick off on the day itself.",
- "your_data_stays_on_this_device": "Your data stays on this device and works offline."
+ "your_data_stays_on_this_device": "Your data stays on this device and works offline.",
+ "changelog_title": "What's new",
+ "changelog_open": "What's new in this version"
 }

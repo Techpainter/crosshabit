@@ -322,7 +322,7 @@ private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, wid
     val count = trn("month_done_count", r.days.size, percent)
     val loc = I18n.locale(db.lang)
     val dayFmt = DateTimeFormatter.ofPattern("d MMMM", loc)
-    Column(Modifier.fillMaxWidth().then(handle).clip(RoundedCornerShape(12.dp)).background(p.surface).border(0.5.dp, p.line, RoundedCornerShape(12.dp))) {
+    Column(Modifier.fillMaxWidth().then(handle).glassCard(p, RoundedCornerShape(12.dp), p.surface)) {      // 5.11: verloop, licht randje bovenin en korte schaduw (gelijk aan web)
         // 5.4: geen klikanimatie (geen rimpel) bij tikken op de kop; de mapkleur staat als smalle streep links
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).drawBehind { drawRect(ff, size = androidx.compose.ui.geometry.Size(4.dp.toPx(), size.height)) }
             .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onToggle)

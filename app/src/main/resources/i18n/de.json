@@ -1022,5 +1022,7 @@
  "yesterday": "Gestern",
  "you_are_editing_0": "Du bearbeitest {0}.",
  "you_are_looking_ahead_to_0": "Du schaust voraus auf {0}. Abhaken geht am Tag selbst.",
- "your_data_stays_on_this_device": "Deine Daten bleiben nur auf diesem Gerät und funktionieren auch offline."
+ "your_data_stays_on_this_device": "Deine Daten bleiben nur auf diesem Gerät und funktionieren auch offline.",
+ "changelog_title": "Was ist neu",
+ "changelog_open": "Was ist neu in dieser Version"
 }
