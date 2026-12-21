@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -67,7 +70,14 @@ import androidx.compose.ui.unit.sp
  */
 
 /** Welke kaarten openstaan (onthouden zolang de app draait). */
-object HabitCardState { val open = mutableStateMapOf<String, Boolean>() }
+object HabitCardState {
+    val open = mutableStateMapOf<String, Boolean>()
+    /** De kalenderknop in Habits: dagknoppen bij alle habits tonen of verbergen (onthouden op dit toestel). Ook zelf opengeklapte kaarten gaan mee. */
+    var all by mutableStateOf(false)
+    private var loaded = false
+    fun load(ctx: android.content.Context) { if (!loaded) { loaded = true; all = DeviceHints.flag(ctx, "days-all") } }
+    fun toggleAll(ctx: android.content.Context) { all = !all; open.clear(); DeviceHints.setFlag(ctx, "days-all", all) }
+}
 
 /** Kleur van een aangezette dagknop: niet doorzichtig, licht groen (gelijk aan web). */
 fun wkOnColor(p: Pal): Color = if (p.dark) Color(0xFF5A8B67) else Color(0xFFB6D1BC)
@@ -75,18 +85,34 @@ fun wkOnInk(p: Pal): Color = if (p.dark) Color(0xFFF3F8F4) else Color(0xFF1E3326
 /** Onthouden dagen terwijl het schema uit staat: licht grijsblauw. */
 fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDCE5EC)
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable fun HabitCard(h: Habit, modifier: Modifier = Modifier, dragHandle: Modifier = Modifier, onEdit: () -> Unit, onDelete: () -> Unit) {
     val p = LocalPal.current; val db = AppStore.db; val ctx = LocalContext.current; val view = LocalView.current
     val name = h.name(db.lang); val now = today()
-    val open = HabitCardState.open[h.id] == true
     val reduced = rememberReducedMotion()
+    HabitCardState.load(ctx)
+    val open = HabitCardState.open[h.id] ?: HabitCardState.all
+    // naar deze habit springen (uit de zoeklijst): in beeld schuiven en even iets groter (met animaties beperken: kort een salie rand)
+    val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val grow = remember { androidx.compose.animation.core.Animatable(1f) }
+    var ring by remember { mutableStateOf(false) }
+    LaunchedEffect(HabitJump.n) {
+        if (HabitJump.id != h.id || HabitJump.n == 0) return@LaunchedEffect
+        HabitJump.id = null
+        kotlinx.coroutines.delay(60); runCatching { bring.bringIntoView() }; kotlinx.coroutines.delay(if (reduced) 0 else 300)
+        if (reduced) { ring = true; kotlinx.coroutines.delay(900); ring = false }
+        else { grow.animateTo(1.035f, tween(200)); grow.animateTo(1f, tween(320)) }
+    }
     var picking by remember { mutableStateOf(false) }
     val bg = habitBg(h)
     val green = db.inAgenda(h, now)
     val shape = RoundedCornerShape(16.dp)
     val toggle = { HabitCardState.open[h.id] = !open }
+    val paused = db.isPausedHabit(h)
     val content = @Composable {
-        Column(Modifier.fillMaxWidth().then(dragHandle).testTag("habitkaart").glassCard(p, shape, bg, if (green) BorderStroke(2.dp, p.add) else null)
+        Column(Modifier.fillMaxWidth().then(dragHandle).testTag("habitkaart")
+            .bringIntoViewRequester(bring).graphicsLayer { scaleX = grow.value; scaleY = grow.value; alpha = if (paused) .45f else 1f }
+            .glassCard(p, shape, bg, if (ring) BorderStroke(2.dp, p.sage) else if (green) BorderStroke(2.dp, p.add) else null)
             .padding(start = 10.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // icoonvak: iets donkerder dan de kaart, zonder schaduw; tik = icoon kiezen

@@ -697,7 +697,9 @@ class Db(
 
     /** Staat deze categorie op pauze? Habits zonder categorie vallen nooit onder een pauze. */
     fun isCategoryPaused(id: String?) = id != null && id in settings.pausedCategories
-    fun isPausedHabit(h: Habit) = isCategoryPaused(h.categoryId)
+    /** 5.12 (gelijk aan web): pauzeren gaat per map, ook Ongesorteerd (alle habits zonder map). Categorieën doen niet meer mee. */
+    fun isPausedHabit(h: Habit) = h.inLibrary && folder(h.folderId ?: NEW_FOLDER)?.paused == true
+    fun setFolderPaused(id: String, on: Boolean) { folder(id)?.paused = on }
     /** Habits-filter: "" = alles, "active" = ingepland en niet gepauzeerd, "paused" = in een gepauzeerde categorie. */
     fun statusPass(h: Habit, s: String): Boolean = when (s) { "paused" -> isPausedHabit(h); "active" -> h.active && !isPausedHabit(h); else -> true }
     fun setCategoryPaused(id: String, on: Boolean) {
@@ -707,15 +709,15 @@ class Db(
     /** Regel bovenaan Dag: de gepauzeerde categorieën die vandaag iets verbergen en hoeveel habits er verborgen zijn (ook al afgevinkte). */
     class PausedToday(val names: List<String>, val hidden: Int)
     fun pausedToday(date: String): PausedToday? {
-        if (settings.pausedCategories.isEmpty()) return null
+        if (folders.none { it.paused }) return null
         val ids = LinkedHashSet<String>(); var hidden = 0
         for (h in habits) {
             if (!isPausedHabit(h)) continue
             if (!(scheduledOn(h, date) || hasCheckOn(h.id, date))) continue
-            hidden++; ids += h.categoryId!!
+            hidden++; ids += h.folderId ?: NEW_FOLDER
         }
         if (hidden == 0) return null
-        return PausedToday(categories.filter { it.id in ids }.map { it.name(lang) }, hidden)
+        return PausedToday(ids.mapNotNull { folder(it)?.name(lang) }, hidden)
     }
     /** Ook een habit die nu niet (meer) gepland is, blijft zichtbaar op een dag waarop hij is afgevinkt. */
     private fun hasCheckOn(habitId: String, date: String) = checks.values.any { it.habitId == habitId && it.date == date }
@@ -1226,6 +1228,16 @@ class Db(
         }
         // een habit in Habits is nooit meer aan een persoon gekoppeld (anders koppelt het laden hem opnieuw)
         habits.forEach { if (it.inLibrary && it.source.startsWith("person:")) it.source = "own" }
+    }
+    /** 5.12 (gelijk aan web): een standaardhabit uit de zoeklijst in Habits; bovenaan Ongesorteerd, niet gepland. Null als hij er al is. */
+    fun addStdToLibrary(stdKey: String): Habit? {
+        val s = STD_HABIT_BY_KEY[stdKey] ?: return null
+        val n = s.name.of(lang)
+        if (library().any { it.name(lang).trim().equals(n, ignoreCase = true) }) return null
+        val h = Habit(if (habit(stdHabitId(s.key)) == null) stdHabitId(s.key) else newId(), key = s.key, categoryId = categories.firstOrNull { it.key == s.categoryKey }?.id,
+            source = "standard", inLibrary = true, goal = s.hint.of(lang), folderId = NEW_FOLDER, icon = s.emoji, active = false, days = emptySet(), created = System.currentTimeMillis())
+        habits += h; settings.removedHabits -= s.key; toTopOfUnsorted(h)
+        return h
     }
     private fun toTopOfUnsorted(h: Habit) {
         h.folderId = NEW_FOLDER; habits.remove(h)

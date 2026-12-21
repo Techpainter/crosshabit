@@ -14,7 +14,7 @@ class StatusFilterTest {
         db.createHabit("Niet gepland", null, ALL_DAYS, werk)
         db.createHabit("Gepland in pauze", null, ALL_DAYS, sport).also { db.setActive(it.id, true) }
         db.createHabit("Niet gepland in pauze", null, ALL_DAYS, sport)
-        db.setCategoryPaused(sport, true)
+        db.pauseCat(sport, true)
         return db
     }
     private fun pick(db: Db, s: String) = db.habits.filter { db.statusPass(it, s) }.map { it.customName }

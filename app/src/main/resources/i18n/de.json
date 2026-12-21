@@ -1026,5 +1026,21 @@
  "changelog_title": "Was ist neu",
  "changelog_open": "Was ist neu in dieser Version",
  "chip_once": "Einmalig",
- "chip_once_sr": "Einmalig für heute hinzugefügt"
+ "chip_once_sr": "Einmalig für heute hinzugefügt",
+ "search_or_add_habits": "Habits suchen oder hinzufügen…",
+ "paste_hint_habits": "Du kannst auch Habits mit Zeiten und Tagen einfügen.",
+ "days_show_all": "Tage bei allen Habits zeigen",
+ "days_hide_all": "Tage bei allen Habits ausblenden",
+ "pause_folder_0": "Ordner {0} pausieren",
+ "resume_folder_0": "Ordner {0} fortsetzen",
+ "manual_sort_drag_hint": "Sortierung ist manuell: halte ein Habit gedrückt, um es zu ziehen.",
+ "folder_toggle_0": "Ordner {0} auf- oder zuklappen",
+ "schedule_off_days_0": "Nicht geplant. {0} gemerkt.",
+ "habit_not_scheduled": "Nicht geplant, nur in deiner Bibliothek",
+ "days_for_time_0": "Tage für {0}",
+ "habit_days_all_on": "Alle an",
+ "habit_days_all_off": "Alle aus",
+ "habit_every_day_no_time": "Jeden Tag, ohne Uhrzeit",
+ "habit_days_no_time": "{0}, ohne Uhrzeit",
+ "habit_days_at": "{0} um {1}"
 }

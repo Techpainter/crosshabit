@@ -1026,5 +1026,21 @@
  "changelog_title": "What's new",
  "changelog_open": "What's new in this version",
  "chip_once": "Once",
- "chip_once_sr": "Added once for today"
+ "chip_once_sr": "Added once for today",
+ "search_or_add_habits": "Search or add habits…",
+ "paste_hint_habits": "You can also paste habits with times and days.",
+ "days_show_all": "Show days on all habits",
+ "days_hide_all": "Hide days on all habits",
+ "pause_folder_0": "Pause folder {0}",
+ "resume_folder_0": "Resume folder {0}",
+ "manual_sort_drag_hint": "Sorting is set to manual: hold a habit to drag it.",
+ "folder_toggle_0": "Expand or collapse folder {0}",
+ "schedule_off_days_0": "Not scheduled. {0} remembered.",
+ "habit_not_scheduled": "Not scheduled, only in your library",
+ "days_for_time_0": "Days for {0}",
+ "habit_days_all_on": "All on",
+ "habit_days_all_off": "All off",
+ "habit_every_day_no_time": "Every day, no time",
+ "habit_days_no_time": "{0}, no time",
+ "habit_days_at": "{0} at {1}"
 }

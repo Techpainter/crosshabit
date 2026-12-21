@@ -386,6 +386,11 @@ fun sortLabel(k: String) = when (k) { "color" -> tr("by_colour"); "az" -> tr("na
 object DeviceHints {
     private const val PREFS = "device-ui"
     /** Telt deze opening mee en zegt of de uitleg nog getoond mag worden (de eerste [times] keer). */
+    /** 5.12: eenmalige uitleg (gezien = komt niet meer terug) en een vaste keuze op dit toestel. */
+    fun seen(ctx: Context, key: String) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("seen-$key", false)
+    fun done(ctx: Context, key: String) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("seen-$key", true).apply()
+    fun flag(ctx: Context, key: String) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("flag-$key", false)
+    fun setFlag(ctx: Context, key: String, on: Boolean) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("flag-$key", on).apply()
     fun firstOpenings(ctx: Context, key: String, times: Int = 5): Boolean {
         val sp = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE); val n = sp.getInt(key, 0)
         if (n < times) sp.edit().putInt(key, n + 1).apply()

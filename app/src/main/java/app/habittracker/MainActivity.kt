@@ -138,6 +138,7 @@ fun dayCheck(ctx: android.content.Context) {
     var confetti by remember { mutableIntStateOf(0) }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Ui.commit(ctx) }
     LaunchedEffect(Unit) { Ui.openSettings = { tab = 4; Ui.fb = ""; Ui.openSwipe = null } }
+    LaunchedEffect(Unit) { Ui.openTab = { tab = it; Ui.fb = ""; Ui.openSwipe = null } }
     LaunchedEffect(Unit) { Ui.askNotifPermission = { if (Build.VERSION.SDK_INT >= 33 && !Reminders.canPost(ctx)) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) } }
     // Instellingen (tab 4) zit niet meer in de tabrij maar achter het tandwiel rechtsboven
     val tabs = listOf(tr("day"), tr("habits"), tr("inspiration"), tr("month"))      // 4.9: nieuwe namen

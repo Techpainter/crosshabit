@@ -153,7 +153,10 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     // 5.10 (briefing 7): staan er habits van een gepauzeerde categorie gepland, dan één regel boven de voortgangsbalk; tikken opent Instellingen
     db.pausedToday(date)?.let { pz ->
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(p.chipBg)
-            .clickable(role = Role.Button) { Ui.openSettings() }.padding(horizontal = 10.dp, vertical = 6.dp).testTag("pauze-regel"), verticalAlignment = Alignment.CenterVertically) {
+            .clickable(role = Role.Button) {
+                // 5.12 (gelijk aan web): naar Habits, naar de eerste gepauzeerde map
+                AppStore.db.folders.firstOrNull { it.paused }?.let { f -> f.expanded = true; InspoDrag.justAdded = f.id }; Ui.openTab(1)
+            }.padding(horizontal = 10.dp, vertical = 6.dp).testTag("pauze-regel"), verticalAlignment = Alignment.CenterVertically) {
             Body(trn("category_paused_banner", pz.hidden, pz.names.joinToString(", ")), 13.sp)
         }
     }

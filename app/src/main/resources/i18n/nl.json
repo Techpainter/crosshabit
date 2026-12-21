@@ -1026,5 +1026,21 @@
  "changelog_title": "Wat is er nieuw",
  "changelog_open": "Wat is er nieuw in deze versie",
  "chip_once": "Eenmalig",
- "chip_once_sr": "Eenmalig toegevoegd voor vandaag"
+ "chip_once_sr": "Eenmalig toegevoegd voor vandaag",
+ "search_or_add_habits": "Zoek of voeg habits toe…",
+ "paste_hint_habits": "Je kunt ook habits met tijden en dagen plakken.",
+ "days_show_all": "Dagen bij alle habits tonen",
+ "days_hide_all": "Dagen bij alle habits verbergen",
+ "pause_folder_0": "Map {0} pauzeren",
+ "resume_folder_0": "Map {0} weer aanzetten",
+ "manual_sort_drag_hint": "Sortering staat op handmatig: houd een habit ingedrukt om te slepen.",
+ "folder_toggle_0": "Map {0} in- of uitklappen",
+ "schedule_off_days_0": "Niet gepland. {0} onthouden.",
+ "habit_not_scheduled": "Niet gepland, alleen in je bibliotheek",
+ "days_for_time_0": "Dagen voor {0}",
+ "habit_days_all_on": "Alles aan",
+ "habit_days_all_off": "Alles uit",
+ "habit_every_day_no_time": "Elke dag, zonder tijd",
+ "habit_days_no_time": "{0}, zonder tijd",
+ "habit_days_at": "{0} om {1}"
 }
