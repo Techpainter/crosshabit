@@ -20,6 +20,13 @@ import androidx.compose.ui.unit.sp
 class ChangeEntry(val version: String, val items: Map<String, List<String>>)
 
 val CHANGELOG = listOf(
+    ChangeEntry("5.12", mapOf(
+        "nl" to listOf("Afspraken uit je agenda-apps staan in Dag, tussen je habits.", "Habits: één veld om te zoeken en toe te voegen; mappen pauzeren.", "Nieuwe habitkaart met dagknoppen, Once en een schakelaar.", "Instellingen als groepen die je openklapt.", "Een nu-lijn in Gepland en een deadline bij to-do's."),
+        "en" to listOf("Appointments from your calendar apps show in Day, between your habits.", "Habits: one field to search and add; pause folders.", "New habit card with day buttons, Once and a switch.", "Settings as groups you fold open.", "A now line in Scheduled and a deadline for to-dos."),
+        "de" to listOf("Termine aus deinen Kalender-Apps stehen in Tag, zwischen deinen Habits.", "Habits: ein Feld zum Suchen und Hinzufügen; Ordner pausieren.", "Neue Habit-Karte mit Tagesknöpfen, Einmal und einem Schalter.", "Einstellungen als Gruppen zum Aufklappen.", "Eine Jetzt-Linie in Geplant und eine Frist für To-dos."),
+        "fr" to listOf("Les rendez-vous de tes applis d’agenda apparaissent dans Jour, entre tes habitudes.", "Habitudes : un seul champ pour chercher et ajouter ; mettre des dossiers en pause.", "Nouvelle carte d’habitude avec boutons de jours, Une fois et un interrupteur.", "Réglages en groupes à déplier.", "Une ligne « maintenant » dans Planifié et une échéance pour les tâches."),
+        "es" to listOf("Las citas de tus apps de calendario aparecen en Día, entre tus hábitos.", "Hábitos: un solo campo para buscar y añadir; pausar carpetas.", "Nueva tarjeta de hábito con botones de días, Una vez y un interruptor.", "Ajustes en grupos que se despliegan.", "Una línea de ahora en Programado y una fecha límite para tareas."),
+    )),
     ChangeEntry("5.11", mapOf(
         "nl" to listOf("Rustiger kleuren: salie voor tabbladen en schakelaars.", "Kaarten met een zacht verloop, een licht randje bovenin en een korte schaduw.", "Frissere mapkleuren; donkere modus in grijsblauw.", "Importeren is ongedaan te maken.", "Avatars voor alle 502 rolmodellen.", "Opslaan gebeurt op de achtergrond.", "Gegevens uit de webversie blijven bewaard bij export en import."),
         "en" to listOf("Calmer colours: sage for tabs and switches.", "Cards with a soft gradient, a light top edge and a short shadow.", "Fresher folder colours; dark mode in grey blue.", "Importing can be undone.", "Avatars for all 502 role models.", "Saving happens in the background.", "Data from the web version is kept on export and import."),

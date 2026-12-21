@@ -32,6 +32,8 @@ CrossHabit has no internet permission. All data stays on the device (export/impo
 
 Voice input (the microphone in a text field) uses Android's built-in speech recognition. CrossHabit itself sends nothing and keeps no audio, but the speech service on your phone (usually Google) probably processes the recording, possibly online. If you don't want that, type instead, or choose offline speech recognition in your phone's settings.
 
+Calendar (optional, from 5.12): if you turn on "Show appointments in Day" in Settings, CrossHabit asks for permission to read the calendars on your phone and shows your appointments in Day. It only reads them, never changes them, and nothing goes into the export. Turn it off in Settings or take the permission away in Android's settings.
+
 There is no automatic backup (Android backup is turned off). Export your data to keep it: exports are password-encrypted by default (PBKDF2-SHA256, 600,000 iterations, AES-256-GCM); an unencrypted export is only possible after a warning. The app reminds you after 30 days without an export.
 
 ## Building
@@ -89,6 +91,8 @@ CrossHabit is een rustige, flexibele habit tracker voor Android. Plan gewoontes 
 CrossHabit heeft geen internetrechten. Alle gegevens blijven op het apparaat (export/import is een bestand dat je zelf kiest).
 
 Spraakinvoer (de microfoon in een invoerveld) gebruikt de ingebouwde spraakherkenning van Android. CrossHabit stuurt zelf niets en bewaart geen geluid, maar de spraakdienst op je telefoon (meestal Google) verwerkt de opname waarschijnlijk, mogelijk online. Wil je dat niet, typ dan, of kies offline spraakherkenning in de instellingen van je telefoon.
+
+Agenda (optioneel, vanaf 5.12): zet je in Instellingen "Afspraken tonen in Dag" aan, dan vraagt CrossHabit toestemming om de agenda's op je telefoon te lezen en staan je afspraken in Dag. De app leest ze alleen, wijzigt niets, en er gaat niets mee in de export. Zet het uit in Instellingen of trek de toestemming in bij de instellingen van Android.
 
 Er is geen automatische back-up (de Android-back-up staat uit). Exporteer je gegevens om ze te bewaren: een export is standaard versleuteld met een wachtwoord (PBKDF2-SHA256, 600.000 iteraties, AES-256-GCM); onversleuteld exporteren kan alleen na een waarschuwing. Na 30 dagen zonder export krijg je een herinnering.
 

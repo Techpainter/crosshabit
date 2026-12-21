@@ -1,6 +1,6 @@
 # CrossHabit Android: werkafspraken voor Claude
 
-CrossHabit is een rustige habit tracker voor Android. De webversie staat in `Techpainter/crosshabit-web` en loopt voor. Android 5.11 staat op `main` (21 december 2026); wat nog niet op Android staat, staat in `docs/open-punten.md`.
+CrossHabit is een rustige habit tracker voor Android. De webversie staat in `Techpainter/crosshabit-web` en loopt voor. Android 5.12 staat op `main` (21 december 2026); wat nog niet op Android staat, staat in `docs/open-punten.md`.
 Nieuwe functies komen eerst op web en daarna, na akkoord, op Android. Gedrag en uiterlijk volgen de webversie.
 
 Eigenaar: Techpainter (GitHub `Techpainter`). Vraag bij twijfel of iets verstandig is eerst aan hem voordat je verdergaat. Vraag altijd voordat je pusht.
@@ -32,7 +32,7 @@ Zonder die sleutel kan een update niet over de geïnstalleerde app heen. Control
 - Elke versie op een eigen branch `release-x.y`; daarna samenvoegen in `main`. Samenvoegen en uitbrengen alleen na akkoord.
 - Een release op GitHub met tag `vx.y` en de APK als bijlage. De wijzigingen staan in `CHANGELOG.md`, de korte teksten in `fastlane/metadata/android/*/changelogs/`.
 - `fastlane/metadata` is klaar voor F-Droid.
-- Planning: 5.11 = gegevens veiliger, filter Actief en Gepauzeerd, avatars (samen met web 5.16). 5.12 = achtergrondfoto's, zodra de telefoonversies klaar zijn (alleen telefoonformaat, de app wordt ongeveer 30 MB).
+- Planning: 5.11 = gegevens veiliger, filter Actief en Gepauzeerd, avatars (samen met web 5.16). 5.12 = de schermen zoals web en afspraken uit de agenda van het toestel. Daarna: achtergrondfoto's van bekende personen (alleen telefoonformaat, ongeveer 14 MB), zodra er een licentiebestand is.
 
 ## Afbeeldingen en licenties
 
@@ -87,3 +87,10 @@ Alle briefings en de open punten staan in de web-repository: `docs/briefings/` e
 - A-15: `DstTest` met dezelfde zomer- en wintertijdgevallen als web (`src/core/dst.test.ts`).
 - A-05: besluit van Techpainter: zo laten. Geen Android-back-up (`allowBackup=false`) en geen automatische export; zelf exporteren met de herinnering na 30 dagen.
 - Lint geeft in een cloudsessie (offline) "MainActivity must extend android.app.Activity"; dat komt door de offline omgeving, niet door de code. Op GitHub draait lint gewoon.
+
+## 5.12 (Android, 21 december 2026)
+
+- Agenda: `Agenda.kt` leest CalendarContract.Instances (READ_CALENDAR), alleen lezen, live via een ContentObserver. Aan of uit per toestel (`device-ui`, sleutel `flag-agenda-on`), niet in de export. Op web gebeurt dit met een .ics-bestand.
+- Pauzeren gaat per map (`folders[].paused`), ook Ongesorteerd; `isPausedHabit` kijkt niet meer naar categorieën. Categorieën staan niet meer in Instellingen.
+- Habits: `HabitSearch.kt` (één zoek- en toevoegveld), `HabitCard.kt` (de nieuwe kaart). Instellingen: groepen die je openklapt (`SettingsGroups`); in de tests staan ze allemaal open (`allOpen`).
+- Teksten die op web anders zijn, zijn overgenomen (o.a. Voortgang, To-do's). Alleen-Android: `agenda_android_*`.

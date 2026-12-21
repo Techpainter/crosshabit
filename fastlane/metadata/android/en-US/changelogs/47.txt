@@ -1,0 +1,7 @@
+• Appointments from your calendar apps in Day, read only
+• Habits: one field to search and add
+• New habit card with day buttons, Once and a switch
+• Pause folders, including Unsorted
+• Now line in Scheduled, deadline for to-dos
+• Inspiration and Progress as on the web
+• Settings as groups you fold open
