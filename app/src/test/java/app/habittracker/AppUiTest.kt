@@ -2616,7 +2616,8 @@ class AppUiTest {
         }
         assertEquals(androidx.compose.ui.graphics.Color(0xFF6A6052), LightPal.addPlus); assertEquals(androidx.compose.ui.graphics.Color.White, DarkPal.addPlus)
         val icon = java.io.File("src/main/res/drawable/ic_launcher_foreground.xml").readText()
-        assertTrue("streepje door CrossHabit in het app-icoon: #7895AC", "#7895AC" in icon && "#1F9E9A" !in icon)
+        // 22 dec (Techpainter): nieuw logo: "habit" in salie met een bruine penseelstreek erdoorheen
+        assertTrue("nieuw logo in het app-icoon: #86A48E en #442C22", "#86A48E" in icon && "#442C22" in icon && "#7895AC" !in icon)
     }
 
     @Test fun maand55_afvinkenInKalender_zoalsInDag_rijBlijftStaan() {
