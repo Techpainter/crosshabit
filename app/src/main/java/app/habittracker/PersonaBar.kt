@@ -78,7 +78,7 @@ fun backName(p: Person, lang: String): String { val full = p.name(lang); return 
     }
 }
 
-private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color(0xFFD2DEE8)
+private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color.White      // 22 dec (wens van Techpainter): wit op donker
 
 /**
  * 5.10 (gelijk aan web 14 dec): balk "Leef vandaag als" bovenaan Dag en de wisselknop.

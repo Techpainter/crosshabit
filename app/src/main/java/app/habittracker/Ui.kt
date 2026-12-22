@@ -148,7 +148,7 @@ fun Modifier.glassCard(p: Pal, shape: androidx.compose.ui.graphics.Shape, base: 
         uncheckedTrackColor = if (p.dark) Color(0xFF3A3F47) else Color(0xFFE6DED0), uncheckedThumbColor = Color.White, uncheckedBorderColor = if (p.dark) Color(0xFF4A505A) else Color(0xFFD3C6B1)) }
 /** 5.5: Hindeloopen blauw, de centrale accentkleur (was turquoise): tabbladen, vinkjes en nieuwe tijden in Dag, accenten. */
 val HINDELOOPEN = Color(0xFF7895AC)
-val LightPal = Pal(Color(0xFFF3EDE2), Color(0xFFFFFCF5), Color(0xFF2B2620), Color(0xFF4A443C), Color(0xFFE2D8C6),
+val LightPal = Pal(Color(0xFFEFE8DC), Color(0xFFFFFCF5), Color(0xFF2B2620), Color(0xFF4A443C), Color(0xFFE2D8C6),
     HINDELOOPEN, Color(0xFFFFFFFF), Color(0xFF2F7D47), Color(0xFFFFFFFF), Color(0xFFB03F37), Color(0xFFFFFFFF),
     Color(0xFF55738A), Color(0xFFE2D8C6), Color(0xFF5E5446), Color(0x267895AC), Color(0xFF4F6B80), Color(0xFFE8E0D2),
     listOf(HINDELOOPEN, Color(0xFFF2B134), Color(0xFFE4572E), Color(0xFF7BC47F), Color(0xFF6C8CFF)), dark = false, softText = Color(0xFF766B5E))

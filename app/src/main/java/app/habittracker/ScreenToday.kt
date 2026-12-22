@@ -420,7 +420,8 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                                 val nowHm = if (date == today()) "%02d:%02d".format(nowMin / 60, nowMin % 60) else null
                                 val nowAt = if (nowHm == null) -1 else entries.count { it.min <= nowMin }
                                 if (open && nowAt == 0 && entries.isNotEmpty()) Box(Modifier.padding(bottom = 6.dp)) { NowLine(nowHm!!) }
-                                if (open && entries.isNotEmpty()) Column(Modifier.fillMaxWidth().glassCard(p, RoundedCornerShape(16.dp), p.surface)
+                                if (open && entries.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(bottom = 4.dp).glassCard(p, RoundedCornerShape(16.dp), p.surface)      // 22 dec: ruimte voor het schaduwrandje onderaan (anders viel het weg)
+                                   
                                     .semantics { contentDescription = tr("habits_with_a_time"); customActions = blockActions(b, tr("with_time")) }
                                     // 22 dec (wens van Techpainter): ook de bovenste habit krijgt het lichte randje bovenin (over de rij heen getekend)
                                     .drawWithContent { drawContent(); drawRect(Color.White.copy(alpha = if (p.dark) .13f else .6f), size = androidx.compose.ui.geometry.Size(size.width, 1.5f.dp.toPx())) }

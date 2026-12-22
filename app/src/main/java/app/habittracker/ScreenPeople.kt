@@ -1,5 +1,6 @@
 package app.habittracker
 
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.shadow
@@ -374,6 +375,8 @@ const val PERSON_HABIT_SP = 14.5f
             line(8.6f to 6.2f, 8.6f to 18.2f); line(11.6f to 6.2f, 11.6f to 18.2f); line(8.6f to 6.2f, 11.6f to 6.2f)
             line(13f to 7.4f, 16.1f to 6.5f, 18.4f to 14.5f); line(1.8f to 19.4f, 16.4f to 19.4f)
             val c = o(17.6f, 17.6f)
+            // 22 dec (wens van Techpainter): het plusje en vinkje iets groter
+            scale(1.25f, pivot = c) {
             drawCircle(gap, 6.3f * u, c)
             drawCircle(plan, 5.4f * u * badge.value, c)
             val mark = androidx.compose.ui.graphics.drawscope.Stroke(2f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
@@ -390,6 +393,7 @@ const val PERSON_HABIT_SP = 14.5f
                     if (left > 0f) { val f2 = minOf(1f, left / l2); lineTo(b.x + (e.x - b.x) * f2, b.y + (e.y - b.y) * f2) }
                 }
                 drawPath(path, Color.White, style = mark)
+            }
             }
         }
     }

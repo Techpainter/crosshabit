@@ -670,7 +670,7 @@ private operator fun <T> List<T>.component5() = this[4]
 /** 22 dec (ontwerp van Techpainter): een tinte vlak per onderwerp (geluid, toestemming, exacte tijden, batterij), alle in dezelfde kleur. */
 @Composable private fun InfoPanel(icon: List<String>, title: String, tag: String, chip: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPal.current
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(12.dp)).background(if (p.dark) Color.White.copy(alpha = .05f) else Color(0x10281E0F))
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(12.dp)).background(if (p.dark) Color.White.copy(alpha = .05f) else Color(0x0A281E0F))
         .padding(horizontal = 16.dp, vertical = 14.dp).testTag(tag)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SvgPaths(icon, 18.dp, p.muted, 1.8f)

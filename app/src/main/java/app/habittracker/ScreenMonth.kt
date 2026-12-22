@@ -200,11 +200,16 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
     val p = LocalPal.current
     val reduce = rememberReducedMotion()
     // 0 = van elkaar af (uitklappen), 1 = naar elkaar toe (inklappen); veert zacht mee
-    val k by androidx.compose.animation.core.animateFloatAsState(if (anyOpen) 1f else 0f,
-        if (reduce) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(dampingRatio = .6f, stiffness = 500f), label = "fold-all")
+    // 22 dec (wens van Techpainter: voelde traag): het icoon draait meteen om; het open- of dichtklappen volgt een beeld later
+    var shown by remember { mutableStateOf(anyOpen) }
+    LaunchedEffect(anyOpen) { shown = anyOpen }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val tap = { shown = !shown; scope.launch { androidx.compose.runtime.withFrameNanos { }; onClick() }; Unit }
+    val k by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f,
+        if (reduce) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(dampingRatio = .7f, stiffness = 900f), label = "fold-all")
     val label = if (anyOpen) tr("collapse_all") else tr("expand_all")
     Box(modifier.alpha(if (enabled) 1f else .35f).clip(androidx.compose.foundation.shape.CircleShape)
-        .then(if (enabled) Modifier.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick) else Modifier)
+        .then(if (enabled) Modifier.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button, onClick = tap) else Modifier)
         .semantics { contentDescription = label; if (!enabled) disabled() }.testTag(tag), contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
             val w = size.width; val h = size.height; val sw = 2.2.dp.toPx(); val c = p.ink

@@ -1170,5 +1170,6 @@
  "open_device_settings": "Geräteeinstellungen öffnen",
  "bg_preview": "Vorschau",
  "bg_preview_desc": "So sieht eine Ecke eines Habits in Tag aus.",
- "in_list": "in Liste"
+ "in_list": "Hinzugefügt",
+ "already_present": "Hinzugefügt"
 }

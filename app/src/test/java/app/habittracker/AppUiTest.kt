@@ -109,7 +109,7 @@ class AppUiTest {
         assertNotNull("Enter voegt ook toe", db.habits.firstOrNull { it.customName == "Lezen in bed" })
         invoer.performTextInput("mediteren"); invoer.performImeAction(); rule.waitForIdle()
         assertEquals("geen dubbele", 1, db.habits.count { it.name("nl").equals("mediteren", true) })
-        rule.onAllNodesWithTag("treffer").onFirst().assert(hasText("in lijst", substring = true))          // 5.12: de treffer staat al in je lijst
+        rule.onAllNodesWithTag("treffer").onFirst().assert(hasText("Toegevoegd", substring = true))          // 5.12: de treffer staat al in je lijst
         shot("2a-nieuwe-habit")
         invoer.performTextClearance()
         rule.onNodeWithContentDescription("Op daglijst zetten: Mediteren").performScrollTo().performClick()
@@ -163,7 +163,7 @@ class AppUiTest {
         assertEquals(voor + 1, db.library().size); assertTrue(db.library().any { it.key == sh.key && !it.active })
         // "al in je lijst": springt naar de habit
         veld.performTextClearance(); veld.performClick(); veld.performTextInput("Wandelen"); rule.waitForIdle()      // 22 dec: na toevoegen blijft de zoektekst staan
-        rule.onAllNodesWithTag("treffer").onFirst().assert(hasText("in lijst", substring = true)).performClick(); rule.waitForIdle()
+        rule.onAllNodesWithTag("treffer").onFirst().assert(hasText("Toegevoegd", substring = true)).performClick(); rule.waitForIdle()
         assertNull(HabitJump.id)
         veld.performTextClearance(); rule.waitForIdle()
         // map pauzeren: Gepauzeerd en grijs; uit Dag
@@ -663,7 +663,7 @@ class AppUiTest {
         val waterK = darwin.habitIds.last(); assertEquals("Water drinken", db.habit(waterK)!!.name("nl"))
         // exacte naam nog een keer: "al bij Charles Darwin", geen toevoegrij; Klaar voegt niets toe
         personType("water drinken")
-        rule.onNodeWithText("al bij Charles Darwin", substring = true).assertExists()
+        rule.onAllNodesWithText("Toegevoegd").onFirst().assertExists()
         rule.onNodeWithTag("habit-toevoegen-rij").assertDoesNotExist()
         personDone(); assertEquals(n + 1, db.habits.size)
         // terug: eerst klapt het paneel in (tekst blijft), het scherm blijft
@@ -3311,7 +3311,7 @@ class AppUiTest {
         // een naam die al in je lijst staat: "al in je lijst", geen tweede
         rule.onNode(hasSetTextAction() and hasText("Zoek of voeg personen toe…")).performClick()
         rule.onNode(hasSetTextAction() and hasText("Zoek of voeg personen toe…")).performTextInput("isaac newton"); rule.waitForIdle()
-        rule.onNodeWithText("in lijst").assertExists(); rule.onNodeWithTag("rolmodel-toevoegen-rij").assertDoesNotExist()
+        rule.onAllNodesWithText("Toegevoegd").onFirst().assertExists(); rule.onNodeWithTag("rolmodel-toevoegen-rij").assertDoesNotExist()
         assertEquals(1, db.persons.count { it.name("nl") == "Isaac Newton" })
     }
     @Test fun p510_maand_percentageOverGeplandeDagen_enCellabels() {

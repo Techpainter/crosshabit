@@ -187,7 +187,8 @@ fun dayCheck(ctx: android.content.Context) {
             Snackbar(it, shape = RoundedCornerShape(16.dp), containerColor = p.ink, contentColor = p.bg, actionColor = p.acc)      // 5.6: rondere hoekjes
         }
         if (confetti > 0) Confetti(confetti)
-        DataHost()                                                  // 5.8: exporteren/importeren met wachtwoord, opslagproblemen
+        // 5.8: exporteren/importeren met wachtwoord, opslagproblemen; 22 dec: altijd ondoorzichtig, ook als kaarten doorzichtig staan
+        androidx.compose.runtime.CompositionLocalProvider(LocalPal provides p, LocalCardA provides 1f) { DataHost() }
     }
     }
 }
@@ -258,11 +259,12 @@ fun dayCheck(ctx: android.content.Context) {
     val on = AppStore.db.settings.quotes
     var wasOn by remember { mutableStateOf(on) }
     LaunchedEffect(on) { if (on && !wasOn) { idx = Quotes.next(all.size, idx); shown = idx }; wasOn = on }
+    // 22 dec (wens van Techpainter): rustig open en dicht, zonder na te veren (zoals web: 280 ms)
     androidx.compose.animation.AnimatedVisibility(AppStore.db.settings.quotes,
-        enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 380f), expandFrom = Alignment.Top) +
-            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
-        exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.spring(stiffness = 600f), shrinkTowards = Alignment.Top) +
-            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150))) {
+        enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(if (reduced) 0 else 280, easing = androidx.compose.animation.core.CubicBezierEasing(.45f, 0f, .55f, 1f)), expandFrom = Alignment.Top) +
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(if (reduced) 0 else 220)),
+        exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(if (reduced) 0 else 240, easing = androidx.compose.animation.core.CubicBezierEasing(.45f, 0f, .55f, 1f)), shrinkTowards = Alignment.Top) +
+            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(if (reduced) 0 else 150))) {
         // 22 dec (wens van Techpainter, gelijk aan web .quote): kaart met salie verloop, ronde hoeken, licht randje bovenin en schaduwrandje;
         // tekst 17 cursief, auteur 12 rechts. 
         // 22 dec (wens van Techpainter): het vak is zo hoog als de quote (zoals op web), met een zachte overgang als hij wisselt

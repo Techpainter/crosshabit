@@ -259,7 +259,8 @@ private fun candidates(db: Db, person: Person): List<PersonSearch.Candidate> {
         }
         if (at) Row(Modifier.widthIn(max = 160.dp).heightIn(min = 44.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value }.padding(end = 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("already_at_0", pname), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(tr("already_present"), color = p.muted, fontSize = 11.5.sp,      // 22 dec: kort en klein, zoals "in lijst"
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             Text("✓", color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
         } else Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onAdd)
             .semantics { contentDescription = tr("add_0_to_1", h.name, pname) }.testTag("suggestie-plus-${h.id}"), contentAlignment = Alignment.Center) {
