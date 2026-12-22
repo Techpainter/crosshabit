@@ -42,6 +42,11 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (ksProps.isNotEmpty()) signingConfig = signingConfigs.getByName("release")
         }
+        // testversie: naast de echte app te installeren (eigen naam en eigen gegevens), zodat de echte app blijft staan
+        debug {
+            applicationIdSuffix = ".test"
+            resValue("string", "app_name", "CrossHabit test")
+        }
     }
     // F-Droid: geen versleuteld afhankelijkhedenblok (van Google) in de APK
     dependenciesInfo { includeInApk = false; includeInBundle = false }
