@@ -117,7 +117,7 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 108 | 20 dec | `e98729e` | Tijd in het icoonvak met +n bij meer tijden | Algemeen | open |
 | 109 | 20 dec | `85942b7` | Tabs vet en iets groter, actieve tab in de kleur van het streepje | Algemeen | open |
 | 110 | 20 dec | `a93711c` | Citaat en Instellingen met licht randje bovenin, geen vlekken meer achter teksten op een foto | Instellingen | open |
-| 111 | 20 dec | `bbe8aaf` | Zoekvelden verzonken zonder rand | Habits | open |
+| 111 | 20 dec | `bbe8aaf` | Zoekvelden verzonken zonder rand | Habits | klaar (5.12) |
 | 112 | 20 dec | `44680bd` | Alle schakelaars met schaduw aan de binnenkant, gelijk aan de agendaschakelaar | Dag | open |
 | 113 | 20 dec | `6a86135` | Knop Mezelf met licht randje bovenin in plaats van een lijn | Dag | open |
 | 114 | 20 dec | `342435e` | Once zet de habit meteen eenmalig in vandaag | Habits | klaar (5.12) |
@@ -149,10 +149,10 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 140 | 21 dec | `467075e` | Once met even donkere rand als de dagknoppen, aan-stand voller salie | Habits | klaar (5.13) |
 | 141 | 21 dec | `8359aed` | Geen achtergrondknop meer achter Today | Achtergronden | open |
 | 142 | 21 dec | `d49d5be` | Mapchips overal even compact en gecentreerd, quote en instellingen in salie | Instellingen | open |
-| 143 | 21 dec | `8e3d3cb` | Zoekvelden overal licht | Habits | open |
+| 143 | 21 dec | `8e3d3cb` | Zoekvelden overal licht | Habits | klaar (5.12) |
 | 144 | 21 dec | `722e51a` | Kortere, iets donkerdere schaduw onder habits | Algemeen | open |
-| 145 | 21 dec | `5c8dac1` | Zoekvelden in licht iets meer beige | Habits | open |
-| 146 | 21 dec | `63a61c9` | Zoekvelden in licht weer bijna wit | Habits | open |
+| 145 | 21 dec | `5c8dac1` | Zoekvelden in licht iets meer beige | Habits | klaar (5.12) |
+| 146 | 21 dec | `63a61c9` | Zoekvelden in licht weer bijna wit | Habits | klaar (5.12) |
 | 147 | 21 dec | `1287d09` | Zelfde habit met andere tijd bij een persoon, laten zien waar een habit staat, chips met licht randje, quote salie, gelijke tekstgrootte in Instellingen | Instellingen | open |
 | 148 | 21 dec | `4977bd1` | Dali: nieuwe achtergronden liggend 1 en staand 1 | Achtergronden | open |
 | 149 | 21 dec | `c806961` | Dali: nieuwe achtergrond liggend 3 | Achtergronden | open |
