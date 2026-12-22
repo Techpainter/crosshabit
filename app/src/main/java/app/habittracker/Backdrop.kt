@@ -193,7 +193,13 @@ object Images {
     // 22 dec (wens van Techpainter): een eenmalig sterk geblurde kopie voor het laagje bovenin en de doorzichtige kaarten
     // 22 dec (Techpainter): de achtergrond komt en gaat rustig; het glas en de doorzichtige kaarten vervagen mee (de geblurde kopie blijft
     // tot het uitvagen klaar is)
-    LaunchedEffect(img, path) { if (path != null) img?.let { Frost.img = Frost.make(it) } }
+    // 22 dec (Techpainter: de wazige foto wisselde sneller dan de achtergrond zelf): de wazige kopieën vagen in dezelfde tijd over
+    LaunchedEffect(img, path) {
+        if (path == null) return@LaunchedEffect
+        val b = img ?: return@LaunchedEffect
+        Frost.swap(Frost.make(b), Frost.make(b, cards = true))
+        if (Frost.mix < 1f) androidx.compose.animation.core.Animatable(0f).animateTo(1f, tween(if (reduced) 150 else 2500)) { Frost.mix = value }
+    }
     val shown by androidx.compose.animation.core.animateFloatAsState(if (path != null && img != null) pct / 100f else 0f,
         tween(if (reduced) 150 else 2500), label = "achtergrond-glas")
     val nowPct = shown; androidx.compose.runtime.SideEffect { Frost.pct = nowPct }      // gelezen in de compositie, zodat elke stap van het vervagen doorkomt
@@ -230,14 +236,22 @@ object Frost {
     /** lichte tint over de blur: beige in licht, donker in donker */
     fun tint(p: Pal): Color = p.bg.copy(alpha = if (p.dark) .28f else .2f)      // 22 dec (Techpainter): minder dekkend
 
-    suspend fun make(src: ImageBitmap): ImageBitmap = withContext(Dispatchers.Default) {
+    /** 22 dec (Techpainter): minder wazige kopie voor de kaarten (habits), en de vorige kopieën voor een rustige overgang */
+    var cardImg by mutableStateOf<ImageBitmap?>(null)
+    var prevImg: ImageBitmap? = null; var prevCard: ImageBitmap? = null
+    /** 0..1: hoe ver de overgang van de vorige naar de huidige foto is (gelijk met het vervagen van de achtergrond zelf) */
+    var mix by androidx.compose.runtime.mutableFloatStateOf(1f)
+    /** Nieuwe foto: de huidige wordt de vorige, en de overgang begint opnieuw. */
+    fun swap(top: ImageBitmap, card: ImageBitmap) { prevImg = img; prevCard = cardImg; img = top; cardImg = card; mix = if (prevImg == null) 1f else 0f }
+
+    suspend fun make(src: ImageBitmap, cards: Boolean = false): ImageBitmap = withContext(Dispatchers.Default) {
         var b = src.asAndroidBitmap()
         if (b.config == Bitmap.Config.HARDWARE || b.config == null) b = b.copy(Bitmap.Config.ARGB_8888, false)
         // 22 dec (Techpainter): minder zware blur, de foto blijft beter herkenbaar
-        val w = 120; val h = maxOf(1, Math.round(b.height * w.toFloat() / b.width))
+        val w = if (cards) 200 else 120; val h = maxOf(1, Math.round(b.height * w.toFloat() / b.width))
         val mid = Bitmap.createScaledBitmap(b, w * 3, h * 3, true); val small = Bitmap.createScaledBitmap(mid, w, h, true)
         val px = IntArray(w * h); small.getPixels(px, 0, w, 0, 0, w, h)
-        repeat(2) { boxBlur(px, w, h, 2) }
+        repeat(if (cards) 1 else 2) { boxBlur(px, w, h, 2) }
         // 22 dec: gemiddelde helderheid van de foto, voor witte tekst op een donkere achtergrond
         var sum = 0.0; for (c in px) sum += (.2126 * ((c shr 16) and 255) + .7152 * ((c shr 8) and 255) + .0722 * (c and 255)) / 255.0
         lum = (sum / px.size).toFloat()
@@ -267,7 +281,7 @@ object Frost {
  * met onderaan een uitloop van [fade] px. [origin] = schermplek van de linkerbovenhoek van dit element. Over de hele schermbreedte.
  */
 fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrost(p: Pal, origin: androidx.compose.ui.geometry.Offset, top: Float, bottom: Float,
-                                                              fade: Float = 0f, alpha: Float = 1f, tint: Boolean = true, fullWidth: Boolean = true, w: Float = -1f) {
+                                                              fade: Float = 0f, alpha: Float = 1f, tint: Boolean = true, fullWidth: Boolean = true, w: Float = -1f, card: Boolean = false) {
     if (alpha <= 0f || bottom + fade <= top) return
     val left = if (fullWidth) -origin.x else 0f; val w = if (fullWidth && Frost.screenW > 0f) Frost.screenW else if (w > 0f) w else size.width
     val rect = androidx.compose.ui.geometry.Rect(left, top, left + w, bottom + fade)
@@ -275,14 +289,19 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrost(p: Pal, origin: a
     val cv = drawContext.canvas
     if (layer) cv.saveLayer(rect, androidx.compose.ui.graphics.Paint().also { it.alpha = alpha })
     drawRect(p.bg.copy(alpha = 1f), rect.topLeft, rect.size)
-    val img = Frost.img
-    if (img != null && Frost.pct > 0f && Frost.screenW > 0f) {
-        val sw = Frost.screenW; val sh = Frost.screenH; val sc = maxOf(sw / img.width, sh / img.height)
-        val dw = img.width * sc; val dh = img.height * sc
-        val dx = (sw - dw) / 2f - origin.x; val dy = (sh - dh) / 2f - origin.y
+    val cur = if (card) Frost.cardImg ?: Frost.img else Frost.img; val prev = if (card) Frost.prevCard ?: Frost.prevImg else Frost.prevImg
+    if (cur != null && Frost.pct > 0f && Frost.screenW > 0f) {
         clipRect(rect.left, rect.top, rect.right, rect.bottom) {
             // 22 dec (Techpainter: dunne lijntjes bij scrollen): op de subpixel nauwkeurig, zodat de delen naadloos op elkaar aansluiten
-            withTransform({ translate(dx, dy); scale(sc, sc, androidx.compose.ui.geometry.Offset.Zero) }) { drawImage(img, alpha = Frost.pct) }
+            fun one(im: ImageBitmap, a: Float) {
+                if (a <= 0f) return
+                val sw = Frost.screenW; val sh = Frost.screenH; val sc = maxOf(sw / im.width, sh / im.height)
+                val dx = (sw - im.width * sc) / 2f - origin.x; val dy = (sh - im.height * sc) / 2f - origin.y
+                withTransform({ translate(dx, dy); scale(sc, sc, androidx.compose.ui.geometry.Offset.Zero) }) { drawImage(im, alpha = a) }
+            }
+            // net als de achtergrond zelf: de oude foto vaagt weg terwijl de nieuwe opkomt
+            val m = Frost.mix
+            if (prev != null && m < 1f) { one(prev, Frost.pct * (1f - m)); one(cur, Frost.pct * m) } else one(cur, Frost.pct)
         }
     }
     if (tint) drawRect(Frost.tint(p), rect.topLeft, rect.size)
@@ -301,7 +320,7 @@ fun Modifier.frostBehind(p: Pal): Modifier = this.then(Modifier.composed {
     // (niet onthouden), ook met de schaal van een kaart die even veert, zodat de foto erachter altijd precies op de achtergrond aansluit
     Modifier.onGloballyPositioned { me[0] = it }
         .drawBehind {
-            Ui.scroll?.value; Frost.pct
+            Ui.scroll?.value; Frost.pct; Frost.mix
             val c = me[0]?.takeIf { it.isAttached } ?: return@drawBehind
             // 22 dec (Techpainter: soms bleef een kaart dicht): alleen als de foto echt getekend kan worden; anders niets, zodat de kaart
             // gewoon doorzichtig blijft in plaats van een dichte achtergrond te krijgen
@@ -309,10 +328,10 @@ fun Modifier.frostBehind(p: Pal): Modifier = this.then(Modifier.composed {
             val tl = c.localToRoot(androidx.compose.ui.geometry.Offset.Zero)
             val br = c.localToRoot(androidx.compose.ui.geometry.Offset(size.width, size.height))
             val sx = if (size.width > 0f) (br.x - tl.x) / size.width else 1f; val sy = if (size.height > 0f) (br.y - tl.y) / size.height else 1f
-            if (kotlin.math.abs(sx - 1f) < .002f && kotlin.math.abs(sy - 1f) < .002f) drawFrost(p, tl, 0f, size.height, tint = false, fullWidth = false)
+            if (kotlin.math.abs(sx - 1f) < .002f && kotlin.math.abs(sy - 1f) < .002f) drawFrost(p, tl, 0f, size.height, tint = false, fullWidth = false, card = true)
             else scale(1f / sx, 1f / sy, androidx.compose.ui.geometry.Offset.Zero) {
                 // in een geschaalde kaart: tekenen in schermmaat, dan terugschalen
-                drawFrost(p, tl, 0f, size.height * sy, tint = false, fullWidth = false, w = size.width * sx)
+                drawFrost(p, tl, 0f, size.height * sy, tint = false, fullWidth = false, w = size.width * sx, card = true)
             }
         }
 })

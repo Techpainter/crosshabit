@@ -142,7 +142,7 @@ fun Modifier.cardShadow(p: Pal, shape: androidx.compose.ui.graphics.Shape): Modi
 fun Modifier.glassCard(p: Pal, shape: androidx.compose.ui.graphics.Shape, base: Color, border: BorderStroke? = null, shadow: Boolean = true,
                        /** 22 dec: doorzichtig op een foto: de foto wazig erachter (niet bij een kaart ín een andere kaart) */ frost: Boolean = true): Modifier =
     (if (shadow) this.cardShadow(p, shape) else this)
-        .clip(shape).then(if (frost && base.alpha < .999f) Modifier.frostBehind(p) else Modifier).background(base)
+        .clip(shape).then(if (frost && base.alpha < .999f) Modifier.graphicsLayer().frostBehind(p).graphicsLayer() else Modifier).background(base)      /* 22 dec: de inhoud in een eigen laag, zodat scrollen alleen de foto erachter opnieuw tekent (sneller) */
         .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.sheenHi, p.sheenLo)))
         .drawBehind { drawRect(Color.White.copy(alpha = if (p.dark) .13f else .6f), Offset.Zero, Size(size.width, 1.5f.dp.toPx())) }
         .then(if (border != null) Modifier.border(border, shape) else Modifier)
@@ -510,7 +510,7 @@ fun Modifier.stickyRow(): Modifier = composed {
  * 22 dec (Techpainter: zoeken was traag): de grote lijst filtert pas als je even stopt met typen; leegmaken werkt meteen.
  * [read] wordt buiten de compositie gelezen, zodat het scherm zelf niet bij elke letter opnieuw opbouwt.
  */
-@Composable fun debounced(ms: Long = 160, read: () -> String): String {
+@Composable fun debounced(ms: Long = 90, read: () -> String): String {
     var v by remember { mutableStateOf(read()) }
     LaunchedEffect(Unit) {
         androidx.compose.runtime.snapshotFlow(read).collectLatest { n -> if (n.isBlank() || ms <= 0 || android.os.Build.FINGERPRINT == "robolectric") v = n else { kotlinx.coroutines.delay(ms); v = n } }

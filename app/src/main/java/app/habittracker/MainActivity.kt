@@ -151,7 +151,8 @@ fun dayCheck(ctx: android.content.Context) {
     val pal = if (bgPath != null) p.copy(surface = p.surface.copy(alpha = cardA), dateBg = p.dateBg.copy(alpha = cardA), menuBg = p.menuBg) else p
     Box(Modifier.fillMaxSize().background(p.bg).onSizeChanged { Frost.screenW = it.width.toFloat(); Frost.screenH = it.height.toFloat() }) { BgLayer(bgPath, AppStore.db.settings.bgImage) }
     androidx.compose.runtime.CompositionLocalProvider(LocalPal provides pal, LocalCardA provides cardA) {
-    Box(Modifier.fillMaxSize().then(if (bgPath != null) Modifier.drawBehind {
+    // 22 dec (Techpainter: alles voelde traag): het glas in een eigen laag naast de inhoud, zodat scrollen alleen het glas opnieuw tekent
+    if (bgPath != null) Box(Modifier.fillMaxSize().graphicsLayer().drawBehind {
             // 22 dec (wens van Techpainter): bovenaan wazig glas (geblurde foto met een lichte tint) achter datum en tabs, tot het lijntje
             // onder de tabs, met daar een korte, zachte overgang naar de scherpe foto; de tabbalk blijft bij scrollen staan, het glas dus ook
             val y = Sticky.tabTop - (Ui.scroll?.value ?: 0); val vt = Ui.viewport?.top ?: 0f
@@ -162,7 +163,8 @@ fun dayCheck(ctx: android.content.Context) {
             val soft = FROST_SOFT.toPx()
             if (Sticky.searchOn > 0 && Sticky.searchBottom > tb) drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, Sticky.searchBottom + FROST_BELOW.toPx(), FROST_WIDE.toPx())
             else drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, tb - line, 0f)      // 22 dec (Techpainter): stopt direct onder het lijntje
-        } else Modifier), contentAlignment = Alignment.TopCenter) {
+        })
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val scroll = rememberScrollState(); Ui.scroll = scroll
         // Eerst de randen (statusbalk, navigatiebalk én toetsenbord), dan pas scrollen: zo eindigt het zichtbare scrollgebied boven het
         // toetsenbord en schuift een veld met focus echt boven het toetsenbord in beeld (niet erachter).
@@ -344,6 +346,8 @@ fun dayCheck(ctx: android.content.Context) {
                 sp to pd
             }
             val centers = remember { mutableStateMapOf<Int, Float>() }
+            val widths = remember { mutableStateMapOf<Int, Float>() }
+            val spot by androidx.compose.animation.core.animateFloatAsState(if (photo) 1f else 0f, androidx.compose.animation.core.tween(300), label = "spot")
             // balkje schuift naar het nieuwe tabblad (ease-out, 200 ms); de eerste keer staat het meteen goed
             val bar = remember { androidx.compose.animation.core.Animatable(-1f) }
             LaunchedEffect(sel, centers[sel]) {
@@ -354,6 +358,13 @@ fun dayCheck(ctx: android.content.Context) {
             Row(Modifier.fillMaxWidth().drawBehind {
                 // dunne lijn over de hele breedte, met daarop het balkje (afgeronde bovenhoeken, vlakke onderkant)
                 // 5.11 (gelijk aan web): lijn in een donkerder beige; balkje in salie, 42 breed en 4 hoog met ronde uiteinden
+                // 22 dec (Techpainter): het spotje op het gekozen tabblad ligt onder het lijntje, schijnt vanaf daar omhoog en blijft binnen de
+                // breedte van het tabblad (niet afgekapt aan de zijkanten); het schuift mee met het balkje
+                if (spot > 0f && barX >= 0f && sel in tabs.indices) {
+                    val tw = widths[sel] ?: (size.width / tabs.size)
+                    softGlow(Offset(barX, size.height), minOf(tw * .46f, 66.dp.toPx()), size.height * .95f, if (dark) Color.Black else Color.White,
+                        (if (dark) .3f else .55f) * spot, androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
+                }
                 drawRect(p.rule, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx()))
                 if (barX >= 0f && sel in tabs.indices) {      // 22 dec (gelijk aan web): geen balkje zolang Instellingen open is
                     val w = 42.dp.toPx(); val h = 4.dp.toPx(); val r = 2.dp.toPx()
@@ -364,19 +375,9 @@ fun dayCheck(ctx: android.content.Context) {
                 val circle = rememberTabCircle()
                 tabs.forEachIndexed { i, label ->
                     val chosen = i == sel
-                    // 22 dec (wens van Techpainter): met een achtergrondfoto een brede, zachte gloed achter het gekozen tabblad (breder dan hoog):
-                    // in licht lichtgroen (met donkergroene tekst), in donker een beetje zwart onder de groene tekst
-                    val glow by androidx.compose.animation.core.animateFloatAsState(if (chosen && photo) 1f else 0f, androidx.compose.animation.core.tween(220), label = "gloed")
+                    // (het spotje op het gekozen tabblad wordt in de rij hierboven getekend, onder het lijntje)
                     Box(Modifier.weight(weights[i]).heightIn(min = 44.dp)
-                        .onGloballyPositioned { centers[i] = it.positionInParent().x + it.size.width / 2f }
-                        .drawBehind {
-                            if (glow <= 0f) return@drawBehind
-                            // 22 dec (Techpainter): als een spotje dat vanaf het lijntje omhoog op de tabnaam schijnt; subtiel, zonder banding
-                            val line = size.height
-                            val rx = minOf(size.width * .6f, 76.dp.toPx()); val ry = size.height * .98f      // 22 dec: iets duidelijker, nog steeds subtiel
-                            softGlow(Offset(size.width / 2f, line), rx, ry, if (dark) Color.Black else Color.White, (if (dark) .3f else .55f) * glow,
-                                androidx.compose.ui.geometry.Rect(0f, 0f, size.width, line))
-                        }
+                        .onGloballyPositioned { centers[i] = it.positionInParent().x + it.size.width / 2f; widths[i] = it.size.width.toFloat() }
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSel(i) }
                         .semantics { contentDescription = label; stateDescription = if (chosen) tr("selected") else "" }
                         .padding(top = 10.dp, bottom = 14.dp), contentAlignment = Alignment.Center) {

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -247,5 +248,37 @@ class ParityShots {
         boxes[3].performClick()
         for ((k, t) in listOf(700L, 120L, 120L, 100L).withIndex()) { rule.mainClock.advanceTimeBy(t); shot("zak-$k") }
         rule.mainClock.autoAdvance = true
+    }
+
+    /** 22 dec: kaarten bij 100 % transparantie. */
+    @Test fun transparant100() {
+        val darwin = db.persons.first { it.key == "darwin" }
+        db.settings.bgImage = 100; db.settings.bgCards = 100; db.startOverride(darwin.id, today()); db.settings.theme = "light"; AppStore.save()
+        show(); rule.waitUntil(5000) { Frost.img != null }; rule.mainClock.advanceTimeBy(3000); shot("t100-dag")
+        rule.runOnIdle { Ui.scroll?.dispatchRawDelta(400f) }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(500); shot("t100-dag2")
+        tab("Habits"); rule.mainClock.advanceTimeBy(800); shot("t100-hab")
+        tab("Inspiration"); rule.onAllNodesWithTag("persoon-kop")[0].performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1000); shot("t100-pers")
+        tab("Progress"); rule.mainClock.advanceTimeBy(800); shot("t100-mon")
+    }
+
+    /** 22 dec: bestaande persoon zoeken en Enter. */
+    @Test fun persoonEnter() {
+        show(); tab("Inspiration"); rule.runOnIdle { Ui.scroll?.dispatchRawDelta(600f) }; rule.waitForIdle()
+        val veld = rule.onNodeWithTag("personen-zoekveld"); veld.performTextInput("Claude Monet"); rule.waitForIdle(); shot("enter-0")
+        veld.performImeAction(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle(); shot("enter-1")
+        File("/home/claude/work/job/out/dbg3.txt").writeText("scroll=${Ui.scroll?.value} max=${Ui.scroll?.maxValue} sb=${Sticky.searchBottom}")
+    }
+
+    /** Meting: tijd voor tabwissels (met foto en doorzichtige kaarten). */
+    @Test fun meting() {
+        val darwin = db.persons.first { it.key == "darwin" }
+        db.settings.bgImage = 100; db.settings.bgCards = 40; db.startOverride(darwin.id, today()); AppStore.save()
+        if (System.getProperty("zonder") == null) { show(); rule.waitUntil(5000) { Frost.img != null } } else { db.endOverride(true); db.settings.bgImage = 0; db.settings.bgCards = 0; AppStore.save(); show() }; rule.mainClock.advanceTimeBy(3000)
+        val names = listOf("Habits", "Inspiration", "Progress", "Day")
+        repeat(2) { names.forEach { tab(it) } }      // opwarmen
+        val out = StringBuilder()
+        for (n in names) { val t = System.nanoTime(); repeat(5) { tab(n); tab("Day") }; out.append("$n ${(System.nanoTime() - t) / 10_000_000} ms per wissel\n") }
+        val t2 = System.nanoTime(); tab("Habits"); repeat(5) { rule.runOnIdle { Ui.scroll?.dispatchRawDelta(40f) }; rule.waitForIdle() }; out.append("scroll ${(System.nanoTime() - t2) / 5_000_000} ms\n")
+        File("/home/claude/work/job/out/meting.txt").writeText(out.toString())
     }
 }

@@ -247,7 +247,14 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
     LaunchedEffect(PersonJump.n) {
         if (PersonJump.id != person.id || PersonJump.n == 0) return@LaunchedEffect
         PersonJump.id = null
-        kotlinx.coroutines.delay(80); scrollUnderSearch(cardCoords[0], 26f * jumpDensity.density)      /* 22 dec (Techpainter): iets lager, onder het glas */; kotlinx.coroutines.delay(if (reduced) 0 else 100)      // 22 dec: net onder de zoekbalk
+        kotlinx.coroutines.delay(80); scrollUnderSearch(cardCoords[0], 26f * jumpDensity.density)      /* 22 dec (Techpainter): iets lager, onder het glas */
+        // 22 dec (Techpainter): de kaart klapt intussen open (en de lijst wordt weer volledig); schuif mee tot hij echt net onder de zoekbalk staat
+        run { val sc = Ui.scroll; val t0 = androidx.compose.runtime.withFrameNanos { it }; var t = t0
+            while (sc != null && t - t0 < 700_000_000L) {
+                t = androidx.compose.runtime.withFrameNanos { it }
+                val top = cardCoords[0]?.takeIf { it.isAttached }?.localToRoot(androidx.compose.ui.geometry.Offset.Zero)?.y ?: break
+                val d = top - (Sticky.searchBottom + 26f * jumpDensity.density); if (kotlin.math.abs(d) > 1f) sc.dispatchRawDelta(d * .35f)
+            } }; kotlinx.coroutines.delay(if (reduced) 0 else 100)      // 22 dec: net onder de zoekbalk
         if (reduced) { ring = true; kotlinx.coroutines.delay(900); ring = false }
         else { grow.animateTo(1.035f, androidx.compose.animation.core.tween(200)); grow.animateTo(1f, androidx.compose.animation.core.tween(320)) }
     }
@@ -260,9 +267,9 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
         val sc = Ui.scroll ?: return@LaunchedEffect
         val start = cardCoords[0]?.takeIf { it.isAttached }?.let { c -> c.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y } ?: return@LaunchedEffect
         val target = maxOf(start, Sticky.searchBottom + 26f * jumpDensity.density)
-        val end = System.nanoTime() + 600_000_000L
-        while (System.nanoTime() < end) {
-            androidx.compose.runtime.withFrameNanos { }
+        val t0 = androidx.compose.runtime.withFrameNanos { it }; var t = t0      // in beeldtijd, niet in kloktijd
+        while (t - t0 < 600_000_000L) {
+            t = androidx.compose.runtime.withFrameNanos { it }
             val top = cardCoords[0]?.takeIf { it.isAttached }?.let { c -> c.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y } ?: break
             val d = top - target; if (d < -0.5f) sc.dispatchRawDelta(d)
         }
@@ -355,7 +362,9 @@ const val PERSON_HABIT_SP = 14.5f
     val pal = LocalPal.current
     // 22 dec (wens van Techpainter): geen kort oplichten meer van een net toegevoegde habit (dat gaf een sprong in helderheid)
     // 5.12 (gelijk aan web, versie 25): geen dagknoppen en geen bewerken in Inspiratie (bewerken alleen in Habits); de tijd klein achter de naam
-    val insp = if (pal.dark) Color(0xFF2E333A) else Color(0xFFEDE5D6)
+    // 22 dec (Techpainter: bij 100 % transparantie bleven deze wit): doorzichtig mee met de andere kaarten (gelijk aan web --insp-card)
+    val ca = LocalCardA.current
+    val insp = (if (pal.dark) Color(0xFF2E333A) else Color(0xFFEDE5D6)).let { if (ca < 1f) it.copy(alpha = ca * .82f) else it }
     // 22 dec (wens van Techpainter, ook op web): habits bij personen zijn weer te bewerken (naar rechts vegen)
     HabitRow(h, modifier, dragHandle, bg = insp, showPlan = false, onEdit = onEdit, onDelete = onDelete, deleteLabel = tr("delete_0", name),
         subline = null, titleTime = h.times.joinToString(", ").ifEmpty { null }, nameSp = PERSON_HABIT_SP) {
@@ -499,8 +508,10 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
                 if (multi) { onImport(); return@KeyboardActions }
                 if (q.isEmpty()) { keyboard?.hide(); return@KeyboardActions }
+                // 22 dec (Techpainter): staat de gezochte persoon er al, dan brengt Enter je naar die persoon (net onder de zoekbalk)
+                val own = res.hits.firstOrNull { it.inList && PersonSearch.norm(it.name) == PersonSearch.norm(q) } ?: res.hits.firstOrNull { it.inList }.takeIf { res.hits.none { h -> !h.inList } }
                 val first = res.hits.firstOrNull { !it.inList }
-                if (first != null) add(first) else if (!res.exact) create() else keyboard?.hide()
+                if (own != null) add(own) else if (first != null) add(first) else if (!res.exact) create() else keyboard?.hide()
             }), shape = RoundedCornerShape(12.dp), colors = searchFieldColors(p))
             Row(Modifier.height(56.dp), verticalAlignment = Alignment.CenterVertically) { trailing() }
         }
