@@ -56,7 +56,7 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
 @Composable fun MonthScreen() {
     val p = LocalPal.current; val db = AppStore.db
     var off by rememberSaveable { mutableIntStateOf(0) }
-    val filter = Ui.filters["month"] ?: ALL
+    val filter = Ui.hf; val status = Ui.habitStatus
     val now = LocalDate.now(Reminders.zone); val first = now.withDayOfMonth(1).plusMonths(off.toLong())
     val n = first.lengthOfMonth(); val upto = if (off == 0) now.dayOfMonth else n
     val loc = I18n.locale(db.lang)
@@ -86,11 +86,11 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
     val ctx = androidx.compose.ui.platform.LocalContext.current
     // 5.6: alle habits in je planning staan in Maand (ook zonder afvinking), standaard ingeklapt; daarnaast habits met een afvinking deze maand
     // 5.6.1: verwijderde habits met geschiedenis staan apart onderaan in "Archief"; wat net definitief is verwijderd (melding loopt nog) is al weg
+    // 5.13 (gelijk aan web, 19 dec): onder Alles ook Actief en Gepauzeerd (dezelfde keuze als in Habits)
     val all = db.sortMonth(db.month(first, filter, MonthKeep)).filter { it.habitId !in MonthPurging }
-    // 5.10: de mapknoppen onder het zoekveld filteren op map (meerdere tegelijk; leeg = alles); het Archief kent de map niet en blijft dan weg
-    var folderSel by rememberSaveable { mutableStateOf(listOf<String>()) }
-    fun folderOfRow(r: Db.MonthRow) = db.habit(r.habitId)?.folderId ?: NEW_FOLDER
-    val live = all.filter { !it.archived && (folderSel.isEmpty() || folderOfRow(it) in folderSel) }; val gone = if (folderSel.isEmpty()) all.filter { it.archived } else emptyList()
+        .filter { r -> status == "" || (if (r.archived) null else db.habit(r.habitId))?.let { db.statusPass(it, status) } == true }
+    // 5.13 (gelijk aan web): de mappen komen uit het filter (gedeeld met Dag en Habits)
+    val live = all.filter { !it.archived }; val gone = all.filter { it.archived }
     // geplande dagen van de hele maand (ook komende) per habit, voor de holle en gestippelde cellen en het percentage
     fun plannedOf(r: Db.MonthRow): Set<Int> {
         val out = HashSet<Int>()
@@ -142,7 +142,7 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
         // een deels afgevinkte dag telt naar verhouding mee (1 van 2 tijdstippen = een halve dag)
         return formatPercent(if (plan.isEmpty()) null else plan.sumOf { r.credit[it] ?: 0.0 } / plan.size, loc, tr("month_percent_none"))
     }
-    MonthLegend(first, folderSel, { id -> folderSel = if (id in folderSel) folderSel - id else folderSel + id })
+    MonthLegend(first)
     if (q.isEmpty() && live.isNotEmpty() && visible.isEmpty()) Muted(tr("month_empty_state"), 15.sp, Modifier.padding(horizontal = 4.dp, vertical = 8.dp).testTag("maand-leeg"))
     var renaming by remember { mutableStateOf<String?>(null) }; var renameText by remember { mutableStateOf("") }
     // 5.6.2: icoonvak per lijst (actieve habits en Archief apart): heeft er minstens één een icoon, dan beginnen alle namen op dezelfde x
@@ -469,7 +469,7 @@ private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, wid
  * 5.10 (gelijk aan web): geen kaart achter "Mappen". Kopje en mapknoppen staan direct op de achtergrond (knoppen in de mapkleur, horizontaal te schuiven
  * bij veel mappen; alleen mappen met habits in deze maand). De uitleg van de vakjes zit achter een \u24d8 en klapt open als kaart onder de knoppen.
  */
-@Composable private fun MonthLegend(first: LocalDate, sel: List<String>, onToggle: (String) -> Unit) {
+@Composable private fun MonthLegend(first: LocalDate) {
     val p = LocalPal.current; val db = AppStore.db
     var info by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).testTag("maand-legenda")) {

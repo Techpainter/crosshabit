@@ -134,7 +134,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
 /** Te doen: afvinklijst met drie blokken (met tijd, zonder tijd, Taken). Habits maak en bewerk je in Inspiratie; taken hier. */
 @Composable fun TodayScreen(onAllDone: () -> Unit) {
     val ctx = LocalContext.current; val p = LocalPal.current
-    val db = AppStore.db; val rt = AppStore.rt; val now = today(); val date = Ui.selDate(); val filter = Ui.filters["today"] ?: ALL
+    val db = AppStore.db; val rt = AppStore.rt; val now = today(); val date = Ui.selDate(); val filter = Ui.hf
     val past = date < now; val future = date > now
     if (Ui.taskEdit != null && Ui.taskEdit != "new" && db.task(Ui.taskEdit)?.active != true) Ui.taskEdit = null     // taak intussen gearchiveerd of weg
 
@@ -170,12 +170,14 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     }
     // één regel: filtertrechter (met chip zolang er een filter actief is), dan de voortgangsbalk, rechts de voortgang in cijfers
     Row(Modifier.padding(bottom = if (past || future) 6.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        FilterButton("today"); FilterChip("today", Modifier)
+        FilterButton("today")
         ProgressBar(done, total, Modifier.weight(1f).padding(horizontal = 6.dp))
         if (db.settings.paused) Muted(tr("paused_no_reminders"), 12.sp, Modifier.padding(end = 8.dp))
         if (total > 0) Text("$done/$total", color = if (done == total) p.chipText else p.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(end = 2.dp).semantics { contentDescription = if (date == now) tr("0_of_1_done_today", done, total) else tr("0_of_1_done", done, total) })
     }
+    // 5.13 (gelijk aan web, 21 dec): de gekozen mappen als kleine chips onder de voortgangsbalk, zodat ze er nooit overheen vallen
+    FilterChip("today", Modifier.offset(y = (-2).dp).padding(bottom = 6.dp))
     // andere dag: korte uitleg; in de toekomst kijk je alleen vooruit
     if (past || future) Box(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(10.dp)).background(p.chipBg).padding(horizontal = 10.dp, vertical = 6.dp)
         .semantics { liveRegion = LiveRegionMode.Polite }) {
@@ -383,7 +385,9 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                                 val open = db.settings.timedOpen
                                 GroupHeader(tr("scheduled"), full.timed, open, Modifier) { db.settings.timedOpen = !open; Ui.commit(ctx) }
                                 // 5.12: hele-dag-afspraken uit je agenda als smalle regel boven de geplande habits
-                                if (open) for (a in agenda.filter { it.allDay }) key("ag:" + a.key) { AgendaAllDay(a) }
+                                // 22 dec: een afspraak heeft altijd een icoon; dan krijgen alle regels een icoonvak, zodat de namen op één lijn beginnen
+                                val agSlot = parts.timed.any { !it.habit.icon.isNullOrEmpty() } || agenda.isNotEmpty()
+                                if (open) for (a in agenda.filter { it.allDay }) key("ag:" + a.key) { AgendaAllDay(a, agSlot) }
                                 val timedAgenda = agenda.filter { !it.allDay }
                                 // regels op volgorde van tijd: habits, to-do's met een tijd en afspraken door elkaar; en waar de nu-lijn valt (alleen vandaag)
                                 // 5.13 (gelijk aan web, 19 dec): to-do's met een tijd staan hier met de chip To-do; de volgorde wijzig je alleen met de tijd
@@ -404,7 +408,8 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                                 if (open && entries.isNotEmpty()) Column(Modifier.fillMaxWidth().glassCard(p, RoundedCornerShape(16.dp), p.surface)
                                     .semantics { contentDescription = tr("habits_with_a_time"); customActions = blockActions(b, tr("with_time")) }
                                     .animateContentSize(DoneMove.spring())) {      // 5.9: kader krimpt met dezelfde veer, de regel blijft zichtbaar tijdens het schuiven
-                                    val timedSlot = parts.timed.any { !it.habit.icon.isNullOrEmpty() }       // 5.6.2: één besluit voor de hele groep
+                                    // 5.6.2: één besluit voor de hele groep; 22 dec: een afspraak heeft altijd een icoon, dus dan ook een icoonvak
+                                    val timedSlot = agSlot
                                     // 5.12: afspraken uit je agenda op hun tijd tussen de habits (alleen lezen, tellen niet mee)
                                     // 5.13 (gelijk aan web, 20 dec): tussen geplande habits een ingedrukte lijn tot de randen; de nu-lijn staat op de grens tussen
                                     // twee regels (neemt geen ruimte in), of boven of onder het kader (zie hieronder)
@@ -422,8 +427,8 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                                         entry(idx == nowAt) {
                                             when (e) {
                                                 is TimedEntry.Hab -> Box(Modifier.doneFade(date, e.sl)) { TodayCard(e.sl, date, canCheck, framed = false, iconSlot = timedSlot, readOnly = readOnly) { toggled(e.sl, it) } }
-                                                is TimedEntry.Ag -> AgendaRow(e.a)
-                                                is TimedEntry.Todo -> TimedTask(e.t, date)
+                                                is TimedEntry.Ag -> AgendaRow(e.a, timedSlot)
+                                                is TimedEntry.Todo -> TimedTask(e.t, date, timedSlot)
                                             }
                                         }
                                     }
@@ -449,13 +454,15 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                                 for (sl in done) key("d:" + sl.id) {
                                     Box(Modifier.springPlace(dragId == null).padding(bottom = 6.dp).doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = true, iconSlot = slot, readOnly = readOnly) { toggled(sl, it) } }
                                 }
-                                for (t in doneTasks) key("dt:" + t.id) { Box(Modifier.springPlace(dragId == null).padding(bottom = 6.dp)) { DoneTaskRow(t, date) } }
+                                for (t in doneTasks) key("dt:" + t.id) { Box(Modifier.springPlace(dragId == null).padding(bottom = 6.dp)) { DoneTaskRow(t, date, slot) } }
                             }
                         } }
                         else -> Box(outer) {
                             Column(inner) {
                                 val ids = tasks.filter { it.dueTime == null }.map { "task:${it.id}" }      // 5.8: alleen to-do's zonder tijd zijn te verslepen
-                                TasksSection(tasks, date, all = allTasks, headerDrag = blockDrag(b), headerActions = blockActions(b, tr("tasks_title")),
+                                // 22 dec (Techpainter): to-do's op één lijn met de habits: met een icoonvak als habits in Dag een icoon hebben
+                                val taskSlot = (parts.timed + parts.untimed).any { !it.habit.icon.isNullOrEmpty() }
+                                TasksSection(tasks, date, all = allTasks, iconSlot = taskSlot, headerDrag = blockDrag(b), headerActions = blockActions(b, tr("tasks_title")),
                                     rowOuter = { task ->
                                         val k = "task:${task.id}"; val i = ids.indexOf(k)
                                         val m = Modifier.zIndex(if (dragId == k) 1f else 0f).onGloballyPositioned { rows[k] = it.fullRect() }
@@ -628,7 +635,9 @@ enum class CardStyle { Plain, Framed, Task, Archived }
         // 5.6.2: heeft minstens één habit in deze groep een icoon ([iconSlot]), dan krijgt elke regel een even breed icoonvak en beginnen alle namen op dezelfde x.
         // Heeft geen enkele habit in de groep een icoon, dan is er geen lege ruimte.
         val emojiSp = fontSize.value * d.iconFactor
-        IconSlot(icon, iconSlot, emojiSp, Modifier.padding(end = 6.dp).alpha(if (done) .55f else 1f).then(if (icon.isNullOrEmpty()) Modifier else Modifier.testTag("dag-icoon")), "dag-icoonvak") {
+        // 22 dec: het icoonvak is overal zo breed als bij de habits (ook bij to-do's), zodat de namen op één lijn beginnen
+        val slotSp = d.nameSp * dayFontScale(AppStore.db.settings.dayFont) * d.iconFactor
+        IconSlot(icon, iconSlot, slotSp, Modifier.padding(end = 6.dp).alpha(if (done) .55f else 1f).then(if (icon.isNullOrEmpty()) Modifier else Modifier.testTag("dag-icoon")), "dag-icoonvak") {
             Text(Emoji.show(icon!!, ""), fontSize = emojiSp.sp, lineHeight = emojiSp.sp, maxLines = 1, softWrap = false)
         }
         Text(name, fontFamily = dayFontFamily(AppStore.db.settings.dayFont), fontSize = fontSize, lineHeight = lineSp.sp, color = if (done) p.muted else p.ink,
@@ -698,7 +707,7 @@ fun dayFontFamily(font: String) = DayFonts.family(font)
 fun dayFontScale(font: String) = DayFonts.scale(font)
 
 /** 5.12 (gelijk aan web): afspraak uit je agenda tussen de geplande habits: alleen lezen, met een licht verloop; tik = tijd (en notities). */
-@Composable fun AgendaRow(item: AgItem) {
+@Composable fun AgendaRow(item: AgItem, iconSlot: Boolean = false) {
     val p = LocalPal.current; val s = AppStore.db.settings; val d = DayTokens.of(s.dayView)
     val range = if (item.end.isNotEmpty()) "${item.start} – ${item.end}" else item.start
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp)
@@ -709,10 +718,10 @@ fun dayFontScale(font: String) = DayFonts.scale(font)
         }
         .semantics(mergeDescendants = true) { contentDescription = tr("agenda_item_0", item.title + ", " + range + if (item.loc.isNotEmpty()) ", " + item.loc else "") }
         .padding(start = 12.dp, top = if (s.dayView != "large") 10.dp else 4.dp, bottom = if (s.dayView != "large") 10.dp else 4.dp).testTag("agenda-afspraak"), verticalAlignment = Alignment.CenterVertically) {
-        SvgPaths(CAL_ICON, 14.dp, p.muted)
+        // 22 dec (Techpainter, ook op web): het kalendericoon in het icoonvak van de habits (de naam begint op dezelfde plek), groter in Groot; geen chip Cal
+        AgendaIcon(iconSlot)
         Text(item.title, color = p.ink, fontSize = (d.taskSp * dayFontScale(s.dayFont)).sp, fontFamily = dayFontFamily(s.dayFont), lineHeight = (d.taskSp * dayFontScale(s.dayFont) * 1.25f).sp,
-            modifier = Modifier.weight(1f).padding(start = 6.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
-        RowChip(tr("chip_cal"))
+            modifier = Modifier.weight(1f).padding(end = 6.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
         // 22 dec (Techpainter, ook op web): de tijd rechts in een vak van 44 breed, op één lijn met de tijden van de habits
         Box(Modifier.width(44.dp), contentAlignment = Alignment.CenterEnd) { Text(item.start, color = p.muted, fontSize = 13.sp, maxLines = 1, softWrap = false) }
         Spacer(Modifier.width((d.touch + 12).dp))
@@ -720,7 +729,7 @@ fun dayFontScale(font: String) = DayFonts.scale(font)
 }
 
 /** 5.12 (gelijk aan web): hele-dag-afspraak als smalle regel boven de geplande habits. */
-@Composable fun AgendaAllDay(item: AgItem) {
+@Composable fun AgendaAllDay(item: AgItem, iconSlot: Boolean = false) {
     val p = LocalPal.current
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).heightIn(min = 34.dp).clip(RoundedCornerShape(10.dp))
         // 22 dec (wens van Techpainter): ook een afspraak voor de hele dag heeft het verloop van de habits
@@ -728,14 +737,21 @@ fun dayFontScale(font: String) = DayFonts.scale(font)
         .clickable(role = Role.Button) { val t = item.notes.ifEmpty { item.loc }; if (t.isNotEmpty()) Ui.fb = t }
         .semantics(mergeDescendants = true) { contentDescription = tr("agenda_item_0", item.title + ", " + tr("agenda_all_day")) }
         .padding(start = 12.dp).testTag("agenda-hele-dag"), verticalAlignment = Alignment.CenterVertically) {
-        SvgPaths(CAL_ICON, 14.dp, p.muted)
+        AgendaIcon(iconSlot)
         // 22 dec (Techpainter, ook op web): in het lettertype van Dag, net als de andere regels (handschrift oogt bij dezelfde grootte kleiner)
         val font = AppStore.db.settings.dayFont
         Text(item.title, color = p.ink, fontSize = (13f / 0.76f * dayFontScale(font)).sp, fontFamily = dayFontFamily(font),
-            modifier = Modifier.weight(1f).padding(start = 6.dp).testTag("agenda-hele-dag-naam"), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        // 22 dec (Techpainter, ook op web): geen tekst "Hele dag" (de schermlezer zegt het wel); Cal helemaal rechts
-        Box(Modifier.padding(end = 4.dp)) { RowChip(tr("chip_cal")) }
+            modifier = Modifier.weight(1f).padding(end = 12.dp).testTag("agenda-hele-dag-naam"), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // 22 dec (Techpainter, ook op web): geen tekst "Hele dag" (de schermlezer zegt het wel) en geen chip Cal: het icoon zegt al dat het uit je agenda komt
     }
+}
+
+/** 22 dec (Techpainter): kalendericoon van een afspraak: 14 in Compact, 18 in Groot; met [slot] in een vak zo breed als het icoonvak van de habits. */
+@Composable fun AgendaIcon(slot: Boolean) {
+    val p = LocalPal.current; val s = AppStore.db.settings; val d = DayTokens.of(s.dayView)
+    val size = if (s.dayView == "large") 18.dp else 14.dp
+    val emojiSp = d.nameSp * dayFontScale(s.dayFont) * d.iconFactor
+    IconSlot("cal", slot, emojiSp, Modifier.padding(end = 6.dp)) { SvgPaths(CAL_ICON, size, p.muted) }
 }
 
 /** Klein label in een regel (gelijk aan web .rowchip). */

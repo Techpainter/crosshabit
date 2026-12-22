@@ -22,6 +22,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -64,7 +67,8 @@ private val MENU_MARGIN = 8.dp
 /** Richting en hoogte van een menu: [up] = boven de knop, [height] = de hoogte die past, [tooSmall] = ook de kleinste hoogte past aan geen van beide kanten. */
 data class MenuFit(val up: Boolean, val height: Dp, val tooSmall: Boolean)
 /** Laatst getoonde plaatsing van het mapmenu (voor de tests). */
-object MenuDebug { var last: MenuFit? = null }
+/** Voor de tests: maat van het laatste menu, en het open menu sluiten (zoals tikken ernaast). */
+object MenuDebug { var last: MenuFit? = null; var dismiss: (() -> Unit)? = null }
 
 /**
  * Meet de vrije ruimte onder en boven de knop tot de schermrand, het toetsenbord, de navigatiebalk en de statusbalk.
@@ -111,6 +115,7 @@ private class MenuPosition(val up: Boolean, val alignEnd: Boolean, val endInset:
     val provider = remember(up, alignEnd, endInset, density) {
         with(density) { MenuPosition(up, alignEnd, endInset.roundToPx(), MENU_GAP.roundToPx(), MENU_MARGIN.roundToPx()) }
     }
+    DisposableEffect(onDismiss) { MenuDebug.dismiss = onDismiss; onDispose { if (MenuDebug.dismiss === onDismiss) MenuDebug.dismiss = null } }
     Popup(popupPositionProvider = provider, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) { content() }
 }
 
@@ -274,35 +279,93 @@ fun fitDots(text: String, width: Float, measure: (String) -> Float): String {
         pinned, items, value, tr("search_category"), tr("no_categories_found"), "categoriemenu", block = block) { onChange(it) }
 }
 
-/** 5.3: filtericoon met hetzelfde keuzemenu: "Alles" vast bovenaan, daaronder de categorieën; het menu opent direct onder het icoon. */
+/**
+ * 5.13 (gelijk aan web, 19 dec): filtericoon (48) met één menu voor Dag, Habits en Voortgang: zoekveld, "Alles", in Habits en Voortgang ook Actief en
+ * Gepauzeerd, daaronder de mappen (meerdere tegelijk). Een tik werkt meteen en het menu blijft open; het sluit door erbuiten te tikken.
+ * Wat er gekozen is, staat als chip eronder ([FilterChip]). [key] = "today", "insp" of "month".
+ */
 @Composable fun FilterButton(key: String) {
     val p = LocalPal.current; val db = AppStore.db; val density = LocalDensity.current; val view = LocalView.current
     var open by rememberSaveable { mutableStateOf(false) }
     var anchor by remember { mutableStateOf<Rect?>(null) }
-    val filter = Ui.filters[key] ?: ALL
-    val items = db.categories.map { Choice(it.id, (it.emoji?.let { e -> "$e  " } ?: "") + it.name(db.lang)) }
-    val extra = if (key == "insp") listOf(Choice("actief", tr("filter_active")), Choice("gepauzeerd", tr("filter_paused"))) else emptyList()
-    val status = if (key == "insp") Ui.habitStatus else ""
-    val on = filter != ALL || status != ""
-    val fit = menuFit(anchor, choiceNeed(items.size + extra.size), MENU_MIN, allowUp = true)
-    val maxW = with(density) { (view.rootView.width - (anchor?.left ?: 0f)).toDp() - 16.dp }.coerceIn(160.dp, 240.dp)
+    val withStatus = key == "insp" || key == "month"
+    val f = Ui.hf; val status = if (withStatus) Ui.habitStatus else ""
+    val count = f.cats.size + f.folders.size + (if (status != "") 1 else 0)
+    val on = count > 0
+    val rows = db.folders.size + 2 + (if (withStatus) 2 else 0)
+    val fit = menuFit(anchor, minOf(MENU_ROW * rows + 2 * 28.dp + MENU_ROW + 8.dp, 440.dp), MENU_MIN, allowUp = true)
+    val maxW = with(density) { (view.rootView.width - (anchor?.left ?: 0f)).toDp() - 16.dp }.coerceIn(180.dp, 260.dp)
     Box(Modifier.trackAnchor { anchor = it }) {
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.DropdownList) { open = true }
-            .semantics { contentDescription = tr("filter")
-                stateDescription = listOfNotNull(statusLabel(status), db.categoryName(filter.takeIf { it != ALL })).joinToString(", ").ifEmpty { tr("all") } },
-            contentAlignment = Alignment.Center) { SvgPaths(FILTER, 22.dp, if (on) p.acc else p.muted, if (on) 2.4f else 1.8f) }
-        if (open) ChoicePopup(fit, maxW, Choice(ALL, tr("all")), items, filter, tr("search_category"), tr("no_categories_found"),
-            "filtermenu", extra = extra, extraSelected = statusId(status), pinnedSelected = !on,
-            onExtra = { Ui.toggleHabitStatus(if (it == "actief") "active" else "paused") }, onDismiss = { open = false }) {
-            Ui.filters[key] = it ?: ALL
-            if (it == ALL && key == "insp") Ui.habitStatus = ""          // Alles wist ook Actief of Gepauzeerd
+            .semantics { contentDescription = tr("filter"); stateDescription = if (count == 0) tr("all") else tr("filters_active_0", count.toString()) }
+            .testTag("filter-$key"), contentAlignment = Alignment.Center) { SvgPaths(FILTER, 22.dp, if (on) p.acc else p.muted, if (on) 2.4f else 1.8f) }
+        if (open) MultiFilterPopup(fit, maxW, withStatus) { open = false }
+    }
+}
+
+/** Kopje boven een groep in een menu (Mappen). */
+@Composable private fun MenuHeading(text: String) {
+    val p = LocalPal.current
+    Text(text.uppercase(I18n.locale(AppStore.db.lang)), color = p.softText, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.24.sp,
+        modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 4.dp).clearAndSetSemantics { heading() })
+}
+
+/** Regel met een vinkje dat aan en uit kan (meervoudige keuze); [lead] = icoon links. */
+@Composable private fun CheckRow(label: String, checked: Boolean, tag: String? = null, lead: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+    val p = LocalPal.current
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).then(if (checked) Modifier.background(p.selTint) else Modifier)
+        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Checkbox, onClick = onClick)
+        .semantics { this.selected = checked; stateDescription = if (checked) tr("selected_2") else "" }
+        .then(if (tag != null) Modifier.testTag(tag) else Modifier)
+        .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (lead != null) Box(Modifier.width(26.dp)) { lead() }
+        Text(label, color = p.ink, fontSize = 15.sp, letterSpacing = 0.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Box(Modifier.padding(start = 10.dp).width(20.dp)) { if (checked) SvgPaths(CHECK, 20.dp, p.green, 2.4f) }
+    }
+}
+
+/** Mapicoon gevuld met de mapkleur (zonder kleur leeg). */
+@Composable fun FolderIcon(color: Color?, size: Dp = 18.dp) {
+    val p = LocalPal.current
+    Box(Modifier.size(size)) {
+        if (color != null) androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+            val s = this.size.minDimension / 24f
+            withTransform({ scale(s, s, pivot = Offset.Zero) }) { FOLDER.forEach { drawPath(androidx.compose.ui.graphics.vector.PathParser().parsePathString(it).toPath(), color) } }
+        }
+        SvgPaths(FOLDER, size, p.ink)
+    }
+}
+
+/** Het menu van [FilterButton]: binnen de mappen OF; Actief en Gepauzeerd één tegelijk (nog eens kiezen zet hem uit). */
+@Composable private fun MultiFilterPopup(fit: MenuFit, maxW: Dp, withStatus: Boolean, onDismiss: () -> Unit) {
+    val p = LocalPal.current; val db = AppStore.db
+    var query by rememberSaveable { mutableStateOf("") }
+    val q = query.trim()
+    fun hit(label: String) = q.isEmpty() || label.contains(q, ignoreCase = true)
+    val f = Ui.hf; val status = if (withStatus) Ui.habitStatus else ""
+    val none = f.cats.isEmpty() && f.folders.isEmpty() && status == ""
+    val folders = db.folders.filter { hit(it.name(db.lang)) }
+    val statuses = if (withStatus) listOf("active", "paused").filter { hit(statusLabel(it)!!) } else emptyList()
+    MenuPopup(fit.up, alignEnd = false, onDismiss = onDismiss) {
+        SideEffect { MenuDebug.last = fit }
+        Column(Modifier.widthIn(min = 180.dp, max = maxW).width(IntrinsicSize.Max).heightIn(max = fit.height).menuBox(p).testTag("filtermenu")) {
+            MenuSearch(query, tr("search_folder")) { query = it }
+            CheckRow(tr("all"), none, "filter-alles") { Ui.clearHabitFilter(withStatus) }
+            statuses.forEach { st -> key(st) { CheckRow(statusLabel(st)!!, status == st, if (st == "active") "filter-actief" else "filter-gepauzeerd") { Ui.toggleHabitStatus(st) } } }
+            MenuDivider()
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                if (folders.isNotEmpty()) MenuHeading(tr("filter_folders"))
+                folders.forEach { x -> key(x.id) { CheckRow(x.name(db.lang), x.id in f.folders, "filter-map", lead = { FolderIcon(pastel(x.color, p)) }) { Ui.toggleHabitFilter("folder", x.id) } } }
+                if (folders.isEmpty()) Box(Modifier.fillMaxWidth().heightIn(min = MENU_ROW).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+                    Text(tr("no_folders_found"), color = p.softText, fontSize = 14.sp, letterSpacing = 0.sp, maxLines = 1)
+                }
+            }
         }
     }
 }
 
 /** Tekst en id van de keuze Actief of Gepauzeerd in Habits (null = geen). */
 fun statusLabel(s: String): String? = when (s) { "active" -> tr("filter_active"); "paused" -> tr("filter_paused"); else -> null }
-private fun statusId(s: String): String? = when (s) { "active" -> "actief"; "paused" -> "gepauzeerd"; else -> null }
 
 /** Klein zoekveld in een menu (38dp, zelfde hoeken). Krijgt niet vanzelf focus: dan zou het toetsenbord de helft van de ruimte innemen. */
 @Composable private fun MenuSearch(value: String, placeholder: String, onValue: (String) -> Unit) {

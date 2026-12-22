@@ -228,7 +228,7 @@ object Ui {
     var resetSeq by mutableIntStateOf(0)
     /** 5.6 (F3): schermtoestand terug naar het begin (filters, open personen en categorieën, gekozen dag, open venster of balk). */
     fun resetState() {
-        filters.keys.toList().forEach { filters[it] = ALL }; openPersons.clear(); open.clear()
+        clearHabitFilter(); openPersons.clear(); open.clear()
         day = null; openSwipe = null; taskEdit = null; overlay = null; bottomBar = null; fb = ""
         snack.currentSnackbarData?.dismiss(); resetSeq++
     }
@@ -246,9 +246,17 @@ object Ui {
     val snack = SnackbarHostState()
     /** Scope van het hoofdscherm (voor de snackbar met "Ongedaan maken" vanuit gewone functies). */
     var scope: kotlinx.coroutines.CoroutineScope? = null
-    /** Categoriefilter per tabblad (ALL = "Alles"). */
-    val filters = mutableStateMapOf("today" to ALL, "insp" to ALL, "month" to ALL)
-    /** Habits: alleen actieve of alleen gepauzeerde habits ("" = alles). Werkt samen met de categorie. */
+    /** 5.13 (gelijk aan web): één gecombineerd filter (mappen), gedeeld door Dag, Habits en Voortgang. Leeg = alles. */
+    var hf by mutableStateOf(HabitFilter())
+    fun toggleHabitFilter(kind: String, id: String) {
+        hf = if (kind == "cat") hf.copy(cats = if (id in hf.cats) hf.cats - id else hf.cats + id)
+             else hf.copy(folders = if (id in hf.folders) hf.folders - id else hf.folders + id)
+    }
+    /** [status] false: laat de keuze Actief of Gepauzeerd staan. */
+    fun clearHabitFilter(status: Boolean = true) { hf = HabitFilter(); if (status) habitStatus = "" }
+    /** Een verwijderde map uit het filter halen. */
+    fun dropFolderFilter(id: String) { if (id in hf.folders) hf = hf.copy(folders = hf.folders - id) }
+    /** Habits en Voortgang: alleen actieve of alleen gepauzeerde habits ("" = alles). Werkt samen met de mappen. */
     var habitStatus by mutableStateOf("")
     fun toggleHabitStatus(s: String) { habitStatus = if (habitStatus == s) "" else s }
     /** Welke persoon in Dagritmes opengeklapt is (blijft bewaard bij wisselen van tabblad). */
@@ -277,7 +285,7 @@ object Ui {
     var taskEdit by mutableStateOf<String?>(null)
     /** Bewaar, plan meldingen opnieuw, en teken bij. */
     fun commit(ctx: Context) { AppStore.saveSoon(); Reminders.herplanMeldingen(ctx); AppStore.bump() }
-    fun resetFilters(categoryId: String) { filters.keys.toList().forEach { if (filters[it] == categoryId) filters[it] = ALL } }
+    fun resetFilters(categoryId: String) { if (categoryId in hf.cats) hf = hf.copy(cats = hf.cats - categoryId) }
 }
 
 /**
@@ -886,27 +894,33 @@ const val DEFAULT_PERSON_ICON = "🌱"
     }
 }
 
-/** Categorie-selector als trechter (48dp): neutraal zonder filter, accentkleur met filter. key = tabblad ("today", "insp", "month"). */
-/** Gekozen categorie als chip met ✕ (wist het filter). In Habits ook een chip voor Actief of Gepauzeerd. Alleen zichtbaar zolang er een filter actief is. */
+/**
+ * 5.13 (gelijk aan web, 19 en 21 dec): wat er in het filter gekozen is, als kleine chips met ✕ (✕ haalt alleen die weg). Een map heeft de mapkleur
+ * (even doorzichtig als de kaarten), zonder mapicoontje. In Habits en Voortgang ook Actief of Gepauzeerd. Alleen zichtbaar zolang er iets gekozen is.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable fun FilterChip(key: String, modifier: Modifier = Modifier.padding(bottom = 8.dp)) {
-    val db = AppStore.db
-    val filter = Ui.filters[key] ?: ALL
-    val status = if (key == "insp") statusLabel(Ui.habitStatus) else null
-    val cat = if (filter != ALL) db.category(filter) else null
-    if (status == null && cat == null) return
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (status != null) OneChip(status, status, "filter-chip-status") { Ui.habitStatus = "" }
-        if (cat != null) OneChip((cat.emoji?.let { "$it " } ?: "") + cat.name(db.lang), cat.name(db.lang), "filter-chip") { Ui.filters[key] = ALL }
+    val db = AppStore.db; val p = LocalPal.current; val cardA = LocalCardA.current
+    val f = Ui.hf; val st = if (key == "insp" || key == "month") Ui.habitStatus else ""
+    class Chip(val kind: String, val id: String, val text: String, val color: Color?)
+    val chips = buildList {
+        statusLabel(st)?.let { add(Chip("status", st, it, null)) }
+        f.cats.forEach { id -> db.category(id)?.let { c -> add(Chip("cat", id, (c.emoji?.let { "$it " } ?: "") + c.name(db.lang), null)) } }
+        f.folders.forEach { id -> db.folder(id)?.let { fo -> add(Chip("folder", id, fo.name(db.lang), pastel(fo.color, p)?.let { c -> c.copy(alpha = c.alpha * cardA * .85f) })) } }
     }
-}
-
-@Composable private fun OneChip(text: String, name: String, tag: String, onClear: () -> Unit) {
-    val p = LocalPal.current
-    Row(Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(50)).background(p.chipBg).testTag(tag)
-        .clickable(role = Role.Button, onClick = onClear).semantics { contentDescription = tr("clear_filter_0", name) }
-        .padding(start = 12.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, color = p.chipText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        Text("  ✕", color = p.chipText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    if (chips.isEmpty()) return
+    FlowRow(modifier.fillMaxWidth().testTag("filter-chips"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        chips.forEach { x -> key(x.kind + x.id) {
+            val shape = RoundedCornerShape(12.dp)
+            Row(Modifier.height(24.dp).shadow(1.dp, shape, ambientColor = p.shadow, spotColor = p.shadow).clip(shape).background(x.color ?: p.chipBg)
+                .drawBehind { drawRect(Color.White.copy(alpha = if (p.dark) .16f else .6f), Offset.Zero, Size(size.width, 1.dp.toPx())) }
+                .clickable(role = Role.Button) { if (x.kind == "status") Ui.toggleHabitStatus(x.id) else Ui.toggleHabitFilter(x.kind, x.id) }
+                .semantics { contentDescription = tr("clear_filter_0", x.text) }.testTag(if (x.kind == "status") "filter-chip-status" else "filter-chip")
+                .padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(x.text, color = p.ink, fontSize = 12.sp, lineHeight = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text("  ✕", color = p.ink, fontSize = 12.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        } }
     }
 }
 

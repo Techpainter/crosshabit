@@ -608,10 +608,10 @@ class Db(
      * Welk blok bovenaan staat, bepaalt [Settings.blocks].
      */
     class TodayParts(val untimed: List<Slot>, val timed: List<Slot>) { val all get() = untimed + timed }
-    fun todayParts(date: String, filter: String = ALL): TodayParts {
+    fun todayParts(date: String, filter: Any = ALL): TodayParts {
         // 5.10: Leef vandaag als: alle habits van de persoon, ongeacht weekdag; zonder tijd = ongepland
         overridePerson(date)?.let { op ->
-            val slots = personHabits(op).filter { filter == ALL || it.categoryId == filter }.flatMap { h -> h.times.ifEmpty { listOf(null) }.map { Slot(h, it) } }
+            val slots = personHabits(op).filter { catPass(filter, it.categoryId) }.flatMap { h -> h.times.ifEmpty { listOf(null) }.map { Slot(h, it) } }
             return TodayParts(slots.filter { it.time == null }, slots.filter { it.time != null }.sortedBy { it.time })
         }
         val base = planned(date, filter).flatMap { h ->
@@ -626,10 +626,10 @@ class Db(
             .filter { h0 -> scheduledOn(h0.habit, prev) && nightCarry(h0.time, dayTime(prev, h0.habit.id, h0.time)) }
         return TodayParts(base.filter { it.time == null }, (base.filter { it.time != null } + carried).sortedBy { dayTime(it.dateOn(date), it.habit.id, it.time) })
     }
-    fun todaySlots(date: String, filter: String = ALL): List<Slot> = todayParts(date, filter).all
+    fun todaySlots(date: String, filter: Any = ALL): List<Slot> = todayParts(date, filter).all
     /** Geplande habits op deze dag in de eigen volgorde. */
-    private fun planned(date: String, filter: String): List<Habit> =
-        habits.filter { (filter == ALL || it.categoryId == filter) && !isPausedHabit(it) && (scheduledOn(it, date) || hasCheckOn(it.id, date)) }
+    private fun planned(date: String, filter: Any): List<Habit> =
+        habits.filter { catPass(filter, it.categoryId) && folderPass(filter, it.folderId) && !isPausedHabit(it) && (scheduledOn(it, date) || hasCheckOn(it.id, date)) }
     /** Vaste weekplanning: actief, met die weekdag, en op of na de startdag. */
     fun weeklyOn(h: Habit, date: String) = h.active && weekday(date) in h.days && (h.startDate == null || date >= h.startDate!!)
     /** Lijst van een dag: vaste weekdag of eenmalig (plus), behalve als die dag is overgeslagen (min). */
@@ -733,7 +733,7 @@ class Db(
      * Actieve habits op deze dag (weekdag). Zolang je in Vandaag nog niets hebt versleept: op tijdstip,
      * zonder tijdstip daaronder. Daarna: de eigen volgorde (prioriteit), dezelfde als in Inspiratie.
      */
-    fun todayHabits(date: String, filter: String = ALL): List<Habit> = todaySlots(date, filter).map { it.habit }.distinctBy { it.id }
+    fun todayHabits(date: String, filter: Any = ALL): List<Habit> = todaySlots(date, filter).map { it.habit }.distinctBy { it.id }
     /**
      * Slepen in Te doen (alleen zonder tijdstip): binnen het blok zonder tijd, vóór [beforeId] of na [afterId].
      * De plek geldt voor alle dagen. Verandert verder niets aan de habit.
@@ -894,7 +894,7 @@ class Db(
 
     /** Tijdstip toevoegen vanuit Vandaag (klokje met plus). */
     fun addTime(id: String, time: String) { habit(id)?.let { it.times = normTimes(it.times + time) } }
-    fun progress(date: String, filter: String = ALL): Pair<Int, Int> {
+    fun progress(date: String, filter: Any = ALL): Pair<Int, Int> {
         val l = todaySlots(date, filter); return l.count { isChecked(it.habit.id, it.dateOn(date), it.time) } to l.size
     }
     /** Afvinken of terugdraaien, per tijdstip. Wijzigt nooit de habit zelf. */
@@ -1099,9 +1099,9 @@ class Db(
 
     fun userFolders() = folders.filter { !it.system }
     /** Habits in een map (null = gewone lijst), met het categoriefilter; volgorde = prioriteit. */
-    fun folderHabits(folderId: String?, filter: String = ALL): List<Habit> {
+    fun folderHabits(folderId: String?, filter: Any = ALL): List<Habit> {
         val id = folderId ?: NEW_FOLDER                  // geen map = "Ongesorteerd"
-        return library().filter { (it.folderId ?: NEW_FOLDER) == id && (filter == ALL || it.categoryId == filter) }
+        return library().filter { (it.folderId ?: NEW_FOLDER) == id && catPass(filter, it.categoryId) && folderPass(filter, it.folderId) }
     }
     fun folderNameTaken(name: String, exceptId: String? = null): Boolean {
         val n = name.trim().lowercase()
@@ -1421,15 +1421,18 @@ class Db(
     class MonthRow(val habitId: String, val name: String, val days: Set<Int>, val partial: Set<Int> = emptySet(), val archived: Boolean = false,
                    val checks: Int = days.size, val credit: Map<Int, Double> = days.associateWith { 1.0 })
     /** Per habit de afgevinkte dagen in deze maand. Gebaseerd op de afvinkingen (historie), dus ook voor verwijderde habits. */
-    fun month(first: LocalDate, filter: String = ALL, keep: Collection<String> = emptyList()): List<MonthRow> {
+    fun month(first: LocalDate, filter: Any = ALL, keep: Collection<String> = emptyList()): List<MonthRow> {
         val prefix = first.toString().substring(0, 8)          // "2026-12-"
-        val inMonth = checks.values.filter { it.date.startsWith(prefix) && (filter == ALL || it.categoryId == filter) }
+        // 5.13 (gelijk aan web): ook op map; een verwijderde habit houdt zijn map in het Archief
+        fun fOf(id: String) = habit(id)?.folderId ?: archived(id)?.habit?.folderId
+        val inMonth = checks.values.filter { it.date.startsWith(prefix) && catPass(filter, it.categoryId) && folderPass(filter, fOf(it.habitId)) }
         val ids = LinkedHashSet<String>()
-        habits.filter { it.active && (filter == ALL || it.categoryId == filter) }.forEach { ids += it.id }
+        fun ok(h: Habit) = catPass(filter, h.categoryId) && folderPass(filter, h.folderId)
+        habits.filter { it.active && ok(it) }.forEach { ids += it.id }
         inMonth.forEach { if (habit(it.habitId) != null) ids += it.habitId }
-        keep.forEach { k -> habit(k)?.takeIf { filter == ALL || it.categoryId == filter }?.let { ids += k } }
+        keep.forEach { k -> habit(k)?.takeIf { ok(it) }?.let { ids += k } }
         // 5.6.1: verwijderde habits met geschiedenis staan in het Archief (onderaan), ook zonder afvinking in deze maand
-        val gone = archivedIds().filter { filter == ALL || archivedCategory(it) == filter || inMonth.any { c -> c.habitId == it } }
+        val gone = archivedIds().filter { filterOff(filter) || (catPass(filter, archivedCategory(it)) && folderPass(filter, fOf(it))) || inMonth.any { c -> c.habitId == it } }
         // 5.13 (gelijk aan web, 22 dec): een dag is helemaal af als alle tijdstippen van díe dag zijn afgevinkt (tijden per dag tellen mee);
         // "× afgevinkt" telt elk afgevinkt tijdstip, ook op een dag die nog maar deels af is
         fun needOn(h: Habit?, d: Int): Int = if (h == null || h.times.isEmpty()) 1 else maxOf(1, timesOn(h, prefix + "%02d".format(d)).size.takeIf { it > 0 } ?: h.times.size)
@@ -1442,3 +1445,14 @@ class Db(
             gone.map { id -> row(id, archivedName(id), archived(id)?.habit, true) }
     }
 }
+
+
+/**
+ * 5.13 (gelijk aan web, E 11 dec): gecombineerd filter in Dag, Habits en Voortgang. Binnen categorieën OF, binnen mappen OF, ertussen EN. Leeg = alles.
+ * Een filter is een categorie-id (of [ALL]) of een [HabitFilter].
+ */
+data class HabitFilter(val cats: List<String> = emptyList(), val folders: List<String> = emptyList())
+fun catPass(f: Any, categoryId: String?): Boolean =
+    if (f is HabitFilter) f.cats.isEmpty() || (categoryId != null && categoryId in f.cats) else f == ALL || categoryId == f
+fun folderPass(f: Any, folderId: String?): Boolean = f !is HabitFilter || f.folders.isEmpty() || (folderId ?: NEW_FOLDER) in f.folders
+fun filterOff(f: Any): Boolean = if (f is HabitFilter) f.cats.isEmpty() && f.folders.isEmpty() else f == ALL

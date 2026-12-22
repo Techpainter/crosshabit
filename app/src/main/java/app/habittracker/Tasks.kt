@@ -89,7 +89,7 @@ fun taskProblemText(problem: String?): String? = when (problem) {
  * Het blok Taken: kop (lang indrukken = heel blok verslepen), actieve taken, plusknop onder de laatste taak, en onderaan het Archief.
  * [rowOuter] geeft per actieve taak de vaste buitenkant met het sleepgebaar, [rowInner] de laag die met de vinger meeschuift.
  */
-@Composable fun TasksSection(tasks: List<Task>, date: String, all: List<Task> = tasks, headerDrag: Modifier, headerActions: List<CustomAccessibilityAction>, rowOuter: (Task) -> Modifier, rowInner: (Task) -> Modifier) {
+@Composable fun TasksSection(tasks: List<Task>, date: String, all: List<Task> = tasks, iconSlot: Boolean = false, headerDrag: Modifier, headerActions: List<CustomAccessibilityAction>, rowOuter: (Task) -> Modifier, rowInner: (Task) -> Modifier) {
     val ctx = LocalContext.current; val db = AppStore.db; val today = today()
     val scope = rememberCoroutineScope(); val reduced = rememberReducedMotion()
     val canCheck = date == today          // 5.8: een to-do voor later kun je pas op die dag afvinken
@@ -113,7 +113,7 @@ fun taskProblemText(problem: String?): String? = when (problem) {
             if (Ui.taskEdit == task.id) TaskEditor(task, date)
             // 4.9: veeg → bewerken, ← verwijderen (zoals bij habits); tik op de tekst blijft ook bewerken
             else Box(rowOuter(task)) { SwipeCard(onEdit = { Ui.taskEdit = task.id }, onDelete = { deleteTask(ctx, task) }, modifier = Modifier.padding(bottom = 6.dp),
-                deleteLabel = tr("delete_to_do_0", task.text)) { CheckCard(task.text, task.done, canCheck = canCheck, style = CardStyle.Task,
+                deleteLabel = tr("delete_to_do_0", task.text)) { CheckCard(task.text, task.done, canCheck = canCheck, style = CardStyle.Task, iconSlot = iconSlot,
                 modifier = rowInner(task).semantics {
                     customActions = buildList {
                         if (i > 0) add(CustomAccessibilityAction(tr("move_up")) { db.moveTask(task.id, i - 1); Ui.commit(ctx); true })
@@ -224,11 +224,11 @@ fun taskProblemText(problem: String?): String? = when (problem) {
  * 5.10 (briefing 17, gelijk aan web): een afgevinkte to-do in Gedaan. Tik op het rondje = weer open; tik op de naam (alleen als hij vandaag is afgerond)
  * opent "Terug naar Taken": de afronding van vandaag verdwijnt en de to-do staat weer open bij de to-do's van vandaag, zonder tijd.
  */
-@Composable fun DoneTaskRow(task: Task, date: String) {
+@Composable fun DoneTaskRow(task: Task, date: String, iconSlot: Boolean = false) {
     val ctx = LocalContext.current; val db = AppStore.db; val now = today(); val scope = rememberCoroutineScope(); val reduced = rememberReducedMotion()
     var menu by remember { mutableStateOf(false) }
     val doneToday = date == now && now in task.completions
-    CheckCard(task.text, true, canCheck = date == now && task.active, style = CardStyle.Task,
+    CheckCard(task.text, true, canCheck = date == now && task.active, style = CardStyle.Task, iconSlot = iconSlot,
         onNameClick = if (doneToday) ({ menu = true }) else null, nameLabel = if (doneToday) task.text + ": " + tr("todo_undo_done") else null,
         onToggle = { db.toggleTask(task.id, now) }, onToggled = { nowDone -> DoneMove.moved(scope, "$date|task:${task.id}", nowDone, reduced); Ui.commit(ctx) }, middle = { TaskDeadline(task); TaskTime(task) })
     SheetHost(menu) {
@@ -285,10 +285,10 @@ val UNARCHIVE = listOf("M3.5 4.5h17v4.5h-17z", "M5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h1
 }
 
 /** 5.13 (gelijk aan web, 19 dec): een to-do met een tijd tussen de geplande habits: kleinere tekst, chip To-do en de tijd (tik = andere tijd). */
-@Composable fun TimedTask(task: Task, date: String) {
+@Composable fun TimedTask(task: Task, date: String, iconSlot: Boolean = false) {
     val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db; val now = today()
     val scope = rememberCoroutineScope(); val reduced = rememberReducedMotion()
-    CheckCard(task.text, task.done, canCheck = date == now, style = CardStyle.Plain, small = true      /* 22 dec (Techpainter): met hetzelfde verloop als de habits */, modifier = Modifier.testTag("geplande-taak"),
+    CheckCard(task.text, task.done, canCheck = date == now, style = CardStyle.Plain, small = true      /* 22 dec (Techpainter): met hetzelfde verloop als de habits */, iconSlot = iconSlot      /* 22 dec: de naam op één lijn met de habits en afspraken */, modifier = Modifier.testTag("geplande-taak"),
         onNameClick = { Ui.taskEdit = task.id; db.settings.tasksOpen = true; Ui.commit(ctx) }, nameLabel = tr("edit"),
         onToggle = { db.toggleTask(task.id, now) }, onToggled = { nowDone -> DoneMove.moved(scope, "$date|task:${task.id}", nowDone, reduced); Ui.commit(ctx) }) {
         TaskDeadline(task)

@@ -269,9 +269,9 @@ fun exportState(pw: String, pw2: String): Pair<Boolean, String?> {
         text = { Text(trn("import_n_planned_habits", d.habits.count { it.active })) },
         confirmButton = { TextButton({
             onClose()
-            AppStore.importDb(d); Ui.filters.keys.toList().forEach { Ui.filters[it] = ALL }
+            AppStore.importDb(d); Ui.clearHabitFilter()
             Ui.commit(ctx)
-            Ui.scope?.launch { if (Ui.toast(tr("imported"), tr("undo"), ImportFlow.UNDO_MS) && AppStore.undoImport()) { Ui.filters.keys.toList().forEach { Ui.filters[it] = ALL }; Ui.commit(ctx) } }
+            Ui.scope?.launch { if (Ui.toast(tr("imported"), tr("undo"), ImportFlow.UNDO_MS) && AppStore.undoImport()) { Ui.clearHabitFilter(); Ui.commit(ctx) } }
         }, Modifier.testTag("import-ja")) { Text(tr("import")) } },
         dismissButton = { TextButton(onClose) { Text(tr("cancel")) } })
 }

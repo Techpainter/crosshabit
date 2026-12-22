@@ -93,12 +93,12 @@ object InspoDrag {
     var editing by remember { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf<String?>(null) }
     var addingFolder by remember { mutableStateOf(false) }
-    val filter = Ui.filters["insp"] ?: ALL; val status = Ui.habitStatus
+    val filter = Ui.hf; val status = Ui.habitStatus
     /** Habits van een map met het filter, ook Actief of Gepauzeerd. */
     fun inFolder(id: String) = db.sortHabits(db.folderHabits(id, filter).filter { db.statusPass(it, status) })
     // 5.12 (gelijk aan web): met een filter alleen mappen waar iets in staat
-    val filtering = status != "" || filter != ALL
-    fun showFolder(id: String) = !filtering || inFolder(id).isNotEmpty()
+    val filtering = status != "" || filter.folders.isNotEmpty()
+    fun showFolder(id: String) = folderPass(filter, id) && (!filtering || inFolder(id).isNotEmpty())
     DisposableEffect(Unit) {
         InspoDrag.targets.clear()
         onDispose { InspoDrag.dragging = null; InspoDrag.hover = null; InspoDrag.targets.clear(); InspoDrag.query = ""; InspoDrag.frozen = null; InspoDrag.searchOpen.clear() }
@@ -160,7 +160,7 @@ object InspoDrag {
 }
 
 /** Vaste rij (5.12, gelijk aan web): zoek- en invoerveld (filter links), uitklappen, dagknoppen bij alles, sorteren en "Nieuwe map". */
-@Composable private fun InspoToolbar(filter: String, onNewFolder: () -> Unit) {
+@Composable private fun InspoToolbar(filter: HabitFilter, onNewFolder: () -> Unit) {
     val p = LocalPal.current; val db = AppStore.db; val ctx = LocalContext.current
     Box(Modifier.stickyTop().fillMaxWidth().padding(bottom = 8.dp)) {
         HabitSearchBar(InspoDrag.query, { InspoDrag.query = it }) {
@@ -239,7 +239,7 @@ object InspoDrag {
 
 /** Uitklapbare map. Swipe rechts op de naam = hernoemen, links = knop "Verwijderen". De hele map (ook ingeklapt) is een sleepdoel. */
 @OptIn(ExperimentalFoundationApi::class)
-@Composable private fun FolderSection(f: Folder, habits: List<Habit>, expanded: Boolean, onToggle: () -> Unit, searchLabel: String?, filter: String,
+@Composable private fun FolderSection(f: Folder, habits: List<Habit>, expanded: Boolean, onToggle: () -> Unit, searchLabel: String?, filter: HabitFilter,
                                       dragAt: (String, Float) -> Unit, dropAt: (String, Float) -> Boolean, scope: CoroutineScope,
                                       handle: Modifier?, renaming: Boolean, setRenaming: (Boolean) -> Unit, onEdit: (String) -> Unit) {
     val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db
@@ -266,12 +266,12 @@ object InspoDrag {
                 f.paused, { AppStore.dbRaw.setFolderPaused(f.id, !f.paused); Ui.commit(ctx) }, onToggle) }
             if (f.system) header()
             else SwipeCard(onEdit = { setRenaming(true) }, onDelete = {
-                val name = f.name(db.lang); db.deleteFolder(f.id); Ui.commit(ctx)
+                val name = f.name(db.lang); db.deleteFolder(f.id); Ui.dropFolderFilter(f.id); Ui.commit(ctx)
                 Ui.fb = tr("folder_0_deleted_its_habits_are", name)
             }, deleteLabel = tr("delete_folder_0", f.name(db.lang))) { header() }
         }
         Expand(expanded && !renaming) { Column(Modifier.padding(top = 6.dp, start = 10.dp)) {
-            if (habits.isEmpty()) Muted(if (Ui.habitStatus != "") tr("no_habits_with_this_filter") else if (filter == ALL) tr("empty_drag_a_habit_here") else tr("no_habits_in_this_category"), 13.sp, Modifier.padding(6.dp))
+            if (habits.isEmpty()) Muted(if (Ui.habitStatus != "") tr("no_habits_with_this_filter") else tr("empty_drag_a_habit_here"), 13.sp, Modifier.padding(6.dp))
             HabitList(habits, searchLabel, dragAt, dropAt, scope, onEdit)
         } }
     }
