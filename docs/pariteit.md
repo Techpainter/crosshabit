@@ -17,7 +17,7 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 8 | 16 dec | `bce3d75` | Plakken: dubbele punt in plaats van gedachtestreepje in de melding | Algemeen | open |
 | 9 | 16 dec | `32e68f4` | Versie 5.16 | — | n.v.t. (alleen web of documentatie) |
 | 10 | 16 dec | `8376a24` | Open punten bijgewerkt voor web 5.16 en Android 5.11 | — | n.v.t. (alleen web of documentatie) |
-| 11 | 16 dec | `f138add` | Habits: filter Actief en Gepauzeerd onder Alles | Habits | open |
+| 11 | 16 dec | `f138add` | Habits: filter Actief en Gepauzeerd onder Alles | Habits | klaar (5.12/5.13) |
 | 12 | 16 dec | `65c91dc` | Avatars: alle 502 rolmodellen, ook in de zoeklijst en Leef vandaag als | Inspiratie | open |
 | 13 | 16 dec | `ed38d08` | Leef vandaag als: avatar in Dag iets groter (64) | Inspiratie | open |
 | 14 | 16 dec | `48f99c6` | Achtergrond: geen wit rondje en geen ronde hoeken tijdens het wisselen | Achtergronden | open |
@@ -45,9 +45,9 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 36 | 19 dec | `f694662` | Achtergrond en persoonskaart delen één klok op de minuut; kaart volgt een andere venstermaat | Inspiratie | open |
 | 37 | 19 dec | `281c7b9` | Zoekveld over de hele breedte met nieuwe tekst; uitleg over plakken bovenaan de zoeklijst tijdens typen | Habits | open |
 | 38 | 19 dec | `24048ef` | Habits: geen grijpstipjes meer, slepen door de rij ingedrukt te houden; uitleg bij sortering Handmatig tot de eerste keer slepen | Habits | open |
-| 39 | 19 dec | `0d59f4c` | Habits: getypt of geplakt met dagen of een tijd staat meteen in Dag (alleen een tijd = elke dag) | Habits | open |
+| 39 | 19 dec | `0d59f4c` | Habits: getypt of geplakt met dagen of een tijd staat meteen in Dag (alleen een tijd = elke dag) | Habits | klaar (5.13) |
 | 40 | 19 dec | `f7db8b8` | Habits: dikke groene rand, agenda-icoon met + of − en tooltip, statuschips per dag (vandaag donker, onthouden grijs, Eenmalig blauw); lichter groen in donker | Dag | open |
-| 41 | 19 dec | `05f18e9` | Habit bewerken: schakelaar Gepland in plaats van Alles uit (dagen onthouden), geen categorie meer | Habits | open |
+| 41 | 19 dec | `05f18e9` | Habit bewerken: schakelaar Gepland in plaats van Alles uit (dagen onthouden), geen categorie meer | Habits | klaar (5.12) |
 | 42 | 19 dec | `092ba09` | Mappen pauzeren in Habits (alles grijs, weg uit Dag); categorieën weg uit Instellingen, filters en zoeken; oude categoriepauze blijft alleen in de export | Instellingen | open |
 | 43 | 19 dec | `3b46347` | Voortgang: filter Actief en Gepauzeerd, grijsblauwe rand om gekozen map, kopbalk in mapkleur, kalender neutraal behalve afgevinkt, lagere bredere blokjes | Voortgang | open |
 | 44 | 19 dec | `6da1ac4` | Dag: naar links vegen haalt een habit alleen uit deze dag (rood vlak Verwijderen, Ongedaan maken) | Dag | klaar (5.13) |
@@ -73,17 +73,17 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 64 | 19 dec | `3e38f3a` | Dag: groepen met een greepje in plaats van klokje en stippelrondje, ingeklapt met de iconen; Voortgang filtert zoals Habits; Instellingen: zelden gebruikte groepen inklapbaar, tekst bij exporteren zonder categorieën | Voortgang | deels (5.13: greepje en ingeklapte regel met iconen; Voortgang-filter en Instellingen nog open) |
 | 65 | 19 dec | `24d7457` | Alle kaarten volgen de doorzichtigheid, lichte blur op alles wat half doorzichtig is, zachte overgang bovenaan in plaats van blur achter de tabs; CLAUDE.md en open punten bijgewerkt | — | n.v.t. (alleen web of documentatie) |
 | 66 | 19 dec | `7f11525` | Open punten: versie 25 voor Android | — | n.v.t. (alleen web of documentatie) |
-| 67 | 19 dec | `384e842` | Habitkaart: geen Vandaag meer, alleen de tijd verticaal in het midden | Habits | open |
+| 67 | 19 dec | `384e842` | Habitkaart: geen Vandaag meer, alleen de tijd verticaal in het midden | Habits | klaar (5.12) |
 | 68 | 19 dec | `bfa22fb` | Agendaknop: groene en rode rondje in licht iets doorzichtiger | Dag | open |
-| 69 | 19 dec | `f77d0e3` | Habitkaart: rechts de eerste twee tijden met +n; open eerst het doel, dan de tijden als knopjes (dagen per tijd, wijzigen, weghalen, plus) en dan de dagen | Habits | open |
+| 69 | 19 dec | `f77d0e3` | Habitkaart: rechts de eerste twee tijden met +n; open eerst het doel, dan de tijden als knopjes (dagen per tijd, wijzigen, weghalen, plus) en dan de dagen | Habits | vervangen door 499df2e (klaar) |
 | 70 | 19 dec | `881a1e9` | Dag: wisselen tussen Mezelf en een persoon zoals het menu van Apple TV; afvinken en terugzetten zakken eerst duidelijk naar achteren | Inspiratie | klaar (5.13) |
 | 71 | 19 dec | `cbd8a56` | Habitbalk klikbaar en compacter, kleinere tijdknoppen, achtergrond inklapbaar, icoon naast naam, Voortgang zonder balkjes, levendiger donkere kleuren, langere overgang bovenaan | Voortgang | open |
 | 72 | 19 dec | `13b31a0` | Pulserende ring alleen buiten de avatar: groter worden en uitfaden | Inspiratie | open |
-| 73 | 19 dec | `499df2e` | Tijden alleen in Habit bewerken, daar intypen; tik op een tijd in de habitkaart opent Habit bewerken | Habits | open |
-| 74 | 19 dec | `6922186` | Open habitkaart zonder tijden: doel en dagknoppen; bovenin één tijd met +n | Habits | open |
-| 75 | 19 dec | `4130570` | Habit bewerken: dezelfde dagenbalk als op de kaart, iets groter; Weekdays weg; rustiger afstanden in de open kaart | Habits | open |
+| 73 | 19 dec | `499df2e` | Tijden alleen in Habit bewerken, daar intypen; tik op een tijd in de habitkaart opent Habit bewerken | Habits | klaar (5.12) |
+| 74 | 19 dec | `6922186` | Open habitkaart zonder tijden: doel en dagknoppen; bovenin één tijd met +n | Habits | klaar (5.12) |
+| 75 | 19 dec | `4130570` | Habit bewerken: dezelfde dagenbalk als op de kaart, iets groter; Weekdays weg; rustiger afstanden in de open kaart | Habits | klaar (5.13) |
 | 76 | 19 dec | `cccb382` | Dikkere randen, plus bij To-do's zonder vlak, s van To-do's heel, potlood in open habit, v-tje klapt zelf open en dicht | Dag | open |
-| 77 | 19 dec | `ad14962` | Doel onder de naam in een open habitkaart | Habits | open |
+| 77 | 19 dec | `ad14962` | Doel onder de naam in een open habitkaart | Habits | klaar (5.12) |
 | 78 | 20 dec | `b048ae2` | Persoonsnamen uit opmerkingen, documentatie en testnamen gehaald | — | n.v.t. (alleen web of documentatie) |
 | 79 | 20 dec | `d57b2ed` | Wensen op naam van Techpainter in opmerkingen, documentatie en testnamen | — | n.v.t. (alleen web of documentatie) |
 | 80 | 20 dec | `280cef8` | Regel over namen in commits, code en documentatie | — | n.v.t. (alleen web of documentatie) |
@@ -94,16 +94,16 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 85 | 20 dec | `80bbc7f` | Nu-lijn in de kleur van de habit, randen overal iets dikker | Dag | n.v.t. (vervangen door ee470ce) |
 | 86 | 20 dec | `ee470ce` | Nu-lijn zonder vlak: op de grens tussen habits of onder Gepland; in donker wit met grijsblauwe tekst | Dag | klaar (5.13) |
 | 87 | 20 dec | `6807bf0` | Doel klapt mee open onder de naam, rustig uitklappen zoals in Voortgang | Voortgang | open |
-| 88 | 20 dec | `80b40b4` | Dagenbalk heel zichtbaar, zonder doel geen lege regel, naam en inhoud iets naar links | Habits | open |
-| 89 | 20 dec | `151cfd2` | Habiticoon groot en half doorzichtig achter de tekst; naam, doel en dagknoppen naar links | Habits | open |
+| 88 | 20 dec | `80b40b4` | Dagenbalk heel zichtbaar, zonder doel geen lege regel, naam en inhoud iets naar links | Habits | klaar (5.13) |
+| 89 | 20 dec | `151cfd2` | Habiticoon groot en half doorzichtig achter de tekst; naam, doel en dagknoppen naar links | Habits | klaar (5.13) |
 | 90 | 20 dec | `e43a678` | Habiticoon in een vakje linksboven, naam op twee regels, tijd klein onder de schakelaar | Algemeen | open |
 | 91 | 20 dec | `b0f351e` | Naam blijft naast het icoon staan, doel kleiner op hoogstens twee regels met afstand tot het v-tje | Algemeen | open |
-| 92 | 20 dec | `b292419` | Open habitkaart compacter; tijd op een lijn met het doel | Habits | open |
-| 93 | 20 dec | `75b3c02` | Habitkaart volgens de schets: groot icoonvak, vette naam, doel met klokje en tijd, brede dagenbalk | Habits | open |
-| 94 | 20 dec | `89247f8` | Tijd altijd in de onderste rij: dagknoppen en tijd gelijk met en zonder doel | Habits | open |
+| 92 | 20 dec | `b292419` | Open habitkaart compacter; tijd op een lijn met het doel | Habits | klaar (5.12) |
+| 93 | 20 dec | `75b3c02` | Habitkaart volgens de schets: groot icoonvak, vette naam, doel met klokje en tijd, brede dagenbalk | Habits | klaar (5.13) |
+| 94 | 20 dec | `89247f8` | Tijd altijd in de onderste rij: dagknoppen en tijd gelijk met en zonder doel | Habits | klaar (5.12) |
 | 95 | 20 dec | `acd13d2` | Icoonvak iets donkerder dan de kaartkleur eronder | Algemeen | open |
 | 96 | 20 dec | `ea42d39` | Icoonvak iets kleiner, meer ruimte voor lange namen | Algemeen | open |
-| 97 | 20 dec | `4138465` | Dichte habitkaart zonder tijd | Habits | open |
+| 97 | 20 dec | `4138465` | Dichte habitkaart zonder tijd | Habits | klaar (5.12) |
 | 98 | 20 dec | `e62da0a` | Frissere pastelkleuren, verloop van boven naar onder, icoon tikbaar voor de icoonkiezer, donkerdere achtergrond bij Habit bewerken | Achtergronden | open |
 | 99 | 20 dec | `cec0b54` | Glasachtige rand op habits, mapbalken en kaarten in Voortgang en Dag | Voortgang | open |
 | 100 | 20 dec | `9ecf460` | Geen kleur meer buiten het glasrandje van een habit | Algemeen | open |
@@ -131,9 +131,9 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 122 | 20 dec | `0c477a3` | Ingedrukte lijn tot de randen; Instellingen zonder gestapelde vlakken; overgang bovenaan alleen achter datum en tabs | Instellingen | klaar (5.13) |
 | 123 | 20 dec | `5739717` | Habitnaam gelijk met de bovenkant van het icoonvak, tijd klein en grijs eronder met +n | Algemeen | open |
 | 124 | 20 dec | `76d7e44` | Today zonder schaduw bovenin | Dag | open |
-| 125 | 20 dec | `41179bf` | Dagknopjes als ingedrukte vakjes | Habits | open |
+| 125 | 20 dec | `41179bf` | Dagknopjes als ingedrukte vakjes | Habits | klaar (5.13) |
 | 126 | 20 dec | `ee44bbc` | Today met licht randje bovenin | Dag | open |
-| 127 | 20 dec | `44ac2b8` | Dagenbalk als verzonken bakje met knopjes in eigen kleuren | Habits | open |
+| 127 | 20 dec | `44ac2b8` | Dagenbalk als verzonken bakje met knopjes in eigen kleuren | Habits | klaar (5.13) |
 | 128 | 20 dec | `2bb724b` | Dag: naar links vegen toont een verwijderknop zoals bij personen | Inspiratie | klaar (5.13) |
 | 129 | 20 dec | `1dc99d5` | Habit bewerken sluit zoals het opkwam | Habits | open |
 | 130 | 20 dec | `0e918c7` | Bij wisselen van tab blijft de scrollpositie gelijk | Algemeen | open |
@@ -145,8 +145,8 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 136 | 20 dec | `80d2f81` | Grote avatar in Dag verzonken | Inspiratie | open |
 | 137 | 20 dec | `bb82df2` | Webversie toont de datum van de build in plaats van een versienummer | — | n.v.t. (alleen web of documentatie) |
 | 138 | 21 dec | `2ffa10f` | Salie accenten, omlijnde dagbalk, mapchips onder de voortgang en veeranimatie | Voortgang | open |
-| 139 | 21 dec | `03253b2` | Dagknoppen weer als verzonken bakje zonder lichte rand, gedempt salie | Habits | open |
-| 140 | 21 dec | `467075e` | Once met even donkere rand als de dagknoppen, aan-stand voller salie | Habits | open |
+| 139 | 21 dec | `03253b2` | Dagknoppen weer als verzonken bakje zonder lichte rand, gedempt salie | Habits | klaar (5.13) |
+| 140 | 21 dec | `467075e` | Once met even donkere rand als de dagknoppen, aan-stand voller salie | Habits | klaar (5.13) |
 | 141 | 21 dec | `8359aed` | Geen achtergrondknop meer achter Today | Achtergronden | open |
 | 142 | 21 dec | `d49d5be` | Mapchips overal even compact en gecentreerd, quote en instellingen in salie | Instellingen | open |
 | 143 | 21 dec | `8e3d3cb` | Zoekvelden overal licht | Habits | open |
@@ -161,11 +161,11 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 152 | 21 dec | `c4eda3b` | Quote met salie verloop, Mezelf-regel in salie, zoekwoord blijft staan na springen, gelijke dagknoplijnen, kleinere keuzeknoppen | Dag | open |
 | 153 | 21 dec | `ddd06af` | Keuzeknoppen in Instellingen Dag weer op de oude maat | Instellingen | open |
 | 154 | 21 dec | `1d35a78` | Dagknoppen weer met dunne lijntjes, doorzichtiger groen, verloop op Mezelf | Dag | open |
-| 155 | 21 dec | `3f67390` | Binnenschaduw langs de rand van de dagknoppenbalk | Habits | open |
-| 156 | 21 dec | `fcc75b1` | Dagknoppenbalk zonder binnenschaduw langs de rand | Habits | open |
+| 155 | 21 dec | `3f67390` | Binnenschaduw langs de rand van de dagknoppenbalk | Habits | vervangen door fcc75b1 |
+| 156 | 21 dec | `fcc75b1` | Dagknoppenbalk zonder binnenschaduw langs de rand | Habits | klaar (5.13) |
 | 157 | 21 dec | `edfa5a5` | Springen naar een habit of persoon korter en rustiger | Inspiratie | open |
 | 158 | 21 dec | `af5acd6` | Minder beweging: geen animatie bij springen | Algemeen | open |
-| 159 | 21 dec | `321bd48` | Dagknoppen aan: niet doorzichtig, iets lichter groen | Habits | open |
+| 159 | 21 dec | `321bd48` | Dagknoppen aan: niet doorzichtig, iets lichter groen | Habits | klaar (5.12) |
 | 160 | 21 dec | `e666379` | Springen naar een habit of persoon stopt eerder | Inspiratie | open |
 | 161 | 21 dec | `ad7336a` | Donkere modus: achtergrond iets lichter dan de kaarten | Achtergronden | open |
 | 162 | 21 dec | `6f91dcc` | Grote avatar in Dag alleen met binnenschaduw | Inspiratie | open |
@@ -177,7 +177,7 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 168 | 21 dec | `a167266` | Avatars in Inspiratie alleen met binnenschaduw | Inspiratie | open |
 | 169 | 21 dec | `724f127` | Ongesorteerd doorzichtiger; elke keer openklappen geeft een nieuwe quote | Habits | open |
 | 170 | 21 dec | `796c31e` | Achtergrondafbeelding in Instellingen compacter | Instellingen | open |
-| 171 | 21 dec | `bc33220` | Ongesorteerd ook te pauzeren | Habits | open |
+| 171 | 21 dec | `bc33220` | Ongesorteerd ook te pauzeren | Habits | klaar (5.12) |
 | 172 | 21 dec | `e52968b` | Leef als een bekend persoon: alle habits in Dag, ook die met geschatte dagen | Inspiratie | open |
 | 173 | 21 dec | `5808997` | Label Inschatting weg | Algemeen | open |
 | 174 | 21 dec | `1538f40` | Murakami: achtergronden (drie liggend, drie staand) | Achtergronden | open |
@@ -218,3 +218,4 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 - W16 (wens van Techpainter, 22 dec): tijd van een afspraak op één lijn met de tijden van de habits; Cal en To-do op één lijn; bij de hele dag Cal rechts en geen tekst Hele dag; to-do met tijd met verloop (ook op web) | klaar (5.13)
 - E2/G (5.13, gelijk aan web): één filter voor Dag, Habits en Voortgang: zoeken, Alles, Actief en Gepauzeerd (Habits en Voortgang), mappen (meerdere); menu blijft open; gekozen mappen als chips in de mapkleur, in Dag onder de voortgangsbalk | klaar (5.13)
 - W17 (wens van Techpainter, 22 dec): afspraken zonder chip Cal; kalendericoon in het icoonvak als de habits iconen hebben (namen op één lijn), anders alleen het icoon bij de afspraak; 18 in Groot; to-do's op één lijn met de habits, met of zonder icoonvak (ook op web) | klaar (5.13)
+- Habits (5.13, gelijk aan web): kaart 13 rondom, icoonvak 44 met emoji 25, naam 16,5 vet, tijd 12,5; doel en dagenbalk links onder het icoon; dagenbalk 200 × 38; Once 61 × 34; groene rand 3; mapbalk 52 hoog; schakelaars overal zoals de agendaschakelaar; melding met Ongedaan na de agendaschakelaar en na een getypte habit | klaar (5.13)

@@ -1139,5 +1139,7 @@
  "myself_appt_1": "1 afspraak",
  "myself_appts_0": "{0} afspraken",
  "and_join": " en ",
- "myself_line_0": "{0} vandaag bij Jezelf"
+ "myself_line_0": "{0} vandaag bij Jezelf",
+ "schedule_activated": "Schema geactiveerd",
+ "schedule_deactivated": "Schema gedeactiveerd"
 }

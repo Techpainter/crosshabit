@@ -1139,5 +1139,7 @@
  "myself_appt_1": "1 cita",
  "myself_appts_0": "{0} citas",
  "and_join": " y ",
- "myself_line_0": "{0} hoy en Tú mismo"
+ "myself_line_0": "{0} hoy en Tú mismo",
+ "schedule_activated": "Horario activado",
+ "schedule_deactivated": "Horario desactivado"
 }

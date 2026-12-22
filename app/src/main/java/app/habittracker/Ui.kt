@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -527,9 +528,10 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
 }
 @Composable fun SwitchLine(title: String, desc: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
     val p = LocalPal.current
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(role = Role.Switch) { onChange(!checked) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    // 5.13 (gelijk aan web): dezelfde schakelaar als de agendaschakelaar; de hele rij is de knop
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).toggleable(checked, role = Role.Switch) { onChange(it) }.heightIn(min = 48.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 8.dp)) { Body(title, 14.sp); if (desc != null) Muted(desc, 12.sp) }
-        Switch(checked = checked, onCheckedChange = onChange, colors = appSwitchColors())
+        Box(Modifier.padding(end = 4.dp)) { MiniSwitch(checked) }
     }
 }
 /** Tijdknop: toont "09:00" of "--:--", opent de tijdkiezer; optioneel wissen (= geen tijdstip). */
@@ -574,16 +576,24 @@ fun pickDate(ctx: Context, initial: String, min: String? = null, onPick: (String
 /** Weekdagen Ma t/m Zo aan te tikken. */
 @Composable fun WeekdayPicker(days: Set<Int>, off: Boolean = false, onChange: (Set<Int>) -> Unit) {
     val p = LocalPal.current; val letters = dayLetters(AppStore.db.lang)
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    // 5.13 (gelijk aan web, 19 dec): dezelfde dagenbalk als op de habitkaart (verzonken bakje), iets groter en over de hele breedte
+    val tray = if (p.dark) Color.Black.copy(alpha = .38f) else Color(0xFF281E0F).copy(alpha = .12f)
+    val divider = if (p.dark) Color.Black.copy(alpha = .55f) else Color(0xFF281E0F).copy(alpha = .22f)
+    Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(10.dp)).background(tray)
+        .drawBehind { drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(if (p.dark) Color.Black.copy(alpha = .7f) else Color(0xFF281E0F).copy(alpha = .3f), Color.Transparent), 0f, 4.dp.toPx()), size = Size(size.width, 4.dp.toPx())) }
+        .padding(2.dp).testTag("dagenbalk")) {
         for (d in 1..7) {
             val on = d in days
             // 5.12 (gelijk aan web): staat het schema uit, dan zijn de onthouden dagen grijsblauw
-            val fill = if (on && off) wkPickColor(p) else if (on) p.accBtn else p.surface
-            Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(8.dp)).background(fill)
-                .border(1.dp, if (on && !off) p.accBtn else p.line, RoundedCornerShape(8.dp))
+            val fill = if (on && off) wkPickColor(p) else if (on) wkOnColor(p) else if (p.dark) Color.White.copy(alpha = .05f) else Color.White.copy(alpha = .55f)
+            val first = d == 1; val last = d == 7
+            Box(Modifier.weight(1f).fillMaxHeight()
+                .clip(RoundedCornerShape(topStart = if (first) 8.dp else 0.dp, bottomStart = if (first) 8.dp else 0.dp, topEnd = if (last) 8.dp else 0.dp, bottomEnd = if (last) 8.dp else 0.dp))
+                .background(fill)
+                .drawBehind { if (!first) drawRect(divider, Offset.Zero, Size(1.dp.toPx(), size.height)) }
                 .clickable(role = Role.Checkbox) { onChange(if (on) days - d else days + d) }
                 .semantics { contentDescription = letters[d - 1]; stateDescription = if (on) tr("on") else tr("off") }, contentAlignment = Alignment.Center) {
-                Text(letters[d - 1], color = if (on && !off) p.onBtn else p.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(letters[d - 1], color = if (on && !off) wkOnInk(p) else p.ink, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
             }
         }
     }
@@ -673,7 +683,7 @@ fun planSummary(days: Set<Int>, times: List<String>, lang: String): String {
         if (timeMsg.isNotEmpty()) Text(timeMsg, color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp).testTag("tijd-melding")
             .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
         Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
-            Box(Modifier.weight(1f)) { selTime?.let { Legend(tr("days_for_time_0", it)) } ?: Legend(tr("weekdays")) }
+            Box(Modifier.weight(1f)) { selTime?.let { Legend(tr("days_for_time_0", it)) } }       // 5.13 (gelijk aan web): geen kopje Weekdagen meer
             if (scheduleSwitch) Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp))
                 .clickable(role = Role.Switch) { if (scheduled) scheduled = false else { scheduled = true; if (days.isEmpty()) days = ALL_DAYS } }
                 .semantics(mergeDescendants = true) { stateDescription = if (scheduled) tr("on") else tr("off") }.testTag("gepland-schakelaar")
@@ -710,9 +720,8 @@ fun planSummary(days: Set<Int>, times: List<String>, lang: String): String {
 @Composable fun MiniSwitch(on: Boolean) {
     val p = LocalPal.current
     val x by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, label = "mini-sw")
-    Box(Modifier.size(44.dp, 26.dp).clip(RoundedCornerShape(13.dp)).background(if (on) p.sage else if (p.dark) Color(0xFF3A3F47) else Color(0xFFE6DED0))) {
-        Box(Modifier.offset(x = 3.dp + 18.dp * x, y = 3.dp).size(20.dp).clip(CircleShape).background(Color.White))
-    }
+    @Suppress("UNUSED_VARIABLE") val unused = p
+    SwitchLook(on, x)
 }
 @Composable fun SmallChip(text: String, description: String, onClick: () -> Unit) {
     val p = LocalPal.current

@@ -1139,5 +1139,7 @@
  "myself_appt_1": "1 appointment",
  "myself_appts_0": "{0} appointments",
  "and_join": " and ",
- "myself_line_0": "{0} today under Yourself"
+ "myself_line_0": "{0} today under Yourself",
+ "schedule_activated": "Schedule activated",
+ "schedule_deactivated": "Schedule deactivated"
 }

@@ -1,5 +1,6 @@
 package app.habittracker
 
+import kotlinx.coroutines.launch
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -42,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.geometry.Offset
@@ -112,28 +114,28 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
     val content = @Composable {
         Column(Modifier.fillMaxWidth().then(dragHandle).testTag("habitkaart")
             .bringIntoViewRequester(bring).graphicsLayer { scaleX = grow.value; scaleY = grow.value; alpha = if (paused) .45f else 1f }
-            .glassCard(p, shape, bg, if (ring) BorderStroke(2.dp, p.sage) else if (green) BorderStroke(2.dp, p.add) else null)
-            .padding(start = 10.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)) {
+            .glassCard(p, shape, bg, if (ring) BorderStroke(2.dp, p.sage) else if (green) BorderStroke(3.dp, if (p.dark) Color(0xFF4FAE6E) else Color(0xFF2F7D47)) else null)       // 5.13 (gelijk aan web): 3 dik, plangroen
+            .padding(13.dp)) {          // 5.13 (gelijk aan web): 13 rondom
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // icoonvak: iets donkerder dan de kaart, zonder schaduw; tik = icoon kiezen
-                Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (p.dark) Color.White.copy(alpha = .07f) else Color.Black.copy(alpha = .06f))
+                Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (p.dark) Color.White.copy(alpha = .07f) else Color(0xFF281E0F).copy(alpha = .07f))
                     .clickable(role = Role.Button, onClickLabel = tr("choose_icon_for_0", name)) { picking = true }
                     .semantics { contentDescription = tr("choose_icon_for_0", name) }.testTag("ri-emoji"), contentAlignment = Alignment.Center) {
                     if (h.icon.isNullOrEmpty()) Box(Modifier.clearAndSetSemantics { }) { SmileyPlus(20.dp) }
-                    else Text(Emoji.show(h.icon, ""), fontSize = 22.sp, modifier = Modifier.clearAndSetSemantics { })
+                    else Text(Emoji.show(h.icon, ""), fontSize = 25.sp, lineHeight = 30.sp, modifier = Modifier.clearAndSetSemantics { })
                 }
                 Spacer(Modifier.width(10.dp))
                 // naam (tik = open/dicht) met klein de tijd eronder
                 Column(Modifier.weight(1f).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = toggle)
                     .semantics { stateDescription = if (open) tr("expanded") else tr("collapsed") }.testTag("hc-name")) {
-                    Text(name, color = p.ink, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(name, color = p.ink, fontSize = 16.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val times = h.times
-                    if (times.isNotEmpty()) Text(times.first() + if (times.size > 1) "  +${times.size - 1}" else "", color = p.muted, fontSize = 12.sp, lineHeight = 16.sp,
+                    if (times.isNotEmpty()) Text(times.first() + if (times.size > 1) " +${times.size - 1}" else "", color = if (p.dark) p.muted else Color(0xFF4A443C), fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(top = 1.dp).testTag("hc-when"))
                 }
                 // v-tje: draait soepel 180 graden met een lichte veer
                 val rot by animateFloatAsState(if (open) 180f else 0f, if (reduced) tween(0) else spring(dampingRatio = .62f, stiffness = Spring.StiffnessMediumLow), label = "chev")
-                Box(Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = if (open) tr("collapsed") else tr("expanded"), onClick = toggle),
+                Box(Modifier.size(24.dp, 48.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClickLabel = if (open) tr("collapsed") else tr("expanded"), onClick = toggle),
                     contentAlignment = Alignment.Center) {
                     Canvas(Modifier.size(12.dp).rotate(rot)) {
                         val w = 1.8.dp.toPx()
@@ -141,18 +143,19 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
                         drawLine(p.ink, Offset(size.width / 2, size.height * .75f), Offset(size.width, size.height * .3f), w, StrokeCap.Round)
                     }
                 }
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(8.dp))
                 PlanSwitch(h)
             }
             AnimatedVisibility(open, enter = if (reduced) fadeIn(tween(0)) else expandVertically(spring(dampingRatio = .78f, stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(220)),
                 exit = if (reduced) fadeOut(tween(0)) else shrinkVertically(tween(240)) + fadeOut(tween(180))) {
-                Column(Modifier.padding(start = 54.dp, top = 8.dp)) {
+                // 5.13 (gelijk aan web, 20 dec): doel en dagenbalk beginnen links, onder het icoonvak
+                Column(Modifier.padding(top = 12.dp)) {
                     h.goal?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, color = p.muted, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 8.dp).testTag("habit-doel"))
+                        Text(it, color = p.muted, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 10.dp).testTag("habit-doel"))
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        WeekButtons(h, Modifier.weight(1f))
-                        Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = tr("edit")) { onEdit() }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        WeekButtons(h)
+                        Box(Modifier.size(34.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = tr("edit")) { onEdit() }
                             .semantics { contentDescription = tr("edit") + ": " + name }.testTag("habit-bewerk"), contentAlignment = Alignment.Center) {
                             SvgPaths(listOf("M4.5 19.5h3.8L18.6 9.2a2.2 2.2 0 0 0-3.1-3.1L5.2 16.4z", "M14 7.6l3.1 3.1"), 17.dp, p.muted, 1.9f)
                         }
@@ -171,17 +174,17 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
     val p = LocalPal.current; val db = AppStore.db; val ctx = LocalContext.current; val now = today()
     val on = db.inAgenda(h, now)
     val x by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = .7f, stiffness = Spring.StiffnessMedium), label = "sw")
-    Box(Modifier.size(48.dp).clickable(role = Role.Switch) {
-        val d = AppStore.db
+    val view = LocalView.current
+    Box(Modifier.size(52.dp).clickable(role = Role.Switch) {
+        val d = AppStore.db; val before = d.schedSnap(h.id) ?: return@clickable
         if (on) { if (d.onceAdded(h, now)) d.setOnce(h.id, false, now); if (d.schedOn(h)) d.setSchedule(h.id, false, emptySet(), now) }
-        else { d.setSchedule(h.id, true, d.formDays(h), now); Ui.circle(0); if (h.time != null) Ui.askNotifPermission() }
-        Ui.commit(ctx)
+        else { d.setSchedule(h.id, true, d.formDays(h), now); h.skipDates = h.skipDates.filter { it != now }; Ui.circle(0); if (h.time != null) Ui.askNotifPermission() }
+        Ui.commit(ctx); Feedback.haptic(view)
+        // 5.13 (gelijk aan web): na elke actie een melding met Ongedaan
+        Ui.scope?.launch { if (Ui.toast(tr(if (on) "schedule_deactivated" else "schedule_activated"), tr("habit_undo"), TODAY_TOAST_MS)) { AppStore.db.schedRestore(h.id, before); Ui.commit(ctx) } }
     }.semantics { contentDescription = tr(if (on) "take_off_daylist" else "put_on_daylist") + ": " + h.name(db.lang); toggleableState = ToggleableState(on) }
         .testTag("daglijst-knop"), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(44.dp, 26.dp).clip(RoundedCornerShape(13.dp)).background(if (on) p.sage else if (p.dark) Color(0xFF3A3F47) else Color(0xFFE6DED0))
-            .drawBehind { drawRect(Color.Black.copy(alpha = if (p.dark) .25f else .08f), Offset.Zero, androidx.compose.ui.geometry.Size(size.width, 1.5f.dp.toPx())) }) {
-            Box(Modifier.offset(x = 3.dp + 18.dp * x, y = 3.dp).size(20.dp).clip(CircleShape).background(Color.White))
-        }
+        SwitchLook(on, x)
     }
 }
 
@@ -193,36 +196,54 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
     val showOnce = wd !in picked; val onceOn = showOnce && db.onceAdded(h, now)
     val tray = if (p.dark) Color.Black.copy(alpha = .38f) else Color(0xFF281E0F).copy(alpha = .12f)
     val divider = if (p.dark) Color.Black.copy(alpha = .55f) else Color(0xFF281E0F).copy(alpha = .22f)
-    Row(modifier.testTag("dagknoppen"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(10.dp)).background(tray).padding(2.dp)
+    // 5.13 (gelijk aan web): een verzonken bakje van 200 breed en 38 hoog, met schaduw aan de binnenkant
+    Row(modifier.testTag("dagknoppen"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.width(200.dp).height(38.dp).clip(RoundedCornerShape(10.dp)).background(tray)
+            .drawBehind { drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(if (p.dark) Color.Black.copy(alpha = .7f) else Color(0xFF281E0F).copy(alpha = .3f), Color.Transparent), 0f, 4.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 4.dp.toPx())) }
+            .padding(2.dp)
             .semantics { contentDescription = tr("weekdays") }) {
             for (d in 1..7) {
                 val sel = d in picked
                 val bgc = when { sel && green -> wkOnColor(p); sel && !onceOn -> wkPickColor(p); else -> if (p.dark) Color.White.copy(alpha = .05f) else Color.White.copy(alpha = .55f) }
                 val first = d == 1; val last = d == 7
-                Box(Modifier.weight(1f).height(30.dp)
+                Box(Modifier.weight(1f).height(34.dp)
                     .clip(RoundedCornerShape(topStart = if (first) 8.dp else 0.dp, bottomStart = if (first) 8.dp else 0.dp, topEnd = if (last) 8.dp else 0.dp, bottomEnd = if (last) 8.dp else 0.dp))
                     .background(bgc)
                     .drawBehind { if (!first) drawRect(divider, Offset.Zero, androidx.compose.ui.geometry.Size(1.dp.toPx(), size.height)) }
                     .clickable(role = Role.Checkbox) { AppStore.db.toggleDay(h.id, d, now); Ui.commit(ctx) }
                     .semantics { contentDescription = java.time.DayOfWeek.of(d).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.forLanguageTag(db.lang)); toggleableState = ToggleableState(sel) }
                     .testTag("dagknop-$d"), contentAlignment = Alignment.Center) {
-                    Text(letters[d - 1], color = if (sel && green) wkOnInk(p) else p.ink, fontSize = 12.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, maxLines = 1,
+                    Text(letters[d - 1], color = if (sel && green) wkOnInk(p) else p.ink, fontSize = 13.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, maxLines = 1,
                         modifier = Modifier.clearAndSetSemantics { })
                 }
             }
         }
         // Once (alleen als vandaag geen gekozen dag is); anders een lege plek van dezelfde breedte, zodat de balk niet verspringt
         val onceMod = Modifier.height(34.dp).widthIn64()
-        if (showOnce) Box(onceMod.clip(RoundedCornerShape(10.dp)).background(if (onceOn) wkOnColor(p) else Color.Transparent)
+        if (showOnce) Box(onceMod.clip(RoundedCornerShape(10.dp)).background(if (onceOn) wkOnColor(p) else if (p.dark) Color(0xFF2E3238) else Color(0xFFECE8E1))
             .border(2.dp, if (p.dark) Color.Black.copy(alpha = .52f) else Color(0xFF281E0F).copy(alpha = .19f), RoundedCornerShape(10.dp))
             .clickable(role = Role.Checkbox) { val x = AppStore.db; if (onceOn) x.setOnce(h.id, false, now) else { x.setOnce(h.id, true, now); Ui.circle(0) }; Ui.commit(ctx) }
             .semantics { contentDescription = if (onceOn) tr("chip_once_sr") else tr("chip_once"); toggleableState = ToggleableState(onceOn) }.testTag("once-knop"),
             contentAlignment = Alignment.Center) {
-            Text(tr("chip_once"), color = if (onceOn) wkOnInk(p) else p.ink, fontSize = 12.sp, fontWeight = if (onceOn) FontWeight.Bold else FontWeight.Medium, maxLines = 1,
+            Text(tr("chip_once"), color = if (onceOn) wkOnInk(p) else p.ink, fontSize = 13.5.sp, fontWeight = if (onceOn) FontWeight.Bold else FontWeight.Medium, maxLines = 1,
                 modifier = Modifier.padding(horizontal = 10.dp).clearAndSetSemantics { })
         } else Spacer(onceMod)
     }
 }
 
-private fun Modifier.widthIn64(): Modifier = this.then(Modifier.width(64.dp))
+private fun Modifier.widthIn64(): Modifier = this.then(Modifier.width(61.dp))
+
+/**
+ * 5.13 (gelijk aan web, 20 dec): alle schakelaars zien eruit als de agendaschakelaar (44 bij 26): schaduw aan de binnenkant, een rand,
+ * grijs uit en salie aan, met een witte knop met schaduw. [x] = 0 (uit) tot 1 (aan), voor de beweging.
+ */
+@Composable fun SwitchLook(on: Boolean, x: Float = if (on) 1f else 0f) {
+    val p = LocalPal.current
+    val off = if (p.dark) Color(0xFF3A3F46) else Color(0xFFE4DFD6); val offLine = if (p.dark) Color(0xFF4A5058) else Color(0xFFCFC7BA)
+    val track = if (on) p.sage else off
+    val line = if (on) androidx.compose.ui.graphics.lerp(p.sage, Color.Black, .2f) else offLine
+    Box(Modifier.size(44.dp, 26.dp).clip(RoundedCornerShape(13.dp)).background(track).border(2.dp, line, RoundedCornerShape(13.dp))
+        .drawBehind { drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black.copy(alpha = if (on) .30f else .22f), Color.Transparent), 0f, 4.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 4.dp.toPx())) }) {
+        Box(Modifier.offset(x = 3.dp + 18.dp * x, y = 3.dp).size(20.dp).shadow(3.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black).clip(CircleShape).background(Color.White))
+    }
+}

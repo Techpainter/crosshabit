@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -56,6 +57,14 @@ class ParityShots {
     @Test fun schermen() {
         show(); shot("day-light")
         tab("Habits"); shot("habits-light")
+        // een map open met de habitkaarten, en de eerste kaart open
+        rule.onAllNodes(androidx.compose.ui.test.hasTestTag("map-kop") and androidx.compose.ui.test.hasText("Kindness", substring = true)).onFirst().performClick(); rule.waitForIdle()
+        shot("habits2-light")
+        rule.onAllNodesWithTag("hc-name").onFirst().performClick(); rule.waitForIdle(); shot("habits3-light")
+        rule.onAllNodesWithTag("habit-bewerk").onFirst().performClick(); rule.waitForIdle(); shot("edit-light")
+        rule.runOnIdle { Ui.overlay = null }; rule.waitForIdle()
+        rule.onAllNodesWithTag("hc-name").onFirst().performClick()
+        rule.onAllNodes(androidx.compose.ui.test.hasTestTag("map-kop") and androidx.compose.ui.test.hasText("Kindness", substring = true)).onFirst().performClick(); rule.waitForIdle()
         tab("Inspiration"); shot("insp-light")
         tab("Progress"); shot("prog-light")
         rule.runOnIdle { db.settings.theme = "dark"; Ui.commit(app) }

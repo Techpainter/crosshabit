@@ -19,7 +19,7 @@ object ImportFlow {
 
     /**
      * Eén getypte regel in Habits: tijd en dagen aan het begin of einde worden herkend en een regel met ";" of een punt wordt gesplitst (nooit overgeslagen).
-     * Eén gewoonte: geen melding (het vinkje bij de plus is genoeg). Meer dan één: melding met Ongedaan maken. Geeft null bij succes, anders de melding.
+     * Altijd een melding met Ongedaan maken (5.13, gelijk aan web). Geeft null bij succes, anders de melding.
      */
     fun habitLine(ctx: Context, line: String): String? {
         val db = AppStore.dbRaw
@@ -29,7 +29,8 @@ object ImportFlow {
         val rec = db.importHabits(items)
         if (rec.habits.isEmpty()) return tr("already_in_list")
         Ui.commit(ctx)
-        if (rec.habits.size > 1) offerUndo(ctx, tr("import_done_habits", rec.habits.size), rec)
+        // 5.13 (gelijk aan web): ook bij één gewoonte een melding "… toegevoegd" met Ongedaan maken
+        offerUndo(ctx, if (rec.habits.size == 1) tr("0_added", db.habit(rec.habits[0])?.name(db.lang) ?: "") else tr("import_done_habits", rec.habits.size), rec)
         return null
     }
 

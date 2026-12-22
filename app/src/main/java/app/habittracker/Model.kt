@@ -656,6 +656,10 @@ class Db(
         return before
     }
     /** Ongedaan van [setInToday]. */
+    /** 5.13 (gelijk aan web): momentopname van de planning van een habit, voor Ongedaan. */
+    class SchedSnap(val active: Boolean, val days: Set<Int>, val start: String?, val once: List<String>, val skip: List<String>)
+    fun schedSnap(id: String): SchedSnap? = habit(id)?.let { SchedSnap(it.active, it.days.toSet(), it.startDate, it.onceDates.toList(), it.skipDates.toList()) }
+    fun schedRestore(id: String, s: SchedSnap) { habit(id)?.let { it.active = s.active; it.days = s.days; it.startDate = s.start; it.onceDates = s.once; it.skipDates = s.skip } }
     fun restoreToday(id: String, before: TodayState) { habit(id)?.let { it.onceDates = before.once.toList(); it.skipDates = before.skip.toList() } }
 
     /* ---------------- 5.12 (gelijk aan web, versie 25-27): dagknoppen en Once op de habitkaart ---------------- */
@@ -1159,6 +1163,8 @@ class Db(
             val it = keep[i]
             val h = createHabit(it.text, it.time, it.days?.toSet() ?: ALL_DAYS, null)
             h.created = now + (keep.size - 1 - i)                              // Nieuwste: de eerste regel is de nieuwste
+            // 5.13 (gelijk aan web, 19 dec): met dagen of een tijd staat hij meteen in Dag (alleen een tijd = elke dag); zonder beide alleen in de bibliotheek
+            if (!it.days.isNullOrEmpty() || it.time != null) { h.active = true; h.startDate = today() }
             toTopOfUnsorted(h); ids += h.id
         }
         return ImportRecord(habits = ids.reversed())

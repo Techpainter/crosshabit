@@ -215,7 +215,7 @@ object InspoDrag {
             if (highlighted) androidx.compose.foundation.BorderStroke(2.dp, p.acc) else null, shadow = !fixed)
         .clickable(role = Role.Button, onClick = onToggle)
         .semantics { contentDescription = description; stateDescription = if (expanded) tr("expanded") else tr("collapsed") }
-        .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp).heightIn(min = 44.dp).testTag("map-kop"), verticalAlignment = Alignment.CenterVertically) {
+        .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp).heightIn(min = 44.dp).testTag("map-kop"), verticalAlignment = Alignment.CenterVertically) {      // 5.13 (gelijk aan web): 52 hoog
         val dim = if (fixed && !highlighted) .5f else 1f
         val tint = if (highlighted) p.acc else p.muted
         val fade = if (paused) .45f else 1f

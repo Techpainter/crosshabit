@@ -136,7 +136,7 @@ private fun habitCandidates(db: Db): List<PersonSearch.Candidate> {
                 Modifier.scrollToTopOnFocus().weight(1f).focusRequester(focus).onFocusChanged { focused = it.isFocused }
                     .semantics { stateDescription = if (open) trn("n_results", res.hits.size) else "" }.testTag("habits-zoekveld"),
                 singleLine = false, maxLines = if (multi) 6 else 1,
-                placeholder = { Text(tr("search_or_add_habits"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                placeholder = { FitText(tr("search_or_add_habits"), 14f, 11.5f, p.muted) },      // 5.13 (gelijk aan web): 14, kleiner als het niet past
                 leadingIcon = { FilterButton("insp") },
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {

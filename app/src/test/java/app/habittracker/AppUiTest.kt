@@ -379,6 +379,22 @@ class AppUiTest {
         assertNull("daarna Jezelf", db.overridePerson(today)); rule.onNodeWithText("Tandarts").assertExists()
     }
 
+    /** 5.13 (gelijk aan web): de agendaschakelaar en een getypte habit geven een melding met Ongedaan. */
+    @Test fun p513_habits_meldingenMetOngedaan() {
+        val m = db.habits.first { it.customName == "Water drinken" }; db.setActive(m.id, false); AppStore.save()
+        show(); tab("Habits")
+        rule.onNodeWithContentDescription("Op daglijst zetten: Water drinken", substring = true).performScrollTo().performClick(); rule.waitForIdle()
+        assertTrue(db.habit(m.id)!!.active); assertEquals(trl("nl", "schedule_activated"), Ui.snack.currentSnackbarData?.visuals?.message)
+        rule.runOnIdle { Ui.snack.currentSnackbarData?.performAction() }; rule.waitForIdle()
+        assertFalse("ongedaan", db.habit(m.id)!!.active)
+        val invoer = rule.onNodeWithTag("habits-zoekveld")
+        invoer.performTextInput("Schaken 20:00"); invoer.performImeAction(); rule.waitForIdle()
+        assertTrue(db.habits.first { it.customName == "Schaken" }.active)
+        assertEquals(trl("nl", "0_added").replace("{0}", "Schaken"), Ui.snack.currentSnackbarData?.visuals?.message)
+        rule.runOnIdle { Ui.snack.currentSnackbarData?.performAction() }; rule.waitForIdle()
+        assertNull("ongedaan", db.habits.firstOrNull { it.customName == "Schaken" })
+    }
+
     /** 5.13 (wens van Techpainter): een lokale agenda als .ics-bestand (bijvoorbeeld Fossify) staat in Dag, ook zonder toegang tot de agenda van Android. */
     @Test fun p513_agenda_icsBestand_inDag() {
         val d = today.replace("-", "")
@@ -422,7 +438,7 @@ class AppUiTest {
         h.days = emptySet(); AppStore.save()
         show(); tab("Habits")
         val knop = rule.onNodeWithContentDescription("Op daglijst zetten: Wandelen").performScrollTo()
-        val r = knop.fetchSemanticsNode().boundsInRoot; assertEquals("tikvlak 48", px(48f), r.width, 1.5f)
+        val r = knop.fetchSemanticsNode().boundsInRoot; assertEquals("tikvlak 52 (gelijk aan web)", px(52f), r.width, 1.5f)
         knop.performClick(); rule.waitForIdle()
         assertTrue("aan", db.habit(h.id)!!.active); assertEquals(ALL_DAYS, db.habit(h.id)!!.days)
         rule.onNodeWithContentDescription("Van daglijst halen: Wandelen").performScrollTo().performClick(); rule.waitForIdle()
@@ -3168,7 +3184,9 @@ class AppUiTest {
         assertEquals(before + 3, db.habits.size)
         assertEquals(listOf("20:00"), db.habits.first { it.customName == "Schaken" }.times)
         assertEquals(setOf(1, 2, 3, 4, 5), db.habits.first { it.customName == "Tuinieren" }.days)
-        assertTrue("niet op de daglijst", db.habits.filter { it.customName in setOf("Schaken", "Tuinieren", "Puzzelen") }.none { it.active })
+        // 5.13 (gelijk aan web, 19 dec): met een tijd of dagen meteen in Dag; zonder beide alleen in de bibliotheek
+        assertTrue("Schaken in Dag", db.habits.first { it.customName == "Schaken" }.active); assertTrue("Tuinieren in Dag", db.habits.first { it.customName == "Tuinieren" }.active)
+        assertFalse("Puzzelen niet", db.habits.first { it.customName == "Puzzelen" }.active)
         assertEquals("veld is leeg", "", invoer.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
         rule.onNodeWithText("3 gewoonten toegevoegd").assertExists()
         rule.onNodeWithText("Ongedaan maken").performClick(); rule.waitForIdle()
