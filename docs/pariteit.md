@@ -232,3 +232,4 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | W24 | Habits bij personen in Inspiratie: kleinere tekst (naam 14,5, doel 12) | klaar (web en Android) |
 | W25 | Transparantie en achtergrond: klein vierkant voorbeeld met de zijkant van een habit (bijgesneden) dat meeverandert met de instellingen; na Voortgang | open |
 | W26 | Habits: kleinere tekst op de kaarten (naam 15, tijd 12, doel 12,5) | klaar (web en Android) |
+| W27 | Habits: compactere kaart (9 rondom, icoonvak 38, rij 44 hoog) | klaar (web en Android) |

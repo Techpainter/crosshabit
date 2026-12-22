@@ -116,14 +116,14 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
         Column(Modifier.fillMaxWidth().then(dragHandle).testTag("habitkaart")
             .bringIntoViewRequester(bring).graphicsLayer { scaleX = grow.value; scaleY = grow.value; alpha = if (paused) .45f else 1f }
             .glassCard(p, shape, bg, if (ring) BorderStroke(2.dp, p.sage) else if (green) BorderStroke(3.dp, if (p.dark) Color(0xFF4FAE6E) else Color(0xFF2F7D47)) else null)       // 5.13 (gelijk aan web): 3 dik, plangroen
-            .padding(13.dp)) {          // 5.13 (gelijk aan web): 13 rondom
+            .padding(9.dp)) {          // 22 dec (wens van Techpainter, gelijk aan web): compacter, 9 rondom (was 13)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // icoonvak: iets donkerder dan de kaart, zonder schaduw; tik = icoon kiezen
-                Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (p.dark) Color.White.copy(alpha = .07f) else Color(0xFF281E0F).copy(alpha = .07f))
+                Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(if (p.dark) Color.White.copy(alpha = .07f) else Color(0xFF281E0F).copy(alpha = .07f))
                     .clickable(role = Role.Button, onClickLabel = tr("choose_icon_for_0", name)) { picking = true }
                     .semantics { contentDescription = tr("choose_icon_for_0", name) }.testTag("ri-emoji"), contentAlignment = Alignment.Center) {
-                    if (h.icon.isNullOrEmpty()) Box(Modifier.clearAndSetSemantics { }) { SmileyPlus(20.dp) }
-                    else Text(Emoji.show(h.icon, ""), fontSize = 25.sp, lineHeight = 30.sp, modifier = Modifier.clearAndSetSemantics { })
+                    if (h.icon.isNullOrEmpty()) Box(Modifier.clearAndSetSemantics { }) { SmileyPlus(18.dp) }
+                    else Text(Emoji.show(h.icon, ""), fontSize = 21.sp, lineHeight = 26.sp, modifier = Modifier.clearAndSetSemantics { })
                 }
                 Spacer(Modifier.width(10.dp))
                 // naam (tik = open/dicht) met klein de tijd eronder
@@ -141,7 +141,7 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
                 }
                 // v-tje: draait soepel 180 graden met een lichte veer
                 val rot by animateFloatAsState(if (open) 180f else 0f, if (reduced) tween(0) else spring(dampingRatio = .62f, stiffness = Spring.StiffnessMediumLow), label = "chev")
-                Box(Modifier.size(24.dp, 48.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClickLabel = if (open) tr("collapsed") else tr("expanded"), onClick = toggle),
+                Box(Modifier.size(24.dp, 44.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClickLabel = if (open) tr("collapsed") else tr("expanded"), onClick = toggle),
                     contentAlignment = Alignment.Center) {
                     Canvas(Modifier.size(12.dp).rotate(rot)) {
                         val w = 1.8.dp.toPx()
@@ -181,7 +181,7 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
     val on = db.inAgenda(h, now)
     val x by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = .7f, stiffness = Spring.StiffnessMedium), label = "sw")
     val view = LocalView.current
-    Box(Modifier.size(52.dp).clickable(role = Role.Switch) {
+    Box(Modifier.size(52.dp, 44.dp).clickable(role = Role.Switch) {
         val d = AppStore.db; val before = d.schedSnap(h.id) ?: return@clickable
         if (on) { if (d.onceAdded(h, now)) d.setOnce(h.id, false, now); if (d.schedOn(h)) d.setSchedule(h.id, false, emptySet(), now) }
         else { d.setSchedule(h.id, true, d.formDays(h), now); h.skipDates = h.skipDates.filter { it != now }; Ui.circle(0); if (h.time != null) Ui.askNotifPermission() }
