@@ -220,8 +220,9 @@ object Frost {
     suspend fun make(src: ImageBitmap): ImageBitmap = withContext(Dispatchers.Default) {
         var b = src.asAndroidBitmap()
         if (b.config == Bitmap.Config.HARDWARE || b.config == null) b = b.copy(Bitmap.Config.ARGB_8888, false)
-        val w = 64; val h = maxOf(1, Math.round(b.height * w.toFloat() / b.width))
-        val mid = Bitmap.createScaledBitmap(b, w * 4, h * 4, true); val small = Bitmap.createScaledBitmap(mid, w, h, true)
+        // 22 dec (Techpainter): minder zware blur, de foto blijft beter herkenbaar
+        val w = 120; val h = maxOf(1, Math.round(b.height * w.toFloat() / b.width))
+        val mid = Bitmap.createScaledBitmap(b, w * 3, h * 3, true); val small = Bitmap.createScaledBitmap(mid, w, h, true)
         val px = IntArray(w * h); small.getPixels(px, 0, w, 0, 0, w, h)
         repeat(2) { boxBlur(px, w, h, 2) }
         Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888).asImageBitmap()

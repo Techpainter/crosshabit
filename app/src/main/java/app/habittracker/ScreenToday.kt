@@ -448,7 +448,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                                         Box(Modifier.fillMaxWidth().springPlace(dragId == null)) {          // de veer op de hele regel (met lijn)
                                             if (i > 0 && !nowHere) TimedDivider()
                                             content()
-                                            if (i > 0 && nowHere) Box(Modifier.align(Alignment.TopStart).offset(y = (-11).dp).zIndex(3f)) { NowLine(nowHm!!) }
+                                            if (i > 0 && nowHere) Box(Modifier.align(Alignment.TopStart).offset(y = (-9).dp).zIndex(3f)) { NowLine(nowHm!!) }
                                         }
                                     }
                                     // de sleutel om de hele regel (buiten de keuze habit/afspraak), zodat een regel die opschuift dezelfde blijft en kan veren
@@ -590,9 +590,8 @@ object DoneMove {
             else -> { a.snapTo(1f); sc.snapTo(1f) }
         }
     }
-    return graphicsLayer { alpha = a.value; scaleX = sc.value; scaleY = sc.value
-        val b = if (state == "leave") (1f - a.value) * 3.dp.toPx() else 0f
-        if (android.os.Build.VERSION.SDK_INT >= 31) renderEffect = if (b > .5f) androidx.compose.ui.graphics.BlurEffect(b, b) else null }
+    // 22 dec (Techpainter): geen vervaging meer bij het wegzakken; die liet de lichte rand van de kaart uitlopen (lelijk op een foto)
+    return graphicsLayer { alpha = a.value; scaleX = sc.value; scaleY = sc.value }
 }
 
 @Composable private fun TodayCard(slot: Slot, screenDate: String, canCheck: Boolean, framed: Boolean, iconSlot: Boolean, readOnly: Boolean = false, onToggled: (Boolean) -> Unit) {
@@ -798,7 +797,7 @@ fun dayFontScale(font: String) = DayFonts.scale(font)
         .clickable(role = Role.Button) { val t = item.notes.ifEmpty { item.loc }; if (t.isNotEmpty()) Ui.fb = t }
         .semantics(mergeDescendants = true) { contentDescription = tr("agenda_item_0", item.title + ", " + tr("agenda_all_day")) }
         .padding(start = 12.dp).testTag("agenda-hele-dag"), verticalAlignment = Alignment.CenterVertically) {
-        AgendaIcon(iconSlot)
+        AgendaIcon(iconSlot, allDay = true)
         // 22 dec (Techpainter, ook op web): in het lettertype van Dag, net als de andere regels (handschrift oogt bij dezelfde grootte kleiner)
         val font = AppStore.db.settings.dayFont
         Text(item.title, color = p.ink, fontSize = (DayTokens.of(AppStore.db.settings.dayView).nameSp * dayFontScale(font)).sp, fontFamily = dayFontFamily(font),      // 22 dec: even groot als de rest
@@ -808,9 +807,10 @@ fun dayFontScale(font: String) = DayFonts.scale(font)
 }
 
 /** 22 dec (Techpainter): kalendericoon van een afspraak: 14 in Compact, 18 in Groot; met [slot] in een vak zo breed als het icoonvak van de habits. */
-@Composable fun AgendaIcon(slot: Boolean) {
+@Composable fun AgendaIcon(slot: Boolean, allDay: Boolean = false) {
     val p = LocalPal.current; val s = AppStore.db.settings; val d = DayTokens.of(s.dayView)
-    val size = if (s.dayView == "large") 18.dp else 14.dp
+    // 22 dec (Techpainter): bij een afspraak voor de hele dag iets groter (17 en 21)
+    val size = if (s.dayView == "large") (if (allDay) 21.dp else 18.dp) else (if (allDay) 17.dp else 14.dp)
     val emojiSp = d.nameSp * dayFontScale(s.dayFont) * d.iconFactor
     IconSlot("cal", slot, emojiSp, Modifier.padding(end = 6.dp)) { SvgPaths(CAL_ICON, size, p.muted) }
 }
@@ -820,7 +820,7 @@ fun dayFontScale(font: String) = DayFonts.scale(font)
     val p = LocalPal.current
     // 5.13 (gelijk aan web .rowchip): een pil van 44 breed, 6 links en 8 rechts ruimte
     Box(Modifier.padding(start = 6.dp, end = 8.dp).width(44.dp).clip(RoundedCornerShape(50)).background(p.chipBg).padding(vertical = 1.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = p.chipText, fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Clip, softWrap = false)
+        Text(text, color = p.chipText, fontSize = 9.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Clip, softWrap = false)      // 22 dec (Techpainter): kleiner
     }
 }
 
@@ -828,10 +828,10 @@ fun dayFontScale(font: String) = DayFonts.scale(font)
 @Composable fun NowLine(hm: String) {
     val p = LocalPal.current; val label = tr("now_0", hm); val bg = LocalCardA.current < 1f
     val line = if (p.dark) Color.White else p.accPressed; val ink = if (p.dark) Color(0xFF55738A) else Color.White
-    Row(Modifier.fillMaxWidth().height(22.dp).padding(start = 10.dp, end = 12.dp).semantics { contentDescription = label }.testTag("nu-lijn"),
+    Row(Modifier.fillMaxWidth().height(18.dp).padding(start = 10.dp, end = 12.dp).semantics { contentDescription = label }.testTag("nu-lijn"),      // 22 dec (Techpainter): kleiner, raakt de tekst niet
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.then(if (bg) Modifier.shadow(2.dp, CircleShape) else Modifier).clip(CircleShape).background(line).padding(horizontal = 8.dp, vertical = 1.dp)) {
-            Text(label, color = ink, fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.then(if (bg) Modifier.shadow(2.dp, CircleShape) else Modifier).clip(CircleShape).background(line).padding(horizontal = 6.dp, vertical = 0.dp)) {
+            Text(label, color = ink, fontSize = 9.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold)
         }
         Box(Modifier.padding(start = 6.dp).weight(1f).height(2.dp).clip(RoundedCornerShape(1.dp)).background(line))
     }
@@ -880,7 +880,7 @@ fun checkEmpty(p: Pal) = if (p.dark) Color(0xFF6B7480) else Color(0xFFA89F8F)
             Box(Modifier.size(36.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(if (LocalCardA.current < 1f) p.ink.copy(alpha = .75f) else p.muted.copy(alpha = .7f)))
         }
         // 22 dec (wens van Techpainter): de ingeklapte regel heeft hetzelfde verloop als de habits, van boven naar onder
-        if (!open) Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp)).background(p.surface)
+        if (!open) Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp)).then(if (p.surface.alpha < .999f) Modifier.frostBehind(p) else Modifier).background(p.surface)      /* 22 dec: ook wazig op een foto */
             .background(Brush.verticalGradient(listOf(p.sheenHi, plainLo(p)))).testTag("groep-ingeklapt")
             .clickable(interactionSource = noRipple, indication = null) { AppStore.introAct(); onToggle() }
             .clearAndSetSemantics { }

@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -157,8 +158,10 @@ fun dayCheck(ctx: android.content.Context) {
             val tb = if (y.isNaN() || Sticky.tabH <= 0f) 110.dp.toPx() else vt + maxOf(Sticky.tabLimit, y) + Sticky.tabH
             val line = TAB_PAD.toPx()
             // 22 dec (Techpainter): bovenaan even lang als bij scrollen: met een zoekrij (Habits, Inspiratie, Voortgang) tot onder die rij
-            if (Sticky.searchOn > 0 && Sticky.searchBottom > tb) drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, Sticky.searchBottom, FROST_FADE.toPx())
-            else drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, tb - line, line)
+            // en net als bij scrollen een zachte overgang die precies bij de onderkant van de zoekbalk of bij het lijntje ophoudt
+            val soft = FROST_SOFT.toPx()
+            if (Sticky.searchOn > 0 && Sticky.searchBottom > tb) drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, Sticky.searchBottom - soft, soft)
+            else { val t = FROST_TABS.toPx(); drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, tb - line - t, t) }
         } else Modifier), contentAlignment = Alignment.TopCenter) {
         val scroll = rememberScrollState(); Ui.scroll = scroll
         // Eerst de randen (statusbalk, navigatiebalk én toetsenbord), dan pas scrollen: zo eindigt het zichtbare scrollgebied boven het
@@ -171,10 +174,10 @@ fun dayCheck(ctx: android.content.Context) {
             .windowInsetsPadding(WindowInsets.ime)
             .onGloballyPositioned { Ui.viewport = it.boundsInRoot() }
             .then(if (Ui.overlay != null) Modifier.clearAndSetSemantics { } else Modifier).verticalScroll(scroll)
-            .windowInsetsPadding(WindowInsets.statusBars).padding(start = 14.dp, end = 14.dp, top = 0.dp, bottom = 14.dp)) {      // 22 dec: het bovenste blok net onder de camera
+            .padding(top = with(LocalDensity.current) { (WindowInsets.statusBars.getTop(this).toDp() - TOP_LIFT).coerceAtLeast(0.dp) }).padding(start = 14.dp, end = 14.dp, top = 0.dp, bottom = 14.dp)) {      // 22 dec (Techpainter): het bovenste blok iets hoger, net onder de systeemiconen
             Box(Modifier.stickyTop(header = true).onSizeChanged { Sticky.headH = it.height.toFloat() }) {
                 Header(settingsOpen = tab == 4, onSettings = { if (tab == 4) SettingsGroups.pulse++; tab = 4; Ui.fb = ""; Ui.openSwipe = null }) { if (tab != 0) { tab = 0; Ui.openSwipe = null } } }
-            Quote()
+            Box(Modifier.stickyTop(quote = true).onSizeChanged { Sticky.quoteH = it.height.toFloat() }) { Quote() }
             TabRow(tabs, tab, strong = bgPath != null && AppStore.db.settings.bgImage >= 80, photo = bgPath != null) { tab = it; Ui.fb = ""; Ui.openSwipe = null }
             when (tab) { 0 -> TodayScreen { confetti++ }; 1 -> NoTapAnimation { InspoScreen() }; 2 -> NoTapAnimation { PeopleScreen() }; 3 -> MonthScreen(); else -> androidx.compose.runtime.CompositionLocalProvider(LocalInSettings provides true) { SettingsScreen() } }
             Spacer(Modifier.height(if (Ui.bottomBar != null) 150.dp else 80.dp)); Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
@@ -361,17 +364,32 @@ fun dayCheck(ctx: android.content.Context) {
                 val circle = rememberTabCircle()
                 tabs.forEachIndexed { i, label ->
                     val chosen = i == sel
+                    // 22 dec (wens van Techpainter): met een achtergrondfoto een brede, zachte gloed achter het gekozen tabblad (breder dan hoog):
+                    // in licht lichtgroen (met donkergroene tekst), in donker een beetje zwart onder de groene tekst
+                    val glow by androidx.compose.animation.core.animateFloatAsState(if (chosen && photo) 1f else 0f, androidx.compose.animation.core.tween(220), label = "gloed")
                     Box(Modifier.weight(weights[i]).heightIn(min = 44.dp)
                         .onGloballyPositioned { centers[i] = it.positionInParent().x + it.size.width / 2f }
+                        .drawBehind {
+                            if (glow <= 0f) return@drawBehind
+                            val c = Offset(size.width / 2f, 10.dp.toPx() + (size.height - 24.dp.toPx()) / 2f)
+                            // 22 dec (Techpainter): lange, zachte rand en minder dekkend
+                            val col = if (dark) Color.Black else TAB_GLOW; val a0 = (if (dark) .32f else .62f) * glow
+                            val r = 34.dp.toPx(); val sx = minOf(2.1f, size.width * .62f / r)
+                            scale(sx, 1f, c) {
+                                drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(0f to col.copy(alpha = a0), .25f to col.copy(alpha = a0 * .8f), .5f to col.copy(alpha = a0 * .45f),
+                                    .75f to col.copy(alpha = a0 * .15f), 1f to col.copy(alpha = 0f), center = c, radius = r), r, c)
+                            }
+                        }
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSel(i) }
                         .semantics { contentDescription = label; stateDescription = if (chosen) tr("selected") else "" }
                         .padding(top = 10.dp, bottom = 14.dp), contentAlignment = Alignment.Center) {
                         var tl by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
                         val mine = Ui.circleTab == i
-                        Text(label, color = if (chosen) p.sage else if (lightOnPhoto) Color(0xFFE6E8EB) else p.tabText,      // 22 dec: bij een sterke foto in donker lichtgrijs, in licht donkergrijs (op de lange overgang)
-                            // 22 dec: met een achtergrondfoto een schaduw: donker onder lichte tekst, licht onder donkere tekst
-                            style = if (photo && !(dark && chosen)) androidx.compose.ui.text.TextStyle(shadow = if (dark) androidx.compose.ui.graphics.Shadow(Color(0x73000000), androidx.compose.ui.geometry.Offset(0f, 2f), 6f) else if (chosen) androidx.compose.ui.graphics.Shadow(Color(0xB3FFFFFF), androidx.compose.ui.geometry.Offset(0f, 2f), 6f)
-                                else androidx.compose.ui.graphics.Shadow(Color(0xFFFFFFFF), androidx.compose.ui.geometry.Offset(0f, 2.5f), 3.5f)) else androidx.compose.ui.text.TextStyle.Default, fontSize = fs.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false,
+                        // 22 dec (Techpainter): in licht nooit een witte schaduw; de andere tabbladen donkergrijs. In donker met een sterke foto
+                        // lichtgrijs met een donkere schaduw, het groene tabblad zonder schaduw
+                        Text(label, color = if (chosen) (if (photo && !dark) TAB_DARK_GREEN else p.sage) else if (lightOnPhoto) Color(0xFFE6E8EB) else if (!dark) p.ink else p.tabText,      // 22 dec (Techpainter): in licht dezelfde kleur als "Vandaag"
+                            style = if (photo && dark && !chosen) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0x73000000), androidx.compose.ui.geometry.Offset(0f, 2f), 6f))
+                                else androidx.compose.ui.text.TextStyle.Default, fontSize = fs.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
                             textAlign = TextAlign.Center, onTextLayout = { tl = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = pad.dp)
                                 .then(if (mine) Modifier.graphicsLayer { scaleX = circle.scale; scaleY = circle.scale } else Modifier)
                                 .then(if (mine) Modifier.drawBehind { tl?.let { drawTabCircle(it, circle, p.green) } } else Modifier)
@@ -382,6 +400,9 @@ fun dayCheck(ctx: android.content.Context) {
         }
     }
 }
+
+/** 22 dec (Techpainter): gekozen tabblad in licht met een foto: donkergroen op een lichtgroene gloed (zelfde groenfamilie als de app) */
+val TAB_DARK_GREEN = Color(0xFF3B6248); val TAB_GLOW = Color(0xFFD3E9D7)
 
 /** Kleine viering als alles van vandaag gedaan is. Niet bij "animaties uit". */
 @Composable private fun Confetti(trigger: Int) {

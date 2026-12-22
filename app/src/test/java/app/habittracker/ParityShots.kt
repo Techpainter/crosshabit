@@ -188,4 +188,22 @@ class ParityShots {
         }
         File(out.toString().let { File("/home/claude/work/job/out/sprong.txt").also { f -> f.writeText(it) } }.path)
     }
+
+    /** 22 dec: mockup van de wijzigingen (licht met foto): quote open terwijl gescrold, personen gescrold, zoektreffers. */
+    @Test fun mockup() {
+        val darwin = db.persons.first { it.key == "darwin" }
+        db.settings.bgImage = 100; db.settings.bgCards = 40; db.startOverride(darwin.id, today()); db.settings.theme = "light"; AppStore.save()
+        show()
+        rule.waitUntil(5000) { Frost.img != null }
+        rule.mainClock.advanceTimeBy(3000)
+        tab("Habits"); rule.runOnIdle { Ui.scroll?.dispatchRawDelta(700f) }; rule.waitForIdle()
+        rule.runOnIdle { db.settings.quotes = true; Ui.commit(app) }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(800); shot("m-quote")
+        rule.runOnIdle { db.settings.quotes = false; Ui.commit(app) }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(800)
+        rule.runOnIdle { Ui.scroll?.dispatchRawDelta(-5000f) }; rule.waitForIdle()
+        rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction(), useUnmergedTree = false).onFirst().performTextInput("walk"); rule.waitForIdle(); rule.mainClock.advanceTimeBy(800); shot("m-zoek")
+        rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction(), useUnmergedTree = false).onFirst().performTextClearance(); rule.waitForIdle()
+        tab("Inspiration"); rule.waitForIdle()
+        rule.onAllNodesWithTag("persoon-kop")[1].performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1000)
+        rule.runOnIdle { Ui.scroll?.dispatchRawDelta(250f) }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(500); shot("m-pers")
+    }
 }

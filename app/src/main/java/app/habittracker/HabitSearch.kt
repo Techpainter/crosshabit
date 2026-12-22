@@ -164,7 +164,7 @@ private fun habitCandidates(db: Db): List<PersonSearch.Candidate> {
         AnimatedVisibility(shown,
             enter = if (reduced) fadeIn(tween(100)) else expandVertically(tween(MS, easing = PanelEasing), expandFrom = Alignment.Top) + fadeIn(tween(MS)),
             exit = if (reduced) fadeOut(tween(100)) else shrinkVertically(tween(MS, easing = PanelEasing), shrinkTowards = Alignment.Top) + fadeOut(tween(180))) {
-            Column(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(resultsBg(p)).border(1.dp, p.line, RoundedCornerShape(12.dp))
+            Column(Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(12.dp)).background(resultsBg(p)).border(1.dp, p.line, RoundedCornerShape(12.dp))
                 .padding(4.dp).semantics { contentDescription = tr("search_or_add_habits") }.testTag("habit-treffers")) {
                 if (hintOn && hintShown) Text(tr("paste_hint_habits"), color = p.muted, fontSize = 11.5.sp, lineHeight = 16.sp,
                     modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 4.dp).testTag("zoek-uitleg"))

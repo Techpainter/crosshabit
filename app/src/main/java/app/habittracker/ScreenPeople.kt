@@ -246,7 +246,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
     LaunchedEffect(PersonJump.n) {
         if (PersonJump.id != person.id || PersonJump.n == 0) return@LaunchedEffect
         PersonJump.id = null
-        kotlinx.coroutines.delay(80); scrollUnderSearch(cardCoords[0], 8f * jumpDensity.density); kotlinx.coroutines.delay(if (reduced) 0 else 300)      // 22 dec: net onder de zoekbalk
+        kotlinx.coroutines.delay(80); scrollUnderSearch(cardCoords[0], 8f * jumpDensity.density); kotlinx.coroutines.delay(if (reduced) 0 else 100)      // 22 dec: net onder de zoekbalk
         if (reduced) { ring = true; kotlinx.coroutines.delay(900); ring = false }
         else { grow.animateTo(1.035f, androidx.compose.animation.core.tween(200)); grow.animateTo(1f, androidx.compose.animation.core.tween(320)) }
     }
@@ -506,7 +506,7 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
         androidx.compose.animation.AnimatedVisibility(shown,
             enter = if (reduced) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(100)) else androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(280, easing = PanelEasing), expandFrom = Alignment.Top) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(280)),
             exit = if (reduced) androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100)) else androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(280, easing = PanelEasing), shrinkTowards = Alignment.Top) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180))) {
-            Column(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(resultsBg(p)).border(1.dp, p.line, RoundedCornerShape(12.dp))
+            Column(Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(12.dp)).background(resultsBg(p)).border(1.dp, p.line, RoundedCornerShape(12.dp))
                 .padding(4.dp).semantics { contentDescription = label }.testTag("rolmodel-treffers")) {
                 if (hintOn && hintShown) Text(tr("paste_hint_people"), color = p.muted, fontSize = 11.5.sp, lineHeight = 16.sp,
                     modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 4.dp).testTag("zoek-uitleg"))

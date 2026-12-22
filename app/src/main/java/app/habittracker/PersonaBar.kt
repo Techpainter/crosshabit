@@ -105,7 +105,7 @@ private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color.Wh
     val pageLum = if (p.dark) .12f else .9f
     val shown = lum?.let { pageLum + (it - pageLum) * k } ?: pageLum
     val barText = if (p.dark || shown < .5f) Color.White else BarTextLight
-    val btnText = if (p.dark) BarTextDark else BarTextLight          // de knoppen hebben een eigen licht vlak
+    val btnText = if (p.dark) BarTextDark else Color.Black          // de knoppen hebben een eigen licht vlak; 22 dec (Techpainter): zwart in licht
     val shadowStyle = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(if (p.dark) Color(0x40FFFFFF) else Color(0x40000000), androidx.compose.ui.geometry.Offset(0f, 1.5f), 4f))
     val banner = if (p.dark) Color(0xE623272D) else Color(0xE6FFFCF6)
     Box(Modifier.fillMaxWidth().animateContentSize(if (reduced) tween(0) else tween(250)).semantics { liveRegion = LiveRegionMode.Polite }.testTag("leef-als-zone")) {
@@ -117,8 +117,8 @@ private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color.Wh
                 // 5.12 (gelijk aan web): avatar 72, alleen een schaduw aan de binnenkant (geen slagschaduw)
                 Box(Modifier.size(72.dp).innerShadowCircle(p.dark)) { PersonAvatar(t, lang, 72.dp) }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp).testTag("leef-als-tekst")) {
-                    Text(tr("ov_bar_line1"), color = barText, fontSize = 15.sp, lineHeight = 20.sp, fontStyle = FontStyle.Italic, style = shadowStyle)
-                    Text(t.name(lang), color = barText, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, style = shadowStyle)
+                    Text(tr("ov_bar_line1"), color = if (!p.dark && bgPath != null) TAB_DARK_GREEN else p.sage,      /* 22 dec (Techpainter): hetzelfde groen als het gekozen tabblad */ fontSize = 15.sp, lineHeight = 20.sp, fontStyle = FontStyle.Italic, style = shadowStyle)
+                    Text(t.name(lang), color = if (p.dark) Color.White else Color.Black,      /* 22 dec (Techpainter): wit in donker, zwart in licht */ fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, style = shadowStyle)
                 }
                 PersonaButton(tr("ov_me"), CHEVRON_R, tr("ov_me_description"), !busy, btnText, banner, "mezelf", onMe)
             } else Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.End) {
