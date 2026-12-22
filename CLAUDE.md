@@ -1,6 +1,6 @@
 # CrossHabit Android: werkafspraken voor Claude
 
-CrossHabit is een rustige habit tracker voor Android. De webversie staat in `Techpainter/crosshabit-web` en loopt voor. Android 5.12 staat op `main` (21 december 2026); wat nog niet op Android staat, staat in `docs/open-punten.md`.
+CrossHabit is een rustige habit tracker voor Android. De webversie staat in `Techpainter/crosshabit-web` en loopt voor. Android 5.12 staat op `main` (21 december 2026); 5.13 staat klaar op `release-5.13` (22 december 2026); wat nog niet op Android staat, staat in `docs/open-punten.md`.
 Nieuwe functies komen eerst op web en daarna, na akkoord, op Android. Gedrag en uiterlijk volgen de webversie.
 
 Eigenaar: Techpainter (GitHub `Techpainter`). Vraag bij twijfel of iets verstandig is eerst aan hem voordat je verdergaat. Vraag altijd voordat je pusht.
@@ -32,7 +32,7 @@ Zonder die sleutel kan een update niet over de geïnstalleerde app heen. Control
 - Elke versie op een eigen branch `release-x.y`; daarna samenvoegen in `main`. Samenvoegen en uitbrengen alleen na akkoord.
 - Een release op GitHub met tag `vx.y` en de APK als bijlage. De wijzigingen staan in `CHANGELOG.md`, de korte teksten in `fastlane/metadata/android/*/changelogs/`.
 - `fastlane/metadata` is klaar voor F-Droid.
-- Planning: 5.11 = gegevens veiliger, filter Actief en Gepauzeerd, avatars (samen met web 5.16). 5.12 = de schermen zoals web en afspraken uit de agenda van het toestel. Daarna: achtergrondfoto's van bekende personen (alleen telefoonformaat, ongeveer 14 MB), zodra er een licentiebestand is.
+- Planning: 5.11 = gegevens veiliger, filter Actief en Gepauzeerd, avatars (samen met web 5.16). 5.12 = de schermen zoals web en afspraken uit de agenda van het toestel. 5.13 = alles van web sinds 16 december, met de achtergrondfoto's van bekende personen (staand, ongeveer 14 MB; geen apart licentiebestand nodig) en een lokale agenda (.ics).
 
 ## Afbeeldingen en licenties
 
@@ -40,7 +40,7 @@ Zonder die sleutel kan een update niet over de geïnstalleerde app heen. Control
 - Maak zelf geen nieuwe avatars of portretten; gebruik alleen wat Techpainter aanlevert. Laat hem eerst een contactsheet zien.
 - Licentie van de avatars: CC0, gemaakt met Google Gemini, verwijderen op verzoek (`AVATARS-LICENSE.md`, op `release-5.11`).
 - Geen logo's, merken, emblemen, beschermde figuren of kopieën van kunstwerken in avatars en achtergronden. Een lijst met avatars die daarom opnieuw gemaakt worden, staat klaar; de nieuwe vervangen de oude onder dezelfde bestandsnaam.
-- Achtergrondfoto's hebben voor 5.12 nog een licentiebestand en een controle op logo's nodig. Haruki Murakami is de enige levende persoon met een achtergrond.
+- Achtergrondfoto's van bekende personen staan sinds 5.13 in de app (`app/src/main/assets/backgrounds/`, alleen staand; liggend alleen op web). Haruki Murakami is de enige levende persoon met een achtergrond.
 
 ## Regels
 
@@ -94,3 +94,14 @@ Alle briefings en de open punten staan in de web-repository: `docs/briefings/` e
 - Pauzeren gaat per map (`folders[].paused`), ook Ongesorteerd; `isPausedHabit` kijkt niet meer naar categorieën. Categorieën staan niet meer in Instellingen.
 - Habits: `HabitSearch.kt` (één zoek- en toevoegveld), `HabitCard.kt` (de nieuwe kaart). Instellingen: groepen die je openklapt (`SettingsGroups`); in de tests staan ze allemaal open (`allOpen`).
 - Teksten die op web anders zijn, zijn overgenomen (o.a. Voortgang, To-do's). Alleen-Android: `agenda_android_*`.
+
+## 5.13 (Android, 22 december 2026, op release-5.13)
+
+- Alles van web sinds 16 december, scherm voor scherm vergeleken met screenshots naast elkaar; de lijst staat in `docs/pariteit.md`.
+- Testversie: de debugbouw heet `app.crosshabit.test` ("CrossHabit test") en staat naast de gewone app.
+- Agenda: ook een lokaal .ics-bestand of een map (`Agenda.icsSource`), naast CalendarContract.
+- Achtergronden: `Backdrop.kt` en `FamousBg.kt` (staande reeks, dezelfde bestanden als web), klok op de minuut gedeeld met de persoonskaart.
+- Kaarten: `glassCard` tekent een strak schaduwrandje (`cardShadow`, gelijk aan web 0 2px 3px -1px); het verloop (`sheenHi`, `sheenLo`, `plainLo`) is subtieler.
+- Instellingen: groepen Meldingen en Agenda apart; `InfoPanel` voor de vlakken in Meldingen; `BgPreview` bij Transparantie.
+- Screenshots naast web: `ParityShots.kt` schrijft naar `app/build/parity/`.
+

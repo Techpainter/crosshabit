@@ -1,0 +1,7 @@
+• Background photos of famous people
+• Appointments from a local .ics file (Fossify)
+• Tap the avatar for an avatar or emoji
+• Smaller text, compact cards, subtler gradient
+• Swipe left to remove a habit from today
+• Clearer settings with a Calendar group
+• Preview for transparency

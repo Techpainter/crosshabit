@@ -2,6 +2,26 @@
 
 Versiegeschiedenis van CrossHabit (in het Nederlands).
 
+## Versie 5.13 (achtergronden, lokale agenda en rustiger schermen, gelijk aan web)
+- Achtergronden: bekende personen hebben hun eigen staande achtergrondfoto's (in vaste volgorde, elke 10 minuten een andere, een tik kiest er een, een tweede tik zet hem vast tot middernacht). Eigen personen kunnen vier eigen foto's hebben, en de app zelf één.
+- Agenda: naast de agenda-apps op je toestel ook een lokaal .ics-bestand of een map met back-ups (bijvoorbeeld uit Fossify Agenda); CrossHabit leest steeds het nieuwste bestand. Alleen lezen, niet in de export.
+- Dag:
+  - afspraken met hetzelfde lettertype als je habits, tijden en teksten netjes onder elkaar; een agenda-icoon in plaats van het label Cal;
+  - ingeklapte groepen en afspraken met een verloop; de nu-lijn komt nooit meer over de tekst;
+  - een habit naar links vegen haalt hem van vandaag weg, met Ongedaan maken;
+  - de regel "… vandaag bij Jezelf" en de knop Jezelf;
+  - filteren op mappen.
+- Habits: kleinere tekst en compactere kaarten; "+ Tijd" is grijs zolang de habit niet gepland staat; meldingen met Ongedaan maken.
+- Inspiratie:
+  - zoeken springt naar een persoon die er al staat, of voegt een nieuw rolmodel toe; één persoon tegelijk open;
+  - een tik op de avatar opent Avatar of emoji: een eigen foto (rond bijgesneden) of een emoji, ook bij bekende personen;
+  - in Persoon bewerken een inklapbaar vak Avatar en achtergrond; habits bij personen zijn weer te bewerken;
+  - de groene ring rond de avatar komt rustig op vanaf de rand; kleinere tekst bij habits van personen.
+- Voortgang: icoon bovenaan bij de naam, een lager zoekveld.
+- Instellingen: Meldingen (Pauze, Geluid bij afstrepen met Geluid proberen, toestemming, exacte tijden en batterij) en een eigen groep Agenda; Dag als één kaart; een klein voorbeeld bij Transparantie en achtergrond.
+- Overal: een subtieler verloop en een klein schaduwrandje onder kaarten, zoals op web.
+- Een testversie (`app.crosshabit.test`, "CrossHabit test") staat naast de gewone app.
+
 ## Versie 5.12 (de volledige webversie op Android, met je agenda)
 - Agenda: afspraken uit de agenda-apps op je toestel (zoals Google Agenda) staan in Dag op hun tijd tussen de geplande habits; hele dagen als smalle regel erboven. Alleen lezen, met toestemming, live bijgewerkt. Aan en uit in Instellingen onder Meldingen. Er gaat niets mee in de export.
 - Habits:
