@@ -638,7 +638,8 @@ enum class CardStyle { Plain, Framed, Task, Archived, Flat }
             onTextLayout = { layout = it },
             modifier = Modifier.weight(1f).then(if (onNameClick != null) Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(6.dp))
                 .clickable(role = Role.Button, onClickLabel = nameLabel, onClick = onNameClick).wrapContentHeight(Alignment.CenterVertically) else Modifier)   // 5.13: tekst midden in het tikvlak
-                .padding(top = 2.dp, bottom = 2.dp).drawWithContent {
+                // 22 dec (Techpainter): in Compact in het kader met tijden ruimte boven en onder de naam voor de nu-lijn (die ligt op de grens tussen twee regels)
+                .padding(vertical = if ((style == CardStyle.Plain || style == CardStyle.Flat) && AppStore.db.settings.dayView != "large") 10.dp else 2.dp).drawWithContent {
                 drawContent()
                 val l = layout ?: return@drawWithContent
                 val f = strike.value; if (f <= 0f) return@drawWithContent
@@ -688,7 +689,8 @@ enum class CardStyle { Plain, Framed, Task, Archived, Flat }
 data class DayTokens(val nameSp: Float, val taskSp: Float, val iconFactor: Float, val vpad: Int, val touch: Int, val check: Int, val tick: Int, val timeSp: Float, val headSp: Float, val labelSp: Float) {
     companion object {
         // 5.6: taken hebben dezelfde tekstgrootte als habits (taskSp = nameSp); handschrift in Groot iets groter (24 → 26)
-        val COMPACT = DayTokens(nameSp = 20f, taskSp = 20f, iconFactor = 0.78f, vpad = 1, touch = 44, check = 24, tick = 17, timeSp = 13f, headSp = 18f, labelSp = 14f)
+        // 22 dec (Techpainter, gelijk aan web): Compact iets kleiner, zodat de nu-lijn nooit over de tekst valt
+        val COMPACT = DayTokens(nameSp = 18f, taskSp = 16f, iconFactor = 0.78f, vpad = 1, touch = 44, check = 24, tick = 17, timeSp = 13f, headSp = 18f, labelSp = 14f)
         val LARGE = DayTokens(nameSp = 26f, taskSp = 26f, iconFactor = 0.78f, vpad = 4, touch = 48, check = 29, tick = 21, timeSp = 14f, headSp = 20f, labelSp = 16f)
         fun of(view: String) = if (view == "large") LARGE else COMPACT
     }
@@ -702,12 +704,13 @@ fun dayFontScale(font: String) = DayFonts.scale(font)
     val p = LocalPal.current; val s = AppStore.db.settings; val d = DayTokens.of(s.dayView)
     val range = if (item.end.isNotEmpty()) "${item.start} – ${item.end}" else item.start
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp)
-        .background(Brush.verticalGradient(listOf(p.sheenHi, p.sheenLo))).background(p.acc.copy(alpha = .08f))
+        // 22 dec (wens van Techpainter): hetzelfde verloop als de habits, boven de lichte accentkleur
+        .background(p.acc.copy(alpha = .08f)).background(Brush.verticalGradient(listOf(p.sheenHi, plainLo(p))))
         .clickable(role = Role.Button) {
             Ui.fb = if (item.notes.isNotEmpty()) "$range · ${item.notes}" else if (item.end.isNotEmpty()) tr("agenda_tap_0_1", item.start, item.end) else tr("agenda_tap_at_0", item.start)
         }
         .semantics(mergeDescendants = true) { contentDescription = tr("agenda_item_0", item.title + ", " + range + if (item.loc.isNotEmpty()) ", " + item.loc else "") }
-        .padding(start = 12.dp, top = 4.dp, bottom = 4.dp).testTag("agenda-afspraak"), verticalAlignment = Alignment.CenterVertically) {
+        .padding(start = 12.dp, top = if (s.dayView != "large") 10.dp else 4.dp, bottom = if (s.dayView != "large") 10.dp else 4.dp).testTag("agenda-afspraak"), verticalAlignment = Alignment.CenterVertically) {
         SvgPaths(CAL_ICON, 14.dp, p.muted)
         Text(item.title, color = p.ink, fontSize = (d.taskSp * dayFontScale(s.dayFont)).sp, fontFamily = dayFontFamily(s.dayFont), lineHeight = (d.taskSp * dayFontScale(s.dayFont) * 1.25f).sp,
             modifier = Modifier.weight(1f).padding(start = 6.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -721,7 +724,8 @@ fun dayFontScale(font: String) = DayFonts.scale(font)
 @Composable fun AgendaAllDay(item: AgItem) {
     val p = LocalPal.current
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).heightIn(min = 34.dp).clip(RoundedCornerShape(10.dp))
-        .background(Brush.verticalGradient(listOf(p.sheenHi, p.sheenLo))).background(p.acc.copy(alpha = .08f))
+        // 22 dec (wens van Techpainter): ook een afspraak voor de hele dag heeft het verloop van de habits
+        .background(p.acc.copy(alpha = .12f)).background(Brush.verticalGradient(listOf(p.sheenHi, p.sheenLo)))
         .clickable(role = Role.Button) { val t = item.notes.ifEmpty { item.loc }; if (t.isNotEmpty()) Ui.fb = t }
         .semantics(mergeDescendants = true) { contentDescription = tr("agenda_item_0", item.title + ", " + tr("agenda_all_day")) }
         .padding(start = 12.dp, end = 12.dp).testTag("agenda-hele-dag"), verticalAlignment = Alignment.CenterVertically) {

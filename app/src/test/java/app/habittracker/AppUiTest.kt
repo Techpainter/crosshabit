@@ -311,6 +311,30 @@ class AppUiTest {
         shot("p513-dag-nu-tussen-donker")
     }
 
+    /** 22 dec (Techpainter): in Compact valt de nu-lijn nooit over de tekst van een regel, ook niet bij een lange naam, een to-do of een afspraak. */
+    @Test fun p513_nuLijn_compact_nooitOverDeTekst() {
+        val d = today.replace("-", "")
+        db.createHabit("Een heel lange naam die zeker over twee regels doorloopt in Dag", "10:30", ALL_DAYS, null).also { db.setActive(it.id, true) }
+        db.addTask("Bellen", today, "11:00")
+        Agenda.icsSource = { listOf("BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:n1", "SUMMARY:Overleg", "LOCATION:Kantoor", "DTSTART:${d}T113000", "DTEND:${d}T120000", "END:VEVENT", "END:VCALENDAR").joinToString("\r\n") }
+        Agenda.version++
+        db.settings.dayView = "compact"; AppStore.save()
+        show()
+        for (font in listOf("hand", "standard")) for (min in listOf(9 * 60, 10 * 60 + 45, 11 * 60 + 15, 11 * 60 + 45)) {
+            rule.runOnIdle { db.settings.dayFont = font; TestClock.minute = min; Ui.commit(app) }; rule.waitForIdle()
+            val pill = rule.onNodeWithTag("nu-lijn").fetchSemanticsNode().boundsInRoot
+            // de namen van habits en to-do's hebben in Compact 10 dp ruimte boven en onder binnen hun vak: die hoort niet bij de tekst zelf
+            val pad = 10f * rule.density.density
+            val texts = rule.onAllNodes(hasText("Wandelen") or hasText("lange naam", substring = true) or hasText("Bellen") or hasText("Overleg") or hasText("Mail opruimen"), useUnmergedTree = true)
+                .fetchSemanticsNodes().map { n -> val r = n.boundsInRoot; val inset = if (n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Overleg" } == true) 0f else pad
+                    androidx.compose.ui.geometry.Rect(r.left, r.top + inset, r.right, r.bottom - inset) }
+            val band = 9f * rule.density.density            // de pil zelf is 18 dp hoog, midden op de lijn
+            for (t in texts) assertTrue("$font ${min / 60}:${min % 60}: nu-lijn ($pill) niet over tekst ($t)",
+                t.bottom <= pill.center.y - band + 1f || t.top >= pill.center.y + band - 1f)
+            if (min == 10 * 60 + 45) shot("p513-nu-lijn-compact-$font")
+        }
+    }
+
     /** 5.13 (wens van Techpainter): een lokale agenda als .ics-bestand (bijvoorbeeld Fossify) staat in Dag, ook zonder toegang tot de agenda van Android. */
     @Test fun p513_agenda_icsBestand_inDag() {
         val d = today.replace("-", "")
@@ -1214,8 +1238,11 @@ class AppUiTest {
     }
 
     @Test fun appnaam_CrossHabit_inLauncherEnMeldingen() {
-        assertEquals("CrossHabit", app.packageManager.getApplicationLabel(app.applicationInfo).toString())
-        assertEquals("CrossHabit", app.getString(R.string.app_name))
+        // de testversie (debug) heet "CrossHabit test" en staat naast de echte app; de echte app heet CrossHabit
+        val name = if (app.packageName.endsWith(".test")) "CrossHabit test" else "CrossHabit"
+        assertEquals(name, app.packageManager.getApplicationLabel(app.applicationInfo).toString())
+        assertEquals(name, app.getString(R.string.app_name))
+        assertTrue(File(System.getProperty("user.dir"), "src/main/res/values/strings.xml").readText().contains(">CrossHabit</string>"))
         assertEquals("To-do's", trl("nl", "tasks_title")); assertEquals("To-do's", trl("en", "tasks_title"))
         Reminders.testNotice(app)
         val nm = shadowOf(app.getSystemService(NotificationManager::class.java))
@@ -2207,7 +2234,8 @@ class AppUiTest {
             rule.onNodeWithText(n).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(l); return l.first().layoutInput.style.fontSize.value }
         for (v in listOf("large", "compact", "large")) {
             rule.runOnIdle { db.settings.dayView = v; Ui.commit(app) }; rule.waitForIdle()
-            assertEquals("taak even groot als habit ($v)", h("Water drinken"), h("Brood halen"), 0.01f)
+            // 22 dec (gelijk aan web): in Compact zijn to-do's iets kleiner dan habits (16 en 18), in Groot even groot
+            val dt = DayTokens.of(v); assertEquals("taak ($v)", h("Water drinken") * dt.taskSp / dt.nameSp, h("Brood halen"), 0.01f)
         }
         // E3: plusje zonder cirkel; ook zichtbaar als Taken is ingeklapt; tikken klapt open met een nieuwe taak
         rule.onNode(hasContentDescription("To-do's", substring = true) and hasClickAction() and hasStateDescription("uitgeklapt")).performClick(); rule.waitForIdle()

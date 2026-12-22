@@ -211,3 +211,6 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 - Lege vinkrondjes met de grijze rand van web; chip als pil van 44 breed
 - To-do: klokje met plus zonder tijd; to-do met tijd tussen de geplande habits met chip To-do, effen regel; Annuleren links, Opslaan rechts; "Gepland voor …" met Bekijk
 - W11 (wens van Techpainter, 22 dec): de ingeklapte regel met iconen heeft hetzelfde verloop als de habits (ook op web) | klaar (5.13)
+- W12 (wens van Techpainter, 22 dec): Compact iets kleiner (habits 18, to-do's 16) en ruimte boven en onder de naam, zodat de nu-lijn nooit over tekst valt (ook op web) | klaar (5.13)
+- W13 (wens van Techpainter, 22 dec): afspraken (ook voor de hele dag) met het verloop van de habits (ook op web) | klaar (5.13)
+- W14 (wens van Techpainter, 22 dec): de knop terug naar je eigen dag heet Jezelf (en Yourself, Du selbst, Toi-même, Tú mismo; ook op web) | klaar (5.13)
