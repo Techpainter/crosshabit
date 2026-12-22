@@ -366,16 +366,15 @@ fun dayCheck(ctx: android.content.Context) {
                 // 5.13 (wens van Techpainter, 22 dec): één maat in alle talen, zodat de tabs niet groter of kleiner worden bij een andere taal;
                 // gemeten over de namen in alle vijf talen, met dezelfde letterafstand als web (0,5)
                 val all = I18n.LANGS.keys.map { l -> listOf(trl(l, "day"), trl(l, "habits"), trl(l, "inspiration"), trl(l, "month")) } + listOf(tabs)
-                // 22 dec (Techpainter): elk tabblad is zo breed als zijn naam plus een gelijk deel van de vrije ruimte, zodat de tussenruimtes
-                // gelijk ogen en Progress niet tegen de rand staat
-                fun tw(name: String, sp: Float) = measurer.measure(name, base.merge(TextStyle(fontSize = sp.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)), maxLines = 1, softWrap = false).size.width
-                fun fits(sp: Float, padDp: Float) = all.all { names -> names.sumOf { tw(it, sp) + with(density) { (padDp * 2).dp.roundToPx() } } <= avail }
-                var sp = 15f; var pd = 8f
+                // 22 dec (Techpainter): vier even brede tabbladen, de tekst hoogstens 16 sp en zo nodig kleiner, zodat elke naam in zijn tabblad past
+                fun tw(name: String, sp: Float) = measurer.measure(name, base.merge(TextStyle(fontSize = sp.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp)), maxLines = 1, softWrap = false).size.width
+                fun fits(sp: Float, padDp: Float) = all.all { names -> names.all { tw(it, sp) + with(density) { (padDp * 2).dp.roundToPx() } <= avail / names.size } }
+                // eerst kleinere letters (tot 12 sp), zodat er ruimte tussen de namen blijft; pas daarna minder ruimte en nog kleinere letters
+                var sp = 16f; var pd = 8f
+                while (sp > 12f && !fits(sp, pd)) sp -= 0.5f
                 while (pd > 2f && !fits(sp, pd)) pd -= 1f
                 while (sp > 9f && !fits(sp, pd)) sp -= 0.5f
-                val basis = tabs.map { tw(it, sp) + with(density) { (pd * 2).dp.roundToPx() }.toFloat() }
-                val share = ((avail - basis.sum()) / tabs.size).coerceAtLeast(0f)
-                Triple(sp, pd, basis.map { (it + share).coerceAtLeast(1f) })
+                Triple(sp, pd, tabs.map { 1f })
             }
             val centers = remember { mutableStateMapOf<Int, Float>() }
             val widths = remember { mutableStateMapOf<Int, Float>() }
@@ -400,7 +399,8 @@ fun dayCheck(ctx: android.content.Context) {
                 drawRoundRect(Color.White.copy(alpha = if (dark) .07f else .5f), Offset(sw / 2f, e + sw / 2f), Size(size.width - sw, bh - sw), r,
                     style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
                 if (barX >= 0f && sel in tabs.indices && pillW > 0f) {      // geen knop zolang Instellingen open is
-                    val inset = 4.dp.toPx() + e; val w = pillW - 2 * 4.dp.toPx(); val h = size.height - 2 * inset; val pr = androidx.compose.ui.geometry.CornerRadius(h / 2f)
+                    val inset = 4.dp.toPx() + e; val w = pillW - 2 * inset;      // 22 dec (Techpainter): rondom dezelfde ruimte tot de rand
+                     val h = size.height - 2 * inset; val pr = androidx.compose.ui.geometry.CornerRadius(h / 2f)
                     val o = Offset(barX - w / 2f, inset)
                     drawRoundRect(Color.Black.copy(alpha = if (dark) .3f else .16f), o + Offset(0f, 1.5.dp.toPx()), Size(w, h), pr)      // zachte schaduw
                     drawRoundRect(if (dark) TAB_PILL_DARK else TAB_PILL, o, Size(w, h), pr)
@@ -428,7 +428,7 @@ fun dayCheck(ctx: android.content.Context) {
                         // 22 dec (Techpainter): in licht nooit een witte schaduw; de andere tabbladen donkergrijs. In donker met een sterke foto
                         // lichtgrijs met een donkere schaduw, het groene tabblad zonder schaduw
                         Text(label, color = if (chosen) (if (dark) Color(0xFF17211B) else Color.White) else if (dark) p.tabText else p.ink,
-                            fontSize = fs.sp, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium, letterSpacing = 0.5.sp,
+                            fontSize = fs.sp, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium, letterSpacing = 0.5.sp,
                             textAlign = TextAlign.Center, onTextLayout = { tl = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = pad.dp)
                                 .then(if (mine) Modifier.graphicsLayer { scaleX = circle.scale; scaleY = circle.scale } else Modifier)
                                 .then(if (mine) Modifier.drawBehind { tl?.let { drawTabCircle(it, circle, p.green) } } else Modifier)
@@ -442,7 +442,7 @@ fun dayCheck(ctx: android.content.Context) {
 }
 
 /** 22 dec (Techpainter): ruimte tussen de rand van de tabbalk en het eerste en laatste tabblad */
-val TABS_SIDE = 6.dp
+val TABS_SIDE = 0.dp
 
 /** 22 dec (Techpainter): vaste hoogte van de quote (drie regels en de auteur) */
 val QUOTE_H = 118.dp

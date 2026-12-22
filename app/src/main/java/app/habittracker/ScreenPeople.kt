@@ -257,7 +257,8 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
             } }
         scrollUnderSearchArrive(cardCoords[0], JUMP_GAP.value * jumpDensity.density) {
             if (reduced) { ring = true; kotlinx.coroutines.delay(900); ring = false }
-            else { grow.animateTo(1.035f, androidx.compose.animation.core.tween(200)); grow.animateTo(1f, androidx.compose.animation.core.tween(320)) }
+            // 22 dec (Techpainter): heel subtiel groter, alleen als teken dat het resultaat bovenaan staat
+            else { grow.animateTo(1.012f, androidx.compose.animation.core.tween(200)); grow.animateTo(1f, androidx.compose.animation.core.tween(320)) }
         }
         kotlinx.coroutines.delay(400); if (PersonJump.busy == person.id) PersonJump.busy = null
     }

@@ -1537,8 +1537,8 @@ class AppUiTest {
         val d = rule.density.density
         fun b(n: String) = rule.onAllNodes(hasContentDescription(n) and isTabRole()).onFirst().fetchSemanticsNode().boundsInRoot
         val t = listOf("Dag", "Habits", "Inspiratie", "Voortgang").map { b(it) }
-        // 22 dec (Techpainter): een tabblad met een langere naam is breder; de ruimte naast de namen is overal even groot
-        assertTrue("langere naam, breder tabblad", t[2].width > t[1].width && t[1].width > t[0].width)
+        // 22 dec (Techpainter): vier even brede tabbladen
+        assertTrue("even breed", t.map { it.width }.let { it.max() - it.min() < 3f })
         // 22 dec (wens van Techpainter): een ronde balk met een groene knop onder het gekozen tabblad
         val y = t[0].top + 9f * d
         assertTrue("groene knop onder Dag", groen(pixel(t[0].center.x, y)))
@@ -1661,10 +1661,7 @@ class AppUiTest {
     @Test fun tabbladen_vullenSamenDeBreedte() {
         show()
         val b = listOf("Dag", "Habits", "Inspiratie", "Voortgang").map { rule.onAllNodes(hasContentDescription(it) and isTabRole()).onFirst().fetchSemanticsNode().boundsInRoot }
-        // 22 dec (Techpainter): ruimte naast elke naam even groot, dus het verschil in breedte is het verschil in naamlengte
-        val w = listOf("Dag", "Habits", "Inspiratie", "Voortgang").map { rule.onAllNodes(hasText(it) and hasParent(isTabRole()), useUnmergedTree = true).onFirst().fetchSemanticsNode().boundsInRoot.width }
-        val extra = b.indices.map { b[it].width - w[it] }
-        assertTrue("ruimte naast de namen overal even groot: $extra", extra.max() - extra.min() < 6f)
+        assertTrue("vier even brede tabbladen", b.map { it.width }.let { it.max() - it.min() < 3f })
         val full = Ui.viewport!!.width - with(rule.density) { 28.dp.toPx() + 2 * TABS_SIDE.toPx() }          // binnen de zijmarges van 14dp en de balkrand
         assertEquals("samen de hele breedte", full, b.last().right - b.first().left, 4f)
         assertTrue("raakvlak minstens 44dp", b.all { it.height >= with(rule.density) { 44.dp.toPx() } - 1f })

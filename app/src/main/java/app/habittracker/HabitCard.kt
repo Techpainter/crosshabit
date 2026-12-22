@@ -110,7 +110,8 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
         // 22 dec (Techpainter): net onder de zoekbalk (iets lager, onder het glas); het opveren begint zodra hij daar staat
         scrollUnderSearchArrive(cardCoords[0], JUMP_GAP.value * density.density) {
             if (reduced) { ring = true; kotlinx.coroutines.delay(900); ring = false }
-            else { grow.animateTo(1.035f, tween(200)); grow.animateTo(1f, tween(320)) }
+            // 22 dec (Techpainter): heel subtiel groter, alleen als teken dat het resultaat bovenaan staat
+            else { grow.animateTo(1.012f, tween(200)); grow.animateTo(1f, tween(320)) }
         }
     }
     var picking by remember { mutableStateOf(false) }
