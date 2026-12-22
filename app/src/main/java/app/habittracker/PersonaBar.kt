@@ -121,8 +121,8 @@ private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color.Wh
                     // 22 dec (Techpainter): een zachte gloed achter de avatar en "Leef als …", zichtbaar genoeg om het op een donkere foto te
                     // lezen, met een heel geleidelijke rand en zonder banding; binnen de balk, zodat er niets afgekapt wordt
                     val col = if (p.dark) Color(0xFF16191D) else Color.White
-                    val a = .52f + .2f * AppStore.db.settings.bgImage / 100f      // 22 dec: iets minder doorzichtig
-                    softGlow(androidx.compose.ui.geometry.Offset(12.dp.toPx() + 84.dp.toPx() + 62.dp.toPx(), size.height * .44f), minOf(size.width * .45f, 118.dp.toPx()), size.height * .5f, col, a)      // 22 dec (Techpainter): vooral achter "Leef als …" (de avatar is 72 breed, de tekst begint daarna)
+                    val a = .42f + .16f * AppStore.db.settings.bgImage / 100f      // 22 dec (Techpainter): niet te dekkend
+                    softGlow(androidx.compose.ui.geometry.Offset(110.dp.toPx(), size.height * .45f), minOf(size.width * .45f, 116.dp.toPx()), size.height * .5f, col, a)      // 22 dec (Techpainter): vooral achter "Leef als …" (de avatar is 72 breed, de tekst begint daarna)
                 } else Modifier)
                 .padding(vertical = 12.dp).heightIn(min = 64.dp).testTag("leef-als-balk")      /* 22 dec: wat ruimte voor de gloed */, verticalAlignment = Alignment.CenterVertically) {
                 // 5.12 (gelijk aan web): avatar 72, alleen een schaduw aan de binnenkant (geen slagschaduw)
