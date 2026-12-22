@@ -254,6 +254,10 @@ fun dayCheck(ctx: android.content.Context) {
     var idx by rememberSaveable { mutableIntStateOf(Quotes.ofDay(all.size, LocalDate.now(Reminders.zone).toEpochDay())) }
     var shown by remember { mutableIntStateOf(idx) }; var busy by remember { mutableStateOf(false) }
     val fade = remember { androidx.compose.animation.core.Animatable(1f) }; val scope = rememberCoroutineScope(); val reduced = rememberReducedMotion()
+    // 5.13 (gelijk aan web, 21 dec): elke keer dat je de quote openklapt, staat er een nieuwe (bij het starten blijft de quote van de dag)
+    val on = AppStore.db.settings.quotes
+    var wasOn by remember { mutableStateOf(on) }
+    LaunchedEffect(on) { if (on && !wasOn) { idx = Quotes.next(all.size, idx); shown = idx }; wasOn = on }
     androidx.compose.animation.AnimatedVisibility(AppStore.db.settings.quotes,
         enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 380f), expandFrom = Alignment.Top) +
             androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),

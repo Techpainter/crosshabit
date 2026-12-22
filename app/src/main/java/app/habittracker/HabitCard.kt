@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.geometry.Offset
@@ -130,7 +131,11 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
                     .semantics { stateDescription = if (open) tr("expanded") else tr("collapsed") }.testTag("hc-name")) {
                     Text(name, color = p.ink, fontSize = 16.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val times = h.times
-                    if (times.isNotEmpty()) Text(times.first() + if (times.size > 1) " +${times.size - 1}" else "", color = if (p.dark) p.muted else Color(0xFF4A443C), fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium,
+                    // 5.13 (gelijk aan web): "+2" in de accentkleur
+                    if (times.isNotEmpty()) Text(androidx.compose.ui.text.buildAnnotatedString {
+                            append(times.first())
+                            if (times.size > 1) withStyle(androidx.compose.ui.text.SpanStyle(color = p.acc, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)) { append(" +${times.size - 1}") }
+                        }, color = if (p.dark) p.muted else Color(0xFF4A443C), fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(top = 1.dp).testTag("hc-when"))
                 }
                 // v-tje: draait soepel 180 graden met een lichte veer

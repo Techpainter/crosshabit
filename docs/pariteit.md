@@ -43,8 +43,8 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 34 | 19 dec | `8a490d4` | Dag: kopjes Gepland en Ongepland als klokje en gestippelde cirkel | Dag | klaar (5.13, vervangen door het greepje) |
 | 35 | 19 dec | `883428a` | Vandaag-knop en habitkaarten in Inspiratie donkerder beige, theatericoon zonder rondje | Inspiratie | open |
 | 36 | 19 dec | `f694662` | Achtergrond en persoonskaart delen één klok op de minuut; kaart volgt een andere venstermaat | Inspiratie | open |
-| 37 | 19 dec | `281c7b9` | Zoekveld over de hele breedte met nieuwe tekst; uitleg over plakken bovenaan de zoeklijst tijdens typen | Habits | open |
-| 38 | 19 dec | `24048ef` | Habits: geen grijpstipjes meer, slepen door de rij ingedrukt te houden; uitleg bij sortering Handmatig tot de eerste keer slepen | Habits | open |
+| 37 | 19 dec | `281c7b9` | Zoekveld over de hele breedte met nieuwe tekst; uitleg over plakken bovenaan de zoeklijst tijdens typen | Habits | klaar (5.12) |
+| 38 | 19 dec | `24048ef` | Habits: geen grijpstipjes meer, slepen door de rij ingedrukt te houden; uitleg bij sortering Handmatig tot de eerste keer slepen | Habits | klaar (5.12) |
 | 39 | 19 dec | `0d59f4c` | Habits: getypt of geplakt met dagen of een tijd staat meteen in Dag (alleen een tijd = elke dag) | Habits | klaar (5.13) |
 | 40 | 19 dec | `f7db8b8` | Habits: dikke groene rand, agenda-icoon met + of − en tooltip, statuschips per dag (vandaag donker, onthouden grijs, Eenmalig blauw); lichter groen in donker | Dag | open |
 | 41 | 19 dec | `05f18e9` | Habit bewerken: schakelaar Gepland in plaats van Alles uit (dagen onthouden), geen categorie meer | Habits | klaar (5.12) |
@@ -61,7 +61,7 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 52 | 19 dec | `7acbcae` | Schakelaars overal grijsblauw; Tijd, Dag en Deadline op één regel (kleiner als het niet past); Ongesorteerd leesbaar; Leef als begint elke dag zolang de schakelaar aan staat | Dag | open |
 | 53 | 19 dec | `5363d47` | Lichtere habitkaarten bij personen, lichte blur op een foto, geen balk achter de groepskoppen van Dag | Inspiratie | open |
 | 54 | 19 dec | `40cd57a` | Tikbare dagknoppen en Once op de habitkaart; plus en min zetten het schema aan en uit; dagen ook aanpasbaar bij personen | Inspiratie | open |
-| 55 | 19 dec | `64afdba` | Zoeken: hoogstens 3 resultaten en de uitleg alleen de eerste keer | Habits | open |
+| 55 | 19 dec | `64afdba` | Zoeken: hoogstens 3 resultaten en de uitleg alleen de eerste keer | Habits | klaar (5.12) |
 | 56 | 19 dec | `453497b` | Agendakaarten met gewone lettergrootte; geplakte habits bij een bestaande persoon op tijd; herstellen haalt eigen habits bij bekende personen weg en zet avatar en achtergrond terug | Inspiratie | open |
 | 57 | 19 dec | `1dc5800` | CLAUDE.md: dagknoppen, Once, herstellen en zoeken | — | n.v.t. (alleen web of documentatie) |
 | 58 | 19 dec | `b7e00bc` | Open punten: ronde 2 voor Android | — | n.v.t. (alleen web of documentatie) |
@@ -120,7 +120,7 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 111 | 20 dec | `bbe8aaf` | Zoekvelden verzonken zonder rand | Habits | open |
 | 112 | 20 dec | `44680bd` | Alle schakelaars met schaduw aan de binnenkant, gelijk aan de agendaschakelaar | Dag | open |
 | 113 | 20 dec | `6a86135` | Knop Mezelf met licht randje bovenin in plaats van een lijn | Dag | open |
-| 114 | 20 dec | `342435e` | Once zet de habit meteen eenmalig in vandaag | Habits | open |
+| 114 | 20 dec | `342435e` | Once zet de habit meteen eenmalig in vandaag | Habits | klaar (5.12) |
 | 115 | 20 dec | `a3ef6e7` | Geen uitlegballon meer bij de agendaschakelaar; de melding onderin blijft | Dag | open |
 | 116 | 20 dec | `7b464d4` | Voortgangsbalk als glazen buisje | Voortgang | klaar (5.13) |
 | 117 | 20 dec | `801bfe8` | Voortgangsbalk: licht randje bovenin op de vulling in plaats van een glanslijntje | Voortgang | open |
@@ -135,7 +135,7 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 126 | 20 dec | `ee44bbc` | Today met licht randje bovenin | Dag | open |
 | 127 | 20 dec | `44ac2b8` | Dagenbalk als verzonken bakje met knopjes in eigen kleuren | Habits | klaar (5.13) |
 | 128 | 20 dec | `2bb724b` | Dag: naar links vegen toont een verwijderknop zoals bij personen | Inspiratie | klaar (5.13) |
-| 129 | 20 dec | `1dc99d5` | Habit bewerken sluit zoals het opkwam | Habits | open |
+| 129 | 20 dec | `1dc99d5` | Habit bewerken sluit zoals het opkwam | Habits | klaar (5.13) |
 | 130 | 20 dec | `0e918c7` | Bij wisselen van tab blijft de scrollpositie gelijk | Algemeen | open |
 | 131 | 20 dec | `5d25c47` | Fase 4 web: script in stukken, afbeeldingen offline, viewer niet meer gepubliceerd, model.ts opgesplitst | — | n.v.t. (alleen web of documentatie) |
 | 132 | 20 dec | `c405531` | Verloop alleen van boven naar onder, grijs verloop zonder mapkleur, personen doorzichtig met verloop, dagtik zet uitgeschakelde habit niet aan | Inspiratie | open |
@@ -172,17 +172,17 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 163 | 21 dec | `34ecaf3` | Grote avatar in Dag: ook in donkere modus geen schaduw eronder | Inspiratie | open |
 | 164 | 21 dec | `008e69d` | Springen: resultaat wordt kort subtiel groter in plaats van de rest vervagen | Algemeen | open |
 | 165 | 21 dec | `31ec9ee` | Verloop op Ongesorteerd en op afspraken uit je agenda | Dag | open |
-| 166 | 21 dec | `17b4775` | Ongesorteerd altijd in de kleur van een map zonder kleur | Habits | open |
+| 166 | 21 dec | `17b4775` | Ongesorteerd altijd in de kleur van een map zonder kleur | Habits | klaar (5.12) |
 | 167 | 21 dec | `3dc8bff` | Afspraak in Dag zonder kleine tijden; naam in het midden, tijden in de melding | Algemeen | open |
 | 168 | 21 dec | `a167266` | Avatars in Inspiratie alleen met binnenschaduw | Inspiratie | open |
-| 169 | 21 dec | `724f127` | Ongesorteerd doorzichtiger; elke keer openklappen geeft een nieuwe quote | Habits | open |
+| 169 | 21 dec | `724f127` | Ongesorteerd doorzichtiger; elke keer openklappen geeft een nieuwe quote | Habits | klaar (5.13: nieuwe quote bij openklappen; Ongesorteerd 5.12) |
 | 170 | 21 dec | `796c31e` | Achtergrondafbeelding in Instellingen compacter | Instellingen | open |
 | 171 | 21 dec | `bc33220` | Ongesorteerd ook te pauzeren | Habits | klaar (5.12) |
 | 172 | 21 dec | `e52968b` | Leef als een bekend persoon: alle habits in Dag, ook die met geschatte dagen | Inspiratie | open |
 | 173 | 21 dec | `5808997` | Label Inschatting weg | Algemeen | open |
 | 174 | 21 dec | `1538f40` | Murakami: achtergronden (drie liggend, drie staand) | Achtergronden | open |
 | 175 | 21 dec | `2a7b5c5` | Wat is er nieuw bij een tik op de versie, licht randje in Voortgang, uitleg over plakken bij de eerste tik, achtergrond vast en tot de rand | Voortgang | open |
-| 176 | 21 dec | `e22a5bb` | Toetsenbord komt op bij een tik in een veld; Habit bewerken komt soepel op na vegen naar rechts | Habits | open |
+| 176 | 21 dec | `e22a5bb` | Toetsenbord komt op bij een tik in een veld; Habit bewerken komt soepel op na vegen naar rechts | Habits | klaar (5.13) |
 | 177 | 21 dec | `59622d7` | Inspiratie: boekenplank springt niet meer naar Habits; al bij de persoon = die habit kort groter; groene puls rond de avatar terug | Inspiratie | open |
 | 178 | 21 dec | `bea69fb` | README: spraakinvoer gaat via de spraakdienst van de browser | — | n.v.t. (alleen web of documentatie) |
 | 179 | 21 dec | `b872f6a` | Murakami: beeld 4 (liggend en staand) erbij | Algemeen | open |

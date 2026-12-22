@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -347,12 +348,27 @@ fun deleteWithUndo(ctx: android.content.Context, scope: CoroutineScope, id: Stri
 
 @Composable fun EditHabitLayer(h: Habit, planOnSave: Boolean = false, onClose: () -> Unit) {
     val ctx = LocalContext.current; val p = LocalPal.current; val db = AppStore.db
+    // 5.13 (gelijk aan web, 20 dec): het venster komt op (van iets lager, iets kleiner, vervagend) en gaat op dezelfde manier terug
+    val reduced = rememberReducedMotion(); val scope = rememberCoroutineScope()
+    val shown = remember { androidx.compose.animation.core.Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(Unit) { if (!reduced) shown.animateTo(1f, tween(340, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, .9f, .3f, 1.1f))) }
+    val closeNow by rememberUpdatedState(onClose)
+    var closing by remember { mutableStateOf(false) }
+    val onClose: () -> Unit = {
+        if (!closing) {
+            if (reduced) closeNow()
+            else { closing = true; scope.launch { shown.animateTo(0f, tween(260, easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, .6f, 1f))); closeNow() } }
+        }
+    }
     androidx.activity.compose.BackHandler(onBack = onClose)
     val imeOpen = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
     // donkere achtergrond (tik = sluiten); randen én toetsenbord eraf; met toetsenbord staat het venster bovenaan
-    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = .45f)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = .45f * shown.value.coerceIn(0f, 1f))).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
         .windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp), contentAlignment = if (imeOpen) Alignment.TopCenter else Alignment.Center) {
-        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.bg)
+        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth()
+            .graphicsLayer { val v = shown.value; alpha = v.coerceIn(0f, 1f); translationY = 18.dp.toPx() * (1f - v); val sc = .94f + .06f * v; scaleX = sc; scaleY = sc }
+            .shadow(18.dp, RoundedCornerShape(16.dp), ambientColor = androidx.compose.ui.graphics.Color(0x4D281C0C), spotColor = androidx.compose.ui.graphics.Color(0x4D281C0C))
+            .clip(RoundedCornerShape(16.dp)).background(p.bg).border(2.dp, p.line, RoundedCornerShape(16.dp))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }      // tik in het venster sluit niet
             .semantics { paneTitle = tr("edit_habit") }
             .padding(16.dp)) {
