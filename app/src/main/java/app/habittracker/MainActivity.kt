@@ -160,7 +160,7 @@ fun dayCheck(ctx: android.content.Context) {
             // 22 dec (Techpainter): bovenaan even lang als bij scrollen: met een zoekrij (Habits, Inspiratie, Voortgang) tot onder die rij
             // en net als bij scrollen een zachte overgang die precies bij de onderkant van de zoekbalk of bij het lijntje ophoudt
             val soft = FROST_SOFT.toPx()
-            if (Sticky.searchOn > 0 && Sticky.searchBottom > tb) drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, Sticky.searchBottom - soft, soft)
+            if (Sticky.searchOn > 0 && Sticky.searchBottom > tb) drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, Sticky.searchBottom + FROST_BELOW.toPx(), FROST_WIDE.toPx())
             else drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, tb - line, 0f)      // 22 dec (Techpainter): stopt direct onder het lijntje
         } else Modifier), contentAlignment = Alignment.TopCenter) {
         val scroll = rememberScrollState(); Ui.scroll = scroll
@@ -173,7 +173,7 @@ fun dayCheck(ctx: android.content.Context) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .windowInsetsPadding(WindowInsets.ime)
             .onGloballyPositioned { Ui.viewport = it.boundsInRoot() }
-            .then(if (Ui.overlay != null) Modifier.clearAndSetSemantics { } else Modifier).verticalScroll(scroll)
+            .then(if (Ui.overlay != null) Modifier.clearAndSetSemantics { } else Modifier).verticalScroll(scroll).onGloballyPositioned { Ui.content = it }
             .padding(top = with(LocalDensity.current) { (WindowInsets.statusBars.getTop(this).toDp() - TOP_LIFT).coerceAtLeast(0.dp) }).padding(start = 14.dp, end = 14.dp, top = 0.dp, bottom = 14.dp)) {      // 22 dec (Techpainter): het bovenste blok iets hoger, net onder de systeemiconen
             Box(Modifier.stickyTop(header = true).onSizeChanged { Sticky.headH = it.height.toFloat() }) {
                 Header(settingsOpen = tab == 4, onSettings = { if (tab == 4) SettingsGroups.pulse++; tab = 4; Ui.fb = ""; Ui.openSwipe = null }) { if (tab != 0) { tab = 0; Ui.openSwipe = null } } }
@@ -374,7 +374,7 @@ fun dayCheck(ctx: android.content.Context) {
                             val c = Offset(size.width / 2f, 10.dp.toPx() + (size.height - 24.dp.toPx()) / 2f)
                             // 22 dec (Techpainter): lange, zachte rand en niet opvallend; klein genoeg dat hij binnen het tabblad blijft (het glas van
                             // de datumregel kapt hem anders af bij scrollen); in licht wit, in donker een beetje zwart
-                            val col = if (dark) Color.Black else Color.White; val a0 = (if (dark) .3f else .6f) * glow
+                            val col = if (dark) Color.Black else Color.White; val a0 = (if (dark) .22f else .42f) * glow      // 22 dec: subtieler
                             val r = minOf(c.y, size.height - c.y) * .98f; val sx = minOf(3f, size.width * .5f / r)
                             scale(sx, 1f, c) {
                                 drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(0f to col.copy(alpha = a0), .25f to col.copy(alpha = a0 * .8f), .5f to col.copy(alpha = a0 * .45f),

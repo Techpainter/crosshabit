@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.composed
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -265,9 +266,8 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrost(p: Pal, origin: a
         val dw = img.width * sc; val dh = img.height * sc
         val dx = (sw - dw) / 2f - origin.x; val dy = (sh - dh) / 2f - origin.y
         clipRect(rect.left, rect.top, rect.right, rect.bottom) {
-            drawImage(img, androidx.compose.ui.unit.IntOffset.Zero, androidx.compose.ui.unit.IntSize(img.width, img.height),
-                androidx.compose.ui.unit.IntOffset(Math.round(dx), Math.round(dy)), androidx.compose.ui.unit.IntSize(Math.round(dw), Math.round(dh)),
-                alpha = Frost.pct, filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
+            // 22 dec (Techpainter: dunne lijntjes bij scrollen): op de subpixel nauwkeurig, zodat de delen naadloos op elkaar aansluiten
+            withTransform({ translate(dx, dy); scale(sc, sc, androidx.compose.ui.geometry.Offset.Zero) }) { drawImage(img, alpha = Frost.pct) }
         }
     }
     if (tint) drawRect(Frost.tint(p), rect.topLeft, rect.size)

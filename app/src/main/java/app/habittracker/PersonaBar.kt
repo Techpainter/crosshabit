@@ -119,15 +119,18 @@ private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color.Wh
                 // leesbaar blijft: wit in licht, donker in donker, in het midden ruim half dekkend en naar de randen helemaal weg
                 .then(if (bgPath != null) Modifier.drawBehind {
                     val col = if (p.dark) Color(0xFF16191D) else Color.White
-                    val c = androidx.compose.ui.geometry.Offset(size.width * .34f, size.height / 2f)
+                    val c = androidx.compose.ui.geometry.Offset(size.width * .4f, size.height / 2f)
                     // 22 dec (Techpainter): binnen de balk (de zone eromheen kapt anders af) en doorzichtiger
-                    val ry = size.height * .5f; val sx = (size.width * .46f) / ry
+                    // 22 dec (Techpainter): groter, zodat "Leef als" ook bij een foto op 100 % goed leesbaar is: een breed, vol midden
+                    // 22 dec (Techpainter): subtieler, met een langere zachte rand
+                    val a = .36f + .14f * AppStore.db.settings.bgImage / 100f
+                    val ry = size.height * .5f; val sx = (size.width * .62f) / ry
                     scale(sx, 1f, c) {
-                        drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(0f to col.copy(alpha = .55f), .4f to col.copy(alpha = .38f), .72f to col.copy(alpha = .12f),
+                        drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(0f to col.copy(alpha = a), .3f to col.copy(alpha = a * .82f), .65f to col.copy(alpha = a * .38f),
                             1f to col.copy(alpha = 0f), center = c, radius = ry), ry, c)
                     }
                 } else Modifier)
-                .padding(vertical = 8.dp).heightIn(min = 64.dp).testTag("leef-als-balk"), verticalAlignment = Alignment.CenterVertically) {
+                .padding(vertical = 12.dp).heightIn(min = 64.dp).testTag("leef-als-balk")      /* 22 dec: wat ruimte voor de gloed */, verticalAlignment = Alignment.CenterVertically) {
                 // 5.12 (gelijk aan web): avatar 72, alleen een schaduw aan de binnenkant (geen slagschaduw)
                 Box(Modifier.size(72.dp).innerShadowCircle(p.dark)) { PersonAvatar(t, lang, 72.dp) }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp).testTag("leef-als-tekst")) {

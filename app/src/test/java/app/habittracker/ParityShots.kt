@@ -206,4 +206,26 @@ class ParityShots {
         rule.onAllNodesWithTag("persoon-kop")[1].performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1000)
         rule.runOnIdle { Ui.scroll?.dispatchRawDelta(250f) }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(500); shot("m-pers")
     }
+
+    /** 22 dec: bovenkant direct na (her)starten, gescrold op Inspiratie. */
+    @Test fun opstart() {
+        val t = androidx.compose.ui.test.junit4.StateRestorationTester(rule)
+        t.setContent { AppTheme { HabitApp() } }
+        rule.waitForIdle(); shot("start-0")
+        tab("Inspiration"); rule.runOnIdle { Ui.scroll?.dispatchRawDelta(600f) }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(500); shot("start-1")
+        t.emulateSavedInstanceStateRestore(); rule.waitForIdle(); shot("start-2")
+        val n = rule.onAllNodesWithText("Today").fetchSemanticsNodes().map { it.boundsInRoot }
+        File("/home/claude/work/job/out/dbg.txt").writeText("today=$n scroll=${Ui.scroll?.value} headH=${Sticky.headH} tabH=${Sticky.tabH} tabTop=${Sticky.tabTop} vp=${Ui.viewport} content=${Ui.content?.isAttached}")
+        rule.mainClock.advanceTimeBy(500); rule.waitForIdle(); shot("start-3")
+    }
+
+    /** 22 dec: zoeken terwijl je gescrold bent: de treffers liggen niet over de personen. */
+    @Test fun zoekInFlow() {
+        val darwin = db.persons.first { it.key == "darwin" }
+        db.settings.bgImage = 100; db.settings.bgCards = 40; db.startOverride(darwin.id, today()); AppStore.save()
+        show(); rule.waitUntil(5000) { Frost.img != null }
+        tab("Inspiration"); rule.runOnIdle { Ui.scroll?.dispatchRawDelta(900f) }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(500); shot("z-0")
+        rule.onNodeWithTag("personen-zoekveld").performTextInput("ein"); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle(); shot("z-1")
+        rule.onAllNodesWithTag("persoon-kop")[0].performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1500); shot("z-2")
+    }
 }

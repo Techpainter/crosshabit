@@ -106,7 +106,7 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
     LaunchedEffect(HabitJump.n) {
         if (HabitJump.id != h.id || HabitJump.n == 0) return@LaunchedEffect
         HabitJump.id = null
-        kotlinx.coroutines.delay(60); scrollUnderSearch(cardCoords[0], 8f * density.density); kotlinx.coroutines.delay(if (reduced) 0 else 100)      // 22 dec: net onder de zoekbalk
+        kotlinx.coroutines.delay(60); scrollUnderSearch(cardCoords[0], 26f * density.density)      /* 22 dec (Techpainter): iets lager, onder het glas */; kotlinx.coroutines.delay(if (reduced) 0 else 100)      // 22 dec: net onder de zoekbalk
         if (reduced) { ring = true; kotlinx.coroutines.delay(900); ring = false }
         else { grow.animateTo(1.035f, tween(200)); grow.animateTo(1f, tween(320)) }
     }

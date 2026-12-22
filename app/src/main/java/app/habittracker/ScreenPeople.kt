@@ -98,6 +98,7 @@ import kotlinx.coroutines.launch
     val qs = rememberSaveable { mutableStateOf("") }
     // 22 dec (Techpainter: zoeken was traag): de lijst filtert pas als je even stopt met typen; het zoekveld zelf reageert meteen
     val query = debounced { qs.value }
+    LaunchedEffect(Unit) { androidx.compose.runtime.snapshotFlow { qs.value.isNotBlank() }.collect { if (it) Sticky.searchInFlow() } }
     var searchFocused by remember { mutableStateOf(false) }
     // 5.7: bij zoeken staan de gevonden personen open; wat je dan dichtklapt onthouden we tot de zoekvraag verandert
     val foldedInSearch = remember { mutableStateListOf<String>() }
@@ -246,7 +247,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
     LaunchedEffect(PersonJump.n) {
         if (PersonJump.id != person.id || PersonJump.n == 0) return@LaunchedEffect
         PersonJump.id = null
-        kotlinx.coroutines.delay(80); scrollUnderSearch(cardCoords[0], 8f * jumpDensity.density); kotlinx.coroutines.delay(if (reduced) 0 else 100)      // 22 dec: net onder de zoekbalk
+        kotlinx.coroutines.delay(80); scrollUnderSearch(cardCoords[0], 26f * jumpDensity.density)      /* 22 dec (Techpainter): iets lager, onder het glas */; kotlinx.coroutines.delay(if (reduced) 0 else 100)      // 22 dec: net onder de zoekbalk
         if (reduced) { ring = true; kotlinx.coroutines.delay(900); ring = false }
         else { grow.animateTo(1.035f, androidx.compose.animation.core.tween(200)); grow.animateTo(1f, androidx.compose.animation.core.tween(320)) }
     }
@@ -258,7 +259,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
         if (!opened || PersonJump.id == person.id) return@LaunchedEffect
         val sc = Ui.scroll ?: return@LaunchedEffect
         val start = cardCoords[0]?.takeIf { it.isAttached }?.let { c -> c.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y } ?: return@LaunchedEffect
-        val target = maxOf(start, Sticky.searchBottom + 8f * jumpDensity.density)
+        val target = maxOf(start, Sticky.searchBottom + 26f * jumpDensity.density)
         val end = System.nanoTime() + 600_000_000L
         while (System.nanoTime() < end) {
             androidx.compose.runtime.withFrameNanos { }
