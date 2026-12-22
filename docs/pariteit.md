@@ -222,3 +222,8 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 - W18 (wens van Techpainter, 22 dec): "+ Tijd" in Habit bewerken grijs en uit zolang de habit niet gepland is (zoals web) | klaar (5.13)
 - Avatars (5.13): de 84 avatars die web op 21 dec verving (levende personen zonder gezicht, geen logo's of merken) staan nu ook op Android | klaar (5.13)
 - A2/A3 (5.13, gelijk aan web): zoeken in Inspiratie: hoogstens 3 treffers; tik op iemand die je al hebt = naar die persoon (kort groter); tik op een rolmodel (ook de naam) = toevoegen, erheen en melding; uitleg over plakken de eerste keer; één persoon tegelijk open; vaste uitleg onder de kopregel weg | klaar (5.13)
+- W19 (wens van Techpainter, 22 dec, op het eind): web: Leef als aan- of uitzetten laat de pagina niet naar rechts of links verspringen | open
+- Inspiratie (5.13, gelijk aan web): boekenplank als lijntekening met een groen rondje, vinkje wordt geschreven; tijd loopt achter de naam mee; lijnen om de regel Leef als | klaar (5.13)
+- W20 (wens van Techpainter, 22 dec): habits bij personen weer te bewerken (ook op web) | klaar (5.13)
+- W21 (wens van Techpainter, 22 dec): ook de avatar van een bekend persoon is te wijzigen, net als de achtergronden | open
+- W22 (wens van Techpainter, 22 dec): overal een tik op de avatar: kiezen tussen een tab Avatar (foto toevoegen, met een klein tekstje ernaast) en een tab Emoji; ook open te houden tijdens Persoon bewerken | open

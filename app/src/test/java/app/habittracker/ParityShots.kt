@@ -66,6 +66,8 @@ class ParityShots {
         rule.onAllNodesWithTag("hc-name").onFirst().performClick()
         rule.onAllNodes(androidx.compose.ui.test.hasTestTag("map-kop") and androidx.compose.ui.test.hasText("Kindness", substring = true)).onFirst().performClick(); rule.waitForIdle()
         tab("Inspiration"); shot("insp-light")
+        rule.onAllNodesWithText("Charles Darwin").onFirst().performClick(); rule.waitForIdle(); shot("insp2-light")
+        rule.onAllNodesWithText("Charles Darwin").onFirst().performClick(); rule.waitForIdle()
         tab("Progress"); shot("prog-light")
         rule.runOnIdle { db.settings.theme = "dark"; Ui.commit(app) }
         tab("Day"); shot("day-dark")

@@ -557,7 +557,7 @@ class AppUiTest {
         db.linkHabit(darwin.id, water.id); AppStore.save(); val kopie = darwin.habitIds.last()
         show(); tab("Inspiratie"); rule.onNodeWithText("Charles Darwin").performClick()
         rule.onNodeWithText("Water drinken").performScrollTo().performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }
-        rule.onNode(editPane).assertDoesNotExist()                                                      // 5.12: bewerken alleen in Habits
+        rule.waitForIdle(); rule.onNode(editPane).assertExists(); back(); rule.onNode(editPane).assertDoesNotExist()     // 22 dec (Techpainter): bewerken kan weer bij personen
         rule.onNodeWithText("Water drinken").performTouchInput { swipeLeft(startX = centerX, endX = centerX - 700f) }
         rule.onNodeWithContentDescription("Verwijder Water drinken").performClick(); rule.waitForIdle()
         assertFalse(kopie in darwin.habitIds); assertNull(db.habit(kopie)); assertNotNull("de habit in Habits blijft", db.habit(water.id))
@@ -567,9 +567,9 @@ class AppUiTest {
 
     @Test fun dagritmes_persoonBlijftOpenNaWisselenVanTabblad() {
         show(); tab("Inspiratie"); rule.onNodeWithText("Franz Kafka").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Doe lichte oefeningen bij een open raam").assertExists()
+        rule.onNodeWithText("Doe lichte oefeningen bij een open raam", substring = true).assertExists()
         tab("Dag"); rule.waitForIdle(); tab("Habits"); rule.waitForIdle(); tab("Inspiratie"); rule.waitForIdle()
-        rule.onNodeWithText("Doe lichte oefeningen bij een open raam").assertExists()
+        rule.onNodeWithText("Doe lichte oefeningen bij een open raam", substring = true).assertExists()
     }
 
     /** 4.9: verwijderen van een kopie in Habits: de persoon houdt zijn eigen habit, weer met boekjes +. */
@@ -640,9 +640,9 @@ class AppUiTest {
         // terug: eerst klapt het paneel in (tekst blijft), het scherm blijft
         personClear(); rule.onNodeWithText("Charles Darwin").assertExists()
         shot("4-dagritmes")
-        // 5.12 (gelijk aan web): bij de persoon geen bewerken meer; veeg rechts doet niets
-        rule.onAllNodesWithText("Water drinken").onFirst().performScrollTo().performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }
-        rule.onNode(editPane).assertDoesNotExist(); assertEquals("Water drinken", db.habit(waterK)!!.name("nl"))
+        // 22 dec (wens van Techpainter): bij de persoon kan bewerken weer; veeg rechts opent Habit bewerken
+        rule.onAllNodesWithText("Water drinken", substring = true).onFirst().performScrollTo().performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }
+        rule.waitForIdle(); rule.onNode(editPane).assertExists(); back(); rule.onNode(editPane).assertDoesNotExist(); assertEquals("Water drinken", db.habit(waterK)!!.name("nl"))
         // persoon: veeg rechts op naam + rol = alleen naam en rol inline bewerken
         rule.onNodeWithText("Charles Darwin").performScrollTo().performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }
         rule.onNode(hasSetTextAction() and hasText("Rol")).performTextReplacement("Bioloog")
@@ -1918,9 +1918,9 @@ class AppUiTest {
         rule.onNode(editPane).assertDoesNotExist()
         assertFalse(1 in db.habit(kopie.id)!!.days); assertTrue("persoon onveranderd", 1 in db.habit(ph.id)!!.days)
         assertEquals(1, libCount("Kevers tellen")); assertEquals(listOf(ph.id), oma.habitIds)
-        // 5.12 (gelijk aan web): bij de persoon geen bewerken meer (alleen in Habits); de habit van de persoon blijft zoals hij was
-        tab("Inspiratie"); rule.onAllNodesWithText("Kevers tellen").onFirst().performScrollTo().performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }; rule.waitForIdle()
-        rule.onNode(editPane).assertDoesNotExist(); assertTrue(1 in db.habit(ph.id)!!.days)
+        // 22 dec (wens van Techpainter): bij de persoon kan bewerken weer; annuleren laat de habit van de persoon zoals hij was
+        tab("Inspiratie"); rule.onAllNodesWithText("Kevers tellen", substring = true).onFirst().performScrollTo().performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }; rule.waitForIdle()
+        rule.onNode(editPane).assertExists(); back(); rule.onNode(editPane).assertDoesNotExist(); assertTrue(1 in db.habit(ph.id)!!.days)
         assertEquals(1, libCount("Kevers tellen")); assertEquals(2, db.habits.count { it.name("nl") == "Kevers tellen" })
         // na opnieuw laden: alles nog hetzelfde, nog steeds gekoppeld
         reload(); assertEquals(1, libCount("Kevers tellen")); assertEquals(ph.id, HabitLinks.libraryHabitOf(db, ph.id)!!.id.let { db.habit(it)!!.origin })
@@ -2923,7 +2923,7 @@ class AppUiTest {
         val darwin = db.persons.first { it.key == "darwin" }; val h = db.habit(darwin.habitIds.first())!!
         val plan = planLabel(h, "nl"); assertTrue("heeft tijd", h.times.isNotEmpty())
         show(); tab("Inspiratie"); rule.onNodeWithText("Charles Darwin").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onAllNodesWithText(h.times.joinToString(", ")).onFirst().performScrollTo().assertExists()      // 5.12: de tijd klein achter de naam
+        rule.waitForIdle(); assertTrue("de tijd loopt achter de naam mee (5.13)", rule.onAllNodesWithText(h.times.joinToString(",\u00A0"), substring = true).fetchSemanticsNodes().isNotEmpty())
         rule.onNodeWithText(plan).assertDoesNotExist()                                                       // geen dagen in Inspiratie
         val plus = rule.onAllNodesWithTag("boek-plus").onFirst()
         rule.mainClock.autoAdvance = false
@@ -2944,7 +2944,7 @@ class AppUiTest {
         val copy = HabitLinks.libraryHabitOf(db, h.id); assertNotNull("in Habits", copy)
         // uit Habits halen: de tijd blijft, het boekje krijgt weer een plus
         rule.runOnIdle { db.deleteHabit(copy!!.id); Ui.commit(app) }; rule.waitForIdle()
-        rule.onAllNodesWithText(h.times.joinToString(", ")).onFirst().assertExists()
+        assertTrue("de tijd blijft", rule.onAllNodesWithText(h.times.joinToString(",\u00A0"), substring = true).fetchSemanticsNodes().isNotEmpty())
     }
 
     /* ---------- 5.6.2: UI-aanpassingen en bugfixes ---------- */

@@ -48,10 +48,11 @@ import androidx.compose.ui.unit.sp
             Column(Modifier.weight(1f)) {
                 // 5.7: naam en doel altijd volledig (geen afkappen); lange teksten lopen door op meer regels; de naam is groter dan het doel
                 if (titleTime == null) Body(name, 16.sp, FontWeight.SemiBold)
-                else @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class) androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Bottom) {
-                    Text(name, color = p.ink, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.alignByBaseline().padding(end = 6.dp))
-                    Text(titleTime, color = p.muted, fontSize = 12.sp, lineHeight = 22.sp, modifier = Modifier.alignByBaseline().testTag("habit-titeltijd"))
-                }
+                // 5.13 (gelijk aan web .rowtime): de tijd loopt in de zin mee, direct achter het laatste woord van de naam
+                else Text(androidx.compose.ui.text.buildAnnotatedString {
+                        append(name); append("\u2002")
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)); append(titleTime.replace(" ", "\u00A0")); pop()
+                    }, color = p.ink, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("habit-titeltijd"))
                 h.goal?.takeIf { it.isNotBlank() }?.let { Text(it, color = p.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(vertical = 3.dp).testTag("habit-doel")) }
                 val plain = subline ?: if (showPlan) planLabel(h, db.lang) else null
                 // 5.6.2: in de tab Habits achter tijd en dagen "· In dag" als de habit in je planning (Dag) staat. Op een smal scherm loopt de regel netjes door:

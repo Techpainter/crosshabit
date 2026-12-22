@@ -304,7 +304,8 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
         tween(if (fresh) 150 else 1000), label = "nieuw")
     // 5.12 (gelijk aan web, versie 25): geen dagknoppen en geen bewerken in Inspiratie (bewerken alleen in Habits); de tijd klein achter de naam
     val insp = if (pal.dark) Color(0xFF2E333A) else Color(0xFFEDE5D6)
-    HabitRow(h, modifier, dragHandle, bg = if (fresh) bg else insp, showPlan = false, onEdit = null, onDelete = onDelete, deleteLabel = tr("delete_0", name),
+    // 22 dec (wens van Techpainter, ook op web): habits bij personen zijn weer te bewerken (naar rechts vegen)
+    HabitRow(h, modifier, dragHandle, bg = if (fresh) bg else insp, showPlan = false, onEdit = onEdit, onDelete = onDelete, deleteLabel = tr("delete_0", name),
         subline = null, titleTime = h.times.joinToString(", ").ifEmpty { null }) {
         LibraryToggle(copy != null, addLabel = tr("add_0_to_habits", name), presentLabel = tr("0_is_in_your_habits_library", name)) {
             val n = db.habits.size; HabitLinks.addToLibrary(db, h.id); Ui.commit(ctx)
@@ -318,74 +319,62 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
 }
 
 /**
- * Bibliotheekknop (4.6): boekjes met rechtsonder een groen rondje met + (in Habits zetten, aan te tikken).
- * 5.6.1 (ontwerp van Techpainter): na een tik verandert het plusje met een korte, rustige animatie in een vinkje: een boogje draait om het rondje,
- * het rondje kleurt naar de kleur van de boeken, achter de boeken verschijnt een zacht rondje en er springen kort een paar streepjes weg.
- * Daarna (en als de habit al in Habits stond): boeken op een zacht rondje met een donker rondje met vinkje, zonder streepjes.
- * Niet aan te tikken als hij al in Habits staat. Met "animaties uit" (Android) meteen de eindstand.
+ * 5.13 (gelijk aan web, 19 dec, versie 25): knop "naar je Habits" bij een habit van een persoon: een boekenplank (lijntekening) met rechtsonder een rond
+ * groen plusje, zonder rondje erachter. Tik: het rondje springt even op en er wordt een vinkje in geschreven. Staat hij al in Habits, dan staat er het
+ * vinkje (alleen een teken). Met "animaties uit" meteen de eindstand.
  */
 @Composable fun LibraryToggle(inLibrary: Boolean, addLabel: String, presentLabel: String, onAdd: () -> Unit) {
     val p = LocalPal.current; val reduce = rememberReducedMotion()
-    val t = remember { androidx.compose.animation.core.Animatable(if (inLibrary) 1f else 0f) }
+    val badge = remember { androidx.compose.animation.core.Animatable(1f) }
+    val write = remember { androidx.compose.animation.core.Animatable(if (inLibrary) 1f else 0f) }
+    var was by remember { mutableStateOf(inLibrary) }
     LaunchedEffect(inLibrary) {
-        if (!inLibrary) t.snapTo(0f)
-        else if (t.value < 1f) { if (reduce) t.snapTo(1f) else t.animateTo(1f, androidx.compose.animation.core.tween(LIB_ANIM_MS, easing = androidx.compose.animation.core.LinearEasing)) }
+        if (inLibrary && !was && !reduce) {
+            launch { badge.animateTo(1f, androidx.compose.animation.core.keyframes { durationMillis = LIB_ANIM_MS; 1.35f at (LIB_ANIM_MS * .35f).toInt(); .94f at (LIB_ANIM_MS * .7f).toInt() }) }
+            write.snapTo(0f); kotlinx.coroutines.delay(120); write.animateTo(1f, androidx.compose.animation.core.tween(520, easing = androidx.compose.animation.core.CubicBezierEasing(.45f, 0f, .25f, 1f)))
+        } else write.snapTo(if (inLibrary) 1f else 0f)
+        was = inLibrary
     }
+    val plan = if (p.dark) Color(0xFF4FAE6E) else Color(0xFF2F7D47)
+    val gap = if (p.dark) Color(0xFF2E333A) else Color(0xFFEDE5D6)          // de achtergrond van de habitregel bij een persoon
     Box(Modifier.size(48.dp).then(if (inLibrary) Modifier.semantics { contentDescription = presentLabel }
         else Modifier.clip(androidx.compose.foundation.shape.CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onAdd).semantics { contentDescription = addLabel })
         .testTag(if (inLibrary) "boek-vinkje" else "boek-plus"), contentAlignment = Alignment.Center) {
-        val ink = p.ink; val green = p.green; val onBadge = if (p.dark) p.bg else androidx.compose.ui.graphics.Color.White
-        val halo = androidx.compose.ui.graphics.lerp(p.bg, green, if (p.dark) .28f else .16f)
-        androidx.compose.foundation.Canvas(Modifier.size(40.dp).testTag("boek-anim")) {
-            val k = t.value; val u = size.minDimension / 24f
-            fun seg(a: Float, b: Float) = ((k - a) / (b - a)).coerceIn(0f, 1f)
-            fun ease(x: Float) = 1f - (1f - x) * (1f - x) * (1f - x)
-            fun o(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x * u, y * u)
-            val round = androidx.compose.ui.graphics.StrokeCap.Round
-            // zacht rondje achter de boeken (veert iets na)
-            val hs = ease(seg(.35f, .75f)); val hb = hs + .06f * kotlin.math.sin(Math.PI * seg(.55f, .9f)).toFloat()
-            if (hs > 0f) drawCircle(halo.copy(alpha = hs), 11.2f * u * hb, o(11.5f, 11.8f))
-            // drie boeken: twee rechtop, één scheef (met een dun streepje op de rug)
-            val bw = 3.2f * u
-            fun book(x0: Float, y0: Float, x1: Float, y1: Float) {
-                drawLine(ink, o(x0, y0), o(x1, y1), bw, round)
+        androidx.compose.foundation.Canvas(Modifier.size(30.dp).offset(2.dp, 2.dp).testTag("boek-anim")) {
+            val u = size.minDimension / 24f
+            fun o(x: Float, y: Float) = androidx.compose.ui.geometry.Offset((x - .9f) * u, (y - 1.05f) * u)
+            val st = androidx.compose.ui.graphics.drawscope.Stroke(1.7f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+            fun line(vararg pts: Pair<Float, Float>) {
+                val path = androidx.compose.ui.graphics.Path().apply { moveTo(o(pts[0].first, pts[0].second).x, o(pts[0].first, pts[0].second).y); for (k in 1 until pts.size) { val q = o(pts[k].first, pts[k].second); lineTo(q.x, q.y) } }
+                drawPath(path, p.ink, style = st)
             }
-            book(6.2f, 7.2f, 6.2f, 17.2f); book(10.4f, 4.6f, 10.4f, 17.2f); book(14.4f, 7.4f, 15.6f, 16.0f)
-            val stripe = if (p.dark) p.bg.copy(alpha = .55f) else androidx.compose.ui.graphics.Color.White.copy(alpha = .75f)
-            drawLine(stripe, o(5.6f, 9.2f), o(6.8f, 9.2f), .5f * u, round); drawLine(stripe, o(9.8f, 6.8f), o(11.0f, 6.8f), .5f * u, round)
-            drawLine(stripe, o(5.6f, 15.6f), o(6.8f, 15.6f), .5f * u, round)
-            // rondje rechtsonder: groen met + → (boogje) → donker met vinkje; even groter in het midden van de animatie
-            val c = o(17.2f, 17.4f); val pop = 1f + .14f * kotlin.math.sin(Math.PI * seg(.25f, .6f)).toFloat()
-            val r = 4.9f * u * pop
-            // groen → licht saliegroen (tussenstap) → kleur van de boeken
-            val sage = androidx.compose.ui.graphics.lerp(green, p.bg, .55f)
-            val col = if (k < .45f) androidx.compose.ui.graphics.lerp(green, sage, ease(seg(.08f, .4f))) else androidx.compose.ui.graphics.lerp(sage, ink, ease(seg(.45f, .75f)))
-            // een dunne rand in de achtergrondkleur maakt het rondje los van de boeken
-            drawCircle(p.bg, r + .9f * u, c); drawCircle(col, r, c)
-            val arc = seg(.05f, .5f)
-            if (arc > 0f && arc < 1f) drawArc(ink.copy(alpha = .35f * (1f - arc)), -90f, 300f * ease(arc), false,
-                androidx.compose.ui.geometry.Offset(c.x - r - 2.2f * u, c.y - r - 2.2f * u), androidx.compose.ui.geometry.Size((r + 2.2f * u) * 2, (r + 2.2f * u) * 2),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(.8f * u, cap = round))
-            // 5.9 (4.1, 4.2): plus en vinkje uit de gedeelde maat (Mark), even groot en dik als in de groene plusknop, in het midden
-            val plus = 1f - seg(0f, .3f)
-            if (plus > 0f) drawMarkPlus(c, onBadge.copy(alpha = plus), pop)
-            val chk = ease(seg(.2f, .55f))
-            if (chk > 0f) drawMarkCheck(c, onBadge, chk, pop)
-            // streepjes: alleen tijdens de animatie (springen naar buiten en verdwijnen)
-            val burst = seg(.55f, 1f)
-            if (burst > 0f && burst < 1f) {
-                val alpha = if (burst < .4f) 1f else 1f - (burst - .4f) / .6f
-                for (deg in listOf(-40f, 0f, 40f, 80f, 120f)) {
-                    val rad = Math.toRadians(deg.toDouble()); val cx = kotlin.math.cos(rad).toFloat(); val cy = kotlin.math.sin(rad).toFloat()
-                    val d0 = r + (1.6f + 2.2f * ease(burst)) * u; val d1 = d0 + 1.9f * u
-                    drawLine(green.copy(alpha = alpha), androidx.compose.ui.geometry.Offset(c.x + cx * d0, c.y + cy * d0), androidx.compose.ui.geometry.Offset(c.x + cx * d1, c.y + cy * d1), .9f * u, round)
+            // twee boeken rechtop, één scheef, op een plankje
+            line(3.4f to 4.8f, 3.4f to 18.2f); line(6.8f to 4.8f, 6.8f to 18.2f); line(3.4f to 4.8f, 6.8f to 4.8f)
+            line(8.6f to 6.2f, 8.6f to 18.2f); line(11.6f to 6.2f, 11.6f to 18.2f); line(8.6f to 6.2f, 11.6f to 6.2f)
+            line(13f to 7.4f, 16.1f to 6.5f, 18.4f to 14.5f); line(1.8f to 19.4f, 16.4f to 19.4f)
+            val c = o(17.6f, 17.6f)
+            drawCircle(gap, 6.3f * u, c)
+            drawCircle(plan, 5.4f * u * badge.value, c)
+            val mark = androidx.compose.ui.graphics.drawscope.Stroke(2f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+            if (!inLibrary) {
+                drawLine(Color.White, o(14.9f, 17.6f), o(20.3f, 17.6f), 2f * u, androidx.compose.ui.graphics.StrokeCap.Round)
+                drawLine(Color.White, o(17.6f, 14.9f), o(17.6f, 20.3f), 2f * u, androidx.compose.ui.graphics.StrokeCap.Round)
+            } else {
+                // het vinkje wordt geschreven: eerst het korte stuk, dan het lange
+                val a = o(15f, 17.8f); val b = o(16.9f, 19.7f); val e = o(20.4f, 16f)
+                val l1 = (b - a).getDistance(); val l2 = (e - b).getDistance(); var left = write.value * (l1 + l2)
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(a.x, a.y)
+                    val f1 = minOf(1f, left / l1); lineTo(a.x + (b.x - a.x) * f1, a.y + (b.y - a.y) * f1); left -= l1
+                    if (left > 0f) { val f2 = minOf(1f, left / l2); lineTo(b.x + (e.x - b.x) * f2, b.y + (e.y - b.y) * f2) }
                 }
+                drawPath(path, Color.White, style = mark)
             }
         }
     }
 }
 /** Duur van de animatie plus → vinkje bij toevoegen aan Habits. */
-const val LIB_ANIM_MS = 900
+const val LIB_ANIM_MS = 640
 
 /** Zoekt in naam en omschrijving, zonder op hoofdletters of accenten te letten. */
 fun personMatches(pr: Person, q: String, lang: String): Boolean {
@@ -679,6 +668,8 @@ val SEARCH_ICON = listOf("M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z", "M15.
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
         .clickable(role = Role.Switch, interactionSource = remember { MutableInteractionSource() }, indication = null) { flip() }
         .semantics(mergeDescendants = true) { stateDescription = if (on) tr("on") else tr("off"); if (!canTry) disabled() }
+        // 5.13 (gelijk aan web .ovswitch): een lijn erboven en eronder
+        .drawBehind { val w = 2.dp.toPx(); drawRect(p.line, size = androidx.compose.ui.geometry.Size(size.width, w)); drawRect(p.line, androidx.compose.ui.geometry.Offset(0f, size.height - w), androidx.compose.ui.geometry.Size(size.width, w)) }
         .padding(horizontal = 12.dp, vertical = 10.dp).testTag("leef-als"), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(tr("ov_on_0", name), color = p.ink, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
