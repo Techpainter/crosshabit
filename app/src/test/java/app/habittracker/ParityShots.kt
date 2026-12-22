@@ -107,8 +107,14 @@ class ParityShots {
     /** Instellingen: elke groep open op een heel hoog scherm, zodat de hele groep in één beeld staat. */
     @Test @Config(qualifiers = "w390dp-h2000dp-xhdpi") fun instellingenGroepen() {
         show(); rule.onAllNodesWithContentDescription("Settings").onFirst().performClick(); rule.waitForIdle()
-        for (g in listOf("meldingen", "agenda", "dag")) {
+        for (g in listOf("meldingen", "agenda", "dag", "achtergrond")) {
             rule.runOnIdle { SettingsGroups.open = "groep-$g" }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(800); shot("grpx-$g")
         }
+        // met een foto: Leef als Darwin, kaarten 30 % doorzichtig
+        rule.runOnIdle { SettingsGroups.open = null; db.settings.bgCards = 30; Ui.commit(app) }
+        tab("Inspiration"); rule.onAllNodesWithText("Charles Darwin").onFirst().performClick(); rule.waitForIdle()
+        rule.onAllNodesWithTag("leef-als").onFirst().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(3000)
+        rule.onAllNodesWithContentDescription("Settings").onFirst().performClick(); rule.waitForIdle()
+        rule.runOnIdle { SettingsGroups.open = "groep-achtergrond" }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(3000); shot("grpx-achtergrond-foto")
     }
 }

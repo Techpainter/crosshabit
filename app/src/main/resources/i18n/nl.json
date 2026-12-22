@@ -1167,5 +1167,7 @@
  "allow_notifications": "Meldingen toestaan",
  "notif_allowed_desc": "Herinneringen komen als melding binnen.",
  "exact_times_title": "Exacte herinneringstijden",
- "open_device_settings": "Apparaatinstellingen openen"
+ "open_device_settings": "Apparaatinstellingen openen",
+ "bg_preview": "Voorbeeld",
+ "bg_preview_desc": "Zo ziet een hoekje van een habit in Dag eruit."
 }

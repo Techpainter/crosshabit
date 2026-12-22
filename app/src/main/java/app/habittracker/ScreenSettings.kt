@@ -1,5 +1,7 @@
 package app.habittracker
 
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.shadow
@@ -192,6 +194,35 @@ import java.time.LocalDate
     }
 }
 
+/** 22 dec: het voorbeeldvierkantje (92 x 92): de achtergrond zoals nu (of een ruitjespatroon zonder foto) en daarop het hoekje van een habit. */
+@Composable private fun BgPreview() {
+    val ctx = LocalContext.current; val db = AppStore.db; val p = LocalPal.current
+    val minute = rememberMinute()
+    val path = remember(minute, Backdrop.version, AppStore.version) { Backdrop.current(ctx, minute) }
+    val a = (1f - db.settings.bgCards / 100f).coerceIn(0f, 1f)
+    val surface = (if (p.dark) DarkPal else LightPal).surface
+    val h = db.habits.firstOrNull { it.active && !it.icon.isNullOrEmpty() } ?: db.habits.firstOrNull()
+    val shape = RoundedCornerShape(12.dp)
+    Box(Modifier.size(92.dp).clip(shape).background(p.bg).border(1.dp, p.line, shape).testTag("transparantie-voorbeeld")
+        .semantics { contentDescription = tr("bg_preview") }) {
+        if (path != null) PhotoThumb(path, false, 92.dp, Modifier.fillMaxSize().alpha(db.settings.bgImage / 100f))
+        else androidx.compose.foundation.Canvas(Modifier.fillMaxSize().alpha(.5f)) {
+            val c = 8.dp.toPx(); val col = if (p.dark) Color(0xFF454B54) else Color(0xFFD8CFC0)
+            var y = 0; while (y * c < size.height) { var x = 0; while (x * c < size.width) { if ((x + y) % 2 == 0) drawRect(col, Offset(x * c, y * c), androidx.compose.ui.geometry.Size(c, c)); x++ }; y++ }
+        }
+        Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(16.dp, 20.dp).size(150.dp, 100.dp).cardShadow(p, shape).clip(shape).background(surface.copy(alpha = surface.alpha * a))
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.sheenHi, plainLo(p))))
+            .drawBehind { drawRect(Color.White.copy(alpha = if (p.dark) .13f else .6f), Offset.Zero, androidx.compose.ui.geometry.Size(size.width, 1.5f.dp.toPx())) }
+            .padding(horizontal = 10.dp, vertical = 12.dp)) {
+            Row {
+                if (!h?.icon.isNullOrEmpty()) Text(Emoji.show(h!!.icon, ""), fontSize = 15.sp, lineHeight = 20.sp, modifier = Modifier.padding(end = 6.dp))
+                Text(h?.name(db.lang) ?: tr("bg_preview"), color = p.ink, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
+                    fontFamily = dayFontFamily(db.settings.dayFont))
+            }
+        }
+    }
+}
+
 /**
  * 5.13 (gelijk aan web TransparencyCard): twee schuifjes (kaarten en balkjes 0-60 %, achtergrondafbeelding 0-100 %, stappen van 5),
  * meteen toegepast; daaronder de eigen achtergrondafbeelding van de app (staand kader), een opmerking en "Herstel standaardwaarden".
@@ -201,7 +232,15 @@ import java.time.LocalDate
     val ctx = LocalContext.current; val db = AppStore.db; val p = LocalPal.current
     var crop by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     val pick = rememberPhotoPicker { crop = it }
-    SCard(null, tr("bg_card_sub"), tag = "transparantie") {
+    SCard(null, tag = "transparantie") {
+        // 22 dec (wens van Techpainter, gelijk aan web): klein vierkant voorbeeld: een hoekje van een habit in Dag over de achtergrond
+        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 14.dp)) {
+                Muted(tr("bg_card_sub"), 14.sp)
+                Muted(tr("bg_preview_desc"), 12.5.sp, Modifier.padding(top = 6.dp))
+            }
+            BgPreview()
+        }
         @Composable fun pct(label: String, desc: String, value: Int, max: Int, tag: String, set: (Int) -> Unit) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                 Text(label, color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))

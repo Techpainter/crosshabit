@@ -1167,5 +1167,7 @@
  "allow_notifications": "Benachrichtigungen erlauben",
  "notif_allowed_desc": "Erinnerungen kommen als Benachrichtigung.",
  "exact_times_title": "Genaue Erinnerungszeiten",
- "open_device_settings": "Geräteeinstellungen öffnen"
+ "open_device_settings": "Geräteeinstellungen öffnen",
+ "bg_preview": "Vorschau",
+ "bg_preview_desc": "So sieht eine Ecke eines Habits in Tag aus."
 }

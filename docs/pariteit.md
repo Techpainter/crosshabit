@@ -230,7 +230,7 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 
 | W23 | Avatar of emoji: tab Avatar volgens het ontwerp van Techpainter (groot voorbeeld met binnenschaduw, brede uploadkaart, brede knop "Gebruik deze avatar", regel onderaan) | klaar (web en Android) |
 | W24 | Habits bij personen in Inspiratie: kleinere tekst (naam 14,5, doel 12) | klaar (web en Android) |
-| W25 | Transparantie en achtergrond: klein vierkant voorbeeld met de zijkant van een habit (bijgesneden) dat meeverandert met de instellingen; na Voortgang | open |
+| W25 | Transparantie en achtergrond: klein vierkant voorbeeld (92) met het hoekje van een habit in Dag over de achtergrond (of ruitjes zonder foto), volgt beide schuifjes | klaar (web en Android) |
 | W26 | Habits: kleinere tekst op de kaarten (naam 15, tijd 12, doel 12,5) | klaar (web en Android) |
 | W27 | Habits: compactere kaart (9 rondom, icoonvak 38, rij 44 hoog) | klaar (web en Android) |
 | W28 | Groene pulserende ring rond de avatar: rustig opkomen in plaats van in één beeld, iets dikker (3 naar 1,5) | klaar (web en Android) |
@@ -241,5 +241,5 @@ Noot: liggende achtergronden (tablet en computer) staan alleen op web; Android t
 | W31 | Voortgang: icoon bovenaan bij de naam, lager zoekveld, info-rondje dichter onder de zin | klaar (Android) |
 | W32 | Instellingen: geen tabbalkje zolang Instellingen open is | klaar (Android) |
 | W33 | Klein strak schaduwrandje onderaan kaarten, habits en mapbalken (gelijk aan web 0 2px 3px -1px), ook bij Ongesorteerd | klaar (Android) |
-| W34 | Instellingen Android volgens het ontwerp van Techpainter: Meldingen (voorkeuren, Pauze, Geluid bij afstrepen met Geluid proberen, vlakken voor toestemming met status, exacte tijden en batterij, alle in dezelfde kleur) en een eigen groep Agenda (afspraken, lokale agenda .ics); knoppen als elders in Instellingen | klaar (Android; web: vraag uitstaan) |
+| W34 | Instellingen Android volgens het ontwerp van Techpainter: Meldingen (voorkeuren, Pauze, Geluid bij afstrepen met Geluid proberen, vlakken voor toestemming met status, exacte tijden en batterij, alle in dezelfde kleur) en een eigen groep Agenda (afspraken, lokale agenda .ics); knoppen als elders in Instellingen | klaar (web en Android; op web staat Pauze er alleen als die aan staat, er zijn geen meldingen) |
 | W35 | Instellingen: Dag als één kaart (planning, lettertype Standaard eerst, uitleg slepen); Weergave-uitleg alleen bij Auto onder de knoppen; schuifjes en achtergrondvak als op web | klaar (Android) |

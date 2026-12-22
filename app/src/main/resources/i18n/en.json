@@ -1167,5 +1167,7 @@
  "allow_notifications": "Allow notifications",
  "notif_allowed_desc": "Reminders arrive as notifications.",
  "exact_times_title": "Exact reminder times",
- "open_device_settings": "Open device settings"
+ "open_device_settings": "Open device settings",
+ "bg_preview": "Preview",
+ "bg_preview_desc": "This is how a corner of a habit in Day looks."
 }
