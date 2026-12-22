@@ -131,6 +131,7 @@ fun dayCheck(ctx: android.content.Context) {
     Ui.clock++
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable fun HabitApp() {
     val p = LocalPal.current; val ctx = LocalContext.current
     Ui.scope = rememberCoroutineScope()
@@ -173,6 +174,8 @@ fun dayCheck(ctx: android.content.Context) {
         // 5.8 (11.1): geen vaste beige strook meer bovenaan. De statusbalkruimte zit nu ín de scrollende inhoud (edge-to-edge): bovenaan
         // begint de inhoud direct onder de statusbalk, en bij scrollen loopt hij eronder door. Een smalle sluier precies ter hoogte van de
         // statusbalk houdt de klok en icoontjes leesbaar.
+        // 22 dec (Techpainter): geen uitrek-effect aan de randen van de hoofdlijst; anders liep het glas bovenin niet mee met het lijntje
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.LocalOverscrollConfiguration provides null) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .windowInsetsPadding(WindowInsets.ime)
             .onGloballyPositioned { Ui.viewport = it.boundsInRoot() }
@@ -184,6 +187,7 @@ fun dayCheck(ctx: android.content.Context) {
             TabRow(tabs, tab, strong = bgPath != null && AppStore.db.settings.bgImage >= 80, photo = bgPath != null) { tab = it; Ui.fb = ""; Ui.openSwipe = null }
             when (tab) { 0 -> TodayScreen { confetti++ }; 1 -> NoTapAnimation { InspoScreen() }; 2 -> NoTapAnimation { PeopleScreen() }; 3 -> MonthScreen(); else -> androidx.compose.runtime.CompositionLocalProvider(LocalInSettings provides true) { SettingsScreen() } }
             Spacer(Modifier.height(if (Ui.bottomBar != null) 150.dp else 80.dp)); Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+        }
         }
         // 5.9 (2.1): geen vaste beige strook meer bovenaan, ook geen sluier: het scherm begint direct onder de statusbalk (cameragat)
         // Vaste balk onderaan (bijv. "+ Nieuwe map", of Annuleer + vinkje bij Persoon bewerken); blijft boven het toetsenbord
