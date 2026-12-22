@@ -191,7 +191,7 @@ private fun habitCandidates(db: Db): List<PersonSearch.Candidate> {
             }
         }, color = p.ink, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))      // 22 dec: kleiner, op één regel
         if (c.atPerson) Row(Modifier.heightIn(min = 44.dp).padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("already_in_list"), color = p.muted, fontSize = 13.sp, maxLines = 1)
+            Text(tr("in_list"), color = p.muted, fontSize = 11.5.sp, maxLines = 1)      // 22 dec: korter en kleiner
             Text("✓", color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
         } else Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = tr("add_0", c.name) }.testTag("treffer-plus"), contentAlignment = Alignment.Center) {

@@ -54,6 +54,7 @@ class AppUiTest {
         app.getSharedPreferences("habit-tracker", 0).edit().clear().commit(); app.getSharedPreferences("device-ui", 0).edit().clear().commit()
         AppStore.resetForTests(app); db.setLang("nl"); Feedback.init(app)      // 5.5: een nieuwe installatie volgt de taal van het toestel; de tests zijn in het Nederlands
         Ui.clearHabitFilter(); Ui.fb = ""
+        DoneMove.open = true      // 22 dec: in de app staat Gedaan standaard dicht; de tests werken met de open groep
         Backdrop.choice = null; TestClock.minute = null; Agenda.icsSource = null; SettingsGroups.allOpen = true; SettingsGroups.open = null; HabitCardState.open.clear(); HabitCardState.all = false      // 5.12: groepen in Instellingen open
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val werk = db.categories.first { it.key == "work" }.id
@@ -108,7 +109,7 @@ class AppUiTest {
         assertNotNull("Enter voegt ook toe", db.habits.firstOrNull { it.customName == "Lezen in bed" })
         invoer.performTextInput("mediteren"); invoer.performImeAction(); rule.waitForIdle()
         assertEquals("geen dubbele", 1, db.habits.count { it.name("nl").equals("mediteren", true) })
-        rule.onAllNodesWithTag("treffer").onFirst().assert(hasText("al in je lijst", substring = true))          // 5.12: de treffer staat al in je lijst
+        rule.onAllNodesWithTag("treffer").onFirst().assert(hasText("in lijst", substring = true))          // 5.12: de treffer staat al in je lijst
         shot("2a-nieuwe-habit")
         invoer.performTextClearance()
         rule.onNodeWithContentDescription("Op daglijst zetten: Mediteren").performScrollTo().performClick()
@@ -162,7 +163,7 @@ class AppUiTest {
         assertEquals(voor + 1, db.library().size); assertTrue(db.library().any { it.key == sh.key && !it.active })
         // "al in je lijst": springt naar de habit
         veld.performTextClearance(); veld.performClick(); veld.performTextInput("Wandelen"); rule.waitForIdle()      // 22 dec: na toevoegen blijft de zoektekst staan
-        rule.onAllNodesWithTag("treffer").onFirst().assert(hasText("al in je lijst", substring = true)).performClick(); rule.waitForIdle()
+        rule.onAllNodesWithTag("treffer").onFirst().assert(hasText("in lijst", substring = true)).performClick(); rule.waitForIdle()
         assertNull(HabitJump.id)
         veld.performTextClearance(); rule.waitForIdle()
         // map pauzeren: Gepauzeerd en grijs; uit Dag
@@ -1549,10 +1550,11 @@ class AppUiTest {
         repeat(25) {
             val cur = q.first { rule.onAllNodesWithText("\u201C" + it.nl + "\u201D").fetchSemanticsNodes().isNotEmpty() }
             val by = rule.onNodeWithText("\u2014 " + cur.by("nl")).fetchSemanticsNode().boundsInRoot
-            assertTrue("auteur past binnen het vak (${by.bottom} < $top0)", by.bottom < top0)
+            assertTrue("auteur past binnen het vak (${by.bottom} < ${tabTop()})", by.bottom < tabTop())
             rule.onNodeWithText("\u201C" + cur.nl + "\u201D").performClick(); rule.waitForIdle(); tops += tabTop()
         }
-        assertEquals("tabbladen verspringen niet", setOf(top0), tops)
+        // 22 dec (wens van Techpainter): het vak volgt de quote zoals op web; de tabbladen mogen dus meebewegen
+        assertTrue(tops.isNotEmpty())
     }
 
     /** Auto volgt de donkere modus van Android, ook zonder zuinige stand. */
@@ -3308,7 +3310,7 @@ class AppUiTest {
         // een naam die al in je lijst staat: "al in je lijst", geen tweede
         rule.onNode(hasSetTextAction() and hasText("Zoek of voeg personen toe…")).performClick()
         rule.onNode(hasSetTextAction() and hasText("Zoek of voeg personen toe…")).performTextInput("isaac newton"); rule.waitForIdle()
-        rule.onNodeWithText("al in je lijst").assertExists(); rule.onNodeWithTag("rolmodel-toevoegen-rij").assertDoesNotExist()
+        rule.onNodeWithText("in lijst").assertExists(); rule.onNodeWithTag("rolmodel-toevoegen-rij").assertDoesNotExist()
         assertEquals(1, db.persons.count { it.name("nl") == "Isaac Newton" })
     }
     @Test fun p510_maand_percentageOverGeplandeDagen_enCellabels() {

@@ -110,12 +110,8 @@ import kotlinx.coroutines.launch
             // 5.8 (punt 15): alle personen in- of uitklappen, links van het sorteericoon (zelfde knop als in Maand)
             // 22 dec (gelijk aan web): inklappen pas als alle zichtbare personen open zijn; anders gaan ze allemaal open
             FoldAllButton(allOpen, enabled = query.isBlank() || multi, tag = "personen-alles") {
-                if (allOpen) open.removeAll(visible.map { it.id }.toSet())
-                else {
-                    // 22 dec (wens van Techpainter): de kaarten gaan vlot na elkaar open (alles open mag wel), zodat de knop meteen reageert
-                    val todo = visible.map { it.id }.filter { it !in open }
-                    Ui.scope?.launch { for ((i, id) in todo.withIndex()) { if (id !in open) open.add(id); if (i < todo.lastIndex) kotlinx.coroutines.delay(24) } } ?: open.addAll(todo)
-                }
+                // 22 dec (wens van Techpainter): alles in één keer open of dicht, zonder in- of uitklapanimatie (alles open mag wel)
+                FoldAllNow.run { if (allOpen) open.removeAll(visible.map { it.id }.toSet()) else { open.clear(); open.addAll(visible.map { it.id }) } }
             }
             SortIcon(db.settings.personSort) { db.setPersonSort(it) }
         }, onAdded = { pr ->
@@ -495,7 +491,7 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
                                 if (h.sub.isNotEmpty()) Muted(h.sub, 13.sp)
                             }
                             if (h.inList) Row(Modifier.widthIn(max = 140.dp).heightIn(min = 44.dp).padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(tr("already_in_list"), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                Text(tr("in_list"), color = p.muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                                 Text("✓", color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
                             } else Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { add(h) }
                                 .semantics { contentDescription = tr("add_role_model_0", h.name) }.testTag("rolmodel-plus-${h.id}"), contentAlignment = Alignment.Center) {
@@ -573,9 +569,11 @@ class PersonPhotoEdit {
     var fold by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { fold = !fold }
         .semantics { stateDescription = if (fold) tr("expanded") else tr("collapsed") }.testTag("avatar-achtergrond-uitklap"), verticalAlignment = Alignment.CenterVertically) {
-        Text(tr("person_avatar_bg_fold"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        // 22 dec (wens van Techpainter): het v-tje direct naast de tekst
+        Text(tr("person_avatar_bg_fold"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         val rot by androidx.compose.animation.core.animateFloatAsState(if (fold) 180f else 0f, label = "avbgfold")
-        Box(Modifier.size(20.dp).graphicsLayer { rotationZ = rot }) { SvgPaths(listOf("M6 9l6 6 6-6"), 18.dp, p.ink, 2f) }
+        Box(Modifier.padding(start = 6.dp).size(20.dp).graphicsLayer { rotationZ = rot }) { SvgPaths(listOf("M6 9l6 6 6-6"), 18.dp, p.ink, 2f) }
+        Spacer(Modifier.weight(1f))
     }
     Expand(fold) { Column(Modifier.fillMaxWidth()) {
     // avatar

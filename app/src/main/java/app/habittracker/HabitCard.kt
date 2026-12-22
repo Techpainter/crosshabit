@@ -1,5 +1,6 @@
 package app.habittracker
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import kotlinx.coroutines.launch
 import androidx.compose.animation.AnimatedVisibility
@@ -207,8 +208,11 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
     val tray = if (p.dark) Color.Black.copy(alpha = .38f) else Color(0xFF281E0F).copy(alpha = .12f)
     val divider = if (p.dark) Color.Black.copy(alpha = .55f) else Color(0xFF281E0F).copy(alpha = .22f)
     // 5.13 (gelijk aan web): een verzonken bakje van 200 breed en 38 hoog, met schaduw aan de binnenkant
-    Row(modifier.testTag("dagknoppen"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.width(200.dp).height(38.dp).clip(RoundedCornerShape(10.dp)).background(tray)
+    // 22 dec (wens van Techpainter): vierkante dagknoppen (34 x 34, kleiner op een smal scherm) en een vierkante kalenderknop
+    BoxWithConstraints(modifier) {
+    val cell = minOf(34.dp, (maxWidth - 4.dp - 10.dp - 44.dp - 38.dp) / 7)
+    Row(Modifier.testTag("dagknoppen"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.width(cell * 7 + 4.dp).height(cell + 4.dp).clip(RoundedCornerShape(10.dp)).background(tray)
             .drawBehind { drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(if (p.dark) Color.Black.copy(alpha = .7f) else Color(0xFF281E0F).copy(alpha = .3f), Color.Transparent), 0f, 4.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 4.dp.toPx())) }
             .padding(2.dp)
             .semantics { contentDescription = tr("weekdays") }) {
@@ -216,7 +220,7 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
                 val sel = d in picked
                 val bgc = when { sel && green -> wkOnColor(p); sel && !onceOn -> wkPickColor(p); else -> if (p.dark) Color.White.copy(alpha = .05f) else Color.White.copy(alpha = .55f) }
                 val first = d == 1; val last = d == 7
-                Box(Modifier.weight(1f).height(34.dp)
+                Box(Modifier.size(cell)
                     .clip(RoundedCornerShape(topStart = if (first) 8.dp else 0.dp, bottomStart = if (first) 8.dp else 0.dp, topEnd = if (last) 8.dp else 0.dp, bottomEnd = if (last) 8.dp else 0.dp))
                     .background(bgc)
                     .drawBehind { if (!first) drawRect(divider, Offset.Zero, androidx.compose.ui.geometry.Size(1.dp.toPx(), size.height)) }
@@ -229,7 +233,7 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
             }
         }
         // Once (alleen als vandaag geen gekozen dag is); anders een lege plek van dezelfde breedte, zodat de balk niet verspringt
-        val onceMod = Modifier.height(34.dp).widthIn64()
+        val onceMod = Modifier.size(cell + 4.dp)
         if (showOnce) Box(onceMod.clip(RoundedCornerShape(10.dp)).background(if (onceOn) wkOnColor(p) else if (p.dark) Color(0xFF2E3238) else Color(0xFFECE8E1))
             .border(2.dp, if (p.dark) Color.Black.copy(alpha = .52f) else Color(0xFF281E0F).copy(alpha = .19f), RoundedCornerShape(10.dp))
             .clickable(role = Role.Checkbox) { val x = AppStore.db; if (onceOn) x.setOnce(h.id, false, now) else { x.setOnce(h.id, true, now); Ui.circle(0) }; Ui.commit(ctx) }
@@ -238,6 +242,7 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
             // 22 dec (wens van Techpainter, ook op web): het woord Once paste niet; nu een kalendertje met een 1 erop
             OnceIcon(22.dp, if (onceOn) wkOnInk(p) else p.ink, bold = onceOn)
         } else Spacer(onceMod)
+    }
     }
 }
 

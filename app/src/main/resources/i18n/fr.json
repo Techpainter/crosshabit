@@ -1169,5 +1169,6 @@
  "exact_times_title": "Heures de rappel exactes",
  "open_device_settings": "Ouvrir les réglages de l'appareil",
  "bg_preview": "Aperçu",
- "bg_preview_desc": "Voici un coin d'une habitude dans Jour."
+ "bg_preview_desc": "Voici un coin d'une habitude dans Jour.",
+ "in_list": "dans la liste"
 }

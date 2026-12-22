@@ -168,7 +168,8 @@ object InspoDrag {
             val narrow = Modifier.size(38.dp, 48.dp)
             FoldAllButton(db.folders.all { it.expanded }, enabled = InspoDrag.query.isBlank() || InspoDrag.query.trim().contains('\n'), tag = "habits-alles", modifier = narrow) {
                 // staat er één map dicht, dan klapt één tik alles uit; pas als alles open is klapt hij alles in
-                val open = AppStore.dbRaw.folders.all { it.expanded }; AppStore.dbRaw.folders.forEach { it.expanded = !open }; AppStore.save(); AppStore.bump()
+                // 22 dec (wens van Techpainter): in één keer, zonder in- of uitklapanimatie
+                FoldAllNow.run { val open = AppStore.dbRaw.folders.all { it.expanded }; AppStore.dbRaw.folders.forEach { it.expanded = !open }; AppStore.save(); AppStore.bump() }
             }
             val all = HabitCardState.all
             Box(narrow.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { HabitCardState.toggleAll(ctx) }

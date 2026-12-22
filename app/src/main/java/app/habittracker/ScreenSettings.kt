@@ -329,8 +329,10 @@ private val GROUP_ICONS = mapOf(
     // 22 dec (wens van Techpainter): opnieuw op het tandwiel = de balken veren kort naar voren, één voor één
     val bump = remember { androidx.compose.animation.core.Animatable(1f) }
     val order = remember(tag) { GROUP_ICONS.keys.indexOf(tag).coerceAtLeast(0) }
+    val seen = remember { intArrayOf(SettingsGroups.pulse) }          // 22 dec: alleen na een tik terwijl Instellingen al open is, niet bij binnenkomen
     LaunchedEffect(SettingsGroups.pulse) {
-        if (SettingsGroups.pulse == 0 || reduced) return@LaunchedEffect
+        if (SettingsGroups.pulse == seen[0] || reduced) return@LaunchedEffect
+        seen[0] = SettingsGroups.pulse
         kotlinx.coroutines.delay(order * 45L)
         bump.animateTo(1.035f, androidx.compose.animation.core.tween(140, easing = androidx.compose.animation.core.FastOutSlowInEasing))
         bump.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .45f, stiffness = 500f))

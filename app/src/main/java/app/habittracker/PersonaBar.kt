@@ -96,6 +96,9 @@ private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color(0x
     var busy by remember { mutableStateOf(false) }; var first by remember { mutableStateOf(true) }
     LaunchedEffect(key) { if (first) { first = false; return@LaunchedEffect }; busy = true; delay(if (reduced) PERSONA_FADE_MS.toLong() else OV_SWITCH_MS); busy = false }
     val barText = if (p.dark) BarTextDark else BarTextLight
+    // 22 dec (wens van Techpainter): bij een sterke achtergrondfoto (80 % of meer) een kleine schaduw onder "Leef als …"
+    val strong = AppStore.db.settings.bgImage >= 80 && Backdrop.current(androidx.compose.ui.platform.LocalContext.current, rememberMinute()) != null
+    val shadowStyle = if (strong) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0x73000000), androidx.compose.ui.geometry.Offset(0f, 2f), 6f)) else androidx.compose.ui.text.TextStyle.Default
     val banner = if (p.dark) Color(0xE623272D) else Color(0xE6FFFCF6)
     Box(Modifier.fillMaxWidth().animateContentSize(if (reduced) tween(0) else tween(250)).semantics { liveRegion = LiveRegionMode.Polite }.testTag("leef-als-zone")) {
         Crossfade(key, animationSpec = tween(if (reduced) 80 else PERSONA_FADE_MS), label = "persona") { k ->
@@ -106,12 +109,12 @@ private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color(0x
                 // 5.12 (gelijk aan web): avatar 72, alleen een schaduw aan de binnenkant (geen slagschaduw)
                 Box(Modifier.size(72.dp).innerShadowCircle(p.dark)) { PersonAvatar(t, lang, 72.dp) }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp).testTag("leef-als-tekst")) {
-                    Text(tr("ov_bar_line1"), color = barText, fontSize = 15.sp, lineHeight = 20.sp, fontStyle = FontStyle.Italic)
-                    Text(t.name(lang), color = barText, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(tr("ov_bar_line1"), color = barText, fontSize = 15.sp, lineHeight = 20.sp, fontStyle = FontStyle.Italic, style = shadowStyle)
+                    Text(t.name(lang), color = barText, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, style = shadowStyle)
                 }
                 PersonaButton(tr("ov_me"), CHEVRON_R, tr("ov_me_description"), !busy, barText, banner, "mezelf", onMe)
             } else Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.End) {
-                // 22 dec (wens van Techpainter): naar links vegen laat de knop verdampen en zet de schakelaar bij die persoon uit
+                // 22 dec (wens van Techpainter): naar rechts vegen laat de knop verdampen en zet de schakelaar bij die persoon uit
                 SwipeAway(reduced, onDismiss) {
                     PersonaButton(tr("ov_back_0", backName(t, lang)), BACK_ROUND, tr("ov_back_description_0", t.name(lang)), !busy, barText, banner, "leef-als-terug", onBack)
                 }
@@ -120,7 +123,7 @@ private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color(0x
     }
 }
 
-/** 22 dec: veeg naar links (verder dan 72 dp) = de inhoud verdampt (vervagen, iets groter, wazig) en daarna [onGone]; anders veert hij terug. */
+/** 22 dec: veeg naar rechts (verder dan 72 dp) = de inhoud verdampt (vervagen, iets groter, wazig) en daarna [onGone]; anders veert hij terug. */
 @Composable private fun SwipeAway(reduced: Boolean, onGone: () -> Unit, content: @Composable () -> Unit) {
     val scope = androidx.compose.runtime.rememberCoroutineScope(); val density = androidx.compose.ui.platform.LocalDensity.current
     val dx = remember { androidx.compose.animation.core.Animatable(0f) }; val gone = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -133,14 +136,14 @@ private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color(0x
             detectHorizontalDragGestures(
                 onDragEnd = {
                     scope.launch {
-                        if (dx.value < -limit) {
+                        if (dx.value > limit) {
+                            // weg is weg: niet terugzetten, anders verschijnt de knop nog even kort
                             gone.animateTo(1f, androidx.compose.animation.core.tween(if (reduced) 80 else 420)); onGone()
-                            dx.snapTo(0f); gone.snapTo(0f)
                         } else dx.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = .6f))
                     }
                 },
                 onDragCancel = { scope.launch { dx.animateTo(0f) } }) { change, amount ->
-                change.consume(); scope.launch { dx.snapTo((dx.value + amount).coerceAtMost(0f)) }
+                change.consume(); scope.launch { dx.snapTo((dx.value + amount).coerceAtLeast(0f)) }
             }
         }.testTag("leef-als-veeg")) { content() }
 }

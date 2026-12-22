@@ -113,15 +113,8 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
         MonthSearch(query, { focused = it; if (it) toTop() }, { toTop() }, Modifier.weight(1f)) { query = it }
         val anyOpen = shownIds.isNotEmpty() && shownIds.all { it in db.settings.monthOpen }
         FoldAllButton(anyOpen, enabled = q.isEmpty()) {
-            if (anyOpen) { db.settings.monthOpen.removeAll(shownIds.toSet()); Ui.commit(ctx) }
-            else {
-                // 22 dec (wens van Techpainter): meteen zichtbaar; de kaarten gaan vlot na elkaar open in plaats van alles in één zware stap
-                val todo = shownIds.filter { it !in db.settings.monthOpen }
-                Ui.scope?.launch {
-                    for ((i, id) in todo.withIndex()) { db.settings.monthOpen.add(id); AppStore.bump(); if (i < todo.lastIndex) kotlinx.coroutines.delay(24) }
-                    Ui.commit(ctx)
-                } ?: run { db.settings.monthOpen.addAll(todo); Ui.commit(ctx) }
-            }
+            // 22 dec (wens van Techpainter): in één keer, zonder in- of uitklapanimatie
+            FoldAllNow.run { if (anyOpen) db.settings.monthOpen.removeAll(shownIds.toSet()) else db.settings.monthOpen.addAll(shownIds.filter { it !in db.settings.monthOpen }); Ui.commit(ctx) }
         }
         SortIcon(db.settings.monthSort, 26.dp, MONTH_SORTS, default = "color") { db.setMonthSort(it) }
     }

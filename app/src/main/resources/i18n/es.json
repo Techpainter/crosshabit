@@ -1169,5 +1169,6 @@
  "exact_times_title": "Horas exactas de recordatorio",
  "open_device_settings": "Abrir los ajustes del dispositivo",
  "bg_preview": "Vista previa",
- "bg_preview_desc": "Así se ve una esquina de un hábito en Día."
+ "bg_preview_desc": "Así se ve una esquina de un hábito en Día.",
+ "in_list": "en la lista"
 }

@@ -178,7 +178,8 @@ fun dayCheck(ctx: android.content.Context) {
                 Box(Modifier.widthIn(max = 560.dp).fillMaxWidth()) { bar() }
             }
         }
-        Ui.overlay?.let { layer -> Box(Modifier.fillMaxSize()) { layer() } }
+        // 22 dec (wens van Techpainter): vensters en lagen boven de app zijn altijd ondoorzichtig, ook als kaarten doorzichtig staan
+        Ui.overlay?.let { layer -> androidx.compose.runtime.CompositionLocalProvider(LocalPal provides p, LocalCardA provides 1f) { Box(Modifier.fillMaxSize()) { layer() } } }
         // 5.4: een melding onderin mag een venster dat opengaat (toevoegen, bewerken) niet bedekken
         LaunchedEffect(Ui.overlay != null) { if (Ui.overlay != null) Ui.snack.currentSnackbarData?.dismiss() }
         Melding(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (Ui.bottomBar != null) 70.dp else 0.dp).padding(12.dp))
@@ -264,24 +265,17 @@ fun dayCheck(ctx: android.content.Context) {
             androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150))) {
         // 22 dec (wens van Techpainter, gelijk aan web .quote): kaart met salie verloop, ronde hoeken, licht randje bovenin en schaduwrandje;
         // tekst 17 cursief, auteur 12 rechts. 
-        // De hoogte blijft vast (die van de langste quote op deze breedte), zodat de tabbladen eronder nooit verspringen.
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+        // 22 dec (wens van Techpainter): het vak is zo hoog als de quote (zoals op web), met een zachte overgang als hij wisselt
+        Box(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
             val quoteStyle = androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(fontSize = 17.sp, fontStyle = FontStyle.Italic, lineHeight = 23.sp))
             val byStyle = androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(fontSize = 12.sp, lineHeight = 20.sp, textAlign = TextAlign.End))
-            val density = LocalDensity.current; val measurer = rememberTextMeasurer()
-            val textW = constraints.maxWidth - with(density) { 32.dp.roundToPx() }
-            val boxH = remember(all, lang, textW, density) {
-                val cs = androidx.compose.ui.unit.Constraints(maxWidth = textW.coerceAtLeast(1))
-                val most = all.maxOf { q -> measurer.measure("\u201C" + q.text(lang) + "\u201D", quoteStyle, constraints = cs).size.height +
-                    measurer.measure("\u2014 " + q.by(lang), byStyle, constraints = cs).size.height }
-                with(density) { most.toDp() + (24 + 4 + 2).dp }
-            }
+
             val shape = RoundedCornerShape(12.dp)
             val top = if (p.dark) androidx.compose.ui.graphics.lerp(p.surface, p.sage, .30f) else androidx.compose.ui.graphics.lerp(p.surface, p.sage, .12f)
             val bottom = if (p.dark) androidx.compose.ui.graphics.lerp(p.surface, p.sage, .16f) else androidx.compose.ui.graphics.lerp(p.surface, p.sage, .28f)
             Box(Modifier.fillMaxWidth().cardShadow(p, shape).clip(shape).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, bottom)))
                 .drawBehind { drawRect(androidx.compose.ui.graphics.Color.White.copy(alpha = if (p.dark) .13f else .6f), size = Size(size.width, 1.5f.dp.toPx())) }
-                .height(boxH)
+                .animateContentSize(androidx.compose.animation.core.tween(if (reduced) 0 else 260))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = tr("another_quote")) {
                     if (busy) return@clickable
                     if (reduced) { idx = Quotes.next(all.size, idx); shown = idx; return@clickable }
@@ -296,7 +290,7 @@ fun dayCheck(ctx: android.content.Context) {
                 .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
                 // 5.8 (punt 16): eerst de huidige quote helemaal uitfaden, pas daarna de volgende infaden (nooit twee tegelijk zichtbaar)
                 val q = all[shown.coerceIn(0, all.lastIndex)]
-                Column(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.Center) {
+                Column(Modifier.fillMaxWidth().graphicsLayer { alpha = fade.value }.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.Center) {
                     Text("\u201C" + q.text(lang) + "\u201D", style = quoteStyle, color = p.ink)
                     Text("\u2014 " + q.by(lang), style = byStyle, color = p.muted, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                 }

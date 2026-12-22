@@ -1169,5 +1169,6 @@
  "exact_times_title": "Exact reminder times",
  "open_device_settings": "Open device settings",
  "bg_preview": "Preview",
- "bg_preview_desc": "This is how a corner of a habit in Day looks."
+ "bg_preview_desc": "This is how a corner of a habit in Day looks.",
+ "in_list": "in list"
 }

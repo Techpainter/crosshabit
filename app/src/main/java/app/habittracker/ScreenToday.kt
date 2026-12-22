@@ -211,7 +211,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                 .padding(8.dp).testTag("mezelf-regel"))
     }
     // 5.5: de uitleg staat er alleen tijdens de eerste 5 keer dat de app wordt geopend; wie 5.4 al had, ziet hem niet meer
-    if (AppStore.introThisOpening) Muted(tr("day_hint_short"), 11.sp, Modifier.padding(top = 6.dp))
+    if (AppStore.introThisOpening) Muted(tr("day_hint_short"), 11.sp, Modifier.padding(start = 26.dp, top = 6.dp))      // 22 dec: gelijk met "Nog niets gedaan"
 }
 
 /**
@@ -510,7 +510,7 @@ val PanelEasing = androidx.compose.animation.core.CubicBezierEasing(.22f, 1f, .3
  */
 object DoneMove {
     const val FADE = 260
-    var open by mutableStateOf(true)
+    var open by mutableStateOf(false)          // 22 dec (wens van Techpainter): Gedaan staat standaard dicht
     /** Regels die nog op hun oude plek uitfaden. */
     val pending = mutableStateMapOf<String, String>()
     val arrived = mutableStateMapOf<String, Boolean>()
@@ -526,7 +526,8 @@ object DoneMove {
         val token = Any(); tokens[key] = token
         scope.launch {
             if (nowDone) { pending[key] = "hold"; kotlinx.coroutines.delay(HOLD.toLong()); if (tokens[key] !== token || pending[key] != "hold") return@launch }
-            pending[key] = "leave"; kotlinx.coroutines.delay(LEAVE.toLong())
+            // 22 dec (wens van Techpainter): pas weghalen als het uitfaden echt klaar is (anders ging de regel ineens uit)
+            pending[key] = "leave"; kotlinx.coroutines.delay(LEAVE + 90L)
             if (tokens[key] !== token || pending[key] != "leave") return@launch
             pending.remove(key); arrived[key] = true
             kotlinx.coroutines.delay(FADE + 80L); arrived.remove(key)
@@ -567,7 +568,7 @@ object DoneMove {
         when (state) {
             // 5.13 (gelijk aan web): naar achteren zakken: kleiner (0,93), licht wazig en vervagen, versnellend
             "leave" -> {
-                val e = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, 1f, 1f)
+                val e = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, .6f, 1f)      // 22 dec: rustig uitlopen, geen harde stop
                 launch { sc.animateTo(.93f, tween(DoneMove.LEAVE, easing = e)) }
                 a.animateTo(0f, tween(DoneMove.LEAVE, easing = e))
             }

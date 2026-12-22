@@ -294,9 +294,10 @@ val UNARCHIVE = listOf("M3.5 4.5h17v4.5h-17z", "M5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h1
         TaskDeadline(task)
         RowChip(tr("chip_todo"))
         // 22 dec: even breed als de tijd van een afspraak, zodat To-do en Cal op één lijn staan
-        Box(Modifier.heightIn(min = 48.dp).width(48.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { pickTime(ctx, task.dueTime) { tm -> db.setTaskTime(task.id, tm); Ui.commit(ctx) } }
+        // 22 dec (wens van Techpainter): de chip iets naar links, zodat de tijd op één regel in het midden staat
+        Box(Modifier.heightIn(min = 48.dp).width(56.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { pickTime(ctx, task.dueTime) { tm -> db.setTaskTime(task.id, tm); Ui.commit(ctx) } }
             .semantics { contentDescription = tr("change_time_0", task.dueTime ?: "") }.padding(end = 4.dp), contentAlignment = Alignment.CenterEnd) {
-            Text(task.dueTime ?: "", color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+            Text(task.dueTime ?: "", color = p.muted, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 1, softWrap = false)
         }
     }
 }

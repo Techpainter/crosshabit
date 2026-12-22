@@ -98,9 +98,9 @@ val LocalInSettings = androidx.compose.runtime.compositionLocalOf { false }
 class Pill(val value: String, val text: String, val icon: List<String>? = null, val tag: String? = null)
 @Composable fun PillGroup(value: String, options: List<Pill>, modifier: Modifier = Modifier, onPick: (String) -> Unit) {
     val p = LocalPal.current
-    // 22 dec (wens van Techpainter): in Instellingen is de gekozen knop donkergrijs in plaats van blauw
-    val selBg = if (LocalInSettings.current) (if (p.dark) Color(0xFF4E545D) else Color(0xFF50545A)) else p.accBtn
-    val segBg = if (p.dark) Color(0xFF2C2721) else Color(0xFFF8F3EA)
+    // 22 dec (wens van Techpainter): de gekozen knop blijft blauw; in Instellingen hebben de andere opties een prettiger grijs
+    val selBg = p.accBtn
+    val segBg = if (LocalInSettings.current) (if (p.dark) Color(0xFF30353C) else Color(0xFFECEAE6)) else if (p.dark) Color(0xFF2C2721) else Color(0xFFF8F3EA)
     Row(modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(segBg).border(1.dp, p.line, RoundedCornerShape(24.dp)).padding(4.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         options.forEach { o ->

@@ -309,7 +309,17 @@ object Ui {
     /** Welke taak open staat om te bewerken ("new" = de invoerregel voor een nieuwe taak). */
     var taskEdit by mutableStateOf<String?>(null)
     /** Bewaar, plan meldingen opnieuw, en teken bij. */
-    fun commit(ctx: Context) { AppStore.saveSoon(); Reminders.herplanMeldingen(ctx); AppStore.bump() }
+    /**
+     * 22 dec (wens van Techpainter: minder sloom): eerst het scherm bijwerken, de meldingen pas daarna en samengevoegd herplannen
+     * (een paar tikken achter elkaar = één keer herplannen). In tests meteen, zoals voorheen.
+     */
+    fun commit(ctx: Context) {
+        AppStore.saveSoon(); AppStore.bump()
+        if (android.os.Build.FINGERPRINT == "robolectric") { Reminders.herplanMeldingen(ctx); return }
+        val app = ctx.applicationContext
+        replan.removeCallbacksAndMessages(null); replan.postDelayed({ Reminders.herplanMeldingen(app) }, 400)
+    }
+    private val replan = android.os.Handler(android.os.Looper.getMainLooper())
     fun resetFilters(categoryId: String) { if (categoryId in hf.cats) hf = hf.copy(cats = hf.cats - categoryId) }
 }
 
@@ -995,8 +1005,13 @@ val EYE_OFF = EYE + listOf("M4 4l16 16")
  * 5.9 (1.3): in- en uitklappen zoals in de tab Maand (rustig open in 220 ms, sluiten met een stevige veer en een korte fade).
  * Gedeeld door Maand, Habits (mappen) en Inspiratie (personen). Met "animaties uit": meteen open of dicht.
  */
+/** 22 dec (wens van Techpainter): "alles in- of uitklappen" gaat in één keer, zonder animatie; zolang [on] staat, slaat [Expand] de animatie over. */
+object FoldAllNow {
+    var on by mutableStateOf(false)
+    fun run(block: () -> Unit) { on = true; block(); Ui.scope?.launch { kotlinx.coroutines.delay(450); on = false } ?: run { on = false } }
+}
 @Composable fun Expand(open: Boolean, content: @Composable () -> Unit) {
-    val reduced = rememberReducedMotion()
+    val reduced = rememberReducedMotion() || FoldAllNow.on
     androidx.compose.animation.AnimatedVisibility(open,
         enter = if (reduced) androidx.compose.animation.EnterTransition.None else
             androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing), expandFrom = Alignment.Top) +
