@@ -110,8 +110,10 @@ import kotlinx.coroutines.launch
         }, onJump = { id -> query = ""; foldedInSearch.clear(); Ui.setPersonOpen(id, true); PersonJump.to(id) }) { query = it; foldedInSearch.clear() }
         // 5.8 (punt 15): alle personen in- of uitklappen, links van het sorteericoon (zelfde knop als in Maand)
         val visible = db.sortedPersons(if (query.isBlank() || multi) db.persons.toList() else db.persons.filter { personMatches(it, query.trim(), db.lang) })
-        FoldAllButton(visible.any { it.id in open }, enabled = query.isBlank() || multi, tag = "personen-alles") {
-            if (visible.any { it.id in open }) open.removeAll(visible.map { it.id }.toSet()) else { open.clear(); open.addAll(visible.map { it.id }) }      // alles open mag wel
+        // 22 dec (gelijk aan web): inklappen pas als alle zichtbare personen open zijn; anders gaan ze allemaal open
+        val allOpen = visible.isNotEmpty() && visible.all { it.id in open }
+        FoldAllButton(allOpen, enabled = query.isBlank() || multi, tag = "personen-alles") {
+            if (allOpen) open.removeAll(visible.map { it.id }.toSet()) else { open.clear(); open.addAll(visible.map { it.id }) }      // alles open mag wel
         }
         SortIcon(db.settings.personSort) { db.setPersonSort(it) }
         // 5.12 (gelijk aan web, D4): geen groene knop "Persoon toevoegen" meer; toevoegen gaat via het zoekveld (de stippelrij)
@@ -516,17 +518,18 @@ object PersonJump {
     val chosen = Backdrop.chosenIndex(Backdrop.choice, key, row.size)
     val now = if (chosen >= 0) chosen else Backdrop.rotationAt(minute, row.size)
     val pinned = Backdrop.isPinned(Backdrop.choice, key, row.size)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).testTag("dagdeel-achtergronden"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // 22 dec (gelijk aan web .daybg-grid): hoogstens 320 breed, vakjes 9:16 met een dun lijntje; het huidige beeld met een groene ring en "nu" vet
+    Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp).widthIn(max = 320.dp).fillMaxWidth().testTag("dagdeel-achtergronden"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         row.forEachIndexed { i, path ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.fillMaxWidth().aspectRatio(1080f / 2400f).clip(RoundedCornerShape(8.dp))
-                    .then(if (i == now) Modifier.border(2.dp, p.sage, RoundedCornerShape(8.dp)) else Modifier)
+                Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(8.dp))
+                    .border(if (i == now) 2.dp else 1.dp, if (i == now) p.sage else p.line, RoundedCornerShape(8.dp))
                     .clickable(role = Role.Button) { Backdrop.tap(ctx, key, i, now, row.size) }
                     .semantics { contentDescription = tr(if (i != now) "choose_background_0" else if (pinned) "unpin_background_0" else "pin_background_0", i + 1); selected = i == now }
                     .testTag(if (i == now) "achtergrond-nu" else "achtergrond-${i + 1}")) { PhotoThumb(path, false, 200.dp, Modifier.fillMaxSize()) }
-                Row(Modifier.heightIn(min = 18.dp).padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.heightIn(min = 18.dp).padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (i == now && pinned) { SvgPaths(listOf("M9 3h6", "M10 3v6l-3 4h10l-3-4V3", "M12 13v8"), 12.dp, p.ink); Text(tr("background_pinned"), color = p.ink, fontSize = 11.sp, modifier = Modifier.padding(start = 2.dp)) }
-                    else if (i == now) Text(tr("daypart_now"), color = p.muted, fontSize = 11.sp)
+                    else if (i == now) Text(tr("daypart_now"), color = p.ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -723,12 +726,15 @@ val THEATER = "M760-660q17 0 28.5-11.5T800-700q0-17-11.5-28.5T760-740q-17 0-28.5
 /** 5.12 (gelijk aan web .ov-ring::after): zachte groene puls om de avatar zolang je vandaag als deze persoon leeft (alleen in Inspiratie). */
 fun Modifier.ovPulse(on: Boolean, p: Pal): Modifier = if (!on) this else composed {
     val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "ov").animateFloat(0f, 1f,
-        androidx.compose.animation.core.infiniteRepeatable<Float>(tween(2200, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, .6f, .35f, 1f))), label = "ovp")
+        androidx.compose.animation.core.infiniteRepeatable<Float>(tween(2400, easing = androidx.compose.animation.core.LinearEasing)), label = "ovp")
     val green = if (p.dark) Color(0xFF7FCB95) else p.add
     drawBehind {
-        val k = t.value; val a = if (k < .8f) .85f * (1f - k / .8f) else 0f
-        val r: Float = size.minDimension / 2f * (1f + .22f * k) + 1.5f * density
-        drawCircle(green.copy(alpha = a), radius = r, style = androidx.compose.ui.graphics.drawscope.Stroke((2f - k) * density))
+        // 22 dec (wens van Techpainter, gelijk aan web): rustig opkomen (eerste 18 %) in plaats van in één beeld, daarna uitfaden; iets dikker (3 naar 1,5)
+        val lin = t.value; val k = androidx.compose.animation.core.CubicBezierEasing(.25f, .1f, .25f, 1f).transform(lin)
+        val a = when { lin < .18f -> .85f * (lin / .18f); lin < .85f -> .85f * (1f - (lin - .18f) / .67f); else -> 0f }
+        val sw = (3f - 1.5f * k) * density
+        val r: Float = size.minDimension / 2f * (1f + .22f * k) + 3f * density - sw / 2f
+        drawCircle(green.copy(alpha = a), radius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
     }
 }
 

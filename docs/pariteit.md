@@ -7,7 +7,7 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 
 | # | Datum | Web | Beslissing | Scherm | Android |
 |---|---|---|---|---|---|
-| 1 | 16 dec | `606978d` | Rolmodellen: Theodore Roosevelt en Pieter Zeeman toegevoegd (502) | Inspiratie | open |
+| 1 | 16 dec | `606978d` | Rolmodellen: Theodore Roosevelt en Pieter Zeeman toegevoegd (502) | Inspiratie | klaar (502 rolmodellen gelijk aan web) |
 | 2 | 16 dec | `c310630` | Publiceren: alleen vanaf een schone werkmap, met audittests | — | n.v.t. (alleen web of documentatie) |
 | 3 | 16 dec | `bfcf666` | CI: ook de audittests | — | n.v.t. (alleen web of documentatie) |
 | 4 | 16 dec | `7c33702` | Import: ongedaan maken met een reserve van de vorige gegevens | Gegevens | open |
@@ -18,8 +18,8 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 9 | 16 dec | `32e68f4` | Versie 5.16 | — | n.v.t. (alleen web of documentatie) |
 | 10 | 16 dec | `8376a24` | Open punten bijgewerkt voor web 5.16 en Android 5.11 | — | n.v.t. (alleen web of documentatie) |
 | 11 | 16 dec | `f138add` | Habits: filter Actief en Gepauzeerd onder Alles | Habits | klaar (5.12/5.13) |
-| 12 | 16 dec | `65c91dc` | Avatars: alle 502 rolmodellen, ook in de zoeklijst en Leef vandaag als | Inspiratie | open |
-| 13 | 16 dec | `ed38d08` | Leef vandaag als: avatar in Dag iets groter (64) | Inspiratie | open |
+| 12 | 16 dec | `65c91dc` | Avatars: alle 502 rolmodellen, ook in de zoeklijst en Leef vandaag als | Inspiratie | klaar (502 avatars gelijk aan web) |
+| 13 | 16 dec | `ed38d08` | Leef vandaag als: avatar in Dag iets groter (64) | Inspiratie | klaar (avatar in Dag 72 op beide) |
 | 14 | 16 dec | `48f99c6` | Achtergrond: geen wit rondje en geen ronde hoeken tijdens het wisselen | Achtergronden | open |
 | 15 | 16 dec | `e5cf404` | Avatars: licentie CC0 en verwijderen op verzoek | — | n.v.t. (alleen web of documentatie) |
 | 16 | 16 dec | `131e009` | Avatars: levende personen zonder gezicht, geen logo's en merken | — | n.v.t. (alleen web of documentatie) |
@@ -29,20 +29,20 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 20 | 16 dec | `f724f1d` | Avatars: onofficiële inspiratietool, geen banden met afgebeelde personen | — | n.v.t. (alleen web of documentatie) |
 | 21 | 16 dec | `77ca7f0` | Deploy: publicaties op naam van Techpainter | — | n.v.t. (alleen web of documentatie) |
 | 22 | 16 dec | `21ff902` | CLAUDE.md: commits op naam van Techpainter | — | n.v.t. (alleen web of documentatie) |
-| 23 | 18 dec | `6ae24e5` | Achtergronden: Murakami eruit | Achtergronden | open |
+| 23 | 18 dec | `6ae24e5` | Achtergronden: Murakami eruit | Achtergronden | klaar (staande beelden gelijk aan web (bestanden identiek)) |
 | 24 | 18 dec | `272b122` | Achtergronden: licentie CC0 en verwijderen op verzoek | — | n.v.t. (alleen web of documentatie) |
 | 25 | 18 dec | `8ec67eb` | CLAUDE.md: achtergronden | — | n.v.t. (alleen web of documentatie) |
-| 26 | 18 dec | `fa88b7f` | Achtergronden: nieuwe beelden in vaste volgorde, elke 10 minuten wisselen, focus per beeld | Achtergronden | open |
+| 26 | 18 dec | `fa88b7f` | Achtergronden: nieuwe beelden in vaste volgorde, elke 10 minuten wisselen, focus per beeld | Achtergronden | klaar (staande beelden in vaste volgorde, klok gedeeld) |
 | 27 | 18 dec | `eb0eac4` | Achtergronden: NASA-foto's in de licentie, CLAUDE.md bijgewerkt | — | n.v.t. (alleen web of documentatie) |
-| 28 | 18 dec | `929948f` | Achtergronden: Beethoven staand 3 erbij, Beethoven3HQStaand wordt 4 | Achtergronden | open |
-| 29 | 18 dec | `5219ccd` | Achtergronden: Dahl staand 1 en 2 omgedraaid, Da Vinci staand 4 erbij, Monet staand 4 weg | Achtergronden | open |
-| 30 | 18 dec | `20f3c68` | Achtergronden: Einstein liggend 2 wordt Einstein1HQ | Achtergronden | open |
+| 28 | 18 dec | `929948f` | Achtergronden: Beethoven staand 3 erbij, Beethoven3HQStaand wordt 4 | Achtergronden | klaar (idem) |
+| 29 | 18 dec | `5219ccd` | Achtergronden: Dahl staand 1 en 2 omgedraaid, Da Vinci staand 4 erbij, Monet staand 4 weg | Achtergronden | klaar (idem) |
+| 30 | 18 dec | `20f3c68` | Achtergronden: Einstein liggend 2 wordt Einstein1HQ | Achtergronden | klaar (idem) |
 | 31 | 18 dec | `be46440` | Achtergronden: zelf een beeld kiezen in de persoonskaart, tekst Vergrendeld weg | Inspiratie | open |
 | 32 | 18 dec | `408b5d6` | Achtergronden: tweede tik zet een beeld vast tot middernacht | Achtergronden | open |
 | 33 | 19 dec | `11e2920` | Tab Maand heet nu Voortgang (Progress) | Voortgang | klaar (5.12) |
 | 34 | 19 dec | `8a490d4` | Dag: kopjes Gepland en Ongepland als klokje en gestippelde cirkel | Dag | klaar (5.13, vervangen door het greepje) |
 | 35 | 19 dec | `883428a` | Vandaag-knop en habitkaarten in Inspiratie donkerder beige, theatericoon zonder rondje | Inspiratie | open |
-| 36 | 19 dec | `f694662` | Achtergrond en persoonskaart delen één klok op de minuut; kaart volgt een andere venstermaat | Inspiratie | open |
+| 36 | 19 dec | `f694662` | Achtergrond en persoonskaart delen één klok op de minuut; kaart volgt een andere venstermaat | Inspiratie | klaar (één minuutklok (rotationAt)) |
 | 37 | 19 dec | `281c7b9` | Zoekveld over de hele breedte met nieuwe tekst; uitleg over plakken bovenaan de zoeklijst tijdens typen | Habits | klaar (5.12) |
 | 38 | 19 dec | `24048ef` | Habits: geen grijpstipjes meer, slepen door de rij ingedrukt te houden; uitleg bij sortering Handmatig tot de eerste keer slepen | Habits | klaar (5.12) |
 | 39 | 19 dec | `0d59f4c` | Habits: getypt of geplakt met dagen of een tijd staat meteen in Dag (alleen een tijd = elke dag) | Habits | klaar (5.13) |
@@ -55,7 +55,7 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 46 | 19 dec | `07c7829` | To-do's: klokje met plus geeft een tijd; met tijd staan ze tussen de geplande habits met chip To-do; kleinere tekst voor to-do's | Dag | klaar (5.13) |
 | 47 | 19 dec | `06d2db2` | To-do's: deadline naast Tijd en Dag; datum klein links van het rondje, rood als hij voorbij is | Dag | open |
 | 48 | 19 dec | `5fb813e` | Leef als: blijft aan tot je hem zelf uitzet; Mezelf laat de schakelaar aan; de knop Leef als alleen als iemands schakelaar aan staat; pauzeregel opent Habits | Dag | open |
-| 49 | 19 dec | `9b9fb0e` | Personen: tik op de avatar om een icoon te kiezen; wisselen tussen Avatar en Icoon, wat je het laatst kiest staat op de kaart | Inspiratie | open |
+| 49 | 19 dec | `9b9fb0e` | Personen: tik op de avatar om een icoon te kiezen; wisselen tussen Avatar en Icoon, wat je het laatst kiest staat op de kaart | Inspiratie | klaar (vervangen door W22) |
 | 50 | 19 dec | `7904b85` | Agenda: afspraken uit een .ics-bestand importeren (Instellingen), alleen lezen tussen de geplande habits met chip Cal, hele dagen boven het klokje; lokaal en niet in de export | Instellingen | open |
 | 51 | 19 dec | `738c74f` | CLAUDE.md en open punten: wensen van Job bijgeschreven | — | n.v.t. (alleen web of documentatie) |
 | 52 | 19 dec | `7acbcae` | Schakelaars overal grijsblauw; Tijd, Dag en Deadline op één regel (kleiner als het niet past); Ongesorteerd leesbaar; Leef als begint elke dag zolang de schakelaar aan staat | Dag | open |
@@ -78,7 +78,7 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 69 | 19 dec | `f77d0e3` | Habitkaart: rechts de eerste twee tijden met +n; open eerst het doel, dan de tijden als knopjes (dagen per tijd, wijzigen, weghalen, plus) en dan de dagen | Habits | vervangen door 499df2e (klaar) |
 | 70 | 19 dec | `881a1e9` | Dag: wisselen tussen Mezelf en een persoon zoals het menu van Apple TV; afvinken en terugzetten zakken eerst duidelijk naar achteren | Inspiratie | klaar (5.13) |
 | 71 | 19 dec | `cbd8a56` | Habitbalk klikbaar en compacter, kleinere tijdknoppen, achtergrond inklapbaar, icoon naast naam, Voortgang zonder balkjes, levendiger donkere kleuren, langere overgang bovenaan | Voortgang | open |
-| 72 | 19 dec | `13b31a0` | Pulserende ring alleen buiten de avatar: groter worden en uitfaden | Inspiratie | open |
+| 72 | 19 dec | `13b31a0` | Pulserende ring alleen buiten de avatar: groter worden en uitfaden | Inspiratie | klaar (22 dec: vloeiender en dikker op beide) |
 | 73 | 19 dec | `499df2e` | Tijden alleen in Habit bewerken, daar intypen; tik op een tijd in de habitkaart opent Habit bewerken | Habits | klaar (5.12) |
 | 74 | 19 dec | `6922186` | Open habitkaart zonder tijden: doel en dagknoppen; bovenin één tijd met +n | Habits | klaar (5.12) |
 | 75 | 19 dec | `4130570` | Habit bewerken: dezelfde dagenbalk als op de kaart, iets groter; Weekdays weg; rustiger afstanden in de open kaart | Habits | klaar (5.13) |
@@ -108,7 +108,7 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 99 | 20 dec | `cec0b54` | Glasachtige rand op habits, mapbalken en kaarten in Voortgang en Dag | Voortgang | open |
 | 100 | 20 dec | `9ecf460` | Geen kleur meer buiten het glasrandje van een habit | Algemeen | open |
 | 101 | 20 dec | `8aeec67` | Glasrandje ook op mappen, Today, kaarten in Voortgang en habits bij personen | Voortgang | open |
-| 102 | 20 dec | `877c39e` | Habit bij een persoon toevoegen met een tik op de naam | Inspiratie | open |
+| 102 | 20 dec | `877c39e` | Habit bij een persoon toevoegen met een tik op de naam | Inspiratie | klaar (tik op de naam voegt toe) |
 | 103 | 20 dec | `58aa0e5` | Glasrandje in Dag, grotere avatar met glasrand zonder lijn, kleinere vette koppen To-do's en Gedaan, grijsblauwe Today-knop | Inspiratie | open |
 | 104 | 20 dec | `11edfe1` | Telling naast To-do's en Gedaan optisch gecentreerd | Dag | n.v.t. (geen telling meer naast To-do's en Gedaan) |
 | 105 | 20 dec | `2e49512` | Pijltjes voor vorige en volgende dag in de Today-knop | Dag | open |
@@ -154,8 +154,8 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 145 | 21 dec | `5c8dac1` | Zoekvelden in licht iets meer beige | Habits | klaar (5.12) |
 | 146 | 21 dec | `63a61c9` | Zoekvelden in licht weer bijna wit | Habits | klaar (5.12) |
 | 147 | 21 dec | `1287d09` | Zelfde habit met andere tijd bij een persoon, laten zien waar een habit staat, chips met licht randje, quote salie, gelijke tekstgrootte in Instellingen | Instellingen | open |
-| 148 | 21 dec | `4977bd1` | Dali: nieuwe achtergronden liggend 1 en staand 1 | Achtergronden | open |
-| 149 | 21 dec | `c806961` | Dali: nieuwe achtergrond liggend 3 | Achtergronden | open |
+| 148 | 21 dec | `4977bd1` | Dali: nieuwe achtergronden liggend 1 en staand 1 | Achtergronden | klaar (idem) |
+| 149 | 21 dec | `c806961` | Dali: nieuwe achtergrond liggend 3 | Achtergronden | klaar (idem) |
 | 150 | 21 dec | `a77f8b0` | Tests voor zomertijd en wintertijd | — | n.v.t. (alleen web of documentatie) |
 | 151 | 21 dec | `0e27785` | Gegevens in IndexedDB met localStorage als reserve | — | n.v.t. (alleen web of documentatie) |
 | 152 | 21 dec | `c4eda3b` | Quote met salie verloop, Mezelf-regel in salie, zoekwoord blijft staan na springen, gelijke dagknoplijnen, kleinere keuzeknoppen | Dag | open |
@@ -163,29 +163,29 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 154 | 21 dec | `1d35a78` | Dagknoppen weer met dunne lijntjes, doorzichtiger groen, verloop op Mezelf | Dag | open |
 | 155 | 21 dec | `3f67390` | Binnenschaduw langs de rand van de dagknoppenbalk | Habits | vervangen door fcc75b1 |
 | 156 | 21 dec | `fcc75b1` | Dagknoppenbalk zonder binnenschaduw langs de rand | Habits | klaar (5.13) |
-| 157 | 21 dec | `edfa5a5` | Springen naar een habit of persoon korter en rustiger | Inspiratie | open |
+| 157 | 21 dec | `edfa5a5` | Springen naar een habit of persoon korter en rustiger | Inspiratie | klaar (springen met kort groter worden) |
 | 158 | 21 dec | `af5acd6` | Minder beweging: geen animatie bij springen | Algemeen | open |
 | 159 | 21 dec | `321bd48` | Dagknoppen aan: niet doorzichtig, iets lichter groen | Habits | klaar (5.12) |
-| 160 | 21 dec | `e666379` | Springen naar een habit of persoon stopt eerder | Inspiratie | open |
+| 160 | 21 dec | `e666379` | Springen naar een habit of persoon stopt eerder | Inspiratie | klaar (idem) |
 | 161 | 21 dec | `ad7336a` | Donkere modus: achtergrond iets lichter dan de kaarten | Achtergronden | open |
-| 162 | 21 dec | `6f91dcc` | Grote avatar in Dag alleen met binnenschaduw | Inspiratie | open |
-| 163 | 21 dec | `34ecaf3` | Grote avatar in Dag: ook in donkere modus geen schaduw eronder | Inspiratie | open |
-| 164 | 21 dec | `008e69d` | Springen: resultaat wordt kort subtiel groter in plaats van de rest vervagen | Algemeen | open |
+| 162 | 21 dec | `6f91dcc` | Grote avatar in Dag alleen met binnenschaduw | Inspiratie | klaar (binnenschaduw) |
+| 163 | 21 dec | `34ecaf3` | Grote avatar in Dag: ook in donkere modus geen schaduw eronder | Inspiratie | klaar (idem) |
+| 164 | 21 dec | `008e69d` | Springen: resultaat wordt kort subtiel groter in plaats van de rest vervagen | Algemeen | klaar (idem) |
 | 165 | 21 dec | `31ec9ee` | Verloop op Ongesorteerd en op afspraken uit je agenda | Dag | open |
 | 166 | 21 dec | `17b4775` | Ongesorteerd altijd in de kleur van een map zonder kleur | Habits | klaar (5.12) |
 | 167 | 21 dec | `3dc8bff` | Afspraak in Dag zonder kleine tijden; naam in het midden, tijden in de melding | Algemeen | open |
-| 168 | 21 dec | `a167266` | Avatars in Inspiratie alleen met binnenschaduw | Inspiratie | open |
+| 168 | 21 dec | `a167266` | Avatars in Inspiratie alleen met binnenschaduw | Inspiratie | klaar (binnenschaduw) |
 | 169 | 21 dec | `724f127` | Ongesorteerd doorzichtiger; elke keer openklappen geeft een nieuwe quote | Habits | klaar (5.13: nieuwe quote bij openklappen; Ongesorteerd 5.12) |
 | 170 | 21 dec | `796c31e` | Achtergrondafbeelding in Instellingen compacter | Instellingen | open |
 | 171 | 21 dec | `bc33220` | Ongesorteerd ook te pauzeren | Habits | klaar (5.12) |
 | 172 | 21 dec | `e52968b` | Leef als een bekend persoon: alle habits in Dag, ook die met geschatte dagen | Inspiratie | open |
 | 173 | 21 dec | `5808997` | Label Inschatting weg | Algemeen | open |
-| 174 | 21 dec | `1538f40` | Murakami: achtergronden (drie liggend, drie staand) | Achtergronden | open |
+| 174 | 21 dec | `1538f40` | Murakami: achtergronden (drie liggend, drie staand) | Achtergronden | klaar (idem) |
 | 175 | 21 dec | `2a7b5c5` | Wat is er nieuw bij een tik op de versie, licht randje in Voortgang, uitleg over plakken bij de eerste tik, achtergrond vast en tot de rand | Voortgang | open |
 | 176 | 21 dec | `e22a5bb` | Toetsenbord komt op bij een tik in een veld; Habit bewerken komt soepel op na vegen naar rechts | Habits | klaar (5.13) |
-| 177 | 21 dec | `59622d7` | Inspiratie: boekenplank springt niet meer naar Habits; al bij de persoon = die habit kort groter; groene puls rond de avatar terug | Inspiratie | open |
+| 177 | 21 dec | `59622d7` | Inspiratie: boekenplank springt niet meer naar Habits; al bij de persoon = die habit kort groter; groene puls rond de avatar terug | Inspiratie | klaar (boekenplank blijft, groter bij dubbel, puls terug) |
 | 178 | 21 dec | `bea69fb` | README: spraakinvoer gaat via de spraakdienst van de browser | — | n.v.t. (alleen web of documentatie) |
-| 179 | 21 dec | `b872f6a` | Murakami: beeld 4 (liggend en staand) erbij | Algemeen | open |
+| 179 | 21 dec | `b872f6a` | Murakami: beeld 4 (liggend en staand) erbij | Algemeen | klaar (idem) |
 | 180 | 21 dec | `d19b74b` | Voortgang: kaarten even rond en met dezelfde schaduw als in Habits | Voortgang | open |
 | 181 | 22 dec | `dfc21aa` | Voortgang: elk afgevinkt tijdstip telt mee, een deels afgevinkte dag telt naar verhouding, tijden per dag tellen mee | Voortgang | open |
 
@@ -225,11 +225,15 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 - W19 (wens van Techpainter, 22 dec, op het eind): web: Leef als aan- of uitzetten laat de pagina niet naar rechts of links verspringen | open
 - Inspiratie (5.13, gelijk aan web): boekenplank als lijntekening met een groen rondje, vinkje wordt geschreven; tijd loopt achter de naam mee; lijnen om de regel Leef als | klaar (5.13)
 - W20 (wens van Techpainter, 22 dec): habits bij personen weer te bewerken (ook op web) | klaar (5.13)
-- W21 (wens van Techpainter, 22 dec): ook de avatar van een bekend persoon is te wijzigen, net als de achtergronden | klaar (Android; web volgt)
-- W22 (wens van Techpainter, 22 dec): tik op de avatar: tabs Avatar (foto toevoegen, klein tekstje ernaast) en Emoji; in Persoon bewerken een inklapbaar vak "Avatar en achtergrond" onder naam en omschrijving, achtergrond daarin meteen open | klaar (Android; web volgt)
+- W21 (wens van Techpainter, 22 dec): ook de avatar van een bekend persoon is te wijzigen, net als de achtergronden | klaar (web en Android)
+- W22 (wens van Techpainter, 22 dec): tik op de avatar: tabs Avatar (foto toevoegen, klein tekstje ernaast) en Emoji; in Persoon bewerken een inklapbaar vak "Avatar en achtergrond" onder naam en omschrijving, achtergrond daarin meteen open | klaar (web en Android)
 
 | W23 | Avatar of emoji: tab Avatar volgens het ontwerp van Techpainter (groot voorbeeld met binnenschaduw, brede uploadkaart, brede knop "Gebruik deze avatar", regel onderaan) | klaar (web en Android) |
 | W24 | Habits bij personen in Inspiratie: kleinere tekst (naam 14,5, doel 12) | klaar (web en Android) |
 | W25 | Transparantie en achtergrond: klein vierkant voorbeeld met de zijkant van een habit (bijgesneden) dat meeverandert met de instellingen; na Voortgang | open |
 | W26 | Habits: kleinere tekst op de kaarten (naam 15, tijd 12, doel 12,5) | klaar (web en Android) |
 | W27 | Habits: compactere kaart (9 rondom, icoonvak 38, rij 44 hoog) | klaar (web en Android) |
+| W28 | Groene pulserende ring rond de avatar: rustig opkomen in plaats van in één beeld, iets dikker (3 naar 1,5) | klaar (web en Android) |
+| W29 | Inspiratie: achtergrondvakjes als op web (hoogstens 320 breed, 9:16, dun lijntje, "nu" vet); alles in-/uitklappen als op web | klaar (Android) |
+
+Noot: liggende achtergronden (tablet en computer) staan alleen op web; Android toont de staande reeks.

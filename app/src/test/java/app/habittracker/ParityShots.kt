@@ -67,6 +67,10 @@ class ParityShots {
         rule.onAllNodes(androidx.compose.ui.test.hasTestTag("map-kop") and androidx.compose.ui.test.hasText("Kindness", substring = true)).onFirst().performClick(); rule.waitForIdle()
         tab("Inspiration"); shot("insp-light")
         rule.onAllNodesWithText("Charles Darwin").onFirst().performClick(); rule.waitForIdle(); shot("insp2-light")
+        // Leef als Darwin: kaart in Inspiratie en daarna Dag
+        rule.onAllNodesWithTag("leef-als").onFirst().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1500); shot("liveas-insp")
+        tab("Day"); rule.mainClock.advanceTimeBy(1500); shot("liveas-day")
+        tab("Inspiration"); rule.onAllNodesWithTag("leef-als").onFirst().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1500)
         rule.onAllNodesWithText("Charles Darwin").onFirst().performClick(); rule.waitForIdle()
         tab("Progress"); shot("prog-light")
         rule.runOnIdle { db.settings.theme = "dark"; Ui.commit(app) }
