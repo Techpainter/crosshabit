@@ -1,5 +1,9 @@
 package app.habittracker
 
+import androidx.compose.ui.draw.shadow
+
+import androidx.compose.foundation.layout.offset
+
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.core.Animatable
@@ -362,26 +366,46 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                                 // 5.12: hele-dag-afspraken uit je agenda als smalle regel boven de geplande habits
                                 if (open) for (a in agenda.filter { it.allDay }) key("ag:" + a.key) { AgendaAllDay(a) }
                                 val timedAgenda = agenda.filter { !it.allDay }
+                                // regels op volgorde van tijd: habits en afspraken door elkaar; en waar de nu-lijn valt (alleen vandaag)
+                                val entries = buildList {
+                                    var ai = 0
+                                    parts.timed.forEach { sl ->
+                                        val t = Planner.shownTime(AppStore.rt, sl.dateOn(date), sl.habit.id, sl.time, db) ?: sl.time ?: ""
+                                        while (ai < timedAgenda.size && timedAgenda[ai].start < t) add(TimedEntry.Ag(timedAgenda[ai++]))
+                                        add(TimedEntry.Hab(sl, t))
+                                    }
+                                    while (ai < timedAgenda.size) add(TimedEntry.Ag(timedAgenda[ai++]))
+                                }
+                                val nowHm = if (date == today()) "%02d:%02d".format(rememberMinute() / 60, rememberMinute() % 60) else null
+                                val nowAt = if (nowHm == null) -1 else entries.indexOfFirst { it.time > nowHm }.let { if (it < 0) entries.size else it }
+                                if (open && nowAt == 0 && entries.isNotEmpty()) Box(Modifier.padding(bottom = 6.dp)) { NowLine(nowHm!!) }
                                 if (open && (parts.timed.isNotEmpty() || timedAgenda.isNotEmpty())) Column(Modifier.fillMaxWidth().glassCard(p, RoundedCornerShape(16.dp), p.surface)
                                     .semantics { contentDescription = tr("habits_with_a_time"); customActions = blockActions(b, tr("with_time")) }
                                     .animateContentSize(DoneMove.spring())) {      // 5.9: kader krimpt met dezelfde veer, de regel blijft zichtbaar tijdens het schuiven
                                     val timedSlot = parts.timed.any { !it.habit.icon.isNullOrEmpty() }       // 5.6.2: één besluit voor de hele groep
                                     // 5.12: afspraken uit je agenda op hun tijd tussen de habits (alleen lezen, tellen niet mee)
-                                    // 5.12 (gelijk aan web): op vandaag de lijn "Nu 13:00" op de plek van het huidige tijdstip
-                                    val nowHm = if (date == today()) remember(Ui.clock) { java.time.LocalTime.now().let { "%02d:%02d".format(it.hour, it.minute) } } else null
-                                    var nowShown = nowHm == null
-                                    var n = 0; var ai = 0
-                                    @Composable fun divider() { if (n++ > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(0.5.dp).background(p.line)) }
-                                    @Composable fun nowBefore(t: String) { if (!nowShown && nowHm!! < t) { nowShown = true; NowLine(nowHm); n = 0 } }
-                                    parts.timed.forEach { sl ->
-                                        val t = Planner.shownTime(AppStore.rt, sl.dateOn(date), sl.habit.id, sl.time, db) ?: sl.time ?: ""
-                                        while (ai < timedAgenda.size && timedAgenda[ai].start < t) { val a = timedAgenda[ai++]; nowBefore(a.start); divider(); key("ag:" + a.key) { AgendaRow(a) } }
-                                        nowBefore(t); divider()
-                                        key(sl.id) { Box(Modifier.springPlace(dragId == null).doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = false, iconSlot = timedSlot, readOnly = readOnly) { toggled(sl, it) } } }
+                                    // 5.13 (gelijk aan web, 20 dec): tussen geplande habits een ingedrukte lijn tot de randen; de nu-lijn staat op de grens tussen
+                                    // twee regels (neemt geen ruimte in), of boven of onder het kader (zie hieronder)
+                                    var idx = 0
+                                    @Composable fun entry(nowHere: Boolean, content: @Composable () -> Unit) {
+                                        val i = idx++
+                                        Box(Modifier.fillMaxWidth().springPlace(dragId == null)) {          // de veer op de hele regel (met lijn)
+                                            if (i > 0 && !nowHere) TimedDivider()
+                                            content()
+                                            if (i > 0 && nowHere) Box(Modifier.align(Alignment.TopStart).offset(y = (-11).dp).zIndex(3f)) { NowLine(nowHm!!) }
+                                        }
                                     }
-                                    while (ai < timedAgenda.size) { val a = timedAgenda[ai++]; nowBefore(a.start); divider(); key("ag:" + a.key) { AgendaRow(a) } }
-                                    if (!nowShown) NowLine(nowHm!!)
+                                    // de sleutel om de hele regel (buiten de keuze habit/afspraak), zodat een regel die opschuift dezelfde blijft en kan veren
+                                    for (e in entries) key(if (e is TimedEntry.Hab) e.sl.id else "ag:" + (e as TimedEntry.Ag).a.key) {
+                                        entry(idx == nowAt) {
+                                            when (e) {
+                                                is TimedEntry.Hab -> Box(Modifier.doneFade(date, e.sl)) { TodayCard(e.sl, date, canCheck, framed = false, iconSlot = timedSlot, readOnly = readOnly) { toggled(e.sl, it) } }
+                                                is TimedEntry.Ag -> AgendaRow(e.a)
+                                            }
+                                        }
+                                    }
                                 }
+                                if (open && nowAt == entries.size && entries.isNotEmpty()) Box(Modifier.padding(top = 6.dp, bottom = 2.dp)) { NowLine(nowHm!!) }
                             }
                         }
                         // hier alleen de kop als sleepgreep: de regels zelf versleep je los binnen de groep
@@ -558,7 +582,9 @@ enum class CardStyle { Plain, Framed, Task, Archived }
     val shape = RoundedCornerShape(12.dp)
     // taken: precies dezelfde kaart als habits (zelfde vlak p.surface, rand en vorm), alleen iets kleinere letters
     val frame = when (style) {
-        CardStyle.Plain -> if (tint != null) Modifier.background(tint) else Modifier            // in het kader met tijden: een gekleurde band
+        // 5.13 (gelijk aan web, 20-22 dec): in het kader met tijden heeft elke habit een eigen verloop van boven naar onder;
+        // gekleurd over de mapkleur, zonder kleur een grijs verloop over de kaartkleur
+        CardStyle.Plain -> Modifier.background(tint ?: p.surface).background(Brush.verticalGradient(listOf(p.sheenHi, if (tint != null) p.sheenLo else plainLo(p))))
         CardStyle.Framed, CardStyle.Archived -> Modifier.padding(bottom = 6.dp).glassCard(p, shape, tint ?: p.surface)
         // 5.6.2: bij een taak staat de ruimte eronder buiten de veegkaart (Tasks.kt), zodat Bewerken/Verwijderen precies even hoog zijn als het blokje
         CardStyle.Task -> Modifier.glassCard(p, shape, tint ?: p.surface)
@@ -686,14 +712,36 @@ fun dayFontScale(font: String) = DayFonts.scale(font)
     }
 }
 
-/** 5.12 (gelijk aan web): lijn op de plek van het huidige tijdstip in Gepland, met links een pil "Nu 13:00". */
+/** 5.13 (gelijk aan web, 20 dec): nu-lijn zonder eigen vlak, met links een pil "Nu 13:00"; in donker wit met grijsblauwe tekst. */
 @Composable fun NowLine(hm: String) {
-    val p = LocalPal.current; val label = tr("now_0", hm)
+    val p = LocalPal.current; val label = tr("now_0", hm); val bg = LocalCardA.current < 1f
+    val line = if (p.dark) Color.White else p.accPressed; val ink = if (p.dark) Color(0xFF55738A) else Color.White
     Row(Modifier.fillMaxWidth().height(22.dp).padding(start = 10.dp, end = 12.dp).semantics { contentDescription = label }.testTag("nu-lijn"),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.clip(CircleShape).background(p.accBtn).padding(horizontal = 8.dp, vertical = 1.dp)) {
-            Text(label, color = Color.White, fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.then(if (bg) Modifier.shadow(2.dp, CircleShape) else Modifier).clip(CircleShape).background(line).padding(horizontal = 8.dp, vertical = 1.dp)) {
+            Text(label, color = ink, fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
         }
-        Box(Modifier.padding(start = 6.dp).weight(1f).height(2.dp).clip(RoundedCornerShape(1.dp)).background(p.accBtn))
+        Box(Modifier.padding(start = 6.dp).weight(1f).height(2.dp).clip(RoundedCornerShape(1.dp)).background(line))
     }
+}
+
+/** Een regel in het kader met tijden: een habit of een afspraak uit je agenda, met de tijd waarop hij staat. */
+sealed class TimedEntry(val time: String) {
+    class Hab(val sl: Slot, t: String) : TimedEntry(t)
+    class Ag(val a: AgItem) : TimedEntry(a.start)
+}
+
+/** Grijs verloop onderaan voor regels zonder kleur (web --plain-lo). */
+fun plainLo(p: Pal): Color = if (p.dark) Color(0f, 0f, 0f, .26f) else Color(70 / 255f, 70 / 255f, 75 / 255f, .10f)
+
+/** 5.13 (gelijk aan web .tdiv): ingedrukte lijn tussen geplande habits, tot de randen: donker erboven, licht eronder. */
+@Composable fun TimedDivider() {
+    val p = LocalPal.current
+    val top = if (p.dark) Color(0f, 0f, 0f, .45f) else Color(40 / 255f, 30 / 255f, 15 / 255f, .14f)
+    val bottom = if (p.dark) Color(1f, 1f, 1f, .07f) else Color(1f, 1f, 1f, .55f)
+    Box(Modifier.fillMaxWidth().height(0.dp).zIndex(1f).drawBehind {
+        val w = 1.dp.toPx()
+        drawRect(top, androidx.compose.ui.geometry.Offset(0f, -w), androidx.compose.ui.geometry.Size(size.width, w))
+        drawRect(bottom, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Size(size.width, w))
+    }.testTag("tijd-scheiding"))
 }

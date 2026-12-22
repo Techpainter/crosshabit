@@ -1415,7 +1415,9 @@ class Db(
     /* ---------------- Maand ---------------- */
 
     /** days = helemaal gedaan (alle tijdstippen), partial = een deel van de tijdstippen afgevinkt. */
-    class MonthRow(val habitId: String, val name: String, val days: Set<Int>, val partial: Set<Int> = emptySet(), val archived: Boolean = false)
+    /** [checks] = aantal keer afgevinkt (elk tijdstip telt); [credit] = per dag het deel dat af is (1 = alle tijdstippen van die dag). Web 22 dec. */
+    class MonthRow(val habitId: String, val name: String, val days: Set<Int>, val partial: Set<Int> = emptySet(), val archived: Boolean = false,
+                   val checks: Int = days.size, val credit: Map<Int, Double> = days.associateWith { 1.0 })
     /** Per habit de afgevinkte dagen in deze maand. Gebaseerd op de afvinkingen (historie), dus ook voor verwijderde habits. */
     fun month(first: LocalDate, filter: String = ALL, keep: Collection<String> = emptyList()): List<MonthRow> {
         val prefix = first.toString().substring(0, 8)          // "2026-12-"
@@ -1426,15 +1428,15 @@ class Db(
         keep.forEach { k -> habit(k)?.takeIf { filter == ALL || it.categoryId == filter }?.let { ids += k } }
         // 5.6.1: verwijderde habits met geschiedenis staan in het Archief (onderaan), ook zonder afvinking in deze maand
         val gone = archivedIds().filter { filter == ALL || archivedCategory(it) == filter || inMonth.any { c -> c.habitId == it } }
-        return ids.map { id ->
-            val mine = inMonth.filter { it.habitId == id }
-            val need = maxOf(1, habit(id)?.times?.size ?: 1)
-            val perDay = mine.groupBy { it.date.substring(8).toInt() }.mapValues { it.value.size }
-            MonthRow(id, habit(id)?.name(lang) ?: mine.maxByOrNull { it.date }?.name ?: "", perDay.filter { it.value >= need }.keys, perDay.filter { it.value < need }.keys)
-        } + gone.map { id ->
+        // 5.13 (gelijk aan web, 22 dec): een dag is helemaal af als alle tijdstippen van díe dag zijn afgevinkt (tijden per dag tellen mee);
+        // "× afgevinkt" telt elk afgevinkt tijdstip, ook op een dag die nog maar deels af is
+        fun needOn(h: Habit?, d: Int): Int = if (h == null || h.times.isEmpty()) 1 else maxOf(1, timesOn(h, prefix + "%02d".format(d)).size.takeIf { it > 0 } ?: h.times.size)
+        fun row(id: String, name: String, h: Habit?, archived: Boolean): MonthRow {
             val perDay = inMonth.filter { it.habitId == id }.groupBy { it.date.substring(8).toInt() }.mapValues { it.value.size }
-            val need = maxOf(1, archived(id)?.habit?.times?.size ?: 1)
-            MonthRow(id, archivedName(id), perDay.filter { it.value >= need }.keys, perDay.filter { it.value < need }.keys, archived = true)
+            val full = perDay.filter { (d, n) -> n >= needOn(h, d) }.keys; val part = perDay.keys - full
+            return MonthRow(id, name, full, part, archived, perDay.values.sum(), perDay.mapValues { (d, n) -> minOf(1.0, n.toDouble() / needOn(h, d)) })
         }
+        return ids.map { id -> row(id, habit(id)?.name(lang) ?: inMonth.filter { it.habitId == id }.maxByOrNull { it.date }?.name ?: "", habit(id), false) } +
+            gone.map { id -> row(id, archivedName(id), archived(id)?.habit, true) }
     }
 }

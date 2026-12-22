@@ -53,7 +53,7 @@ class AppUiTest {
         app.getSharedPreferences("habit-tracker", 0).edit().clear().commit(); app.getSharedPreferences("device-ui", 0).edit().clear().commit()
         AppStore.resetForTests(app); db.setLang("nl"); Feedback.init(app)      // 5.5: een nieuwe installatie volgt de taal van het toestel; de tests zijn in het Nederlands
         Ui.filters.keys.toList().forEach { Ui.filters[it] = ALL }; Ui.habitStatus = ""; Ui.fb = ""
-        Backdrop.choice = null; SettingsGroups.allOpen = true; SettingsGroups.open = null; HabitCardState.open.clear(); HabitCardState.all = false      // 5.12: groepen in Instellingen open
+        Backdrop.choice = null; TestClock.minute = null; SettingsGroups.allOpen = true; SettingsGroups.open = null; HabitCardState.open.clear(); HabitCardState.all = false      // 5.12: groepen in Instellingen open
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val werk = db.categories.first { it.key == "work" }.id
         db.createHabit("Mail opruimen", "08:00", ALL_DAYS, werk).also { db.setActive(it.id, true) }
@@ -286,6 +286,29 @@ class AppUiTest {
         rule.onNodeWithTag("kies-avatar").assertExists(); rule.onNodeWithTag("kies-icoon").performClick(); rule.waitForIdle()
         assertTrue(db.person(darwin.id)!!.iconFirst)
         db.setPersonEmoji(darwin.id, null); assertFalse("geen icoon = de avatar weer", db.person(darwin.id)!!.iconFirst)
+    }
+
+    /** 5.13 (gelijk aan web, 20 dec): nu-lijn boven het kader, op de grens tussen twee habits of onder het kader; ingedrukte lijn tussen regels. */
+    @Test fun p513_nuLijn_bovenTussenOnder_ingedrukteLijn() {
+        TestClock.minute = 5 * 60
+        show(); rule.waitForIdle()
+        val card = rule.onNode(hasContentDescription("Habits met een tijd", substring = true)).fetchSemanticsNode().boundsInRoot
+        var nu = rule.onNodeWithTag("nu-lijn").fetchSemanticsNode().boundsInRoot
+        assertTrue("voor de eerste: boven het kader", nu.bottom <= card.top + 1f)
+        assertTrue("ingedrukte lijn tussen de regels", rule.onAllNodesWithTag("tijd-scheiding", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        shot("p513-dag-nu-boven")
+        rule.runOnIdle { TestClock.minute = 10 * 60 }; rule.waitForIdle()
+        nu = rule.onNodeWithTag("nu-lijn").fetchSemanticsNode().boundsInRoot
+        val card2 = rule.onNode(hasContentDescription("Habits met een tijd", substring = true)).fetchSemanticsNode().boundsInRoot
+        assertTrue("ertussen: binnen het kader, neemt geen ruimte in", nu.top > card2.top && nu.bottom < card2.bottom)
+        assertEquals("kader even hoog als zonder nu-lijn", card.height, card2.height, 2f)
+        shot("p513-dag-nu-tussen")
+        rule.runOnIdle { TestClock.minute = 23 * 60 }; rule.waitForIdle()
+        nu = rule.onNodeWithTag("nu-lijn").fetchSemanticsNode().boundsInRoot
+        val card3 = rule.onNode(hasContentDescription("Habits met een tijd", substring = true)).fetchSemanticsNode().boundsInRoot
+        assertTrue("na de laatste: onder het kader", nu.top >= card3.bottom - 1f)
+        rule.runOnIdle { TestClock.minute = 10 * 60; db.settings.theme = "dark"; Ui.commit(app) }; rule.waitForIdle()
+        shot("p513-dag-nu-tussen-donker")
     }
 
     /** 5.12 (gelijk aan web): de schakelaar zonder dagen zet de habit op alle dagen aan; uit onthoudt de dagen. */

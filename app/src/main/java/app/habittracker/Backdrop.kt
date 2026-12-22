@@ -125,8 +125,12 @@ object Backdrop {
     }
 }
 
+/** Alleen voor tests: een vaste minuut van de dag. */
+object TestClock { var minute by mutableStateOf<Int?>(null) }
+
 /** Minuut van de dag, ververst op elke hele minuut. */
 @Composable fun rememberMinute(): Int {
+    TestClock.minute?.let { return it }
     var m by androidx.compose.runtime.remember { mutableIntStateOf(LocalTime.now().let { it.hour * 60 + it.minute }) }
     LaunchedEffect(Unit) {
         while (true) {

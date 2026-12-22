@@ -311,10 +311,13 @@ fun dayCheck(ctx: android.content.Context) {
             val avail = constraints.maxWidth - with(density) { 2.dp.roundToPx() }      // wat speling voor afronding
             val (fs, pad) = remember(tabs, avail, density, base) {
                 // gemeten met het zwaarste gewicht (actief), zodat geen enkel tabblad afgekapt wordt
-                fun fits(sp: Float, padDp: Float) = tabs.indices.all { i ->
-                    measurer.measure(tabs[i], base.merge(TextStyle(fontSize = sp.sp, fontWeight = FontWeight.Bold)), maxLines = 1, softWrap = false).size.width +
+                // 5.13 (wens van Techpainter, 22 dec): één maat in alle talen, zodat de tabs niet groter of kleiner worden bij een andere taal;
+                // gemeten over de namen in alle vijf talen, met dezelfde letterafstand als web (0,5)
+                val all = I18n.LANGS.keys.map { l -> listOf(trl(l, "day"), trl(l, "habits"), trl(l, "inspiration"), trl(l, "month")) } + listOf(tabs)
+                fun fits(sp: Float, padDp: Float) = all.all { names -> names.indices.all { i ->
+                    measurer.measure(names[i], base.merge(TextStyle(fontSize = sp.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)), maxLines = 1, softWrap = false).size.width +
                         with(density) { (padDp * 2).dp.roundToPx() } <= avail * weights[i] / sum
-                }
+                } }
                 var sp = 15f; var pd = 8f
                 while (pd > 2f && !fits(sp, pd)) pd -= 1f
                 while (sp > 9f && !fits(sp, pd)) sp -= 0.5f
@@ -348,7 +351,7 @@ fun dayCheck(ctx: android.content.Context) {
                         .padding(top = 10.dp, bottom = 14.dp), contentAlignment = Alignment.Center) {
                         var tl by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
                         val mine = Ui.circleTab == i
-                        Text(label, color = if (chosen) p.sage else p.tabText, fontSize = fs.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                        Text(label, color = if (chosen) p.sage else p.tabText, fontSize = fs.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false,
                             textAlign = TextAlign.Center, onTextLayout = { tl = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = pad.dp)
                                 .then(if (mine) Modifier.graphicsLayer { scaleX = circle.scale; scaleY = circle.scale } else Modifier)
                                 .then(if (mine) Modifier.drawBehind { tl?.let { drawTabCircle(it, circle, p.green) } } else Modifier)

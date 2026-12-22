@@ -122,7 +122,7 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
     // 5.3: alleen habits waarin deze maand iets is afgevinkt, en habits met dezelfde mapkleur bij elkaar (in de volgorde waarin de kleur voor het eerst voorkomt)
     // 5.4: in de gekozen volgorde (standaard "Op kleur")
     // 5.5: een habit die je hier net hebt af- of uitgevinkt, blijft tijdens deze sessie staan (ook als er niets meer is afgevinkt)
-    val total = all.sumOf { it.days.size }
+    val total = all.sumOf { it.checks }                          // 5.13 (gelijk aan web, 22 dec): elk afgevinkt tijdstip telt
     val firstDay = firstDayOfWeek(loc)
     // zolang je zoekt, blijft de zoekbalk bovenaan staan: genoeg ruimte eronder, ook bij weinig of geen treffers
     // 5.6.2: ook als de gekozen categorie leeg is ("Nog niets om te tellen"): anders schoot de pagina terug en zakte de zoekbalk weg
@@ -139,7 +139,8 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
     // afgevinkte geplande dagen ÷ geplande dagen tot en met vandaag (ook eenmalige, zonder overgeslagen dagen)
     fun percentOf(r: Db.MonthRow, planned: Set<Int>): String {
         val plan = planned.filter { it <= upto }
-        return formatPercent(if (plan.isEmpty()) null else plan.count { it in r.days }.toDouble() / plan.size, loc, tr("month_percent_none"))
+        // een deels afgevinkte dag telt naar verhouding mee (1 van 2 tijdstippen = een halve dag)
+        return formatPercent(if (plan.isEmpty()) null else plan.sumOf { r.credit[it] ?: 0.0 } / plan.size, loc, tr("month_percent_none"))
     }
     MonthLegend(first, folderSel, { id -> folderSel = if (id in folderSel) folderSel - id else folderSel + id })
     if (q.isEmpty() && live.isNotEmpty() && visible.isEmpty()) Muted(tr("month_empty_state"), 15.sp, Modifier.padding(horizontal = 4.dp, vertical = 8.dp).testTag("maand-leeg"))
@@ -323,7 +324,7 @@ private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, wid
     val ff = fill ?: p.acc                                            // zonder mapkleur: de kleur van de knoppen
     val fi = if (fill != null) cellInk(fill) else p.on
     val fc = folderStrong(ff, p.surface, p.dark)
-    val count = trn("month_done_count", r.days.size, percent)
+    val count = trn("month_done_count", r.checks, percent)
     val loc = I18n.locale(db.lang)
     val dayFmt = DateTimeFormatter.ofPattern("d MMMM", loc)
     Column(Modifier.fillMaxWidth().then(handle).glassCard(p, RoundedCornerShape(12.dp), p.surface)) {      // 5.11: verloop, licht randje bovenin en korte schaduw (gelijk aan web)
