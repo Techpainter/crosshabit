@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
@@ -676,7 +677,7 @@ fun planSummary(days: Set<Int>, times: List<String>, lang: String): String {
                         .semantics { contentDescription = tr("remove_time_0", tm) }, contentAlignment = Alignment.Center) { Text("✕", color = if (sel) wkOnInk(p) else p.chipText, fontSize = 13.sp) }
                 }
             }
-            SmallChip("+ " + tr("time"), tr("add_time")) {
+            SmallChip("+ " + tr("time"), tr("add_time"), enabled = !noDays) {      // 5.13 (gelijk aan web): uit zolang de habit niet gepland is
                 pickTime(ctx, suggestNextTime(times)) { nv -> if (nv in times) timeMsg = tr("time_exists", nv) else { setTimes(times + nv); selTime = nv } }
             }
         }
@@ -723,9 +724,10 @@ fun planSummary(days: Set<Int>, times: List<String>, lang: String): String {
     @Suppress("UNUSED_VARIABLE") val unused = p
     SwitchLook(on, x)
 }
-@Composable fun SmallChip(text: String, description: String, onClick: () -> Unit) {
+@Composable fun SmallChip(text: String, description: String, enabled: Boolean = true, onClick: () -> Unit) {
     val p = LocalPal.current
-    Box(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, p.acc.copy(alpha = .6f), RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = onClick)
+    // 5.13 (gelijk aan web): uit = half doorzichtig en niet te tikken
+    Box(Modifier.alpha(if (enabled) 1f else .45f).height(40.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, p.acc.copy(alpha = .6f), RoundedCornerShape(20.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = description }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
         Text(text, color = p.chipText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
