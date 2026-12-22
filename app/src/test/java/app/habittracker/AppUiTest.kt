@@ -338,11 +338,17 @@ class AppUiTest {
     /** 5.13 (wens van Techpainter): een lokale agenda als .ics-bestand (bijvoorbeeld Fossify) staat in Dag, ook zonder toegang tot de agenda van Android. */
     @Test fun p513_agenda_icsBestand_inDag() {
         val d = today.replace("-", "")
-        Agenda.icsSource = { listOf("BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:f1", "SUMMARY:Fietsenmaker", "DTSTART:${d}T100000", "DTEND:${d}T103000", "END:VEVENT", "END:VCALENDAR").joinToString("\r\n") }
+        Agenda.icsSource = { listOf("BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:f1", "SUMMARY:Fietsenmaker", "DTSTART:${d}T100000", "DTEND:${d}T103000", "END:VEVENT",
+            "BEGIN:VEVENT", "UID:f2", "SUMMARY:Verjaardag", "DTSTART;VALUE=DATE:$d", "END:VEVENT", "END:VCALENDAR").joinToString("\r\n") }
         Agenda.version++
         show(); rule.waitForIdle()
         rule.onNodeWithText("Fietsenmaker").performScrollTo().assertExists()
         rule.onNodeWithTag("agenda-afspraak").assertExists()
+        // 22 dec (Techpainter): afspraken in het lettertype van Dag, ook voor de hele dag
+        fun family(text: String): androidx.compose.ui.text.font.FontFamily? { val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            rule.onNodeWithText(text).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(l); return l.first().layoutInput.style.fontFamily }
+        rule.runOnIdle { db.settings.dayFont = "hand"; Ui.commit(app) }; rule.waitForIdle()
+        assertEquals(DayFonts.family("hand"), family("Fietsenmaker")); assertEquals(DayFonts.family("hand"), family("Verjaardag"))
         rule.onNodeWithContentDescription("Instellingen").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("agenda-ics-bestand").performScrollTo().assertExists(); rule.onNodeWithTag("agenda-ics-map").assertExists()
         shot("p513-agenda-ics-instellingen")

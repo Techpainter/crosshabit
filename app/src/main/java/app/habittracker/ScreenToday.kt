@@ -730,7 +730,10 @@ fun dayFontScale(font: String) = DayFonts.scale(font)
         .semantics(mergeDescendants = true) { contentDescription = tr("agenda_item_0", item.title + ", " + tr("agenda_all_day")) }
         .padding(start = 12.dp, end = 12.dp).testTag("agenda-hele-dag"), verticalAlignment = Alignment.CenterVertically) {
         SvgPaths(CAL_ICON, 14.dp, p.muted)
-        Text(item.title, color = p.ink, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(start = 8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // 22 dec (Techpainter, ook op web): in het lettertype van Dag, net als de andere regels (handschrift oogt bij dezelfde grootte kleiner)
+        val font = AppStore.db.settings.dayFont
+        Text(item.title, color = p.ink, fontSize = (13f / 0.76f * dayFontScale(font)).sp, fontFamily = dayFontFamily(font),
+            modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("agenda-hele-dag-naam"), maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(tr("agenda_all_day"), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 8.dp))
         RowChip(tr("chip_cal"))
     }

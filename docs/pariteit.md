@@ -214,3 +214,4 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 - W12 (wens van Techpainter, 22 dec): Compact iets kleiner (habits 18, to-do's 16) en ruimte boven en onder de naam, zodat de nu-lijn nooit over tekst valt (ook op web) | klaar (5.13)
 - W13 (wens van Techpainter, 22 dec): afspraken (ook voor de hele dag) met het verloop van de habits (ook op web) | klaar (5.13)
 - W14 (wens van Techpainter, 22 dec): de knop terug naar je eigen dag heet Jezelf (en Yourself, Du selbst, Toi-même, Tú mismo; ook op web) | klaar (5.13)
+- W15 (wens van Techpainter, 22 dec): afspraak voor de hele dag in het lettertype van Dag (ook op web) | klaar (5.13)
