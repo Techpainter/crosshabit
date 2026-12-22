@@ -237,3 +237,6 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | W29 | Inspiratie: achtergrondvakjes als op web (hoogstens 320 breed, 9:16, dun lijntje, "nu" vet); alles in-/uitklappen als op web | klaar (Android) |
 
 Noot: liggende achtergronden (tablet en computer) staan alleen op web; Android toont de staande reeks.
+| W30 | Verloop op habits, kaarten en balken overal subtieler (licht .14/.07, donker .05/.17; grijs .05/.14) | klaar (web en Android) |
+| W31 | Voortgang: icoon bovenaan bij de naam, lager zoekveld, info-rondje dichter onder de zin | klaar (Android) |
+| W32 | Instellingen: geen tabbalkje zolang Instellingen open is | klaar (Android) |

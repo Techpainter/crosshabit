@@ -75,6 +75,10 @@ class ParityShots {
         tab("Progress"); shot("prog-light")
         rule.runOnIdle { db.settings.theme = "dark"; Ui.commit(app) }
         tab("Day"); shot("day-dark")
+        tab("Inspiration"); shot("insp-dark"); tab("Progress"); shot("prog-dark"); tab("Habits"); shot("habits-dark")
+        rule.onAllNodesWithContentDescription("Settings").onFirst().performClick(); rule.waitForIdle(); shot("set-dark")
+        rule.runOnIdle { db.settings.theme = "light"; Ui.commit(app) }; rule.waitForIdle(); shot("set-light")
+        rule.runOnIdle { db.settings.theme = "dark"; Ui.commit(app) }; tab("Day")
         // een to-do met een tijd en Ongepland ingeklapt
         rule.runOnIdle { db.settings.theme = "light"; db.setTaskTime(db.activeTasks().first().id, "14:00"); db.settings.untimedOpen = false; Ui.commit(app) }
         rule.waitForIdle(); shot("day2-light")

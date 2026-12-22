@@ -827,7 +827,7 @@ sealed class TimedEntry(val time: String, val min: Int) {
 }
 
 /** Grijs verloop onderaan voor regels zonder kleur (web --plain-lo). */
-fun plainLo(p: Pal): Color = if (p.dark) Color(0f, 0f, 0f, .26f) else Color(70 / 255f, 70 / 255f, 75 / 255f, .10f)
+fun plainLo(p: Pal): Color = if (p.dark) Color(0f, 0f, 0f, .14f) else Color(70 / 255f, 70 / 255f, 75 / 255f, .05f)     // 22 dec: subtieler (gelijk aan web)
 
 /** 5.13 (gelijk aan web .tdiv): ingedrukte lijn tussen geplande habits, tot de randen: donker erboven, licht eronder. */
 @Composable fun TimedDivider() {

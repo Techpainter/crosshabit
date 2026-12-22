@@ -1313,6 +1313,7 @@ class AppUiTest {
 
     /** 5.9 (1.1): afvinken = schaalpuls en fade (260 ms) op de oude plek; rijen die niet bewegen, houden hun y; daarna veren de rijen eronder omhoog. */
     @Test fun v59_afvinken_nietBewegendeRijenBlijvenStaan_rijenEronderVerenOmhoog() {
+        TestClock.minute = 7 * 60         // vaste tijd: de nu-lijn staat niet tussen de rijen (de test hing af van de klok)
         show()
         fun node(t: String) = rule.onNode(hasContentDescription(t) and hasClickAction()).fetchSemanticsNode()
         fun top(t: String) = node(t).positionInRoot.y
@@ -1560,7 +1561,7 @@ class AppUiTest {
         show(); rule.waitForIdle()
         assertTrue(Ui.systemDark); assertTrue(Ui.isDark())
         val h = rule.activity.window.decorView.height
-        assertEquals("donkere achtergrond", DarkPal.bg.toArgb(), pixel(20f, h - 120f))
+        assertEquals("donkere achtergrond", DarkPal.bg.toArgb(), pixel(4f, h - 120f))
         // Licht blijft licht, ook met donkere modus aan
         db.settings.theme = "light"; AppStore.bump(); rule.waitForIdle(); assertFalse(Ui.isDark())
     }

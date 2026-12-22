@@ -107,7 +107,7 @@ data class Pal(
     /** 5.11: de lijn onder de tabbladen en tussen onderdelen in Instellingen: donkerder beige (licht), lichter grijs (donker). */
     val rule: Color = Color(0xFFC9BAA1),
     /** 5.11: verloop over kaarten en balken: licht bovenaan, iets donkerder onderaan (over de kaartkleur heen). */
-    val sheenHi: Color = Color(0x61FFFFFF), val sheenLo: Color = Color(0x243C2814),
+    val sheenHi: Color = Color(0x24FFFFFF), val sheenLo: Color = Color(0x123C2814),      // 22 dec (wens van Techpainter, gelijk aan web): subtieler (.14 en .07)
     /** 5.11: korte schaduw onder habits, mappen en groepen in Dag. */
     val shadow: Color = Color(0x663C2D19),
 )
@@ -140,7 +140,7 @@ val DarkPal = Pal(Color(0xFF2B3036), Color(0xFF23272D), Color(0xFFEEF1F4), Color
     tabText = Color(0xFFD5DBE2), tabDivider = Color(0xFF454B54),
     menuBg = Color(0xFF2A2E35), menuLine = Color(0x1FEEF1F4), selTint = Color(0xFF363B43), softText = Color(0xFF9AA3AD), todayCell = Color(0xFF4A515B),
     addPlus = Color(0xFFFFFFFF), sage = Color(0xFF93B59C), rule = Color(0xFF5E6570),
-    sheenHi = Color(0x29FFFFFF), sheenLo = Color(0x57000000), shadow = Color(0xE0000000))
+    sheenHi = Color(0x0DFFFFFF), sheenLo = Color(0x2B000000), shadow = Color(0xE0000000))   // 22 dec: subtieler (.05 en .17)
 val LocalPal = staticCompositionLocalOf { LightPal }
 /** Handgeschreven lettertype (Caveat, OFL), meegeleverd: alleen voor habitnamen in Vandaag. */
 val HandFont = FontFamily(Font(R.font.caveat))

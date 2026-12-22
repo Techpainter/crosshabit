@@ -129,7 +129,7 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
     val searchRoom = @Composable { if (q.isNotEmpty() || focused) Spacer(Modifier.height(with(androidx.compose.ui.platform.LocalDensity.current) { (Ui.viewport?.height ?: 0f).toDp() })) }
     if (all.isEmpty()) { Muted(tr("nothing_to_count_yet"), 15.sp, Modifier.padding(16.dp)); searchRoom(); return }
     Muted((if (off == 0) tr("month_total_so_far", trn("n_times", total), trn("n_days", upto)) else tr("month_total", trn("n_times", total), trn("n_days", upto))),
-        13.sp, Modifier.padding(bottom = 8.dp))
+        13.sp, Modifier.padding(bottom = 2.dp))          // 22 dec (gelijk aan web .mlegend-head margin -6): het info-rondje dichter onder de zin
     val rows = if (q.isEmpty()) visible else live.filter { monthMatches(it.name, q) }
     val goneRows = if (q.isEmpty()) gone else gone.filter { monthMatches(it.name, q) }
     if (rows.isEmpty() && goneRows.isEmpty()) Muted(tr("no_habit_found_for_0", q), 14.sp, Modifier.padding(vertical = 8.dp, horizontal = 4.dp))
@@ -340,7 +340,7 @@ private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, wid
             .padding(horizontal = 12.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             // 5.6: het icoon van de habit staat naast de naam
             // 5.6.2: met een icoon in de lijst een vast icoonvak voor elke regel (zie IconSlot)
-            IconSlot(icon, iconSlot, 15f, Modifier.padding(end = 8.dp).then(if (icon.isNullOrEmpty()) Modifier else Modifier.testTag("maand-icoon")).clearAndSetSemantics { }, "maand-icoonvak") { Text(icon!!, fontSize = 15.sp, lineHeight = 20.sp) }
+            IconSlot(icon, iconSlot, 15f, Modifier.align(Alignment.Top).padding(end = 8.dp, top = 1.dp).then(if (icon.isNullOrEmpty()) Modifier else Modifier.testTag("maand-icoon")).clearAndSetSemantics { }, "maand-icoonvak") { Text(icon!!, fontSize = 15.sp, lineHeight = 20.sp) }
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Body(r.name, 15.sp, FontWeight.Medium)
                 Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -427,26 +427,35 @@ private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, wid
 }
 
 /** Zoekveld in Maand: zelfde stijl als bij Inspiratie (vergrootglas links, microfoon rechts). */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable private fun MonthSearch(query: String, onFocus: (Boolean) -> Unit, onTap: () -> Unit, modifier: Modifier, onQuery: (String) -> Unit) {
     val p = LocalPal.current; val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val label = tr("search_your_habits")
     // 5.6: elke tik op het veld (ook als het al actief is) brengt maandnaam en zoekbalk vloeiend bovenaan; de tik zelf gaat gewoon door naar het veld
-    androidx.compose.material3.OutlinedTextField(query, { onQuery(it.take(60)) }, modifier
+    // 22 dec (gelijk aan web): een lager zoekveld (44 hoog in plaats van 56), met dezelfde rand en kleuren
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val colors = searchFieldColors(p)
+    androidx.compose.foundation.text.BasicTextField(query, { onQuery(it.take(60)) }, modifier.heightIn(min = 44.dp)
         .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial, requireUnconsumed = false)
             val up = waitForUpOrCancellation(androidx.compose.ui.input.pointer.PointerEventPass.Initial); if (up != null) onTap() } }
-        .onFocusChanged { onFocus(it.isFocused) }, singleLine = true,
-        placeholder = { Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
-        leadingIcon = { FilterButton("month") },
-        trailingIcon = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (query.isNotEmpty()) Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(role = Role.Button) { onQuery("") }
-                    .semantics { contentDescription = tr("clear_search") }, contentAlignment = Alignment.Center) { Text("✕", color = p.muted, fontSize = 15.sp) }
-                SpeechMic(query, 60, label) { onQuery(it) }
-            }
-        },
+        .onFocusChanged { onFocus(it.isFocused) }, singleLine = true, interactionSource = src,
+        textStyle = androidx.compose.ui.text.TextStyle(color = p.ink, fontSize = 16.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(p.acc),
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences, autoCorrectEnabled = false, imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keyboard?.hide() }), shape = RoundedCornerShape(12.dp),
-        colors = searchFieldColors(p))
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keyboard?.hide() })) { inner ->
+        androidx.compose.material3.OutlinedTextFieldDefaults.DecorationBox(value = query, innerTextField = inner, enabled = true, singleLine = true,
+            visualTransformation = androidx.compose.ui.text.input.VisualTransformation.None, interactionSource = src,
+            placeholder = { Text(label, color = p.muted, fontSize = 16.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+            leadingIcon = { FilterButton("month") },
+            trailingIcon = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (query.isNotEmpty()) Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(role = Role.Button) { onQuery("") }
+                        .semantics { contentDescription = tr("clear_search") }, contentAlignment = Alignment.Center) { Text("✕", color = p.muted, fontSize = 15.sp) }
+                    SpeechMic(query, 60, label) { onQuery(it) }
+                }
+            },
+            colors = colors, contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 6.dp),
+            container = { androidx.compose.material3.OutlinedTextFieldDefaults.Container(enabled = true, isError = false, interactionSource = src, colors = colors, shape = RoundedCornerShape(12.dp)) })
+    }
 }
 
 @Composable private fun NavBtn(txt: String, label: String, enabled: Boolean, onClick: () -> Unit) {

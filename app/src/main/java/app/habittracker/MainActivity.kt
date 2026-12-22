@@ -339,7 +339,7 @@ fun dayCheck(ctx: android.content.Context) {
                 // dunne lijn over de hele breedte, met daarop het balkje (afgeronde bovenhoeken, vlakke onderkant)
                 // 5.11 (gelijk aan web): lijn in een donkerder beige; balkje in salie, 42 breed en 4 hoog met ronde uiteinden
                 drawRect(p.rule, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx()))
-                if (barX >= 0f) {
+                if (barX >= 0f && sel in tabs.indices) {      // 22 dec (gelijk aan web): geen balkje zolang Instellingen open is
                     val w = 42.dp.toPx(); val h = 4.dp.toPx(); val r = 2.dp.toPx()
                     drawRoundRect(p.sage, Offset(barX - w / 2, size.height - h), Size(w, h), androidx.compose.ui.geometry.CornerRadius(r))
                 }
