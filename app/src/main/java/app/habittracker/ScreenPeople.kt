@@ -729,11 +729,11 @@ fun Modifier.ovPulse(on: Boolean, p: Pal): Modifier = if (!on) this else compose
         androidx.compose.animation.core.infiniteRepeatable<Float>(tween(2400, easing = androidx.compose.animation.core.LinearEasing)), label = "ovp")
     val green = if (p.dark) Color(0xFF7FCB95) else p.add
     drawBehind {
-        // 22 dec (wens van Techpainter, gelijk aan web): rustig opkomen (eerste 18 %) in plaats van in één beeld, daarna uitfaden; iets dikker (3 naar 1,5)
-        val lin = t.value; val k = androidx.compose.animation.core.CubicBezierEasing(.25f, .1f, .25f, 1f).transform(lin)
-        val a = when { lin < .18f -> .85f * (lin / .18f); lin < .85f -> .85f * (1f - (lin - .18f) / .67f); else -> 0f }
+        // 22 dec (wens van Techpainter, gelijk aan web): op de rand van de avatar rustig opkomen (eerste 10 %) in plaats van in één beeld, daarna uitfaden; iets dikker (3 naar 1,5)
+        val lin = t.value; val k = androidx.compose.animation.core.CubicBezierEasing(.45f, 0f, .35f, 1f).transform(lin)
+        val a = when { lin < .10f -> .85f * (lin / .10f); lin < .85f -> .85f * (1f - (lin - .10f) / .75f); else -> 0f }
         val sw = (3f - 1.5f * k) * density
-        val r: Float = size.minDimension / 2f * (1f + .22f * k) + 3f * density - sw / 2f
+        val r: Float = size.minDimension / 2f * (1f + .25f * k) - sw / 2f        // 22 dec: begint op de rand van de avatar
         drawCircle(green.copy(alpha = a), radius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
     }
 }
