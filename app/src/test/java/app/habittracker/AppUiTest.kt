@@ -263,6 +263,7 @@ class AppUiTest {
         val darwin = db.persons.first { it.key == "darwin" }
         db.settings.bgCards = 40; db.startOverride(darwin.id, today); AppStore.save()
         show(); rule.waitForIdle()
+        rule.waitUntil(5000) { rule.onAllNodesWithTag("achtergrond", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }      // het beeld laadt op de achtergrond
         rule.onNodeWithTag("achtergrond", useUnmergedTree = true).assertExists()
         shot("p513-dag-achtergrond")
         tab("Inspiratie"); rule.onNodeWithText("Charles Darwin").performClick(); rule.waitForIdle()
