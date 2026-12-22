@@ -1142,5 +1142,10 @@
  "myself_line_0": "{0} heute bei Du selbst",
  "schedule_activated": "Plan aktiviert",
  "schedule_deactivated": "Plan deaktiviert",
- "paste_hint_people": "Du kannst auch Namen von Vorbildern einfügen, gefolgt von : und ihren Habits, Zeiten und Tagen."
+ "paste_hint_people": "Du kannst auch Namen von Vorbildern einfügen, gefolgt von : und ihren Habits, Zeiten und Tagen.",
+ "seg_emoji": "Emoji",
+ "person_avatar_bg_fold": "Avatar und Hintergrund",
+ "avatar_sheet_title": "Avatar oder Emoji",
+ "avatar_use": "Diesen Avatar verwenden",
+ "avatar_add_photo": "Foto hinzufügen"
 }

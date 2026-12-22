@@ -1142,5 +1142,10 @@
  "myself_line_0": "{0} aujourd'hui sous Toi-même",
  "schedule_activated": "Planning activé",
  "schedule_deactivated": "Planning désactivé",
- "paste_hint_people": "Tu peux aussi coller des noms de modèles suivis de : et de leurs habitudes, heures et jours."
+ "paste_hint_people": "Tu peux aussi coller des noms de modèles suivis de : et de leurs habitudes, heures et jours.",
+ "seg_emoji": "Émoji",
+ "person_avatar_bg_fold": "Avatar et arrière-plan",
+ "avatar_sheet_title": "Avatar ou émoji",
+ "avatar_use": "Utiliser cet avatar",
+ "avatar_add_photo": "Ajouter une photo"
 }

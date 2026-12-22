@@ -285,7 +285,9 @@ class AppUiTest {
         val darwin = db.persons.first { it.key == "darwin" }
         show(); tab("Inspiratie")
         rule.onAllNodesWithTag("persoon-avatar").filter(hasAnyAncestor(hasTestTag("persoon-kaart") and hasAnyDescendant(hasText("Charles Darwin")))).onFirst().performClick(); rule.waitForIdle()
-        rule.onNodeWithTag("kies-avatar").assertExists(); rule.onNodeWithTag("kies-icoon").performClick(); rule.waitForIdle()
+        // 22 dec: venster met de tabs Avatar en Emoji; een emoji kiezen zet het icoon voorop
+        rule.onNodeWithTag("tab-avatar").assertExists(); rule.onNodeWithTag("tab-emoji").performClick(); rule.waitForIdle()
+        rule.runOnIdle { db.setPersonEmoji(darwin.id, "🐢") }
         assertTrue(db.person(darwin.id)!!.iconFirst)
         db.setPersonEmoji(darwin.id, null); assertFalse("geen icoon = de avatar weer", db.person(darwin.id)!!.iconFirst)
     }
@@ -409,6 +411,27 @@ class AppUiTest {
         val zeeman = db.persons.first { it.name("nl") == "Pieter Zeeman" }
         assertEquals("toegevoegd en open", listOf(zeeman.id), Ui.openPersons.toList())
         assertEquals(trl("nl", "0_added").replace("{0}", "Pieter Zeeman"), Ui.snack.currentSnackbarData?.visuals?.message)
+    }
+
+    /** 22 dec (wens van Techpainter): tik op de avatar = venster met de tabs Avatar en Emoji; Persoon bewerken met een inklapbaar vak Avatar en achtergrond. */
+    @Test @Config(qualifiers = "w400dp-h860dp-xhdpi")
+    fun p513_avatarVenster_tabs_enPersoonBewerken() {
+        val darwin = db.persons.first { it.key == "darwin" }
+        show(); tab("Inspiratie")
+        rule.onAllNodesWithTag("persoon-avatar").onFirst().performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("avatar-venster").assertExists(); rule.onNodeWithTag("tab-avatar").assertIsSelected()
+        rule.onNodeWithTag("avatar-foto").assertExists(); rule.onNodeWithTag("avatar-gebruik").assertExists()
+        shotAll("p513-avatar-venster-avatar")
+        rule.onNodeWithTag("tab-emoji").performClick(); rule.waitForIdle(); shotAll("p513-avatar-venster-emoji")
+        rule.onNodeWithTag("tab-avatar").performClick(); rule.onNodeWithTag("avatar-gebruik").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("avatar-venster").assertDoesNotExist(); assertFalse(db.person(darwin.id)!!.iconFirst)
+        // Persoon bewerken: naar rechts vegen op de kop; onder naam en omschrijving het vak Avatar en achtergrond (dicht), open met de achtergrond meteen zichtbaar
+        rule.onAllNodesWithTag("persoon-kop").onFirst().performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }; rule.waitForIdle()
+        rule.onNodeWithTag("avatar-achtergrond-uitklap").performScrollTo().assertExists(); rule.onNodeWithTag("avatar-rij").assertDoesNotExist()
+        shot("p513-persoon-bewerken-dicht")
+        rule.onNodeWithTag("avatar-achtergrond-uitklap").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("avatar-rij").assertExists(); rule.onNodeWithTag("achtergrond-rij").assertExists()
+        rule.onNodeWithTag("avatar-achtergrond-uitklap").performScrollTo(); shot("p513-persoon-bewerken-open")
     }
 
     /** 5.13 (wens van Techpainter): een lokale agenda als .ics-bestand (bijvoorbeeld Fossify) staat in Dag, ook zonder toegang tot de agenda van Android. */
@@ -1435,7 +1458,9 @@ class AppUiTest {
         val p = LightPal; assertTrue(p.dateBg != p.bg)
         tab("Inspiratie")
         rule.onAllNodesWithTag("persoon-avatar").filter(hasAnyAncestor(hasTestTag("persoon-kaart") and hasAnyDescendant(hasText("Oma Truus")))).onFirst().performScrollTo().assertExists().performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Kies een icoon").assertExists(); rule.onNodeWithText("Geen icoon").assertDoesNotExist()
+        // 22 dec: het venster Avatar of emoji; zonder avatar geen "Gebruik deze avatar", zonder emoji geen "Geen icoon"
+        rule.onNodeWithTag("avatar-venster").assertExists(); rule.onNodeWithTag("avatar-gebruik").assertDoesNotExist(); rule.onNodeWithTag("avatar-foto").assertExists()
+        rule.onNodeWithTag("tab-emoji").performClick(); rule.waitForIdle(); rule.onNodeWithText("Geen icoon").assertDoesNotExist()
         shot("13-geen-icoon")
     }
 

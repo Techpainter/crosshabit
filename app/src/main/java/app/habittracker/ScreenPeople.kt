@@ -184,7 +184,9 @@ import kotlinx.coroutines.launch
             keyboardActions = KeyboardActions(onDone = { save() }),
             shape = RoundedCornerShape(10.dp), colors = field)
         extra()                                                                   // 5.13: avatar en achtergrond (eigen personen)
+        // 5.13 (gelijk aan web, U9): Annuleren links, Bevestigen rechts
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Btn(tr("cancel"), modifier = Modifier.weight(1f), onClick = onCancel)
             val focused = nameFocus || roleFocus
             val bg = if (focused) CONFIRM_FOCUS_BG else p.disabledBg; val fg = if (focused) CONFIRM_FOCUS_FG else p.disabledFg
             // geen focus afpakken bij tikken: dan blijft het toetsenbord staan (focusProperties) en de kleur wisselt zonder overgang
@@ -194,7 +196,6 @@ import kotlinx.coroutines.launch
                 .padding(horizontal = 14.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
                 Text("✓  " + tr("confirm"), color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             }
-            Btn(tr("cancel"), modifier = Modifier.weight(1f), onClick = onCancel)
         }
     }
 }
@@ -225,13 +226,13 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
     Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).bringIntoViewRequester(bring).graphicsLayer { scaleX = grow.value; scaleY = grow.value }
         .glassCard(p, RoundedCornerShape(16.dp), p.surface, if (ring) androidx.compose.foundation.BorderStroke(2.dp, p.sage) else null).testTag("persoon-kaart")) {
         if (isEditing) Column(Modifier.padding(12.dp)) {
-            // 5.13 (gelijk aan web): bij een eigen persoon ook de avatar (foto, rond bijgesneden) en de achtergrond (vier foto's); bewaard bij Bevestigen
-            val own = person.key == null
+            // 22 dec (wens van Techpainter): bij elke persoon (ook een bekende) onder naam en omschrijving een inklapbaar vak "Avatar en achtergrond";
+            // bewaard bij Bevestigen
             val edit = remember(person.id) { PersonPhotoEdit() }
             NameRoleEditor(person.name(db.lang), person.about(db.lang), onCancel = onEditDone,
-                extra = { if (own) PersonPhotoRows(person, edit) }) { name, role ->
+                extra = { PersonPhotoRows(person, edit) }) { name, role ->
                 db.setPersonNameAndRole(person.id, name, role)
-                if (own) edit.apply(ctx, person.id)
+                edit.apply(ctx, person.id)
                 Ui.commit(ctx); onEditDone()
             }
         }
@@ -248,8 +249,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
                     .semantics { contentDescription = tr("person_icon_pick_description") }.testTag("persoon-avatar"), contentAlignment = Alignment.Center) {
                     PersonAvatar(person, db.lang, 56.dp)
                 }
-                if (picking) EmojiSheet(clearable = person.emoji().isNotEmpty() && !hasAvatar(ctx, person, db.lang), onDismiss = { picking = false },
-                    top = if (hasAvatar(ctx, person, db.lang)) ({ AvatarIconSwitch(person) { picking = false } }) else null) { e -> db.setPersonEmoji(person.id, e); Ui.commit(ctx); picking = false }
+                if (picking) PersonAvatarSheet(person) { picking = false }
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Body(person.name(db.lang), 17.sp, FontWeight.Bold)
                     person.about(db.lang).takeIf { it.isNotEmpty() }?.let { Muted(it, 13.sp) }
@@ -532,6 +532,15 @@ class PersonPhotoEdit {
     var crop by remember { mutableStateOf<Pair<android.graphics.Bitmap, Int>?>(null) }      // foto en doel (-1 = avatar, 0..3 = vakje)
     var target by remember { mutableIntStateOf(-1) }
     val pick = rememberPhotoPicker { crop = it to target }
+    // 22 dec (wens van Techpainter): avatar en achtergrond samen in één inklapbaar vak, standaard dicht; daarin staat de achtergrond meteen open
+    var fold by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { fold = !fold }
+        .semantics { stateDescription = if (fold) tr("expanded") else tr("collapsed") }.testTag("avatar-achtergrond-uitklap"), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("person_avatar_bg_fold"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        val rot by androidx.compose.animation.core.animateFloatAsState(if (fold) 180f else 0f, label = "avbgfold")
+        Box(Modifier.size(20.dp).graphicsLayer { rotationZ = rot }) { SvgPaths(listOf("M6 9l6 6 6-6"), 18.dp, p.ink, 2f) }
+    }
+    Expand(fold) { Column(Modifier.fillMaxWidth()) {
     // avatar
     val hasAv = !edit.avatarGone && (edit.avatar != null || OwnAvatars.has(ctx, person.id))
     Row(Modifier.fillMaxWidth().padding(top = 10.dp).testTag("avatar-rij"), verticalAlignment = Alignment.CenterVertically) {
@@ -540,6 +549,7 @@ class PersonPhotoEdit {
             val b = edit.avatar
             if (b != null) androidx.compose.foundation.Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             else if (hasAv) PhotoThumb(OwnAvatars.path(ctx, person.id), true, 48.dp)
+            else if (!edit.avatarGone || Avatars.fileFor(name) != null) AvatarImage(name, 48.dp)       // bij een bekend persoon de aangeleverde avatar
         }
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
             Text(tr("person_avatar_row"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -548,15 +558,9 @@ class PersonPhotoEdit {
         Btn(tr(if (hasAv) "person_background_change" else "person_background_pick"), modifier = Modifier.testTag("avatar-kies")) { target = -1; pick() }
         if (hasAv) Btn(tr("person_background_delete"), modifier = Modifier.padding(start = 6.dp).testTag("avatar-weg")) { edit.avatar = null; edit.avatarGone = true }
     }
-    // achtergrond: standaard dicht, met een v-tje
-    var open by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 44.dp).clickable(role = Role.Button) { open = !open }
-        .semantics { stateDescription = if (open) tr("expanded") else tr("collapsed") }.testTag("achtergrond-uitklap"), verticalAlignment = Alignment.CenterVertically) {
-        Text(tr("person_background_row"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        val rot by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, label = "bgfold")
-        Box(Modifier.size(20.dp).graphicsLayer { rotationZ = rot }) { SvgPaths(listOf("M6 9l6 6 6-6"), 18.dp, p.ink, 2f) }
-    }
-    Expand(open) { Column(Modifier.fillMaxWidth().testTag("achtergrond-rij")) {
+    // achtergrond: in het vak meteen open
+    Text(tr("person_background_row"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+    Column(Modifier.fillMaxWidth().testTag("achtergrond-rij")) {
         Muted(tr("bg_hint_person"), 12.sp, Modifier.padding(bottom = 6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (k in 0..3) {
@@ -583,6 +587,7 @@ class PersonPhotoEdit {
             Btn(tr("bg_one_for_all"), modifier = Modifier.testTag("achtergrond-alle")) { target = 4; pick() }
             if (anyBg) Btn(tr("bg_remove_all"), modifier = Modifier.testTag("achtergrond-alles-weg")) { for (k in 0..3) edit.bg[k] = null }
         }
+    }
     } }
     crop?.let { (b, t) ->
         val title = if (t < 0) tr("person_avatar_crop_title") else if (t == 4) tr("bg_one_for_all") else tr("bg_slot_edit_0", tr("photo_0", t + 1))
@@ -595,24 +600,63 @@ class PersonPhotoEdit {
     }
 }
 
-/** 5.13 (gelijk aan web): bovenin de icoonkiezer: Avatar of Icoon. Wat je het laatst kiest, staat op de kaart en in Dag. */
-@Composable fun AvatarIconSwitch(person: Person, onDone: () -> Unit) {
-    val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db
-    val emoji = person.emoji(); val icon = person.iconFirst && emoji.isNotEmpty()
-    Column(Modifier.padding(top = 6.dp)) {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.chipBg).padding(3.dp).semantics { contentDescription = tr("avatar_or_icon") }) {
-            @Composable fun seg(on: Boolean, label: String, tag: String, enabled: Boolean, lead: @Composable () -> Unit, pick: () -> Unit) =
-                Row(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).background(if (on) p.surface else Color.Transparent)
-                    .clickable(enabled = enabled, role = Role.RadioButton, onClick = pick).semantics { selected = on }.testTag(tag),
-                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    lead(); Text(label, color = p.ink, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.padding(start = 6.dp))
+/**
+ * 22 dec (wens van Techpainter): een tik op de avatar van een persoon opent dit venster met twee tabs. Avatar: de huidige avatar groot, "Foto toevoegen"
+ * met een klein tekstje ernaast (rond bijsnijden), en "Gebruik deze avatar" als er al een is; Emoji: de emoji-kiezer. Wat je het laatst kiest, staat
+ * op de kaart en in Dag. Wordt meteen bewaard.
+ */
+@Composable fun PersonAvatarSheet(person: Person, onDismiss: () -> Unit) {
+    val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db; val name = person.name(db.lang)
+    var tab by remember { mutableIntStateOf(if (person.iconFirst && person.emoji().isNotEmpty()) 1 else 0) }
+    var crop by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    val pick = rememberPhotoPicker { crop = it }
+    OwnAvatars.version
+    // tijdens het bijsnijden staat het venster even weg (het bijsnijden ligt over de app)
+    if (crop == null) androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding().padding(horizontal = 12.dp).padding(top = 8.dp, bottom = 8.dp).testTag("avatar-venster")) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("avatar_sheet_title"), color = p.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onDismiss)
+                    .semantics { contentDescription = tr("close") }, contentAlignment = Alignment.Center) { Text("✕", color = p.ink, fontSize = 20.sp) }
+            }
+            // tabs Avatar en Emoji
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(p.chipBg).padding(3.dp).semantics { contentDescription = tr("avatar_or_icon") }) {
+                @Composable fun seg(i: Int, label: String, tag: String) = Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).background(if (tab == i) p.surface else Color.Transparent)
+                    .clickable(role = Role.Tab) { tab = i }.semantics { selected = tab == i }.testTag(tag), contentAlignment = Alignment.Center) {
+                    Text(label, color = p.ink, fontSize = 14.sp, fontWeight = if (tab == i) FontWeight.SemiBold else FontWeight.Normal)
                 }
-            seg(!icon, tr("seg_avatar"), "kies-avatar", true, { Box(Modifier.size(26.dp)) { if (OwnAvatars.has(ctx, person.id)) PhotoThumb(OwnAvatars.path(ctx, person.id), true, 26.dp) else AvatarImage(person.name(db.lang), 26.dp) } }) {
-                db.setPersonIconFirst(person.id, false); Ui.commit(ctx); onDone() }
-            seg(icon, tr("seg_icon"), "kies-icoon", emoji.isNotEmpty(), { if (emoji.isNotEmpty()) Text(Emoji.show(emoji, ""), fontSize = 18.sp) }) {
-                db.setPersonIconFirst(person.id, true); Ui.commit(ctx); onDone() }
+                seg(0, tr("seg_avatar"), "tab-avatar"); seg(1, tr("seg_emoji"), "tab-emoji")
+            }
+            if (tab == 0) Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                val own = OwnAvatars.has(ctx, person.id); val builtIn = Avatars.fileFor(name) != null
+                Box(Modifier.size(120.dp).clip(CircleShape).innerShadowCircle(p.dark), contentAlignment = Alignment.Center) {
+                    if (own) PhotoThumb(OwnAvatars.path(ctx, person.id), true, 120.dp) else if (builtIn) AvatarImage(name, 120.dp) else Box(Modifier.fillMaxSize().background(p.chipBg))
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Btn("+ " + tr("avatar_add_photo"), modifier = Modifier.testTag("avatar-foto")) { pick() }
+                    Muted(tr("person_avatar_hint"), 12.sp, Modifier.weight(1f).padding(start = 10.dp))
+                }
+                if (own || builtIn) Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Btn("✓  " + tr("avatar_use"), primary = true, modifier = Modifier.testTag("avatar-gebruik")) { db.setPersonIconFirst(person.id, false); Ui.commit(ctx); onDismiss() }
+                    if (own) Btn(tr("person_background_delete"), modifier = Modifier.testTag("avatar-foto-weg")) { OwnAvatars.remove(ctx, person.id); Ui.commit(ctx) }
+                }
+                Muted(tr("avatar_icon_hint"), 12.sp, Modifier.fillMaxWidth().padding(top = 12.dp))
+            } else {
+                if (person.emoji().isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End) {
+                    Btn(tr("no_icon")) { db.setPersonEmoji(person.id, null); Ui.commit(ctx); onDismiss() }
+                }
+                key(p.dark) { androidx.compose.ui.viewinterop.AndroidView(factory = { c -> androidx.emoji2.emojipicker.EmojiPickerView(emojiContext(c, p.dark)).apply { emojiGridColumns = 8
+                    setOnEmojiPickedListener { item -> Emoji.single(item.emoji)?.let { db.setPersonEmoji(person.id, it); Ui.commit(ctx); onDismiss() } } } },
+                    modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp)) }
+            }
         }
-        Text(tr("avatar_icon_hint"), color = p.muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
+    }
+    crop?.let { b ->
+        DisposableEffect(b) {
+            Ui.overlay = { CropLayer(b, 1f, true, 512, tr("person_avatar_crop_title"), onCancel = { crop = null; Ui.overlay = null }) { out ->
+                OwnAvatars.save(ctx, person.id, out); db.setPersonIconFirst(person.id, false); Ui.commit(ctx); crop = null; Ui.overlay = null; onDismiss() } }
+            onDispose { }
+        }
     }
 }
 

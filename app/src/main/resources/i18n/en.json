@@ -1142,5 +1142,10 @@
  "myself_line_0": "{0} today under Yourself",
  "schedule_activated": "Schedule activated",
  "schedule_deactivated": "Schedule deactivated",
- "paste_hint_people": "You can also paste role model names followed by : and their habits, times and days."
+ "paste_hint_people": "You can also paste role model names followed by : and their habits, times and days.",
+ "seg_emoji": "Emoji",
+ "person_avatar_bg_fold": "Avatar and background",
+ "avatar_sheet_title": "Avatar or emoji",
+ "avatar_use": "Use this avatar",
+ "avatar_add_photo": "Add photo"
 }

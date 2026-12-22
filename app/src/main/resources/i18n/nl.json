@@ -1142,5 +1142,10 @@
  "myself_line_0": "{0} vandaag bij Jezelf",
  "schedule_activated": "Schema geactiveerd",
  "schedule_deactivated": "Schema gedeactiveerd",
- "paste_hint_people": "Je kunt ook namen van rolmodellen plakken, gevolgd door : en hun habits, tijden en dagen."
+ "paste_hint_people": "Je kunt ook namen van rolmodellen plakken, gevolgd door : en hun habits, tijden en dagen.",
+ "seg_emoji": "Emoji",
+ "person_avatar_bg_fold": "Avatar en achtergrond",
+ "avatar_sheet_title": "Avatar of emoji",
+ "avatar_use": "Gebruik deze avatar",
+ "avatar_add_photo": "Foto toevoegen"
 }

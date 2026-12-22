@@ -225,5 +225,5 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 - W19 (wens van Techpainter, 22 dec, op het eind): web: Leef als aan- of uitzetten laat de pagina niet naar rechts of links verspringen | open
 - Inspiratie (5.13, gelijk aan web): boekenplank als lijntekening met een groen rondje, vinkje wordt geschreven; tijd loopt achter de naam mee; lijnen om de regel Leef als | klaar (5.13)
 - W20 (wens van Techpainter, 22 dec): habits bij personen weer te bewerken (ook op web) | klaar (5.13)
-- W21 (wens van Techpainter, 22 dec): ook de avatar van een bekend persoon is te wijzigen, net als de achtergronden | open
-- W22 (wens van Techpainter, 22 dec): overal een tik op de avatar: kiezen tussen een tab Avatar (foto toevoegen, met een klein tekstje ernaast) en een tab Emoji; ook open te houden tijdens Persoon bewerken | open
+- W21 (wens van Techpainter, 22 dec): ook de avatar van een bekend persoon is te wijzigen, net als de achtergronden | klaar (Android; web volgt)
+- W22 (wens van Techpainter, 22 dec): tik op de avatar: tabs Avatar (foto toevoegen, klein tekstje ernaast) en Emoji; in Persoon bewerken een inklapbaar vak "Avatar en achtergrond" onder naam en omschrijving, achtergrond daarin meteen open | klaar (Android; web volgt)
