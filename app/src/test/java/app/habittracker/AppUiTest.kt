@@ -1215,8 +1215,8 @@ class AppUiTest {
         show()
         val sel = rule.onNodeWithContentDescription("Dag").fetchSemanticsNode().boundsInRoot
         val d = rule.density.density
-        assertEquals("geen vlak achter het gekozen tabblad", DarkPal.bg.toArgb(), pixel(sel.left + 6f, sel.top + 6f))
-        assertEquals("balkje in salie (5.11)", DarkPal.sage.toArgb(), pixel(sel.center.x, sel.bottom - 2.5f * d))
+        // 22 dec (wens van Techpainter): een ronde balk met een groene knop onder het gekozen tabblad
+        assertEquals("groene knop onder het gekozen tabblad", TAB_PILL_DARK.toArgb(), pixel(sel.center.x, sel.top + 7f * d))
         shot("29b-tabbladen-donker")
     }
 
@@ -1529,27 +1529,22 @@ class AppUiTest {
     /* ---------- 4.6 ---------- */
 
     /** 5.0: onderstreepstijl: geen vlak, een kort balkje onder het actieve label op de dunne lijn, een streepje tussen elk paar tabbladen. */
-    @Test fun tabbladen_onderstreept_balkjeEnStreepjes_geenVlak() {
+    @Test fun tabbladen_rondeBalk_groeneKnopSchuiftMee() {
         show(); rule.waitForIdle()
         val d = rule.density.density
         fun b(n: String) = rule.onAllNodes(hasContentDescription(n) and isTabRole()).onFirst().fetchSemanticsNode().boundsInRoot
         val t = listOf("Dag", "Habits", "Inspiratie", "Voortgang").map { b(it) }
-        val p = LightPal
         assertEquals("Inspiratie 1,3× zo breed", 1.3f, t[2].width / t[0].width, 0.05f)
         assertEquals(t[0].width, t[3].width, 2f)
-        val barY = t[0].bottom - 2.5f * d; val lineY = t[0].bottom - 0.5f * d
-        assertEquals("balkje onder Dag, in salie (5.11)", p.sage.toArgb(), pixel(t[0].center.x, barY))
-        assertEquals("balkje is kort (42dp)", p.bg.toArgb(), pixel(t[0].center.x + 23f * d, barY))
-        assertEquals("geen balkje onder Habits", p.bg.toArgb(), pixel(t[1].center.x, barY))
-        assertEquals("dunne lijn over de hele breedte (5.11: donkerder beige)", p.rule.toArgb(), pixel(t[1].center.x, lineY))
-        assertEquals("geen beige vlak achter het actieve tabblad", p.bg.toArgb(), pixel(t[0].left + 4f * d, t[0].top + 3f * d))
-        val mid = t[0].top + (t[0].height - 4f * d) / 2f
-        for (i in 1..3) assertEquals("5.11: geen streepje tussen de tabbladen ($i)", p.bg.toArgb(), pixel(t[i].left + 0.5f * d, mid))
+        // 22 dec (wens van Techpainter): een ronde balk met een groene knop onder het gekozen tabblad
+        val y = t[0].top + 7f * d
+        assertEquals("groene knop onder Dag", TAB_PILL.toArgb(), pixel(t[0].center.x, y))
+        assertTrue("geen knop onder Habits", pixel(t[1].center.x, y) != TAB_PILL.toArgb())
         shot("29-tabbladen")
         rule.onNodeWithContentDescription("Inspiratie").performClick(); rule.mainClock.advanceTimeBy(400); rule.waitForIdle()
         assertEquals(t[2], b("Inspiratie")); assertEquals(t[0], b("Dag"))
-        assertEquals("balkje is meegeschoven", p.sage.toArgb(), pixel(t[2].center.x, barY))
-        assertEquals(p.bg.toArgb(), pixel(t[0].center.x, barY))
+        assertEquals("knop is meegeschoven", TAB_PILL.toArgb(), pixel(t[2].center.x, y))
+        assertTrue(pixel(t[0].center.x, y) != TAB_PILL.toArgb())
     }
 
     /** Het quotevak heeft een vaste maat (de langste quote past erin): wisselen laat de tabbladen eronder niet verspringen. */

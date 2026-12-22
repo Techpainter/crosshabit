@@ -515,7 +515,7 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
                 val own = res.hits.firstOrNull { it.inList && PersonSearch.norm(it.name) == PersonSearch.norm(q) } ?: res.hits.firstOrNull { it.inList }.takeIf { res.hits.none { h -> !h.inList } }
                 val first = res.hits.firstOrNull { !it.inList }
                 if (own != null) add(own) else if (first != null) add(first) else if (!res.exact) create() else keyboard?.hide()
-            }), shape = RoundedCornerShape(12.dp), colors = searchFieldColors(p))
+            }), shape = RoundedCornerShape(SEARCH_R), colors = searchFieldColors(p))
             Row(Modifier.height(56.dp), verticalAlignment = Alignment.CenterVertically) { trailing() }
         }
         androidx.compose.animation.AnimatedVisibility(shown,

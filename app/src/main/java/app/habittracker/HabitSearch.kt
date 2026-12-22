@@ -60,10 +60,15 @@ import kotlinx.coroutines.delay
  */
 
 /** Lichte zoekvelden (web 21 dec): bijna wit met een fijn randje; in donker licht doorschijnend. */
+/** 22 dec (Techpainter): hoekradius van alle zoekbalken: zacht, maar geen pil */
+val SEARCH_R = 18.dp
+
 @Composable fun searchFieldColors(p: Pal): TextFieldColors {
     // 22 dec (wens van Techpainter): bijna wit en bijna ondoorzichtig, ook als kaarten doorzichtig staan (de tekst eronder mengt niet)
-    val bg = if (p.dark) Color(0xF5353A41) else Color(0xF5FCFAF6)
-    val line = if (p.dark) Color.White.copy(alpha = .08f) else Color(0xFF281E0F).copy(alpha = .10f)
+    // 22 dec (Techpainter): donker antraciet (in licht bijna wit) voor 88 % dekkend, op het wazige glas; een heel subtiele rand van 1 dp,
+    // geen schaduw of gloed
+    val bg = if (p.dark) Color(0xE0353A41) else Color(0xE0FCFAF6)
+    val line = if (p.dark) Color.White.copy(alpha = .09f) else Color(0xFF281E0F).copy(alpha = .08f)
     return OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = line, focusedContainerColor = bg, unfocusedContainerColor = bg,
         focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc, focusedPlaceholderColor = p.muted, unfocusedPlaceholderColor = p.muted)
 }
@@ -158,7 +163,7 @@ private fun habitCandidates(db: Db): List<PersonSearch.Candidate> {
                     }
                 },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = false, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { onDone() }), shape = RoundedCornerShape(12.dp), colors = searchFieldColors(p))
+                keyboardActions = KeyboardActions(onDone = { onDone() }), shape = RoundedCornerShape(SEARCH_R), colors = searchFieldColors(p))
             Row(Modifier.height(56.dp), verticalAlignment = Alignment.CenterVertically) { icons() }
         }
         AnimatedVisibility(shown,

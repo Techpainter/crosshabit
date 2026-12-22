@@ -218,7 +218,7 @@ private fun candidates(db: Db, person: Person): List<PersonSearch.Candidate> {
             placeholder = { Text(tr("search_or_type_habit"), color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             trailingIcon = { SpeechMic(v, 60, tr("search_or_type_habit")) { v = it } },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = false, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { onDone() }), shape = RoundedCornerShape(12.dp),
+            keyboardActions = KeyboardActions(onDone = { onDone() }), shape = RoundedCornerShape(SEARCH_R),
             colors = searchFieldColors(p))
         AnimatedVisibility(open,
             enter = if (reduced) fadeIn(tween(100)) else expandVertically(tween(MS, easing = PanelEasing), expandFrom = Alignment.Top) + fadeIn(tween(MS)),

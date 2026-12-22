@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.style.TextOverflow
@@ -380,22 +381,19 @@ fun dayCheck(ctx: android.content.Context) {
                 if (bar.value < 0f) bar.snapTo(target) else bar.animateTo(target, androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
             }
             val barX = bar.value
+            val pillW by androidx.compose.animation.core.animateFloatAsState(widths[sel] ?: 0f, androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.LinearOutSlowInEasing), label = "pil")
             Row(Modifier.fillMaxWidth().drawBehind {
-                // dunne lijn over de hele breedte, met daarop het balkje (afgeronde bovenhoeken, vlakke onderkant)
-                // 5.11 (gelijk aan web): lijn in een donkerder beige; balkje in salie, 42 breed en 4 hoog met ronde uiteinden
-                // 22 dec (wens van Techpainter): met een achtergrondfoto een matglazen strook achter de tabnamen (in plaats van een gloed),
-                // met eronder het dunne lijntje over alle tabs en het groene streepje onder het gekozen tabblad
-                if (spot > 0f) {
-                    val top = 2.dp.toPx(); val h = size.height - 1.dp.toPx() - top; val r = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx())
-                    drawRoundRect(if (dark) Color.Black.copy(alpha = .22f * spot) else Color.White.copy(alpha = .34f * spot), Offset(0f, top), Size(size.width, h), r)
-                    drawRoundRect(Color.White.copy(alpha = (if (dark) .09f else .55f) * spot), Offset(0f, top), Size(size.width, h), r,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-                }
-                // 22 dec (Techpainter): met de matglazen strook geen dun lijntje meer (zonder foto blijft het)
-                if (spot < 1f) drawRect(p.rule.copy(alpha = p.rule.alpha * (1f - spot)), Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx()))
-                if (barX >= 0f && sel in tabs.indices) {      // 22 dec (gelijk aan web): geen balkje zolang Instellingen open is
-                    val w = 42.dp.toPx(); val h = 4.dp.toPx(); val r = 2.dp.toPx()
-                    drawRoundRect(p.sage, Offset(barX - w / 2, size.height - h), Size(w, h), androidx.compose.ui.geometry.CornerRadius(r))
+                // 22 dec (wens van Techpainter): de tabs als een ronde balk (matglas bij een achtergrondfoto) met een groene knop onder het
+                // gekozen tabblad, die meeschuift; geen dun lijntje en geen streepje meer
+                val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2f)
+                val strip = if (dark) Color.Black.copy(alpha = .22f * spot).compositeOver(Color(0xFF30353C).copy(alpha = 1f - spot))
+                    else Color.White.copy(alpha = .34f * spot).compositeOver(Color(0xFFE7E0D3).copy(alpha = 1f - spot))
+                drawRoundRect(strip, size = size, cornerRadius = r)
+                drawRoundRect(Color.White.copy(alpha = if (dark) .07f else .5f), size = size, cornerRadius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                if (barX >= 0f && sel in tabs.indices && pillW > 0f) {      // geen knop zolang Instellingen open is
+                    val inset = 4.dp.toPx(); val w = pillW - 2 * inset; val h = size.height - 2 * inset; val pr = androidx.compose.ui.geometry.CornerRadius(h / 2f)
+                    drawRoundRect(Color.Black.copy(alpha = if (dark) .3f else .16f), Offset(barX - w / 2f, inset + 1.5.dp.toPx()), Size(w, h), pr)      // zachte schaduw
+                    drawRoundRect(if (dark) TAB_PILL_DARK else TAB_PILL, Offset(barX - w / 2f, inset), Size(w, h), pr)
                 }
             }, verticalAlignment = Alignment.Top) {
                 // 5.5: handgetekende groene cirkel (zie [TabCircle]); het omcirkelde woord wordt tegelijk iets groter
@@ -407,14 +405,13 @@ fun dayCheck(ctx: android.content.Context) {
                         .onGloballyPositioned { centers[i] = it.positionInParent().x + it.size.width / 2f; widths[i] = it.size.width.toFloat() }
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSel(i) }
                         .semantics { contentDescription = label; stateDescription = if (chosen) tr("selected") else "" }
-                        .padding(top = 10.dp, bottom = 14.dp), contentAlignment = Alignment.Center) {
+                        .padding(vertical = 12.dp), contentAlignment = Alignment.Center) {      // 22 dec (Techpainter): de namen in het midden van de balk
                         var tl by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
                         val mine = Ui.circleTab == i
                         // 22 dec (Techpainter): in licht nooit een witte schaduw; de andere tabbladen donkergrijs. In donker met een sterke foto
                         // lichtgrijs met een donkere schaduw, het groene tabblad zonder schaduw
-                        Text(label, color = if (chosen) (if (photo && !dark) TAB_DARK_GREEN else p.sage) else if (lightOnPhoto) Color(0xFFE6E8EB) else if (!dark) p.ink else p.tabText,      // 22 dec (Techpainter): in licht dezelfde kleur als "Vandaag"
-                            style = if (photo && dark && !chosen) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0x73000000), androidx.compose.ui.geometry.Offset(0f, 2f), 6f))
-                                else androidx.compose.ui.text.TextStyle.Default, fontSize = fs.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
+                        Text(label, color = if (chosen) (if (dark) Color(0xFF17211B) else Color.White) else if (dark) p.tabText else p.ink,
+                            fontSize = fs.sp, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium, letterSpacing = 0.5.sp,
                             textAlign = TextAlign.Center, onTextLayout = { tl = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = pad.dp)
                                 .then(if (mine) Modifier.graphicsLayer { scaleX = circle.scale; scaleY = circle.scale } else Modifier)
                                 .then(if (mine) Modifier.drawBehind { tl?.let { drawTabCircle(it, circle, p.green) } } else Modifier)
@@ -431,6 +428,8 @@ val QUOTE_H = 118.dp
 
 /** 22 dec (Techpainter): gekozen tabblad in licht met een foto: donkergroen op een lichtgroene gloed (zelfde groenfamilie als de app) */
 val TAB_DARK_GREEN = Color(0xFF3B6248); val TAB_GLOW = Color(0xFFD3E9D7)
+/** 22 dec (Techpainter): groene knop onder het gekozen tabblad */
+val TAB_PILL = Color(0xFF5F8369); val TAB_PILL_DARK = Color(0xFF93B59C)
 
 /** Kleine viering als alles van vandaag gedaan is. Niet bij "animaties uit". */
 @Composable private fun Confetti(trigger: Int) {
