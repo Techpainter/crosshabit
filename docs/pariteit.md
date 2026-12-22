@@ -227,3 +227,8 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 - W20 (wens van Techpainter, 22 dec): habits bij personen weer te bewerken (ook op web) | klaar (5.13)
 - W21 (wens van Techpainter, 22 dec): ook de avatar van een bekend persoon is te wijzigen, net als de achtergronden | klaar (Android; web volgt)
 - W22 (wens van Techpainter, 22 dec): tik op de avatar: tabs Avatar (foto toevoegen, klein tekstje ernaast) en Emoji; in Persoon bewerken een inklapbaar vak "Avatar en achtergrond" onder naam en omschrijving, achtergrond daarin meteen open | klaar (Android; web volgt)
+
+| W23 | Avatar of emoji: tab Avatar volgens het ontwerp van Techpainter (groot voorbeeld met binnenschaduw, brede uploadkaart, brede knop "Gebruik deze avatar", regel onderaan) | klaar (web en Android) |
+| W24 | Habits bij personen in Inspiratie: kleinere tekst (naam 14,5, doel 12) | klaar (web en Android) |
+| W25 | Transparantie en achtergrond: klein vierkant voorbeeld met de zijkant van een habit (bijgesneden) dat meeverandert met de instellingen; na Voortgang | open |
+

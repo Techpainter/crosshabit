@@ -1147,5 +1147,10 @@
  "person_avatar_bg_fold": "Avatar und Hintergrund",
  "avatar_sheet_title": "Avatar oder Emoji",
  "avatar_use": "Diesen Avatar verwenden",
- "avatar_add_photo": "Foto hinzufügen"
+ "avatar_add_photo": "Foto hinzufügen",
+ "avatar_preview": "Vorschau deines Avatars",
+ "avatar_upload": "Foto hochladen",
+ "avatar_upload_hint": "Quadratisches Bild · mindestens 512 × 512 px",
+ "avatar_switch_hint": "Du kannst jederzeit zwischen Avatar und Emoji wechseln.",
+ "avatar_remove_photo": "Eigenes Foto entfernen"
 }

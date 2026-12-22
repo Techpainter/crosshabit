@@ -39,7 +39,9 @@ import androidx.compose.ui.unit.sp
                          /** 5.10: klein label achter tijd en dagen (bijv. [EstimateBadge]). */
                          badge: (@Composable () -> Unit)? = null,
                          /** 5.12 (gelijk aan web titleTime): de tijd klein achter de naam. */
-                         titleTime: String? = null, trailing: @Composable () -> Unit = {}) {
+                         titleTime: String? = null,
+                         /** 22 dec (wens van Techpainter, ook op web): kleinere tekst bij personen in Inspiratie. */
+                         nameSp: Float = 16f, trailing: @Composable () -> Unit = {}) {
     val p = LocalPal.current; val db = AppStore.db; val name = h.name(db.lang)
     val content = @Composable {
         // 5.11 (gelijk aan web): kaart met verloop en korte schaduw; groene rand zolang de habit in je planning staat
@@ -47,13 +49,13 @@ import androidx.compose.ui.unit.sp
             .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 // 5.7: naam en doel altijd volledig (geen afkappen); lange teksten lopen door op meer regels; de naam is groter dan het doel
-                if (titleTime == null) Body(name, 16.sp, FontWeight.SemiBold)
+                if (titleTime == null) Body(name, nameSp.sp, FontWeight.SemiBold)
                 // 5.13 (gelijk aan web .rowtime): de tijd loopt in de zin mee, direct achter het laatste woord van de naam
                 else Text(androidx.compose.ui.text.buildAnnotatedString {
                         append(name); append("\u2002")
-                        pushStyle(androidx.compose.ui.text.SpanStyle(color = p.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)); append(titleTime.replace(" ", "\u00A0")); pop()
-                    }, color = p.ink, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("habit-titeltijd"))
-                h.goal?.takeIf { it.isNotBlank() }?.let { Text(it, color = p.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(vertical = 3.dp).testTag("habit-doel")) }
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = p.muted, fontSize = (nameSp * 0.75f).sp, fontWeight = FontWeight.Medium)); append(titleTime.replace(" ", "\u00A0")); pop()
+                    }, color = p.ink, fontSize = nameSp.sp, lineHeight = (nameSp + 6f).sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("habit-titeltijd"))
+                h.goal?.takeIf { it.isNotBlank() }?.let { Text(it, color = p.muted, fontSize = if (nameSp < 16f) 12.sp else 13.sp, lineHeight = if (nameSp < 16f) 16.sp else 18.sp, modifier = Modifier.padding(vertical = 3.dp).testTag("habit-doel")) }
                 val plain = subline ?: if (showPlan) planLabel(h, db.lang) else null
                 // 5.6.2: in de tab Habits achter tijd en dagen "· In dag" als de habit in je planning (Dag) staat. Op een smal scherm loopt de regel netjes door:
                 // binnen een onderdeel wordt niet afgebroken (harde spaties), alleen na een middenpunt.

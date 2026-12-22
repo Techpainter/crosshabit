@@ -1147,5 +1147,10 @@
  "person_avatar_bg_fold": "Avatar en achtergrond",
  "avatar_sheet_title": "Avatar of emoji",
  "avatar_use": "Gebruik deze avatar",
- "avatar_add_photo": "Foto toevoegen"
+ "avatar_add_photo": "Foto toevoegen",
+ "avatar_preview": "Voorbeeld van je avatar",
+ "avatar_upload": "Foto uploaden",
+ "avatar_upload_hint": "Vierkante foto · minimaal 512 × 512 px",
+ "avatar_switch_hint": "Je kunt altijd wisselen tussen avatar en emoji.",
+ "avatar_remove_photo": "Eigen foto verwijderen"
 }

@@ -1147,5 +1147,10 @@
  "person_avatar_bg_fold": "Avatar et arrière-plan",
  "avatar_sheet_title": "Avatar ou émoji",
  "avatar_use": "Utiliser cet avatar",
- "avatar_add_photo": "Ajouter une photo"
+ "avatar_add_photo": "Ajouter une photo",
+ "avatar_preview": "Aperçu de ton avatar",
+ "avatar_upload": "Importer une photo",
+ "avatar_upload_hint": "Image carrée · au moins 512 × 512 px",
+ "avatar_switch_hint": "Tu peux passer de l'avatar à l'emoji à tout moment.",
+ "avatar_remove_photo": "Supprimer ta photo"
 }

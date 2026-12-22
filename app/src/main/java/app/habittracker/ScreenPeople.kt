@@ -1,5 +1,8 @@
 package app.habittracker
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.shadow
 import androidx.compose.runtime.setValue
 
 import androidx.compose.foundation.layout.aspectRatio
@@ -306,6 +309,9 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
  * staat hij al in Habits, dan staat er op dezelfde plek een klein groen vinkje: alleen een teken, niet aan te tikken.
  * Uit Habits halen gaat in Habits zelf (veeg ←); dan komt het + vanzelf terug. De habit bij de persoon blijft altijd staan.
  */
+/** 22 dec (wens van Techpainter, ook op web): de tekst van habits bij personen is kleiner (was 16). */
+const val PERSON_HABIT_SP = 14.5f
+
 @Composable private fun PersonHabitRow(h: Habit, modifier: Modifier, dragHandle: Modifier, onEdit: () -> Unit, onDelete: () -> Unit) {
     val ctx = LocalContext.current; val db = AppStore.db; val name = h.name(db.lang); val scope = rememberCoroutineScope()
     val copy = HabitLinks.libraryHabitOf(db, h.id)
@@ -317,7 +323,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
     val insp = if (pal.dark) Color(0xFF2E333A) else Color(0xFFEDE5D6)
     // 22 dec (wens van Techpainter, ook op web): habits bij personen zijn weer te bewerken (naar rechts vegen)
     HabitRow(h, modifier, dragHandle, bg = if (fresh) bg else insp, showPlan = false, onEdit = onEdit, onDelete = onDelete, deleteLabel = tr("delete_0", name),
-        subline = null, titleTime = h.times.joinToString(", ").ifEmpty { null }) {
+        subline = null, titleTime = h.times.joinToString(", ").ifEmpty { null }, nameSp = PERSON_HABIT_SP) {
         LibraryToggle(copy != null, addLabel = tr("add_0_to_habits", name), presentLabel = tr("0_is_in_your_habits_library", name)) {
             val n = db.habits.size; HabitLinks.addToLibrary(db, h.id); Ui.commit(ctx)
             // 5.4: geen melding bovenaan (die liet het scherm verspringen); een korte melding onderin. Bestond hij al, dan alleen het vinkje.
@@ -616,6 +622,9 @@ class PersonPhotoEdit {
  * met een klein tekstje ernaast (rond bijsnijden), en "Gebruik deze avatar" als er al een is; Emoji: de emoji-kiezer. Wat je het laatst kiest, staat
  * op de kaart en in Dag. Wordt meteen bewaard.
  */
+/** Knopkleur van het web (--acc-btn), voor de tabs en "Gebruik deze avatar". */
+val AV_BTN = Color(0xFF55738A)
+
 @Composable fun PersonAvatarSheet(person: Person, onDismiss: () -> Unit) {
     val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db; val name = person.name(db.lang)
     var tab by remember { mutableIntStateOf(if (person.iconFirst && person.emoji().isNotEmpty()) 1 else 0) }
@@ -625,37 +634,50 @@ class PersonPhotoEdit {
     // tijdens het bijsnijden staat het venster even weg (het bijsnijden ligt over de app)
     if (crop == null) androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding().padding(horizontal = 12.dp).padding(top = 8.dp, bottom = 8.dp).testTag("avatar-venster")) {
+            // 22 dec (ontwerp van Techpainter, gelijk aan web): kruisje links van de titel, een lijn, tabs met de gekozen tab in de knopkleur
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("avatar_sheet_title"), color = p.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onDismiss)
                     .semantics { contentDescription = tr("close") }, contentAlignment = Alignment.Center) { Text("✕", color = p.ink, fontSize = 20.sp) }
+                Text(tr("avatar_sheet_title"), color = p.ink, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 4.dp))
+                if (tab == 1 && person.emoji().isNotEmpty()) Btn(tr("no_icon")) { db.setPersonEmoji(person.id, null); Ui.commit(ctx); onDismiss() }
             }
-            // tabs Avatar en Emoji
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(p.chipBg).padding(3.dp).semantics { contentDescription = tr("avatar_or_icon") }) {
-                @Composable fun seg(i: Int, label: String, tag: String) = Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).background(if (tab == i) p.surface else Color.Transparent)
+            Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(1.dp).background(p.line))
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(14.dp)).background(p.dateBg).padding(4.dp).semantics { contentDescription = tr("avatar_or_icon") },
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                @Composable fun seg(i: Int, label: String, tag: String) = Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(11.dp)).background(if (tab == i) AV_BTN else Color.Transparent)
                     .clickable(role = Role.Tab) { tab = i }.semantics { selected = tab == i }.testTag(tag), contentAlignment = Alignment.Center) {
-                    Text(label, color = p.ink, fontSize = 14.sp, fontWeight = if (tab == i) FontWeight.SemiBold else FontWeight.Normal)
+                    Text(label, color = if (tab == i) Color.White else p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
                 seg(0, tr("seg_avatar"), "tab-avatar"); seg(1, tr("seg_emoji"), "tab-emoji")
             }
-            if (tab == 0) Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (tab == 0) Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 20.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 val own = OwnAvatars.has(ctx, person.id); val builtIn = Avatars.fileFor(name) != null
-                Box(Modifier.size(120.dp).clip(CircleShape).innerShadowCircle(p.dark), contentAlignment = Alignment.Center) {
-                    if (own) PhotoThumb(OwnAvatars.path(ctx, person.id), true, 120.dp) else if (builtIn) AvatarImage(name, 120.dp) else Box(Modifier.fillMaxSize().background(p.chipBg))
+                // groot voorbeeld met de binnenschaduw (wens van Techpainter: geen witte rand)
+                Box(Modifier.size(140.dp).clip(CircleShape).innerShadowCircle(p.dark).testTag("avatar-voorbeeld"), contentAlignment = Alignment.Center) {
+                    if (own) PhotoThumb(OwnAvatars.path(ctx, person.id), true, 140.dp) else if (builtIn) AvatarImage(name, 140.dp)
+                    else Box(Modifier.fillMaxSize().background(p.chipBg), contentAlignment = Alignment.Center) { Text(initialsOf(name), color = p.muted, fontSize = 40.sp, fontWeight = FontWeight.Bold) }
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Btn("+ " + tr("avatar_add_photo"), modifier = Modifier.testTag("avatar-foto")) { pick() }
-                    Muted(tr("person_avatar_hint"), 12.sp, Modifier.weight(1f).padding(start = 10.dp))
+                Muted(tr("avatar_preview"), 13.sp, Modifier.padding(top = 10.dp))
+                if (own) Box(Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { OwnAvatars.remove(ctx, person.id); Ui.commit(ctx) }
+                    .padding(horizontal = 10.dp).testTag("avatar-foto-weg"), contentAlignment = Alignment.Center) {
+                    Text(tr("avatar_remove_photo"), color = p.acc, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
-                if (own || builtIn) Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Btn("✓  " + tr("avatar_use"), primary = true, modifier = Modifier.testTag("avatar-gebruik")) { db.setPersonIconFirst(person.id, false); Ui.commit(ctx); onDismiss() }
-                    if (own) Btn(tr("person_background_delete"), modifier = Modifier.testTag("avatar-foto-weg")) { OwnAvatars.remove(ctx, person.id); Ui.commit(ctx) }
+                // brede uploadkaart
+                Column(Modifier.fillMaxWidth().padding(top = 18.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button) { pick() }.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp).testTag("avatar-foto"),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        UploadIcon(20.dp, p.acc)
+                        Text(tr("avatar_upload"), color = p.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp))
+                    }
+                    Muted(tr("avatar_upload_hint"), 12.5.sp, Modifier.padding(top = 6.dp))
                 }
-                Muted(tr("avatar_icon_hint"), 12.sp, Modifier.fillMaxWidth().padding(top = 12.dp))
+                if (own || builtIn) Box(Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 50.dp).clip(RoundedCornerShape(12.dp)).background(AV_BTN)
+                    .clickable(role = Role.Button) { db.setPersonIconFirst(person.id, false); Ui.commit(ctx); onDismiss() }.testTag("avatar-gebruik"), contentAlignment = Alignment.Center) {
+                    Text(tr("avatar_use"), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Text(tr("avatar_switch_hint"), color = p.muted, fontSize = 12.5.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
             } else {
-                if (person.emoji().isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End) {
-                    Btn(tr("no_icon")) { db.setPersonEmoji(person.id, null); Ui.commit(ctx); onDismiss() }
-                }
                 key(p.dark) { androidx.compose.ui.viewinterop.AndroidView(factory = { c -> androidx.emoji2.emojipicker.EmojiPickerView(emojiContext(c, p.dark)).apply { emojiGridColumns = 8
                     setOnEmojiPickedListener { item -> Emoji.single(item.emoji)?.let { db.setPersonEmoji(person.id, it); Ui.commit(ctx); onDismiss() } } } },
                     modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp)) }
@@ -668,6 +690,20 @@ class PersonPhotoEdit {
                 OwnAvatars.save(ctx, person.id, out); db.setPersonIconFirst(person.id, false); Ui.commit(ctx); crop = null; Ui.overlay = null; onDismiss() } }
             onDispose { }
         }
+    }
+}
+
+/** 22 dec: uploadicoon (pijl omhoog in een bakje), gelijk aan het web. */
+@Composable fun UploadIcon(size: androidx.compose.ui.unit.Dp, color: Color) {
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val k = this.size.minDimension / 24f
+        val st = androidx.compose.ui.graphics.drawscope.Stroke(2f * k, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(12f * k, 15f * k); lineTo(12f * k, 4f * k)
+            moveTo(7f * k, 9f * k); lineTo(12f * k, 4f * k); lineTo(17f * k, 9f * k)
+            moveTo(4f * k, 15f * k); lineTo(4f * k, 20f * k); lineTo(20f * k, 20f * k); lineTo(20f * k, 15f * k)
+        }
+        drawPath(path, color, style = st)
     }
 }
 
