@@ -1117,5 +1117,13 @@
  "seg_avatar": "Avatar",
  "seg_icon": "Icono",
  "avatar_icon_hint": "Lo último que elijas aparece en la tarjeta. Lo otro se guarda.",
- "person_icon_pick_description": "Elegir icono"
+ "person_icon_pick_description": "Elegir icono",
+ "agenda_ics_title": "Calendario local (.ics)",
+ "agenda_ics_note": "Para citas que no están en el calendario de Android, como un calendario local en Fossify Calendar. Elige un archivo .ics, o una carpeta con copias: CrossHabit toma siempre el archivo más reciente. El archivo se vuelve a leer cuando cambia.",
+ "agenda_ics_file": "Elegir archivo",
+ "agenda_ics_folder": "Elegir carpeta",
+ "agenda_ics_status_0_1": "{0} · hoy {1} citas",
+ "agenda_ics_missing": "El archivo ya no se puede leer. Vuelve a elegirlo.",
+ "agenda_remove": "Eliminar",
+ "agenda_nothing": "No se encontraron citas en este archivo."
 }

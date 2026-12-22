@@ -53,7 +53,7 @@ class AppUiTest {
         app.getSharedPreferences("habit-tracker", 0).edit().clear().commit(); app.getSharedPreferences("device-ui", 0).edit().clear().commit()
         AppStore.resetForTests(app); db.setLang("nl"); Feedback.init(app)      // 5.5: een nieuwe installatie volgt de taal van het toestel; de tests zijn in het Nederlands
         Ui.filters.keys.toList().forEach { Ui.filters[it] = ALL }; Ui.habitStatus = ""; Ui.fb = ""
-        Backdrop.choice = null; TestClock.minute = null; SettingsGroups.allOpen = true; SettingsGroups.open = null; HabitCardState.open.clear(); HabitCardState.all = false      // 5.12: groepen in Instellingen open
+        Backdrop.choice = null; TestClock.minute = null; Agenda.icsSource = null; SettingsGroups.allOpen = true; SettingsGroups.open = null; HabitCardState.open.clear(); HabitCardState.all = false      // 5.12: groepen in Instellingen open
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val werk = db.categories.first { it.key == "work" }.id
         db.createHabit("Mail opruimen", "08:00", ALL_DAYS, werk).also { db.setActive(it.id, true) }
@@ -309,6 +309,19 @@ class AppUiTest {
         assertTrue("na de laatste: onder het kader", nu.top >= card3.bottom - 1f)
         rule.runOnIdle { TestClock.minute = 10 * 60; db.settings.theme = "dark"; Ui.commit(app) }; rule.waitForIdle()
         shot("p513-dag-nu-tussen-donker")
+    }
+
+    /** 5.13 (wens van Techpainter): een lokale agenda als .ics-bestand (bijvoorbeeld Fossify) staat in Dag, ook zonder toegang tot de agenda van Android. */
+    @Test fun p513_agenda_icsBestand_inDag() {
+        val d = today.replace("-", "")
+        Agenda.icsSource = { listOf("BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:f1", "SUMMARY:Fietsenmaker", "DTSTART:${d}T100000", "DTEND:${d}T103000", "END:VEVENT", "END:VCALENDAR").joinToString("\r\n") }
+        Agenda.version++
+        show(); rule.waitForIdle()
+        rule.onNodeWithText("Fietsenmaker").performScrollTo().assertExists()
+        rule.onNodeWithTag("agenda-afspraak").assertExists()
+        rule.onNodeWithContentDescription("Instellingen").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("agenda-ics-bestand").performScrollTo().assertExists(); rule.onNodeWithTag("agenda-ics-map").assertExists()
+        shot("p513-agenda-ics-instellingen")
     }
 
     /** 5.12 (gelijk aan web): de schakelaar zonder dagen zet de habit op alle dagen aan; uit onthoudt de dagen. */

@@ -1117,5 +1117,13 @@
  "seg_avatar": "Avatar",
  "seg_icon": "Icon",
  "avatar_icon_hint": "What you choose last is shown on the card. The other is kept.",
- "person_icon_pick_description": "Choose icon"
+ "person_icon_pick_description": "Choose icon",
+ "agenda_ics_title": "Local calendar (.ics)",
+ "agenda_ics_note": "For appointments that are not in the Android calendar, such as a local calendar in Fossify Calendar. Choose an .ics file, or a folder with backups: CrossHabit then always takes the newest file. The file is read again when it changes.",
+ "agenda_ics_file": "Choose file",
+ "agenda_ics_folder": "Choose folder",
+ "agenda_ics_status_0_1": "{0} · today {1} appointments",
+ "agenda_ics_missing": "The file can no longer be read. Choose it again.",
+ "agenda_remove": "Remove",
+ "agenda_nothing": "No appointments found in this file."
 }

@@ -1117,5 +1117,13 @@
  "seg_avatar": "Avatar",
  "seg_icon": "Symbol",
  "avatar_icon_hint": "Was du zuletzt wählst, steht auf der Karte. Das andere bleibt gespeichert.",
- "person_icon_pick_description": "Symbol wählen"
+ "person_icon_pick_description": "Symbol wählen",
+ "agenda_ics_title": "Lokaler Kalender (.ics)",
+ "agenda_ics_note": "Für Termine, die nicht im Android-Kalender stehen, etwa ein lokaler Kalender in Fossify Kalender. Wähle eine .ics-Datei oder einen Ordner mit Sicherungen: Dann nimmt CrossHabit immer die neueste Datei. Die Datei wird neu gelesen, wenn sie sich ändert.",
+ "agenda_ics_file": "Datei wählen",
+ "agenda_ics_folder": "Ordner wählen",
+ "agenda_ics_status_0_1": "{0} · heute {1} Termine",
+ "agenda_ics_missing": "Die Datei ist nicht mehr lesbar. Wähle sie erneut.",
+ "agenda_remove": "Entfernen",
+ "agenda_nothing": "Keine Termine in dieser Datei gefunden."
 }

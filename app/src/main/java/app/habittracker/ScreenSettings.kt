@@ -159,6 +159,20 @@ import java.time.LocalDate
             }
         }
         Muted(tr("agenda_android_note"), 12.sp, Modifier.padding(top = 8.dp))
+        // 5.13 (wens van Techpainter, 22 dec): daarnaast een lokale agenda als .ics-bestand, bijvoorbeeld uit Fossify Agenda
+        val pickFile = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u -> if (u != null) Agenda.setIcs(ctx, u, false) }
+        val pickFolder = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { u -> if (u != null) Agenda.setIcs(ctx, u, true) }
+        Text(tr("agenda_ics_title"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 14.dp))
+        Muted(tr("agenda_ics_note"), 12.5.sp, Modifier.padding(top = 2.dp, bottom = 6.dp))
+        if (Agenda.hasIcs(ctx)) {
+            val info = remember(Agenda.version) { Agenda.icsDoc(ctx)?.let { d -> d.name to Agenda.itemsOn(ctx, today()).size } }
+            Muted(info?.let { tr("agenda_ics_status_0_1", it.first, it.second) } ?: tr("agenda_ics_missing"), 13.sp, Modifier.testTag("agenda-ics-stand"))
+        }
+        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Btn(tr("agenda_ics_file"), modifier = Modifier.testTag("agenda-ics-bestand")) { runCatching { pickFile.launch(arrayOf("text/calendar", "text/x-vcalendar", "application/octet-stream", "*/*")) } }
+            Btn(tr("agenda_ics_folder"), modifier = Modifier.testTag("agenda-ics-map")) { runCatching { pickFolder.launch(null) } }
+            if (Agenda.hasIcs(ctx)) Btn(tr("agenda_remove"), modifier = Modifier.testTag("agenda-ics-weg")) { Agenda.clearIcs(ctx) }
+        }
     }
 }
 

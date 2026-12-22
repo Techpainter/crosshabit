@@ -55,9 +55,69 @@ object Agenda {
         } else if ((!on || !granted(ctx)) && observer != null) { runCatching { cr.unregisterContentObserver(observer!!) }; observer = null }
     }
 
-    /** Afspraken op [date] (yyyy-MM-dd); leeg als het uit staat of als er geen toestemming is. */
+    /* ---------------- 5.13: lokale agenda als .ics-bestand (bijvoorbeeld Fossify Agenda) ---------------- */
+
+    private const val ICS_URI = "agenda-ics-uri"; private const val ICS_TREE = "agenda-ics-tree"
+    /** Voor tests: tekst van het bestand in plaats van een echt bestand. */
+    var icsSource: (() -> String?)? = null
+    private var icsCache: Triple<String, Long, List<Ics.Event>>? = null
+    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("device-ui", Context.MODE_PRIVATE)
+    fun icsFile(ctx: Context): String? = prefs(ctx).getString(ICS_URI, null)
+    fun icsFolder(ctx: Context): String? = prefs(ctx).getString(ICS_TREE, null)
+    fun hasIcs(ctx: Context) = icsSource != null || icsFile(ctx) != null || icsFolder(ctx) != null
+    /** Een bestand of een map kiezen (een map: telkens het nieuwste .ics-bestand erin, zoals de automatische back-ups van Fossify). */
+    fun setIcs(ctx: Context, uri: android.net.Uri, folder: Boolean) {
+        runCatching { ctx.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        prefs(ctx).edit().apply { if (folder) { putString(ICS_TREE, uri.toString()); remove(ICS_URI) } else { putString(ICS_URI, uri.toString()); remove(ICS_TREE) } }.apply()
+        icsCache = null; version++
+    }
+    fun clearIcs(ctx: Context) {
+        listOfNotNull(icsFile(ctx), icsFolder(ctx)).forEach { u -> runCatching { ctx.contentResolver.releasePersistableUriPermission(android.net.Uri.parse(u), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
+        prefs(ctx).edit().remove(ICS_URI).remove(ICS_TREE).apply(); icsCache = null; version++
+    }
+    /** Het bestand dat nu gelezen wordt (bij een map het nieuwste .ics), met naam en tijdstip van wijzigen. */
+    data class IcsDoc(val uri: android.net.Uri, val name: String, val modified: Long)
+    fun icsDoc(ctx: Context): IcsDoc? {
+        icsFile(ctx)?.let { u -> val uri = android.net.Uri.parse(u)
+            return runCatching { ctx.contentResolver.query(uri, arrayOf(android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME, android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED), null, null, null)?.use { c ->
+                if (c.moveToFirst()) IcsDoc(uri, c.getString(0) ?: "", if (c.isNull(1)) 0L else c.getLong(1)) else null } }.getOrNull() ?: IcsDoc(uri, uri.lastPathSegment ?: "", 0L) }
+        val tree = icsFolder(ctx)?.let { android.net.Uri.parse(it) } ?: return null
+        return runCatching {
+            val kids = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, android.provider.DocumentsContract.getTreeDocumentId(tree))
+            var best: IcsDoc? = null
+            ctx.contentResolver.query(kids, arrayOf(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID, android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED), null, null, null)?.use { c ->
+                while (c.moveToNext()) {
+                    val name = c.getString(1) ?: continue; if (!name.lowercase().endsWith(".ics")) continue
+                    val mod = if (c.isNull(2)) 0L else c.getLong(2)
+                    if (best == null || mod > best!!.modified) best = IcsDoc(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)), name, mod)
+                }
+            }
+            best
+        }.getOrNull()
+    }
+    /** De afspraken uit het bestand (gelezen bij elke wijziging van het bestand; anders uit het geheugen). */
+    fun icsEvents(ctx: Context): List<Ics.Event> {
+        icsSource?.let { src -> return src()?.let { Ics.parse(it) } ?: emptyList() }
+        val doc = icsDoc(ctx) ?: return emptyList()
+        icsCache?.let { (u, m, ev) -> if (u == doc.uri.toString() && m == doc.modified && m != 0L) return ev }
+        val text = runCatching { ctx.contentResolver.openInputStream(doc.uri)?.use { it.readBytes().take(20 * 1024 * 1024).toByteArray().toString(Charsets.UTF_8) } }.getOrNull() ?: return emptyList()
+        val ev = Ics.keepRelevant(Ics.parse(text), today())
+        icsCache = Triple(doc.uri.toString(), doc.modified, ev)
+        return ev
+    }
+
+    /** Afspraken op [date] (yyyy-MM-dd): uit de agenda's van Android (met toestemming) en uit het .ics-bestand; dubbele één keer. */
     fun itemsOn(ctx: Context, date: String, zone: ZoneId = ZoneId.systemDefault()): List<AgItem> {
         load(ctx)
+        val fromIcs = if (hasIcs(ctx)) runCatching { Ics.itemsOn(icsEvents(ctx), date, zone) }.getOrDefault(emptyList()) else emptyList()
+        val fromPhone = phoneItemsOn(ctx, date, zone)
+        val seen = fromPhone.map { it.title.lowercase() + "|" + it.start + "|" + it.allDay }.toHashSet()
+        return (fromPhone + fromIcs.filter { seen.add(it.title.lowercase() + "|" + it.start + "|" + it.allDay) })
+            .sortedWith(compareBy({ !it.allDay }, { it.start }, { it.title }))
+    }
+
+    private fun phoneItemsOn(ctx: Context, date: String, zone: ZoneId): List<AgItem> {
         if (!on || !granted(ctx)) return emptyList()
         val day = LocalDate.parse(date)
         // ruim genoeg om ook hele-dag-afspraken (in UTC) te vangen
@@ -110,13 +170,6 @@ object Agenda {
 
     private fun hm(ms: Long, zone: ZoneId): String = Instant.ofEpochMilli(ms).atZone(zone).toLocalTime().let { "%02d:%02d".format(it.hour, it.minute) }
 
-    /** Notities opgeschoond (gelijk aan web cleanNotes): zonder vergaderlinks, hoogstens twee regels. */
-    fun cleanNotes(raw: String?): String {
-        if (raw.isNullOrBlank()) return ""
-        val noHtml = raw.replace(Regex("<[^>]+>"), " ").replace("&nbsp;", " ").replace("&amp;", "&")
-        val lines = noHtml.lines().map { it.trim() }.filter { it.isNotEmpty() }
-            .filter { !Regex("https?://\\S*(meet|zoom|teams|webex|whereby)", RegexOption.IGNORE_CASE).containsMatchIn(it) }
-            .filter { !it.all { ch -> ch == '-' || ch == '─' || ch == '=' || ch == '_' } }
-        return lines.take(2).joinToString(" ").take(160)
-    }
+    /** Notities opgeschoond (gelijk aan web cleanNotes). */
+    fun cleanNotes(raw: String?): String = Ics.cleanNotes((raw ?: "").replace(Regex("<[^>]+>"), "\n").replace("&nbsp;", " ").replace("&amp;", "&"))
 }

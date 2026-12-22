@@ -38,6 +38,6 @@ class AgendaTest {
         val rows = listOf(AgRow(8, "  ", "", false, ms("2026-12-21T10:00"), ms("2026-12-21T11:00"), null))
         assertTrue(Agenda.toItems(rows, "2026-12-21", ams).isEmpty())
         assertEquals("Agenda doornemen", Agenda.cleanNotes("Agenda doornemen\nhttps://meet.google.com/abc-defg\n-----"))
-        assertEquals("Eerste Tweede", Agenda.cleanNotes("<p>Eerste</p>\nTweede\nDerde"))
+        assertEquals("Eerste\nTweede", Agenda.cleanNotes("<p>Eerste</p>\nTweede\nDerde"))       // 5.13: gelijk aan web, regels blijven regels
     }
 }

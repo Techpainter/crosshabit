@@ -1117,5 +1117,13 @@
  "seg_avatar": "Avatar",
  "seg_icon": "Icône",
  "avatar_icon_hint": "Ton dernier choix s'affiche sur la carte. L'autre est conservé.",
- "person_icon_pick_description": "Choisir une icône"
+ "person_icon_pick_description": "Choisir une icône",
+ "agenda_ics_title": "Agenda local (.ics)",
+ "agenda_ics_note": "Pour les rendez-vous qui ne sont pas dans l'agenda d'Android, comme un agenda local dans Fossify Agenda. Choisis un fichier .ics, ou un dossier de sauvegardes : CrossHabit prend alors toujours le fichier le plus récent. Le fichier est relu quand il change.",
+ "agenda_ics_file": "Choisir un fichier",
+ "agenda_ics_folder": "Choisir un dossier",
+ "agenda_ics_status_0_1": "{0} · aujourd'hui {1} rendez-vous",
+ "agenda_ics_missing": "Le fichier n'est plus lisible. Choisis-le à nouveau.",
+ "agenda_remove": "Supprimer",
+ "agenda_nothing": "Aucun rendez-vous trouvé dans ce fichier."
 }

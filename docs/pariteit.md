@@ -200,6 +200,6 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | W5 | Nu-lijn boven, onder of op de grens tussen habits, niet erin | klaar (5.13) |
 | W6 | Elke habit in Dag een eigen verloop; ingedrukte lijn tussen geplande habits zoals web | klaar (5.13) |
 | W7 | Tabs in alle talen even groot | klaar (5.13) |
-| W8 | Agenda: lokale Fossify-afspraken via een .ics-bestand, naast gesynchroniseerde agenda's | open |
+| W8 | Agenda: lokale Fossify-afspraken via een .ics-bestand of een map met back-ups, naast gesynchroniseerde agenda's | klaar (5.13) |
 | W9 | Voortgang: elk afgevinkt tijdstip telt, deels afgevinkte dag naar verhouding (web dfc21aa) | klaar (5.13) |
 | W10 | Avatars en achtergronden in Android | deels |

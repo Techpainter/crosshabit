@@ -1117,5 +1117,13 @@
  "seg_avatar": "Avatar",
  "seg_icon": "Icoon",
  "avatar_icon_hint": "Wat je het laatst kiest, staat op de kaart. Het andere blijft bewaard.",
- "person_icon_pick_description": "Icoon kiezen"
+ "person_icon_pick_description": "Icoon kiezen",
+ "agenda_ics_title": "Lokale agenda (.ics)",
+ "agenda_ics_note": "Voor afspraken die niet in de agenda van Android staan, zoals een lokale agenda in Fossify Agenda. Kies een .ics-bestand, of een map met back-ups: dan neemt CrossHabit telkens het nieuwste bestand. Het bestand wordt opnieuw gelezen als het verandert.",
+ "agenda_ics_file": "Kies bestand",
+ "agenda_ics_folder": "Kies map",
+ "agenda_ics_status_0_1": "{0} · vandaag {1} afspraken",
+ "agenda_ics_missing": "Het bestand is niet meer te lezen. Kies het opnieuw.",
+ "agenda_remove": "Verwijderen",
+ "agenda_nothing": "Geen afspraken gevonden in dit bestand."
 }
