@@ -6,6 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -78,6 +80,13 @@ class ParityShots {
         tab("Inspiration"); shot("insp-dark"); tab("Progress"); shot("prog-dark"); tab("Habits"); shot("habits-dark")
         rule.onAllNodesWithContentDescription("Settings").onFirst().performClick(); rule.waitForIdle(); shot("set-dark")
         rule.runOnIdle { db.settings.theme = "light"; Ui.commit(app) }; rule.waitForIdle(); shot("set-light")
+        for (g in listOf("taal", "weergave", "dag", "meldingen", "achtergrond", "gegevens", "herstellen")) {
+            rule.runOnIdle { SettingsGroups.open = "groep-$g" }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(800)
+            rule.runOnIdle { Ui.scroll?.let { kotlinx.coroutines.runBlocking { it.scrollTo(0) } } }
+            rule.onNodeWithTag("groep-$g").performScrollTo(); rule.waitForIdle(); shot("grp-$g")
+            rule.runOnIdle { Ui.scroll?.let { kotlinx.coroutines.runBlocking { it.scrollTo(0) } } }
+        }
+        rule.runOnIdle { SettingsGroups.open = null }
         rule.runOnIdle { db.settings.theme = "dark"; Ui.commit(app) }; tab("Day")
         // een to-do met een tijd en Ongepland ingeklapt
         rule.runOnIdle { db.settings.theme = "light"; db.setTaskTime(db.activeTasks().first().id, "14:00"); db.settings.untimedOpen = false; Ui.commit(app) }

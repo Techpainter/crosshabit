@@ -213,7 +213,7 @@ object InspoDrag {
     Row(Modifier.fillMaxWidth().then(handle ?: Modifier)
         // mapbalk met verloop en korte schaduw, zonder rand; "Ongesorteerd" (niet te verslepen) heeft de kleur van een map zonder kleur, flink doorzichtiger
         .glassCard(p, RoundedCornerShape(12.dp), if (highlighted) p.acc.copy(alpha = .22f) else if (fixed) p.surface.copy(alpha = p.surface.alpha * .4f) else pastel(color, p)?.let { colorFill(it) } ?: p.surface.copy(alpha = p.surface.alpha * .85f),
-            if (highlighted) androidx.compose.foundation.BorderStroke(2.dp, p.acc) else null, shadow = !fixed)
+            if (highlighted) androidx.compose.foundation.BorderStroke(2.dp, p.acc) else null)          // 22 dec (gelijk aan web): ook Ongesorteerd met het schaduwrandje
         .clickable(role = Role.Button, onClick = onToggle)
         .semantics { contentDescription = description; stateDescription = if (expanded) tr("expanded") else tr("collapsed") }
         .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp).heightIn(min = 44.dp).testTag("map-kop"), verticalAlignment = Alignment.CenterVertically) {      // 5.13 (gelijk aan web): 52 hoog

@@ -240,3 +240,4 @@ Noot: liggende achtergronden (tablet en computer) staan alleen op web; Android t
 | W30 | Verloop op habits, kaarten en balken overal subtieler (licht .14/.07, donker .05/.17; grijs .05/.14) | klaar (web en Android) |
 | W31 | Voortgang: icoon bovenaan bij de naam, lager zoekveld, info-rondje dichter onder de zin | klaar (Android) |
 | W32 | Instellingen: geen tabbalkje zolang Instellingen open is | klaar (Android) |
+| W33 | Klein strak schaduwrandje onderaan kaarten, habits en mapbalken (gelijk aan web 0 2px 3px -1px), ook bij Ongesorteerd | klaar (Android) |

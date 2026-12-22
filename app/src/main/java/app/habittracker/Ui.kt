@@ -50,6 +50,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
@@ -115,8 +118,24 @@ data class Pal(
  * 5.11 (gelijk aan web, 20-21 dec): kaart of balk in de nieuwe stijl: korte schaduw eronder, de vlakkleur met een verloop
  * (licht bovenaan, iets donkerder onderaan) en een dun licht randje bovenaan. Geen rand rondom, behalve [border].
  */
+/**
+ * 22 dec (wens van Techpainter, gelijk aan web --habit-shadow: 0 2px 3px -1px): een klein, strak schaduwrandje onderaan de kaart.
+ * Drie lagen 1, 2 en 3 dp naar beneden, 1 dp smaller aan elke kant; nooit onder de kaart zelf (zoals CSS), zodat een doorzichtige kaart schoon blijft.
+ */
+fun Modifier.cardShadow(p: Pal, shape: androidx.compose.ui.graphics.Shape): Modifier = this.drawBehind {
+    val base = if (p.dark) Color.Black.copy(alpha = .88f) else Color(60 / 255f, 45 / 255f, 25 / 255f, .40f)
+    val card = androidx.compose.ui.graphics.Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawBehind)) }
+    val inset = 1.dp.toPx()
+    val small = androidx.compose.ui.graphics.Path().apply { addOutline(shape.createOutline(Size(size.width - 2 * inset, size.height), layoutDirection, this@drawBehind)) }
+    clipPath(card, androidx.compose.ui.graphics.ClipOp.Difference) {
+        for ((dy, w) in listOf(1f to .5f, 2f to .32f, 3f to .16f)) {
+            translate(inset, dy.dp.toPx()) { drawPath(small, base.copy(alpha = base.alpha * w)) }
+        }
+    }
+}
+
 fun Modifier.glassCard(p: Pal, shape: androidx.compose.ui.graphics.Shape, base: Color, border: BorderStroke? = null, shadow: Boolean = true): Modifier =
-    (if (shadow) this.shadow(3.dp, shape, clip = false, ambientColor = p.shadow, spotColor = p.shadow) else this)
+    (if (shadow) this.cardShadow(p, shape) else this)
         .clip(shape).background(base)
         .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.sheenHi, p.sheenLo)))
         .drawBehind { drawRect(Color.White.copy(alpha = if (p.dark) .13f else .6f), Offset.Zero, Size(size.width, 1.5f.dp.toPx())) }
