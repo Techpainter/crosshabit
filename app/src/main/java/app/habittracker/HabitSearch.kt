@@ -93,7 +93,8 @@ private fun habitCandidates(db: Db): List<PersonSearch.Candidate> {
     val focus = remember { FocusRequester() }
     val multi = query.trim().contains('\n')
     val q = if (multi) "" else query.trim()
-    val res = PersonSearch.search(habitCandidates(db), q, MAX_HITS)
+    val cands = remember(AppStore.version, db.lang) { habitCandidates(db) }      // 22 dec: één keer per wijziging, niet bij elke letter
+    val res = PersonSearch.search(cands, q, MAX_HITS)
     val open = focused && q.isNotEmpty()
     // de uitleg over plakken alleen de eerste keer: zodra de lijst met uitleg een keer dicht gaat, komt hij niet terug
     val hintKey = "search-hint-habits-zoekveld"
@@ -141,7 +142,7 @@ private fun habitCandidates(db: Db): List<PersonSearch.Candidate> {
     }
 
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {          // 22 dec: de knopjes blijven bovenaan, ook als het veld groeit
+        Row(Modifier.fillMaxWidth().stickyRow(), verticalAlignment = Alignment.Top) {          // 22 dec: de knopjes blijven bovenaan, ook als het veld groeit
             OutlinedTextField(query, { setQuery(if (it.trim().contains('\n')) it.take(ImportFlow.MAX_CHARS) else it.take(60)) },
                 Modifier.scrollToTopOnFocus().weight(1f).focusRequester(focus).onFocusChanged { focused = it.isFocused }
                     .semantics { stateDescription = if (open) trn("n_results", res.hits.size) else "" }.testTag("habits-zoekveld"),

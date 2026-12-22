@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.sp
     val p = LocalPal.current; val db = AppStore.db; val name = h.name(db.lang)
     val content = @Composable {
         // 5.11 (gelijk aan web): kaart met verloop en korte schaduw; groene rand zolang de habit in je planning staat
-        Row(Modifier.fillMaxWidth().then(dragHandle).heightIn(min = 56.dp).glassCard(p, RoundedCornerShape(12.dp), bg, if (h.active) androidx.compose.foundation.BorderStroke(2.dp, p.add) else null)
+        Row(Modifier.fillMaxWidth().then(dragHandle).heightIn(min = 56.dp).glassCard(p, RoundedCornerShape(12.dp), bg, if (h.active) androidx.compose.foundation.BorderStroke(2.dp, p.add) else null, frost = false)
             .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 // 5.7: naam en doel altijd volledig (geen afkappen); lange teksten lopen door op meer regels; de naam is groter dan het doel

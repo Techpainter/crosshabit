@@ -21,6 +21,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.composed
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -182,6 +188,9 @@ object Images {
 @Composable fun BgLayer(path: String?, pct: Int) {
     val ctx = LocalContext.current; val reduced = rememberReducedMotion()
     val img by produceState<ImageBitmap?>(null, path, Backdrop.version) { value = path?.let { Images.load(ctx, it) } }
+    // 22 dec (wens van Techpainter): een eenmalig sterk geblurde kopie voor het laagje bovenin en de doorzichtige kaarten
+    LaunchedEffect(img, path) { Frost.img = if (path == null) null else img?.let { Frost.make(it) } }
+    androidx.compose.runtime.SideEffect { Frost.pct = pct / 100f }
     Crossfade(img, animationSpec = tween(if (reduced) 150 else 2500), label = "achtergrond") { b ->
         if (b != null) Image(b, null, Modifier.fillMaxSize().alpha(pct / 100f).testTag("achtergrond"), contentScale = ContentScale.Crop)
         else Box(Modifier.fillMaxSize())
@@ -190,3 +199,92 @@ object Images {
 
 /** Middernacht voorbij: een vastgezet beeld vervalt vanzelf (until); deze hulp is er voor tests. */
 fun bgDay(): LocalDate = LocalDate.now()
+
+
+/**
+ * 22 dec (wens van Techpainter): "blur" op Android. Android kan niet wazig maken wat áchter een element ligt; daarom tekenen we
+ * een eenmalig sterk geblurde, kleine kopie van de achtergrondfoto precies op de plek waar die op het scherm staat. Zo lijkt het
+ * bovenste blok (datum, tabs, zoekrij) van wazig glas met een lichte tint, en tonen doorzichtige kaarten de foto wazig erachter.
+ * De blur wordt alleen opnieuw gemaakt als de foto wisselt.
+ */
+object Frost {
+    /** geblurde foto (klein), null zonder achtergrondfoto */
+    var img by mutableStateOf<ImageBitmap?>(null)
+    /** zichtbaarheid van de foto (0..1), zoals in Instellingen */
+    var pct by androidx.compose.runtime.mutableFloatStateOf(0f)
+    /** schermmaat (px), voor dezelfde uitsnede als de foto zelf (ContentScale.Crop, midden) */
+    var screenW = 0f; var screenH = 0f
+    /** lichte tint over de blur: beige in licht, donker in donker */
+    fun tint(p: Pal): Color = p.bg.copy(alpha = if (p.dark) .28f else .2f)      // 22 dec (Techpainter): minder dekkend
+
+    suspend fun make(src: ImageBitmap): ImageBitmap = withContext(Dispatchers.Default) {
+        var b = src.asAndroidBitmap()
+        if (b.config == Bitmap.Config.HARDWARE || b.config == null) b = b.copy(Bitmap.Config.ARGB_8888, false)
+        val w = 64; val h = maxOf(1, Math.round(b.height * w.toFloat() / b.width))
+        val mid = Bitmap.createScaledBitmap(b, w * 4, h * 4, true); val small = Bitmap.createScaledBitmap(mid, w, h, true)
+        val px = IntArray(w * h); small.getPixels(px, 0, w, 0, 0, w, h)
+        repeat(2) { boxBlur(px, w, h, 2) }
+        Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888).asImageBitmap()
+    }
+
+    /** Snelle vierkante blur (horizontaal en verticaal), randen herhaald. */
+    private fun boxBlur(px: IntArray, w: Int, h: Int, r: Int) {
+        val tmp = IntArray(px.size); val n = 2 * r + 1
+        fun pass(src: IntArray, dst: IntArray, len: Int, lines: Int, step: Int, lineStep: Int) {
+            for (l in 0 until lines) {
+                val base = l * lineStep
+                for (i in 0 until len) {
+                    var a = 0; var rr = 0; var g = 0; var bb = 0
+                    for (k in -r..r) { val c = src[base + (i + k).coerceIn(0, len - 1) * step]; a += c ushr 24; rr += (c shr 16) and 255; g += (c shr 8) and 255; bb += c and 255 }
+                    dst[base + i * step] = ((a / n) shl 24) or ((rr / n) shl 16) or ((g / n) shl 8) or (bb / n)
+                }
+            }
+        }
+        pass(px, tmp, w, h, 1, w)          // rijen
+        pass(tmp, px, h, w, w, 1)          // kolommen
+    }
+}
+
+/**
+ * Tekent het "glas": de achtergrondkleur, de geblurde foto op zijn schermplek en de lichte tint, van [top] tot [bottom] (lokaal),
+ * met onderaan een uitloop van [fade] px. [origin] = schermplek van de linkerbovenhoek van dit element. Over de hele schermbreedte.
+ */
+fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrost(p: Pal, origin: androidx.compose.ui.geometry.Offset, top: Float, bottom: Float,
+                                                              fade: Float = 0f, alpha: Float = 1f, tint: Boolean = true, fullWidth: Boolean = true) {
+    if (alpha <= 0f || bottom + fade <= top) return
+    val left = if (fullWidth) -origin.x else 0f; val w = if (fullWidth && Frost.screenW > 0f) Frost.screenW else size.width
+    val rect = androidx.compose.ui.geometry.Rect(left, top, left + w, bottom + fade)
+    val layer = alpha < 1f || fade > 0f
+    val cv = drawContext.canvas
+    if (layer) cv.saveLayer(rect, androidx.compose.ui.graphics.Paint().also { it.alpha = alpha })
+    drawRect(p.bg.copy(alpha = 1f), rect.topLeft, rect.size)
+    val img = Frost.img
+    if (img != null && Frost.pct > 0f && Frost.screenW > 0f) {
+        val sw = Frost.screenW; val sh = Frost.screenH; val sc = maxOf(sw / img.width, sh / img.height)
+        val dw = img.width * sc; val dh = img.height * sc
+        val dx = (sw - dw) / 2f - origin.x; val dy = (sh - dh) / 2f - origin.y
+        clipRect(rect.left, rect.top, rect.right, rect.bottom) {
+            drawImage(img, androidx.compose.ui.unit.IntOffset.Zero, androidx.compose.ui.unit.IntSize(img.width, img.height),
+                androidx.compose.ui.unit.IntOffset(Math.round(dx), Math.round(dy)), androidx.compose.ui.unit.IntSize(Math.round(dw), Math.round(dh)),
+                alpha = Frost.pct, filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
+        }
+    }
+    if (tint) drawRect(Frost.tint(p), rect.topLeft, rect.size)
+    if (fade > 0f) drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black, Color.Transparent), bottom, bottom + fade),
+        rect.topLeft, rect.size, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+    if (layer) cv.restore()
+}
+
+/**
+ * Doorzichtige kaart op een foto: eerst de geblurde foto op de plek van de kaart, dan de kaartkleur erover.
+ * Leest de scrollstand bij het tekenen, zodat de foto stil blijft staan terwijl de kaart erover schuift.
+ */
+fun Modifier.frostBehind(p: Pal): Modifier = this.then(Modifier.composed {
+    val pos = androidx.compose.runtime.remember { floatArrayOf(Float.NaN, Float.NaN) }
+    Modifier.onGloballyPositioned { c -> val r = c.positionInRoot(); pos[0] = r.x; pos[1] = r.y + (Ui.scroll?.value ?: 0) }
+        .drawBehind {
+            if (Frost.img == null || pos[1].isNaN()) return@drawBehind
+            val y = pos[1] - (Ui.scroll?.value ?: 0)
+            drawFrost(p, androidx.compose.ui.geometry.Offset(pos[0], y), 0f, size.height, tint = false, fullWidth = false)
+        }
+})

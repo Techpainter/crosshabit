@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.material3.DropdownMenu
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.abs
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -135,9 +136,10 @@ fun Modifier.cardShadow(p: Pal, shape: androidx.compose.ui.graphics.Shape): Modi
     }
 }
 
-fun Modifier.glassCard(p: Pal, shape: androidx.compose.ui.graphics.Shape, base: Color, border: BorderStroke? = null, shadow: Boolean = true): Modifier =
+fun Modifier.glassCard(p: Pal, shape: androidx.compose.ui.graphics.Shape, base: Color, border: BorderStroke? = null, shadow: Boolean = true,
+                       /** 22 dec: doorzichtig op een foto: de foto wazig erachter (niet bij een kaart ín een andere kaart) */ frost: Boolean = true): Modifier =
     (if (shadow) this.cardShadow(p, shape) else this)
-        .clip(shape).background(base)
+        .clip(shape).then(if (frost && base.alpha < .999f) Modifier.frostBehind(p) else Modifier).background(base)
         .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.sheenHi, p.sheenLo)))
         .drawBehind { drawRect(Color.White.copy(alpha = if (p.dark) .13f else .6f), Offset.Zero, Size(size.width, 1.5f.dp.toPx())) }
         .then(if (border != null) Modifier.border(border, shape) else Modifier)
@@ -377,12 +379,16 @@ val SEARCH_GAP = 8.dp
  * daar staan (verschoven in de tekenlaag, zonder opnieuw op te bouwen), met de achtergrondkleur erachter.
  */
 /** 22 dec: hoogte van de vaste tabbalk en de onderkant van de vaste zoekrij (px, in het venster), voor stickyTop en het springen. */
-object Sticky { var tabH by androidx.compose.runtime.mutableFloatStateOf(0f); var searchBottom = 0f
+object Sticky { var tabH by androidx.compose.runtime.mutableFloatStateOf(0f)
+    /** onderkant van de vaste zoekrij (zonder treffers) op het scherm, px */
+    var searchBottom by androidx.compose.runtime.mutableFloatStateOf(0f)
     /** hoogte van de datumregel bovenaan, die bij scrollen samen met de tabbalk blijft staan */
     var headH by androidx.compose.runtime.mutableFloatStateOf(0f)
     /** plek van de tabbalk in de inhoud bij scrollstand 0 (px, t.o.v. het venster) en de hoogte waarop hij blijft staan */
     var tabTop by androidx.compose.runtime.mutableFloatStateOf(Float.NaN); var tabLimit = 0f
     var searchOn by androidx.compose.runtime.mutableIntStateOf(0)
+    /** hoogte van alleen de zoekrij zelf (zonder de treffers eronder), zodat het laagje erachter niet meerekt als de treffers openklappen */
+    var rowH by androidx.compose.runtime.mutableFloatStateOf(0f)
     fun tabsStuck(scroll: Int): Boolean = !tabTop.isNaN() && tabTop - scroll < tabLimit + 0.5f }
 /**
  * [tabs] = de tabbalk (blijft onder de datumregel staan); [header] = de datumregel zelf (blijft bovenaan, onder statusbalk en cameragat);
@@ -390,36 +396,63 @@ object Sticky { var tabH by androidx.compose.runtime.mutableFloatStateOf(0f); va
  * 22 dec (wens van Techpainter): het hele bovenste blok (datumregel en tabs) blijft bij scrollen staan.
  */
 fun Modifier.stickyTop(tabs: Boolean = false, header: Boolean = false): Modifier = composed {
-    val p = LocalPal.current; val d = LocalDensity.current; val cardA = LocalCardA.current
-    // bovenaan onder de statusbalk en het cameragat (bijv. Pixel), met 4 dp ruimte; daaronder de datumregel, de tabbalk en de zoekrij
-    val top0 = safeTopPx() + with(d) { 4.dp.toPx() }
+    val p = LocalPal.current; val d = LocalDensity.current
+    // 22 dec (wens van Techpainter): het blok staat net onder de statusbalk en het cameragat (bijv. Pixel), zonder extra ruimte;
+    // daaronder de datumregel, de tabbalk en de zoekrij
+    val top0 = safeTopPx()
     val limit = when { header -> top0; tabs -> top0 + Sticky.headH; else -> top0 + Sticky.headH + Sticky.tabH }      // direct onder de tabbalk (die heeft zelf al ruimte onderaan): zo springt de rij niet
-    val natural = remember { floatArrayOf(Float.NaN) }        // plek in de inhoud bij scrollstand 0, t.o.v. de bovenkant van het venster
-    val gutter = with(d) { 14.dp.toPx() }; val gap = with(d) { SEARCH_GAP.toPx() }
+    val natural = remember { floatArrayOf(Float.NaN, 0f) }        // plek in de inhoud bij scrollstand 0, t.o.v. de bovenkant van het venster, en x op het scherm
     // 22 dec: staat er een vaste zoekrij onder de tabbalk, dan loopt het laagje van de tabbalk niet over het zoekveld heen
     if (!tabs && !header) androidx.compose.runtime.DisposableEffect(Unit) { Sticky.searchOn++; onDispose { Sticky.searchOn-- } }
     this.zIndex(if (header) 7f else if (tabs) 6f else 5f)
-        .onGloballyPositioned { c -> natural[0] = c.positionInRoot().y + (Ui.scroll?.value ?: 0) - (Ui.viewport?.top ?: 0f)
+        .onGloballyPositioned { c -> val r = c.positionInRoot(); natural[0] = r.y + (Ui.scroll?.value ?: 0) - (Ui.viewport?.top ?: 0f); natural[1] = r.x
             if (tabs) { Sticky.tabTop = natural[0]; Sticky.tabLimit = limit } }
         .graphicsLayer { val y = natural[0] - (Ui.scroll?.value ?: 0); translationY = if (y.isNaN()) 0f else maxOf(0f, limit - y)
-            if (!tabs && !header) Sticky.searchBottom = (Ui.viewport?.top ?: 0f) + maxOf(limit, if (y.isNaN()) limit else y) + size.height }
-        // 22 dec (wens van Techpainter): alleen zodra de balk blijft staan (je scrolt naar beneden) een zacht, mat laagje erachter, dat onderaan
-        // uitloopt, zodat de tekst eronder niet door de tabnamen en het zoekveld heen loopt; bovenaan de pagina is er geen balk
+            if (!tabs && !header) { val sb = (Ui.viewport?.top ?: 0f) + maxOf(limit, if (y.isNaN()) limit else y) + rowBottom(size.height, d); if (kotlin.math.abs(sb - Sticky.searchBottom) > .5f) Sticky.searchBottom = sb } }
+        // 22 dec (wens van Techpainter): zodra het blok blijft staan (je scrolt naar beneden) wazig glas erachter: de geblurde foto met een
+        // lichte tint (zonder foto de achtergrondkleur). Met een zoekrij loopt het door tot onder die rij, anders tot het lijntje onder de
+        // tabs; daar een korte, zachte uitloop. De drie delen sluiten precies op elkaar aan.
         .drawBehind {
             val sc = Ui.scroll?.value ?: 0
             val y = natural[0] - sc; if (y.isNaN()) return@drawBehind
             // de datumregel staat al op zijn plek: zijn laagje komt op zodra je scrolt
             val stuck = (if (header) sc / 12.dp.toPx() else (limit - y) / 12.dp.toPx()).coerceIn(0f, 1f); if (stuck <= 0f) return@drawBehind
-            val photo = cardA < 1f
-            val c = p.bg.copy(alpha = (if (photo) .9f else 1f) * stuck)      // Android kan de inhoud eronder niet wazig maken: met een foto iets doorzichtig, zonder foto dicht (er valt dan niets te zien behalve tekst die zou mengen)
-            val top = if (tabs || header) -limit else -gap
-            // onder de datumregel alleen een uitloop zolang de tabbalk er nog niet direct onder staat
-            val fade = if ((header && Sticky.tabsStuck(sc)) || (tabs && Sticky.searchOn > 0)) 0f else 36.dp.toPx()      // 22 dec: langere uitloop onder de vaste balk
-            drawRect(c, androidx.compose.ui.geometry.Offset(-gutter, top), Size(size.width + 2 * gutter, size.height - top))
-            if (fade > 0f) drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c, c.copy(alpha = 0f)), size.height, size.height + fade),
-                androidx.compose.ui.geometry.Offset(-gutter, size.height), Size(size.width + 2 * gutter, fade))
+            val origin = Offset(natural[1], (Ui.viewport?.top ?: 0f) + maxOf(limit, y))
+            val short = FROST_FADE.toPx(); val line = TAB_PAD.toPx()
+            when {
+                header -> drawFrost(p, origin, -origin.y, size.height, if (Sticky.tabsStuck(sc)) 0f else short, stuck)
+                tabs -> if (Sticky.searchOn > 0) drawFrost(p, origin, 0f, size.height, 0f, stuck) else drawFrost(p, origin, 0f, size.height - line, line, stuck)
+                else -> drawFrost(p, origin, 0f, rowBottom(size.height, this), short, stuck)
+            }
         }
 }
+/** korte uitloop onder het glas */
+val FROST_FADE = 10.dp
+/** ruimte onder het lijntje van de tabbalk */
+val TAB_PAD = 10.dp
+/** onderkant van de zoekrij zelf (zonder treffers), met een klein randje */
+private fun rowBottom(h: Float, d: androidx.compose.ui.unit.Density): Float =
+    with(d) { (if (Sticky.rowH > 0f && Sticky.rowH < h) Sticky.rowH else h - 8.dp.toPx()) + 4.dp.toPx() }
+
+/** 22 dec: markeert de zoekrij zelf (veld en knoppen) binnen een vaste zoekrij met treffers eronder. */
+fun Modifier.stickyRow(): Modifier = composed {
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Sticky.rowH = 0f } }
+    this.onSizeChanged { Sticky.rowH = it.height.toFloat() }
+}
+
+/**
+ * 22 dec (Techpainter: zoeken was traag): de grote lijst filtert pas als je even stopt met typen; leegmaken werkt meteen.
+ * [read] wordt buiten de compositie gelezen, zodat het scherm zelf niet bij elke letter opnieuw opbouwt.
+ */
+@Composable fun debounced(ms: Long = 160, read: () -> String): String {
+    var v by remember { mutableStateOf(read()) }
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow(read).collectLatest { n -> if (n.isBlank() || ms <= 0 || android.os.Build.FINGERPRINT == "robolectric") v = n else { kotlinx.coroutines.delay(ms); v = n } }
+    }
+    return v
+}
+/** Een eigen herteken-bereik: wat hierin gelezen wordt, bouwt alleen dit stuk opnieuw op. */
+@Composable fun Scoped(content: @Composable () -> Unit) { content() }
 
 /**
  * Venster (Dialog) met invoervelden: het venster krimpt boven het toetsenbord in plaats van te verschuiven.

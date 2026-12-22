@@ -356,14 +356,15 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
             db.placeToday(sl.habit.id, others.getOrNull(to)?.habit?.id, others.getOrNull(to - 1)?.habit?.id); AppStore.introAct(); Ui.commit(ctx); Feedback.haptic(view)
         }
         val tName = tr("without_time")
-        Box(Modifier.zIndex(if (dragId == k) 1f else 0f).onGloballyPositioned { rows[k] = it.fullRect() }
+        // 22 dec: de veer op het buitenste vak (dat schuift in de kolom); op het binnenste vak zag hij nooit dat de regel opschoof
+        Box(Modifier.springPlace(dragId == null).zIndex(if (dragId == k) 1f else 0f).onGloballyPositioned { rows[k] = it.fullRect() }
             .then(if (readOnly) Modifier else dragOf(k, { rows[k] }, { dropIn(ids, k) }) { to -> if (to != i) place(to) })          // 5.10: Leef vandaag als: de volgorde van de persoon staat vast
             .semantics { customActions = buildList {
                 if (!readOnly && i > 0) add(CustomAccessibilityAction(tr("move_up")) { place(i - 1); true })
                 if (!readOnly && i < ids.lastIndex) add(CustomAccessibilityAction(tr("move_down")) { place(i + 1); true })
                 addAll(blockActions("untimed", tName))
             } }
-        ) { Box(Modifier.lifted(k) { rows[k] }.springPlace(dragId == null).doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = true, iconSlot = parts.untimed.any { !it.habit.icon.isNullOrEmpty() }, readOnly = readOnly) { toggled(sl, it) } } }
+        ) { Box(Modifier.lifted(k) { rows[k] }.doneFade(date, sl)) { TodayCard(sl, date, canCheck, framed = true, iconSlot = parts.untimed.any { !it.habit.icon.isNullOrEmpty() }, readOnly = readOnly) { toggled(sl, it) } } }
     }
 
     Box(Modifier.fillMaxWidth().onGloballyPositioned { origin = it.positionInRoot() }
@@ -375,9 +376,19 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
             }
         }) {
         Column(Modifier.fillMaxWidth()) {
-            visible.forEachIndexed { bi, b ->
-                if (bi > 0) Spacer(Modifier.height(gap))
-                key(b) {
+            // 22 dec (Techpainter: bij afvinken versprongen de balkjes): een groep die leeg raakt (bijv. de laatste geplande habit naar Gedaan)
+            // krimpt nu met dezelfde veer weg in plaats van ineens te verdwijnen; de ruimte ervoor krimpt mee
+            val reducedB = rememberReducedMotion()
+            db.settings.blocks.forEach { b -> key(b) {
+                val bi = visible.indexOf(b)
+                androidx.compose.animation.AnimatedVisibility(bi >= 0,
+                    enter = if (reducedB) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically(DoneMove.spring(), expandFrom = Alignment.Top) + androidx.compose.animation.fadeIn(tween(DoneMove.FADE)),
+                    exit = if (reducedB) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically(DoneMove.spring(), shrinkTowards = Alignment.Top) + androidx.compose.animation.fadeOut(tween(DoneMove.FADE))) {
+                Column(Modifier.fillMaxWidth()) {
+                    val gapNow by androidx.compose.animation.core.animateDpAsState(if (bi > 0) gap else 0.dp, if (reducedB) tween(0) else DoneMove.spring(), label = "ruimte")
+                    Spacer(Modifier.height(gapNow))
+                    val bi = maxOf(bi, 0)
+
                     // het blok met de gesleepte regel ligt bovenop de andere blokken
                     val front = dragId == "block:$b" || (b == "tasks" && dragId?.startsWith("task:") == true) || (b == "untimed" && parts.untimed.any { it.id == dragId })
                     // 5.8: groepen groeien en krimpen zacht mee als een habit naar of uit Gedaan gaat (de rest schuift mee)
@@ -492,8 +503,9 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                             }
                         }
                     }
-                }
-            }
+                
+                } }
+            } }
         }
     }
 }

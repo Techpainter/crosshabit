@@ -3388,4 +3388,16 @@ class AppUiTest {
         assertNull(db.overridePerson(today)); assertNull(db.lastPerson())
         tab("Dag"); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle(); rule.onNodeWithTag("leef-als-terug").assertDoesNotExist()
     }
+
+    /** 22 dec (wens van Techpainter): een persoon openen (de vorige gaat dicht) houdt "Leef als" van die persoon in beeld. */
+    @Test fun persoonOpenen_leefAlsBlijftInBeeld() {
+        show(); tab("Inspiratie")
+        rule.onAllNodesWithTag("persoon-kop")[0].performClick(); rule.waitForIdle()
+        rule.runOnIdle { Ui.scroll?.dispatchRawDelta(500f) }; rule.waitForIdle()
+        val heads = rule.onAllNodesWithTag("persoon-kop")
+        val i = (1 until heads.fetchSemanticsNodes().size).first { heads[it].fetchSemanticsNode().boundsInRoot.top > Sticky.searchBottom + 40f }
+        heads[i].performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        val top = heads[i].fetchSemanticsNode().boundsInRoot.top
+        assertTrue("kop onder de zoekrij ($top, zoekrij ${Sticky.searchBottom})", top >= Sticky.searchBottom - 1f)
+    }
 }

@@ -148,4 +148,44 @@ class ParityShots {
             rule.runOnIdle { Ui.scroll?.dispatchRawDelta(-5000f) }; tab("Day")
         }
     }
+
+    /** 22 dec: glas bovenin en doorzichtige kaarten met de foto wazig erachter (licht en donker). */
+    @Test fun glas() {
+        val darwin = db.persons.first { it.key == "darwin" }
+        db.settings.bgImage = 100; db.settings.bgCards = 40; db.startOverride(darwin.id, today()); AppStore.save()
+        for (t in listOf("light", "dark")) {
+            db.settings.theme = t; AppStore.save()
+            if (t == "light") show() else rule.runOnIdle { Ui.commit(app) }
+            rule.waitUntil(5000) { rule.onAllNodesWithTag("achtergrond", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(5000) { Frost.img != null }
+            rule.mainClock.advanceTimeBy(3000); shot("glas-$t")
+            rule.runOnIdle { Ui.scroll?.dispatchRawDelta(500f) }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(500); shot("glas-$t-dag-scroll")
+            rule.runOnIdle { Ui.scroll?.dispatchRawDelta(-5000f) }
+            tab("Habits"); rule.mainClock.advanceTimeBy(500); shot("glas-$t-hab"); rule.runOnIdle { Ui.scroll?.dispatchRawDelta(700f) }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(500); shot("glas-$t-scroll")
+            rule.runOnIdle { Ui.scroll?.dispatchRawDelta(-5000f) }; tab("Day")
+        }
+    }
+
+    /** Diagnose: posities van alle regels per frame tijdens afvinken. */
+    @Test fun afvinkSprong() {
+        show(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(2000)
+        val names = listOf("Take a warm bath", "Write in your journal", "Go for a walk", "Do a calm yoga session", "Lie under your infrared blanket", "Read a book", "Call the dentist", "Buy a birthday card", "Work in undisturbed blocks with full attention", "Take a walk along a familiar route", "Rest in the afternoon", "Play a game with someone in the evening")
+        fun tops(): Map<String, Float> = names.mapNotNull { n -> rule.onAllNodesWithText(n, substring = true).fetchSemanticsNodes().firstOrNull()?.let { n to it.boundsInRoot.top } }.toMap()
+        val out = StringBuilder()
+        for (target in listOf(0, 1, 0, 0)) {
+            val boxes = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Checkbox))
+            val nodes = boxes.fetchSemanticsNodes(); if (nodes.size <= target) break
+            out.append("--- tik op checkbox $target (van ${nodes.size})\n")
+            rule.mainClock.autoAdvance = false
+            boxes[target].performClick()
+            var prev = tops()
+            for (f in 0 until 120) {
+                rule.mainClock.advanceTimeBy(16); val now = tops()
+                for ((k, v) in now) { val o = prev[k] ?: continue; if (kotlin.math.abs(v - o) > 12f) out.append("f$f ${k.take(22)}: $o -> $v\n") }
+                prev = now
+            }
+            rule.mainClock.autoAdvance = true; rule.waitForIdle()
+        }
+        File(out.toString().let { File("/home/claude/work/job/out/sprong.txt").also { f -> f.writeText(it) } }.path)
+    }
 }

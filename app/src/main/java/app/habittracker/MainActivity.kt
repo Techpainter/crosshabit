@@ -148,19 +148,17 @@ fun dayCheck(ctx: android.content.Context) {
     val bgPath = androidx.compose.runtime.remember(minute, Backdrop.version, AppStore.version, Ui.clock) { Backdrop.current(ctx, minute) }
     val cardA = if (bgPath != null) 1f - AppStore.db.settings.bgCards / 100f else 1f
     val pal = if (bgPath != null) p.copy(surface = p.surface.copy(alpha = cardA), dateBg = p.dateBg.copy(alpha = cardA), menuBg = p.menuBg) else p
-    Box(Modifier.fillMaxSize().background(p.bg)) { BgLayer(bgPath, AppStore.db.settings.bgImage) }
+    Box(Modifier.fillMaxSize().background(p.bg).onSizeChanged { Frost.screenW = it.width.toFloat(); Frost.screenH = it.height.toFloat() }) { BgLayer(bgPath, AppStore.db.settings.bgImage) }
     androidx.compose.runtime.CompositionLocalProvider(LocalPal provides pal, LocalCardA provides cardA) {
     Box(Modifier.fillMaxSize().then(if (bgPath != null) Modifier.drawBehind {
-            // bovenaan loopt de achtergrondkleur zacht over in de foto, achter datum en tabs (geen vlak, geen rand)
-            // 22 dec (wens van Techpainter): langer, zodat de tabnamen (wit en groen) ook met de foto op 100 % leesbaar blijven: tot onder
-            // de tabbalk blijft hij dicht, daarna loopt hij zacht uit; de tabbalk blijft bij scrollen bovenaan, de overgang dus ook
+            // 22 dec (wens van Techpainter): bovenaan wazig glas (geblurde foto met een lichte tint) achter datum en tabs, tot het lijntje
+            // onder de tabs, met daar een korte, zachte overgang naar de scherpe foto; de tabbalk blijft bij scrollen staan, het glas dus ook
             val y = Sticky.tabTop - (Ui.scroll?.value ?: 0); val vt = Ui.viewport?.top ?: 0f
             val tb = if (y.isNaN() || Sticky.tabH <= 0f) 110.dp.toPx() else vt + maxOf(Sticky.tabLimit, y) + Sticky.tabH
-            val tail = 190.dp.toPx(); val end = tb + tail
-            val a = floatArrayOf(.8f, .66f, .5f, .35f, .22f, .12f, .05f, .015f, 0f)      // lange, geleidelijke uitloop
-            val stops = arrayOf(0f to p.bg.copy(alpha = .9f)) + a.mapIndexed { i, v -> (tb + tail * i / (a.size - 1)) / end to p.bg.copy(alpha = v) }
-            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(*stops, endY = end),
-                size = Size(size.width, end))
+            val line = TAB_PAD.toPx()
+            // 22 dec (Techpainter): bovenaan even lang als bij scrollen: met een zoekrij (Habits, Inspiratie, Voortgang) tot onder die rij
+            if (Sticky.searchOn > 0 && Sticky.searchBottom > tb) drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, Sticky.searchBottom, FROST_FADE.toPx())
+            else drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, tb - line, line)
         } else Modifier), contentAlignment = Alignment.TopCenter) {
         val scroll = rememberScrollState(); Ui.scroll = scroll
         // Eerst de randen (statusbalk, navigatiebalk én toetsenbord), dan pas scrollen: zo eindigt het zichtbare scrollgebied boven het
@@ -173,7 +171,7 @@ fun dayCheck(ctx: android.content.Context) {
             .windowInsetsPadding(WindowInsets.ime)
             .onGloballyPositioned { Ui.viewport = it.boundsInRoot() }
             .then(if (Ui.overlay != null) Modifier.clearAndSetSemantics { } else Modifier).verticalScroll(scroll)
-            .windowInsetsPadding(WindowInsets.statusBars).padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 14.dp)) {
+            .windowInsetsPadding(WindowInsets.statusBars).padding(start = 14.dp, end = 14.dp, top = 0.dp, bottom = 14.dp)) {      // 22 dec: het bovenste blok net onder de camera
             Box(Modifier.stickyTop(header = true).onSizeChanged { Sticky.headH = it.height.toFloat() }) {
                 Header(settingsOpen = tab == 4, onSettings = { if (tab == 4) SettingsGroups.pulse++; tab = 4; Ui.fb = ""; Ui.openSwipe = null }) { if (tab != 0) { tab = 0; Ui.openSwipe = null } } }
             Quote()

@@ -109,7 +109,7 @@ object InspoDrag {
 
     InspoToolbar(filter) { addingFolder = true }
     if (addingFolder) NewFolderRow { addingFolder = false }
-    val query = InspoDrag.query.trim()
+    val query = debounced { InspoDrag.query.trim() }      // 22 dec (Techpainter: zoeken was traag): de lijst filtert pas na een korte pauze in het typen
     LaunchedEffect(query.isEmpty()) { if (query.isEmpty()) InspoDrag.searchOpen.clear() }
     // 5.12 (gelijk aan web): bij sortering Handmatig een korte uitleg over slepen, tot je een keer gesleept hebt
     if (query.isEmpty() && db.settings.sort == "manual" && !DeviceHints.seen(ctx, "drag-habits")) Muted(tr("manual_sort_drag_hint"),

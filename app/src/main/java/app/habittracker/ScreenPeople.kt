@@ -95,7 +95,9 @@ import kotlinx.coroutines.launch
     val open = Ui.openPersons                                               // 5.6: meerdere personen tegelijk open; blijft open bij wisselen van tabblad
     var editing by remember { mutableStateOf<String?>(null) }             // inline: alleen naam en rol
     // 5.1: één compacte kopregel: zoekbalk, sorteericoon en de ronde plusknop (de grote kaart "Persoon toevoegen" is weg)
-    var query by rememberSaveable { mutableStateOf("") }
+    val qs = rememberSaveable { mutableStateOf("") }
+    // 22 dec (Techpainter: zoeken was traag): de lijst filtert pas als je even stopt met typen; het zoekveld zelf reageert meteen
+    val query = debounced { qs.value }
     var searchFocused by remember { mutableStateOf(false) }
     // 5.7: bij zoeken staan de gevonden personen open; wat je dan dichtklapt onthouden we tot de zoekvraag verandert
     val foldedInSearch = remember { mutableStateListOf<String>() }
@@ -103,15 +105,16 @@ import kotlinx.coroutines.launch
     val multi = HabitImport.isMultiLine(query.trim())
     val view = androidx.compose.ui.platform.LocalView.current
     fun runImport(): Boolean {
-        val e = ImportFlow.persons(ctx, query.trim())
-        if (e == null) { query = ""; foldedInSearch.clear(); Feedback.haptic(view) } else Ui.fb = e
+        val e = ImportFlow.persons(ctx, qs.value.trim())
+        if (e == null) { qs.value = ""; foldedInSearch.clear(); Feedback.haptic(view) } else Ui.fb = e
         return e == null
     }
     // 22 dec (wens van Techpainter): de treffers vullen de hele breedte; in- en uitklappen en sorteren blijven bovenaan naast het zoekveld
     val visible = db.sortedPersons(if (query.isBlank() || multi) db.persons.toList() else db.persons.filter { personMatches(it, query.trim(), db.lang) })
     val allOpen = visible.isNotEmpty() && visible.all { it.id in open }
-    Box(Modifier.stickyTop().fillMaxWidth().padding(bottom = 8.dp)) {
-        PeopleSearch(query, multi, { searchFocused = it }, { runImport() }, Modifier.fillMaxWidth(), trailing = {
+    Box(Modifier.stickyTop().fillMaxWidth().padding(bottom = 8.dp)) { Scoped {
+        val live = qs.value
+        PeopleSearch(live, HabitImport.isMultiLine(live.trim()), { searchFocused = it }, { runImport() }, Modifier.fillMaxWidth(), trailing = {
             // 5.8 (punt 15): alle personen in- of uitklappen, links van het sorteericoon (zelfde knop als in Maand)
             // 22 dec (gelijk aan web): inklappen pas als alle zichtbare personen open zijn; anders gaan ze allemaal open
             FoldAllButton(allOpen, enabled = query.isBlank() || multi, tag = "personen-alles") {
@@ -123,7 +126,7 @@ import kotlinx.coroutines.launch
             // 5.13 (gelijk aan web): na toevoegen meteen naar die persoon, met de melding "… toegevoegd"
             Ui.setPersonOpen(pr.id, true); foldedInSearch.clear(); PersonJump.to(pr.id); PersonBar.justAdded = pr.id
             Feedback.haptic(view); Ui.scope?.launch { Ui.toast(tr("0_added", pr.name(AppStore.dbRaw.lang))) }
-        }, onJump = { id -> query = ""; foldedInSearch.clear(); Ui.setPersonOpen(id, true); PersonJump.to(id) }) { query = it; foldedInSearch.clear() }
+        }, onJump = { id -> qs.value = ""; foldedInSearch.clear(); Ui.setPersonOpen(id, true); PersonJump.to(id) }) { qs.value = it; foldedInSearch.clear() } }
         // 5.12 (gelijk aan web, D4): geen groene knop "Persoon toevoegen" meer; toevoegen gaat via het zoekveld (de stippelrij)
     }
     // nieuwe persoon: dezelfde compacte rij als bewerken, direct onder de kopregel; daarna habits in de kaart zelf
@@ -246,6 +249,22 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
         kotlinx.coroutines.delay(80); scrollUnderSearch(cardCoords[0], 8f * jumpDensity.density); kotlinx.coroutines.delay(if (reduced) 0 else 300)      // 22 dec: net onder de zoekbalk
         if (reduced) { ring = true; kotlinx.coroutines.delay(900); ring = false }
         else { grow.animateTo(1.035f, androidx.compose.animation.core.tween(200)); grow.animateTo(1f, androidx.compose.animation.core.tween(320)) }
+    }
+    // 22 dec (wens van Techpainter): een persoon openen sluit de vorige; schuift daardoor alles omhoog, dan blijft deze kaart staan waar hij was
+    // (en altijd onder de vaste zoekrij), zodat "Leef als …" in beeld blijft in plaats van meteen door te schuiven naar de habits
+    var prevOpen by remember { mutableStateOf(isOpen) }
+    LaunchedEffect(isOpen) {
+        val opened = isOpen && !prevOpen; prevOpen = isOpen
+        if (!opened || PersonJump.id == person.id) return@LaunchedEffect
+        val sc = Ui.scroll ?: return@LaunchedEffect
+        val start = cardCoords[0]?.takeIf { it.isAttached }?.let { c -> c.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y } ?: return@LaunchedEffect
+        val target = maxOf(start, Sticky.searchBottom + 8f * jumpDensity.density)
+        val end = System.nanoTime() + 600_000_000L
+        while (System.nanoTime() < end) {
+            androidx.compose.runtime.withFrameNanos { }
+            val top = cardCoords[0]?.takeIf { it.isAttached }?.let { c -> c.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y } ?: break
+            val d = top - target; if (d < -0.5f) sc.dispatchRawDelta(d)
+        }
     }
     Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).bringIntoViewRequester(bring).onGloballyPositioned { cardCoords[0] = it }.graphicsLayer { scaleX = grow.value; scaleY = grow.value }
         .glassCard(p, RoundedCornerShape(16.dp), p.surface, if (ring) androidx.compose.foundation.BorderStroke(2.dp, p.sage) else null).testTag("persoon-kaart")) {
@@ -437,8 +456,12 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(400); if (list.isEmpty()) list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { RoleModels.list } }
     LaunchedEffect(focused || query.isNotBlank()) { if ((focused || query.isNotBlank()) && list.isEmpty()) list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { RoleModels.list } }
     val q = if (multi) "" else query.trim()
-    val own = db.persons.map { RoleModels.Own(it.id, it.name(db.lang), it.about(db.lang)) }
-    val res = RoleModels.hits(list, own, q, db.lang, 3)
+    // 22 dec (Techpainter: zoeken was traag): de eigen personen één keer per wijziging, het doorzoeken van alle rolmodellen op de achtergrond
+    val own = remember(AppStore.version, db.lang) { db.persons.map { RoleModels.Own(it.id, it.name(db.lang), it.about(db.lang)) } }
+    val sync = android.os.Build.FINGERPRINT == "robolectric"
+    var res by remember { mutableStateOf(RoleModels.Result(emptyList(), false)) }
+    if (sync) res = RoleModels.hits(list, own, q, db.lang, 3)
+    else LaunchedEffect(list, own, q) { val lang = db.lang; res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { RoleModels.hits(list, own, q, lang, 3) } }
     val open = focused && q.isNotEmpty()
     val hintKey = "search-hint-rolmodel-zoekveld"
     val hintOn = remember { !DeviceHints.seen(ctx, hintKey) }
@@ -457,7 +480,7 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
         Ui.commit(ctx); onQuery(""); focusManager.clearFocus(); onAdded(pr)
     }
     Column(modifier) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Row(Modifier.fillMaxWidth().stickyRow(), verticalAlignment = Alignment.Top) {
         // 5.10: bevat de tekst een regeleinde (geplakt), dan groeit het veld (tot 6 regels), geldt de limiet van 60 niet en importeert Enter
         OutlinedTextField(query, { onQuery(if (it.trim().contains('\n')) it.take(ImportFlow.MAX_CHARS) else it.take(60)) },
             Modifier.weight(1f).scrollToTopOnFocus().onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) }.testTag("personen-zoekveld"), singleLine = false, maxLines = 6,
