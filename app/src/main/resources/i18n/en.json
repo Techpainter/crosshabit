@@ -1125,5 +1125,11 @@
  "agenda_ics_status_0_1": "{0} · today {1} appointments",
  "agenda_ics_missing": "The file can no longer be read. Choose it again.",
  "agenda_remove": "Remove",
- "agenda_nothing": "No appointments found in this file."
+ "agenda_nothing": "No appointments found in this file.",
+ "day_hint_short": "Tap a header to fold or unfold. Hold to drag.",
+ "day_done_empty": "Nothing done yet today.",
+ "day_done_empty_day": "Nothing done on this day.",
+ "chip_todo": "To-do",
+ "todo_planned_for": "Planned for {0}",
+ "todo_view": "View"
 }

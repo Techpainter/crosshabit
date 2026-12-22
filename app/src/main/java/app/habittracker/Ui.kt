@@ -151,8 +151,8 @@ object DayFonts {
     const val HAND = "hand"; const val STANDARD = "standard"
     fun family(font: String): FontFamily = if (font == STANDARD) FontFamily.Default else HandFont
     fun scale(font: String): Float = if (font == STANDARD) 0.76f else 1f
-    /** Oude keuzes ("serif" uit 5.5) worden het standaardlettertype; alles wat onbekend is: handschrift. */
-    fun migrate(stored: String?): String = when (stored) { STANDARD, "serif" -> STANDARD; else -> HAND }
+    /** 5.13 (gelijk aan web): alleen een bewaard "hand" blijft het handschrift; al het andere (ook "serif" uit 5.5) wordt het standaardlettertype. */
+    fun migrate(stored: String?): String = if (stored == HAND) HAND else STANDARD
 }
 
 @Composable fun AppTheme(content: @Composable () -> Unit) {

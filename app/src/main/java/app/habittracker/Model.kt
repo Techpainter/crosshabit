@@ -195,8 +195,8 @@ class Settings(var lang: String = "nl", var paused: Boolean = false,
                var quotes: Boolean = false,          // 4.5: quote-blok alleen na tik op de aanhalingstekens bovenaan
                /** 5.5: weergave dagplanning: "compact" (standaard bij een nieuwe installatie) of "large" (vervangt Icoongrootte en Tekstgrootte uit 5.4). */
                var dayView: String = "compact",
-               /** Lettertype van de dagplanning: "hand" (handgeschreven, standaard) of "standard" (5.6: het lettertype van de rest van de app; vervangt Noto Serif). */
-               var dayFont: String = "hand",
+               /** Lettertype van de dagplanning: "hand" (handgeschreven) of "standard" (5.13: de standaard) (5.6: het lettertype van de rest van de app; vervangt Noto Serif). */
+               var dayFont: String = "standard",       // 5.13 (gelijk aan web): Standaard is de standaardwaarde
                /** 5.5: aantal keer dat de app is geopend, voor de uitleg in Dag (alleen de eerste 5 openingen). */
                var introOpens: Int = 0,
                /** 5.6: hoe vaak je in Dag een habit of groep hebt gesleept of een groep hebt in- of uitgeklapt terwijl de uitleg er stond. Bij 2 verdwijnt de uitleg definitief. */
@@ -343,6 +343,8 @@ class Db(
          * Voorbeeld: 10 december -> 1 november; 1 januari -> 1 december van het jaar ervoor.
          */
         fun keepFrom(today: String): String = LocalDate.parse(today).withDayOfMonth(1).minusMonths(1).toString()
+        /** 5.13 (gelijk aan web): de uitleg over slepen staat er alleen bij de eerste opening (daarna in Instellingen). */
+        const val INTRO_SHOW = 1
         const val INTRO_OPENS = 5      // 5.5: nieuwe installatie in de taal van het toestel
     }
     fun addMissingDefaults() {

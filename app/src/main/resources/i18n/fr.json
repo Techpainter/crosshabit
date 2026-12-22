@@ -1125,5 +1125,11 @@
  "agenda_ics_status_0_1": "{0} · aujourd'hui {1} rendez-vous",
  "agenda_ics_missing": "Le fichier n'est plus lisible. Choisis-le à nouveau.",
  "agenda_remove": "Supprimer",
- "agenda_nothing": "Aucun rendez-vous trouvé dans ce fichier."
+ "agenda_nothing": "Aucun rendez-vous trouvé dans ce fichier.",
+ "day_hint_short": "Touche un titre pour replier ou déplier. Maintiens pour déplacer.",
+ "day_done_empty": "Rien de fait aujourd’hui.",
+ "day_done_empty_day": "Rien de fait ce jour-là.",
+ "chip_todo": "Tâche",
+ "todo_planned_for": "Prévu pour {0}",
+ "todo_view": "Voir"
 }

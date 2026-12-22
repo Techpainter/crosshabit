@@ -1125,5 +1125,11 @@
  "agenda_ics_status_0_1": "{0} · vandaag {1} afspraken",
  "agenda_ics_missing": "Het bestand is niet meer te lezen. Kies het opnieuw.",
  "agenda_remove": "Verwijderen",
- "agenda_nothing": "Geen afspraken gevonden in dit bestand."
+ "agenda_nothing": "Geen afspraken gevonden in dit bestand.",
+ "day_hint_short": "Tik op een kop om in of uit te klappen. Houd vast om te slepen.",
+ "day_done_empty": "Nog niets gedaan vandaag.",
+ "day_done_empty_day": "Niets gedaan op deze dag.",
+ "chip_todo": "To-do",
+ "todo_planned_for": "Gepland voor {0}",
+ "todo_view": "Bekijk"
 }

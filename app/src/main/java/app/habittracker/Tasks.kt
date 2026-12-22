@@ -61,7 +61,7 @@ fun taskProblemText(problem: String?): String? = when (problem) {
  * (voortgang "2/5" of een aantal); [badgeDesc] is hoe de schermlezer dat uitspreekt.
  */
 @Composable fun FoldHeader(title: String, badge: String, open: Boolean, modifier: Modifier = Modifier, actions: List<CustomAccessibilityAction> = emptyList(),
-                           icon: List<String>? = null, badgeDesc: String = badge, onToggle: () -> Unit) {
+                           icon: List<String>? = null, badgeDesc: String = badge, day: Boolean = false, onToggle: () -> Unit) {
     val p = LocalPal.current
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
         .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button) { AppStore.introAct(); onToggle() }   // geen tikanimatie; 5.6: telt voor de uitleg (H1)
@@ -73,8 +73,15 @@ fun taskProblemText(problem: String?): String? = when (problem) {
         Text(if (open) "▾" else "▸", color = p.muted, fontSize = 16.sp, modifier = Modifier.width(22.dp))
         // met icoon (Archief): alleen het icoon, de schermlezer zegt de naam
         if (icon != null) SvgPaths(icon, 24.dp, p.ink, 1.9f)
-        else Text(title, color = p.ink, fontSize = DayTokens.of(AppStore.db.settings.dayView).headSp.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        Muted("  $badge", 13.sp)
+        else {
+            // 5.13 (gelijk aan web): in Dag (To-do's, Gedaan) kleiner maar vet, of in het handschrift als dat gekozen is
+            val head = DayTokens.of(AppStore.db.settings.dayView).headSp
+            val hand = day && AppStore.db.settings.dayFont == DayFonts.HAND
+            Text(title, color = p.ink, fontSize = (if (hand) Math.round(head * 1.1f).toFloat() else if (day) Math.round(head * 0.82f).toFloat() else head).sp,
+                fontFamily = if (hand) DayFonts.family(DayFonts.HAND) else null, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false))
+        }
+        if (badge.isNotEmpty() && !day) Muted("  $badge", 13.sp)        // 5.13 (gelijk aan web): in Dag geen tellertjes naast To-do's en Gedaan
     }
 }
 
@@ -92,14 +99,15 @@ fun taskProblemText(problem: String?): String? = when (problem) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         val doneCount = all.count { date in it.completions }          // 5.10: afgevinkte to-do's staan in Gedaan; de teller telt ze nog wel mee
         FoldHeader(tr("tasks_title"), "$doneCount/${all.size}", open, Modifier.weight(1f).then(headerDrag), headerActions,
-            badgeDesc = tr("0_of_1_done", doneCount, all.size)) {
+            badgeDesc = tr("0_of_1_done", doneCount, all.size), day = true) {
             db.settings.tasksOpen = !open; if (open) Ui.taskEdit = null; Ui.commit(ctx)
         }
         // zelfde afstand tot de rand als de vinkrondjes eronder (CheckCard: 8dp), dus precies eronder uitgelijnd
         // 5.6: ook zichtbaar als Taken is ingeklapt; tikken klapt Taken dan open en begint een nieuwe taak
         Box(Modifier.padding(end = 8.dp)) { AddTaskButton { if (!db.settings.tasksOpen) { db.settings.tasksOpen = true; Ui.commit(ctx) }; Ui.taskEdit = "new" } }
     }
-    if (open) tasks.forEach { task ->
+    // 5.13 (gelijk aan web, 19 dec): to-do's met een tijd staan tussen de geplande habits; hier alleen die zonder tijd (en een to-do die je bewerkt)
+    if (open) tasks.filter { it.dueTime == null || Ui.taskEdit == it.id }.forEach { task ->
         val i = loose.indexOf(task)
         key(task.id) {
             if (Ui.taskEdit == task.id) TaskEditor(task, date)
@@ -113,7 +121,8 @@ fun taskProblemText(problem: String?): String? = when (problem) {
                     }
                 },
                 onNameClick = { Ui.taskEdit = task.id }, nameLabel = tr("edit"),
-                onToggle = { db.toggleTask(task.id, today) }, onToggled = { nowDone -> DoneMove.moved(scope, "$date|task:${task.id}", nowDone, reduced); Ui.commit(ctx) }, middle = { TaskTime(task) }) } }
+                onToggle = { db.toggleTask(task.id, today) }, onToggled = { nowDone -> DoneMove.moved(scope, "$date|task:${task.id}", nowDone, reduced); Ui.commit(ctx) },
+                middle = { TaskDeadline(task); if (task.dueTime == null) TaskClock(task) else TaskTime(task) }) } }
         }
     }
     // nieuwe taak: het invoerveld komt onder de laatste taak
@@ -140,6 +149,7 @@ fun taskProblemText(problem: String?): String? = when (problem) {
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable private fun TaskEditor(task: Task?, date: String) {
     val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db; val keyboard = LocalSoftwareKeyboardController.current
+    val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf(task?.text ?: "") }; var error by remember { mutableStateOf<String?>(null) }
     // 5.8: optionele tijd en de dag (vandaag of later); bij bewerken de huidige waarden
     val now = today()
@@ -159,7 +169,8 @@ fun taskProblemText(problem: String?): String? = when (problem) {
         if (task == null) db.addTask(text, day, time)?.let { it.deadline = deadline }
         else { db.editTask(task.id, text); db.setTaskTime(task.id, time); db.task(task.id)?.deadline = deadline; if (task.active) db.setTaskDay(task.id, day, now) }
         Ui.taskEdit = null; Ui.commit(ctx)
-        if (day != date) Ui.fb = tr("to_do_planned_on_0", Days.label(day, now, db.lang))
+        // 5.13 (gelijk aan web, briefing 5): gepland voor een andere dag: melding met de datum en "Bekijk" (zet Dag op die dag); minstens 5 s
+        if (day != date) scope.launch { if (Ui.toast(tr("todo_planned_for", Days.longLabel(day, now, db.lang)), tr("todo_view"), TODO_TOAST_MS)) { selectDay(day); Ui.commit(ctx) } }
     }
     val label = if (task == null) tr("new_to_do") else tr("edit_to_do")
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).bringIntoViewRequester(bring).onSizeChanged { size = it }) {
@@ -200,9 +211,10 @@ fun taskProblemText(problem: String?): String? = when (problem) {
                     contentAlignment = Alignment.Center) { Text("✕", color = p.muted, fontSize = 13.sp) }
             }
         }
+        // 5.13 (gelijk aan web): Annuleren links, Opslaan rechts
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn("✓  " + tr("save"), primary = true, enabled = text.isNotBlank()) { save() }
             Btn(tr("cancel")) { Ui.taskEdit = null }
+            Btn("✓  " + tr("save"), primary = true, enabled = text.isNotBlank()) { save() }
         }
     }
 }
@@ -218,7 +230,7 @@ fun taskProblemText(problem: String?): String? = when (problem) {
     val doneToday = date == now && now in task.completions
     CheckCard(task.text, true, canCheck = date == now && task.active, style = CardStyle.Task,
         onNameClick = if (doneToday) ({ menu = true }) else null, nameLabel = if (doneToday) task.text + ": " + tr("todo_undo_done") else null,
-        onToggle = { db.toggleTask(task.id, now) }, onToggled = { nowDone -> DoneMove.moved(scope, "$date|task:${task.id}", nowDone, reduced); Ui.commit(ctx) }, middle = { TaskTime(task) })
+        onToggle = { db.toggleTask(task.id, now) }, onToggled = { nowDone -> DoneMove.moved(scope, "$date|task:${task.id}", nowDone, reduced); Ui.commit(ctx) }, middle = { TaskDeadline(task); TaskTime(task) })
     SheetHost(menu) {
         BottomSheet("gedaan-todo-menu", task.text, { menu = false }) {
             SheetAction(tr("todo_undo_done"), Modifier.testTag("todo-terug")) {
@@ -231,7 +243,6 @@ fun taskProblemText(problem: String?): String? = when (problem) {
 }
 
 @Composable private fun TaskTime(task: Task) {
-    TaskDeadline(task)
     val t = task.dueTime ?: return; val s = AppStore.db.settings; val d = DayTokens.of(s.dayView); val p = LocalPal.current
     Text(t, color = p.ink.copy(alpha = if (task.done) .55f else .8f), fontFamily = dayFontFamily(s.dayFont),
         fontSize = (d.taskSp * dayFontScale(s.dayFont) * .82f).sp, modifier = Modifier.padding(horizontal = 6.dp))
@@ -263,3 +274,31 @@ val TRASH = listOf("M4.5 7h15", "M9.5 7V4.5h5V7", "M6.5 7l.9 12.2a1.5 1.5 0 0 0 
 val ARCHIVE = listOf("M3.5 4.5h17v4.5h-17z", "M5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V9", "M10 12.5h4")
 /** Terugzetten uit het archief: doos met pijl omhoog. */
 val UNARCHIVE = listOf("M3.5 4.5h17v4.5h-17z", "M5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V9", "M12 17.5v-6", "M9.5 14l2.5-2.5 2.5 2.5")
+
+/** 5.13 (gelijk aan web, 19 dec): klokje met plus bij een to-do zonder tijd; een tijd kiezen zet hem tussen de geplande habits. */
+@Composable private fun TaskClock(task: Task) {
+    val p = LocalPal.current; val ctx = LocalContext.current
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { pickTime(ctx, null) { tm -> AppStore.db.setTaskTime(task.id, tm); Ui.commit(ctx) } }
+        .semantics { contentDescription = tr("add_time") + ": " + task.text }.testTag("taak-klok"), contentAlignment = Alignment.Center) {
+        SvgPaths(CLOCK_PLUS, 20.dp, p.muted, 1.7f)
+    }
+}
+
+/** 5.13 (gelijk aan web, 19 dec): een to-do met een tijd tussen de geplande habits: kleinere tekst, chip To-do en de tijd (tik = andere tijd). */
+@Composable fun TimedTask(task: Task, date: String) {
+    val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db; val now = today()
+    val scope = rememberCoroutineScope(); val reduced = rememberReducedMotion()
+    CheckCard(task.text, task.done, canCheck = date == now, style = CardStyle.Flat, small = true, modifier = Modifier.testTag("geplande-taak"),
+        onNameClick = { Ui.taskEdit = task.id; db.settings.tasksOpen = true; Ui.commit(ctx) }, nameLabel = tr("edit"),
+        onToggle = { db.toggleTask(task.id, now) }, onToggled = { nowDone -> DoneMove.moved(scope, "$date|task:${task.id}", nowDone, reduced); Ui.commit(ctx) }) {
+        TaskDeadline(task)
+        RowChip(tr("chip_todo"))
+        Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { pickTime(ctx, task.dueTime) { tm -> db.setTaskTime(task.id, tm); Ui.commit(ctx) } }
+            .semantics { contentDescription = tr("change_time_0", task.dueTime ?: "") }.padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+            Text(task.dueTime ?: "", color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+        }
+    }
+}
+
+/** 5.13 (gelijk aan web): zo lang blijft "Gepland voor …" minstens staan. */
+const val TODO_TOAST_MS = 5000L

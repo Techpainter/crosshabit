@@ -40,7 +40,7 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 31 | 18 dec | `be46440` | Achtergronden: zelf een beeld kiezen in de persoonskaart, tekst Vergrendeld weg | Inspiratie | open |
 | 32 | 18 dec | `408b5d6` | Achtergronden: tweede tik zet een beeld vast tot middernacht | Achtergronden | open |
 | 33 | 19 dec | `11e2920` | Tab Maand heet nu Voortgang (Progress) | Voortgang | klaar (5.12) |
-| 34 | 19 dec | `8a490d4` | Dag: kopjes Gepland en Ongepland als klokje en gestippelde cirkel | Dag | open |
+| 34 | 19 dec | `8a490d4` | Dag: kopjes Gepland en Ongepland als klokje en gestippelde cirkel | Dag | klaar (5.13, vervangen door het greepje) |
 | 35 | 19 dec | `883428a` | Vandaag-knop en habitkaarten in Inspiratie donkerder beige, theatericoon zonder rondje | Inspiratie | open |
 | 36 | 19 dec | `f694662` | Achtergrond en persoonskaart delen één klok op de minuut; kaart volgt een andere venstermaat | Inspiratie | open |
 | 37 | 19 dec | `281c7b9` | Zoekveld over de hele breedte met nieuwe tekst; uitleg over plakken bovenaan de zoeklijst tijdens typen | Habits | open |
@@ -52,7 +52,7 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 43 | 19 dec | `3b46347` | Voortgang: filter Actief en Gepauzeerd, grijsblauwe rand om gekozen map, kopbalk in mapkleur, kalender neutraal behalve afgevinkt, lagere bredere blokjes | Voortgang | open |
 | 44 | 19 dec | `6da1ac4` | Dag: naar links vegen haalt een habit alleen uit deze dag (rood vlak Verwijderen, Ongedaan maken) | Dag | open |
 | 45 | 19 dec | `fa07e49` | Dag: nu-lijn tussen de geplande habits met links het huidige tijdstip | Dag | klaar (5.13) |
-| 46 | 19 dec | `07c7829` | To-do's: klokje met plus geeft een tijd; met tijd staan ze tussen de geplande habits met chip To-do; kleinere tekst voor to-do's | Dag | open |
+| 46 | 19 dec | `07c7829` | To-do's: klokje met plus geeft een tijd; met tijd staan ze tussen de geplande habits met chip To-do; kleinere tekst voor to-do's | Dag | klaar (5.13) |
 | 47 | 19 dec | `06d2db2` | To-do's: deadline naast Tijd en Dag; datum klein links van het rondje, rood als hij voorbij is | Dag | open |
 | 48 | 19 dec | `5fb813e` | Leef als: blijft aan tot je hem zelf uitzet; Mezelf laat de schakelaar aan; de knop Leef als alleen als iemands schakelaar aan staat; pauzeregel opent Habits | Dag | open |
 | 49 | 19 dec | `9b9fb0e` | Personen: tik op de avatar om een icoon te kiezen; wisselen tussen Avatar en Icoon, wat je het laatst kiest staat op de kaart | Inspiratie | open |
@@ -70,7 +70,7 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 61 | 19 dec | `325f981` | Leef als: alleen de dag van de persoon, met onderaan een regel naar Mezelf voor je eigen afspraken en To-do's | Inspiratie | open |
 | 62 | 19 dec | `886ca63` | Inspiratie: geen dagknoppen en geen bewerken bij personen; boekenplank met geschreven vinkje; één persoon tegelijk open; eigen foto's wisselen elke 10 minuten en zijn vast te zetten; overnemen is meteen actief | Inspiratie | open |
 | 63 | 19 dec | `d6cbf6d` | To-do's in plaats van Taken; vlagje bij de deadline; afspraak aantikken toont de notities of een korte melding; zoeken springt naar een habit of persoon die er al staat | Inspiratie | open |
-| 64 | 19 dec | `3e38f3a` | Dag: groepen met een greepje in plaats van klokje en stippelrondje, ingeklapt met de iconen; Voortgang filtert zoals Habits; Instellingen: zelden gebruikte groepen inklapbaar, tekst bij exporteren zonder categorieën | Voortgang | open |
+| 64 | 19 dec | `3e38f3a` | Dag: groepen met een greepje in plaats van klokje en stippelrondje, ingeklapt met de iconen; Voortgang filtert zoals Habits; Instellingen: zelden gebruikte groepen inklapbaar, tekst bij exporteren zonder categorieën | Voortgang | deels (5.13: greepje en ingeklapte regel met iconen; Voortgang-filter en Instellingen nog open) |
 | 65 | 19 dec | `24d7457` | Alle kaarten volgen de doorzichtigheid, lichte blur op alles wat half doorzichtig is, zachte overgang bovenaan in plaats van blur achter de tabs; CLAUDE.md en open punten bijgewerkt | — | n.v.t. (alleen web of documentatie) |
 | 66 | 19 dec | `7f11525` | Open punten: versie 25 voor Android | — | n.v.t. (alleen web of documentatie) |
 | 67 | 19 dec | `384e842` | Habitkaart: geen Vandaag meer, alleen de tijd verticaal in het midden | Habits | open |
@@ -110,7 +110,7 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 101 | 20 dec | `8aeec67` | Glasrandje ook op mappen, Today, kaarten in Voortgang en habits bij personen | Voortgang | open |
 | 102 | 20 dec | `877c39e` | Habit bij een persoon toevoegen met een tik op de naam | Inspiratie | open |
 | 103 | 20 dec | `58aa0e5` | Glasrandje in Dag, grotere avatar met glasrand zonder lijn, kleinere vette koppen To-do's en Gedaan, grijsblauwe Today-knop | Inspiratie | open |
-| 104 | 20 dec | `11edfe1` | Telling naast To-do's en Gedaan optisch gecentreerd | Dag | open |
+| 104 | 20 dec | `11edfe1` | Telling naast To-do's en Gedaan optisch gecentreerd | Dag | n.v.t. (geen telling meer naast To-do's en Gedaan) |
 | 105 | 20 dec | `2e49512` | Pijltjes voor vorige en volgende dag in de Today-knop | Dag | open |
 | 106 | 20 dec | `8f557e8` | Today-knop smaller, breed genoeg voor Gisteren en Morgen | Dag | open |
 | 107 | 20 dec | `6ad11f1` | Alleen bovenin een licht randje, schakelaar laat balk stil, vegen vanaf het icoon, tijd in het icoonvak, vaste breedte dagenbalk, doorzichtige mappen zonder kleur, duidelijkere schaduw, personen met licht randje | Inspiratie | open |
@@ -122,9 +122,9 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 113 | 20 dec | `6a86135` | Knop Mezelf met licht randje bovenin in plaats van een lijn | Dag | open |
 | 114 | 20 dec | `342435e` | Once zet de habit meteen eenmalig in vandaag | Habits | open |
 | 115 | 20 dec | `a3ef6e7` | Geen uitlegballon meer bij de agendaschakelaar; de melding onderin blijft | Dag | open |
-| 116 | 20 dec | `7b464d4` | Voortgangsbalk als glazen buisje | Voortgang | open |
+| 116 | 20 dec | `7b464d4` | Voortgangsbalk als glazen buisje | Voortgang | klaar (5.13) |
 | 117 | 20 dec | `801bfe8` | Voortgangsbalk: licht randje bovenin op de vulling in plaats van een glanslijntje | Voortgang | open |
-| 118 | 20 dec | `23791ca` | Geen inschattingschips, geen tellertjes in Dag (behalve de voortgang), geen lijntjes tussen geplande habits | Voortgang | open |
+| 118 | 20 dec | `23791ca` | Geen inschattingschips, geen tellertjes in Dag (behalve de voortgang), geen lijntjes tussen geplande habits | Voortgang | deels (5.13: geen tellertjes in Dag; inschattingschips nog nakijken) |
 | 119 | 20 dec | `7770774` | Eigen To-do's ook zichtbaar bij Leef als; Today-knop verzonken beige | Dag | open |
 | 120 | 20 dec | `1d8538b` | Today met verloop onderaan donkerder, ingedrukte lijn tussen geplande habits, geen ondoorzichtige vlakken in Instellingen | Instellingen | open |
 | 121 | 20 dec | `e5dfda5` | Taalkeuze in Instellingen ook doorzichtig | Instellingen | open |
@@ -203,3 +203,11 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | W8 | Agenda: lokale Fossify-afspraken via een .ics-bestand of een map met back-ups, naast gesynchroniseerde agenda's | klaar (5.13) |
 | W9 | Voortgang: elk afgevinkt tijdstip telt, deels afgevinkte dag naar verhouding (web dfc21aa) | klaar (5.13) |
 | W10 | Avatars en achtergronden in Android | deels |
+
+## Ook gelijkgetrokken (gevonden met de schermen naast elkaar, 22 dec)
+- Gedaan staat er altijd, leeg met "Nog niets gedaan vandaag." (web e89e813)
+- De uitleg over slepen alleen bij de eerste opening, korte tekst (web 14 dec)
+- Standaard lettertype in Dag is Standaard (web 14 dec)
+- Lege vinkrondjes met de grijze rand van web; chip als pil van 44 breed
+- To-do: klokje met plus zonder tijd; to-do met tijd tussen de geplande habits met chip To-do, effen regel; Annuleren links, Opslaan rechts; "Gepland voor …" met Bekijk
+- W11 (wens van Techpainter, 22 dec): de ingeklapte regel met iconen heeft hetzelfde verloop als de habits (ook op web) | klaar (5.13)

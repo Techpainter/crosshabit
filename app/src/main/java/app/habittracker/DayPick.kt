@@ -61,6 +61,17 @@ object Days {
         val d = LocalDate.parse(key)
         return d.format(DateTimeFormatter.ofPattern(if (d.year != LocalDate.parse(todayKey).year) "d MMMM yyyy" else "d MMMM", loc(lang)))
     }
+    /** 5.13 (gelijk aan web): "zaterdag 12 december" (met jaartal als het niet dit jaar is), voor "Gepland voor …". */
+    fun longLabel(key: String, todayKey: String, lang: String): String {
+        val d = LocalDate.parse(key); val y = d.year != LocalDate.parse(todayKey).year
+        val pat = when (lang) {
+            "en" -> if (y) "EEEE MMMM d yyyy" else "EEEE MMMM d"
+            "de" -> if (y) "EEEE d. MMMM yyyy" else "EEEE d. MMMM"
+            "es" -> if (y) "EEEE d 'de' MMMM 'de' yyyy" else "EEEE d 'de' MMMM"
+            else -> if (y) "EEEE d MMMM yyyy" else "EEEE d MMMM"
+        }
+        return d.format(DateTimeFormatter.ofPattern(pat, loc(lang)))
+    }
     /** Volledige datum voor de schermlezer. */
     fun spoken(key: String, lang: String): String = LocalDate.parse(key).format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", loc(lang)))
     fun shift(key: String, n: Long): String = LocalDate.parse(key).plusDays(n).toString()

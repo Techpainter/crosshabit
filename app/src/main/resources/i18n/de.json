@@ -1125,5 +1125,11 @@
  "agenda_ics_status_0_1": "{0} · heute {1} Termine",
  "agenda_ics_missing": "Die Datei ist nicht mehr lesbar. Wähle sie erneut.",
  "agenda_remove": "Entfernen",
- "agenda_nothing": "Keine Termine in dieser Datei gefunden."
+ "agenda_nothing": "Keine Termine in dieser Datei gefunden.",
+ "day_hint_short": "Tippe auf eine Überschrift zum Ein- oder Ausklappen. Halten zum Ziehen.",
+ "day_done_empty": "Heute noch nichts erledigt.",
+ "day_done_empty_day": "An diesem Tag nichts erledigt.",
+ "chip_todo": "To-do",
+ "todo_planned_for": "Geplant für {0}",
+ "todo_view": "Ansehen"
 }

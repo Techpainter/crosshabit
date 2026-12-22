@@ -716,6 +716,10 @@ class AppUiTest {
         up()
     }.also { rule.waitForIdle() }
     private fun top(text: String) = rule.onAllNodesWithText(text).onFirst().fetchSemanticsNode().boundsInRoot.top
+    /** 5.13 (gelijk aan web): het greepje van Gepland of Ongepland (de naam staat alleen nog in de beschrijving). */
+    private fun grip(name: String) = rule.onNode(hasTestTag("groep-greep") and SemanticsMatcher("kop $name") {
+        it.config.getOrNull(SemanticsProperties.ContentDescription)?.any { d -> d.startsWith("$name,") } == true })
+    private fun gripTop(name: String) = grip(name).fetchSemanticsNode().boundsInRoot.top
 
     @Test fun vandaag_blokken_zonderTijdSlepenBinnenBlok_kaderVerplaatstHeleBlok_klokjeMetPlus() {
         show()
@@ -911,7 +915,7 @@ class AppUiTest {
     @Test @Config(qualifiers = "w400dp-h640dp-mdpi")
     fun ongepland_slepen_halfBuitenBeeld_lijntjeBijDeVinger() {
         db.moveBlocks(listOf("timed", "tasks", "untimed"))
-        db.settings.dayView = "large"          // de 5.4-maten: zo valt de groep onderaan zeker half uit beeld
+        db.settings.dayView = "large"; db.settings.dayFont = "hand"          // de 5.4-maten: zo valt de groep onderaan zeker half uit beeld
         for (i in 1..6) db.createHabit("Los $i", null, ALL_DAYS, null).also { db.setActive(it.id, true) }
         show(); rule.waitForIdle()
         val names = db.todayParts(today(), ALL).untimed.map { it.habit.name("nl") }
@@ -1003,17 +1007,19 @@ class AppUiTest {
         rule.onNodeWithContentDescription("Mail opruimen").performClick(); rule.waitForIdle()
         rule.onNodeWithContentDescription("Gepland, 1 van 2 gedaan", substring = true).assertExists(); rule.onNodeWithText("1/4").assertExists()
         // inklappen: regels weg, stand bewaard
-        rule.onNodeWithText("Gepland").performClick(); rule.waitForIdle()
+        grip("Gepland").performClick(); rule.waitForIdle()
         assertFalse(db.settings.timedOpen); rule.onNodeWithText("Wandelen").assertDoesNotExist()
-        rule.onNodeWithText("Ongepland").performClick(); rule.waitForIdle()
+        grip("Ongepland").performClick(); rule.waitForIdle()
         assertFalse(db.settings.untimedOpen); rule.onNodeWithText("Water drinken").assertDoesNotExist()
         assertFalse(Json.readV2(org.json.JSONObject(saved()))!!.settings.timedOpen)
         shot("22-groepen-ingeklapt")
         // de kop van Ongepland versleept de hele groep boven Gepland
-        longDrag(rule.onNodeWithText("Ongepland"), top("Gepland") - top("Ongepland") - 20f)
+        longDrag(grip("Ongepland"), gripTop("Gepland") - gripTop("Ongepland") - 20f)
         assertTrue(db.settings.blocks.indexOf("untimed") < db.settings.blocks.indexOf("timed"))
-        assertTrue(top("Ongepland") < top("Gepland"))
-        rule.onNodeWithText("Gepland").performClick(); rule.onNodeWithText("Ongepland").performClick(); rule.waitForIdle()
+        assertTrue(gripTop("Ongepland") < gripTop("Gepland"))
+        // 5.13 (gelijk aan web): ingeklapt een regel met de iconen; tikken daarop klapt ook open
+        rule.onAllNodesWithTag("groep-ingeklapt").assertCountEquals(2)
+        grip("Gepland").performClick(); rule.onAllNodesWithTag("groep-ingeklapt").onFirst().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Wandelen").assertExists(); rule.onNodeWithText("Water drinken").assertExists()
     }
 
@@ -1023,7 +1029,9 @@ class AppUiTest {
         val bar = rule.onAllNodesWithContentDescription("Voortgang").onLast()
         fun barPixel(): Int { rule.waitForIdle(); val b = bar.fetchSemanticsNode().boundsInRoot; return pixel(b.left + 3f, b.center.y) }   // melding erboven verschuift de balk
         val normal = barPixel()
-        assertEquals("standaardkleur", LightPal.acc.toArgb(), normal)
+        // 5.13 (gelijk aan web): een glazen buisje; in het midden ligt de kleur dicht bij de accentkleur
+        val acc = LightPal.acc.toArgb()
+        assertTrue("standaardkleur (${Integer.toHexString(normal)})", listOf(16, 8, 0).all { sh -> kotlin.math.abs(((normal shr sh) and 255) - ((acc shr sh) and 255)) <= 28 })
         bar.performTouchInput { down(center); advanceEventTime(1000); up() }; rule.waitForIdle()
         assertFalse("kort indrukken doet niets", db.settings.rainbow)
         bar.performTouchInput { down(center) }; rule.mainClock.advanceTimeBy(3200); rule.waitForIdle()
@@ -2157,7 +2165,7 @@ class AppUiTest {
     @Test fun d_weergaveEnLettertype_vierCombinaties_proportioneel_alleenDag() {
         show()
         rule.onNodeWithTag("dag-icoon").assertExists()
-        assertEquals("nieuwe installatie: Compact", "compact", db.settings.dayView); assertEquals("hand", db.settings.dayFont)
+        assertEquals("nieuwe installatie: Compact", "compact", db.settings.dayView); assertEquals("5.13 (gelijk aan web): Standaard", "standard", db.settings.dayFont)
         val gh = sizes("large", "hand"); shot("64a-dag-groot-handgeschreven")
         val gs = sizes("large", "standard"); shot("64b-dag-groot-standaard")
         val ch = sizes("compact", "hand"); shot("64c-dag-compact-handgeschreven")
@@ -2220,7 +2228,7 @@ class AppUiTest {
         db.settings.dayFont = "standard"; AppStore.save()
         val o = Json.writeV2(db); o.getJSONObject("settings").put("dayFont", "serif")                // zoals 5.5 het bewaarde
         assertEquals("standard", Json.readV2(o)!!.settings.dayFont)
-        assertEquals("hand", DayFonts.migrate("iets")); assertEquals("standard", DayFonts.migrate("serif"))
+        assertEquals("standard", DayFonts.migrate("iets")); assertEquals("standard", DayFonts.migrate("serif")); assertEquals("hand", DayFonts.migrate("hand"))
     }
 
     @Test fun e_inspiratie_zoeken_persoonOpenen_toevoegen_geenSprong_zoektermBlijft() {
@@ -2371,7 +2379,8 @@ class AppUiTest {
     @Test fun h_dagHint_alleenEersteVijfOpeningen_bestaandeGebruikerNiet() {
         assertEquals("nieuwe installatie: eerste opening", 1, db.settings.introOpens); assertTrue(AppStore.introThisOpening)
         show(); rule.onNodeWithText("Tik op een kop", substring = true).assertExists()
-        for (i in 2..5) { reload(); assertTrue("opening $i", AppStore.introThisOpening) }
+        // 5.13 (gelijk aan web, 14 dec): alleen de eerste opening; de teller loopt nog door tot 5 (voor oudere versies)
+        for (i in 2..5) { reload(); assertFalse("opening $i", AppStore.introThisOpening) }
         reload(); assertFalse("zesde opening: weg", AppStore.introThisOpening); assertEquals(5, db.settings.introOpens)
         reload(); assertFalse("blijvend weg", AppStore.introThisOpening)
         // een 5.4-gebruiker (geen teller in de gegevens) ziet hem niet
@@ -2605,7 +2614,7 @@ class AppUiTest {
             assertEquals(fresh.settings.dayView, d.settings.dayView); assertEquals(fresh.settings.dayFont, d.settings.dayFont)
             assertEquals(fresh.settings.theme, d.settings.theme); assertFalse(d.settings.rainbow); assertTrue(d.settings.monthOpen.isEmpty())
             assertEquals("taal volgt de telefoon (Robolectric: Engels)", I18n.deviceLang(android.content.res.Resources.getSystem().configuration.locales[0]), d.lang)
-            assertEquals("uitleg weer vanaf het begin", opening, d.settings.introOpens); assertEquals(0, d.settings.introActs); assertTrue(AppStore.introThisOpening)
+            assertEquals("uitleg weer vanaf het begin", opening, d.settings.introOpens); assertEquals(0, d.settings.introActs); assertEquals("5.13: uitleg alleen bij de eerste opening", opening == 1, AppStore.introThisOpening)
             assertEquals("evenveel standaardpersonen als bij een nieuwe installatie", fresh.persons.size, d.persons.size)
         }
         check(1)
@@ -2661,9 +2670,9 @@ class AppUiTest {
         show()
         val hint = "Tik op een kop"
         rule.onNodeWithText(hint, substring = true).assertExists()
-        rule.onNodeWithText("Gepland", substring = true).performClick(); rule.waitForIdle()
+        grip("Gepland").performClick(); rule.waitForIdle()
         assertEquals(1, db.settings.introActs); rule.onNodeWithText(hint, substring = true).assertExists()
-        rule.onNodeWithText("Gepland", substring = true).performClick(); rule.waitForIdle()
+        grip("Gepland").performClick(); rule.waitForIdle()
         rule.onNodeWithText(hint, substring = true).assertDoesNotExist()
         assertEquals(Db.INTRO_ACTS, db.settings.introActs); assertEquals(Db.INTRO_OPENS, db.settings.introOpens)
         reload(); assertFalse("ook na opnieuw openen weg", AppStore.introThisOpening)
@@ -2674,13 +2683,12 @@ class AppUiTest {
     @Test fun h56_uitleg_slepenTeltMee_tellerBewaard() {
         show()
         val hint = "Tik op een kop"
-        val header = rule.onNodeWithText("Gepland", substring = true)
+        val header = grip("Gepland")
         val action = header.fetchSemanticsNode().config[SemanticsActions.CustomActions].first { "omlaag" in it.label }
         rule.runOnIdle { action.action() }; rule.waitForIdle()
         assertEquals(1, db.settings.introActs)
-        reload(); assertEquals("teller bewaard", 1, db.settings.introActs); assertTrue(AppStore.introThisOpening)
-        rule.onNodeWithText(hint, substring = true).assertExists()
-        rule.onNodeWithText("Gepland", substring = true).performClick(); rule.waitForIdle()
+        // 5.13 (gelijk aan web): de uitleg staat er alleen bij de eerste opening; de teller blijft bewaard
+        reload(); assertEquals("teller bewaard", 1, db.settings.introActs); assertFalse(AppStore.introThisOpening)
         rule.onNodeWithText(hint, substring = true).assertDoesNotExist()
     }
 
@@ -2753,6 +2761,7 @@ class AppUiTest {
     /** 5.6.1 punt 2: twee gelijke fontkaarten met vaste hoogte; voorbeeldwoorden en namen exact op één lijn; Groot = groter woord, zelfde kaart. Alle talen. */
     /** 5.9 (7a): lettertype als twee even grote pillen naast elkaar in elke taal, met één voorbeeld eronder dat groter wordt bij Groot. */
     @Test fun font59_pillenGelijk_voorbeeldEronder_alleTalen() {
+        db.settings.dayFont = "hand"; AppStore.save()
         show(); tab("Instellingen")
         fun b(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         var compact = 0f

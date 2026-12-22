@@ -878,7 +878,7 @@ class LogicTest {
         assertNull(m.persons.firstOrNull { it.key == "kant" }); assertEquals("Mijn blokken", m.habit(blok.id)!!.name("nl"))
         assertEquals("oud 5.4-icoon wordt het nieuwe", STD_HABIT_BY_KEY[oudKey]!!.emoji, m.habit(oud.id)!!.icon)
         assertEquals("zelf gekozen icoon blijft", "🦄", m.habit(eigen.id)!!.icon)
-        assertEquals("Tekstgrootte Klein → Compact", "compact", m.settings.dayView); assertEquals("hand", m.settings.dayFont)
+        assertEquals("Tekstgrootte Klein → Compact", "compact", m.settings.dayView); assertEquals("5.13 (gelijk aan web): zonder keuze Standaard", "standard", m.settings.dayFont)
         assertEquals("bestaande gebruiker: geen uitleg", Db.INTRO_OPENS, m.settings.introOpens)
         assertTrue(m.habits.all { it.pickedFrom == null })
         // idempotent: nogmaals laden en migreren verandert niets

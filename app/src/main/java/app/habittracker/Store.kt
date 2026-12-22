@@ -69,8 +69,8 @@ object AppStore {
             d
         } else Db.seeded(I18n.deviceLang(ctx.resources.configuration.locales[0]))      // 5.5: nieuwe installatie volgt de taal van het toestel (anders Engels)
         _db.addMissingDefaults()
-        introThisOpening = _db.settings.introOpens < Db.INTRO_OPENS      // 5.5: telt deze opening van de app
-        if (introThisOpening) _db.settings.introOpens++
+        introThisOpening = _db.settings.introOpens < Db.INTRO_SHOW       // 5.13 (gelijk aan web): de uitleg alleen bij de eerste opening
+        if (_db.settings.introOpens < Db.INTRO_OPENS) _db.settings.introOpens++
         rt = Json.readRuntime(p.getString(KEY_RT, null))
         if (_db.settings.exportNag == 0L) _db.settings.exportNag = System.currentTimeMillis()      // 5.8: telt vanaf het eerste gebruik
         save()

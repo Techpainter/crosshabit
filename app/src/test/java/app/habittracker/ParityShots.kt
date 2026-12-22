@@ -1,0 +1,66 @@
+package app.habittracker
+
+import android.app.Application
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.LocalDate
+
+/** Schermen met dezelfde gegevens als de webschermafbeeldingen (390 × 844, Engels, 13:00), om naast elkaar te leggen. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w390dp-h844dp-xhdpi")
+class ParityShots {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    private val app: Application get() = ApplicationProvider.getApplicationContext()
+    private val out = File(System.getProperty("user.dir"), "build/parity").apply { mkdirs() }
+    private val db get() = AppStore.dbRaw
+
+    @Before fun setUp() {
+        PersonBar.active = null; Ui.open.clear(); Ui.openPersons.clear(); Ui.overlay = null; Ui.day = null; Ui.taskEdit = null; Ui.fb = ""
+        app.getSharedPreferences("habit-tracker", 0).edit().clear().commit(); app.getSharedPreferences("device-ui", 0).edit().clear().commit()
+        AppStore.resetForTests(app); db.setLang("en"); Feedback.init(app)
+        Backdrop.choice = null; Agenda.icsSource = null; TestClock.minute = 13 * 60
+        val folder = { k: String -> db.folders.firstOrNull { it.key == k }?.id }
+        val all = (1..7).toSet()
+        val own = listOf(Triple("Take a warm bath", "🛁", "09:00"), Triple("Write in your journal", "📓", "11:30"), Triple("Go for a walk", "🚶", "15:00"),
+            Triple("Do a calm yoga session", "🧘", null), Triple("Lie under your infrared blanket", "♨️", null), Triple("Read a book", "📚", null))
+        val ids = own.map { (n, ic, t) -> db.createHabit(n, t, all, null).also { it.icon = ic; it.folderId = folder("rest") ?: it.folderId; db.setActive(it.id, true) }.id }
+        val start = LocalDate.now(Reminders.zone).minusDays(18)
+        for (d in 0 until 18) ids.forEachIndexed { i, id -> if (((d + 1) * 7 + i * 5) % 10 < 6) db.toggleCheck(id, start.plusDays(d.toLong()).toString()) }
+        db.addTask("Call the dentist", today()); db.addTask("Buy a birthday card", today())
+        AppStore.save()
+    }
+    private fun shot(name: String) {
+        rule.waitForIdle()
+        val v = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(android.graphics.Canvas(bmp))
+        File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+    private fun show() = rule.setContent { AppTheme { HabitApp() } }
+    private fun tab(name: String) { rule.onAllNodesWithContentDescription(name).onFirst().performClick(); rule.waitForIdle() }
+
+    @Test fun schermen() {
+        show(); shot("day-light")
+        tab("Habits"); shot("habits-light")
+        tab("Inspiration"); shot("insp-light")
+        tab("Progress"); shot("prog-light")
+        rule.runOnIdle { db.settings.theme = "dark"; Ui.commit(app) }
+        tab("Day"); shot("day-dark")
+        // een to-do met een tijd en Ongepland ingeklapt
+        rule.runOnIdle { db.settings.theme = "light"; db.setTaskTime(db.activeTasks().first().id, "14:00"); db.settings.untimedOpen = false; Ui.commit(app) }
+        rule.waitForIdle(); shot("day2-light")
+    }
+}

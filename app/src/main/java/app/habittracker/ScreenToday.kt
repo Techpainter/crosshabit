@@ -28,6 +28,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -192,7 +196,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     val agenda = if (trying != null) emptyList() else remember(date, Agenda.version, Agenda.on, Ui.clock) { Agenda.itemsOn(ctx, date) }
     TodayList(open, parts, doneSlots, date, !future, toggled, showTasks = date >= now, readOnly = trying != null, openTasks = openTasks, doneTasks = doneTasks, allTasks = dayTasks, agenda = agenda)
     // 5.5: de uitleg staat er alleen tijdens de eerste 5 keer dat de app wordt geopend; wie 5.4 al had, ziet hem niet meer
-    if (AppStore.introThisOpening) Muted(tr("tap_a_header_to_fold_or"), 11.sp, Modifier.padding(top = 6.dp))
+    if (AppStore.introThisOpening) Muted(tr("day_hint_short"), 11.sp, Modifier.padding(top = 6.dp))
 }
 
 /**
@@ -215,11 +219,23 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
             }
         }
     }.semantics { contentDescription = tr("progress"); stateDescription = "$done/$total" }, contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(p.line).drawBehind {
-            if (total <= 0) return@drawBehind
-            val w = size.width * done / total
-            if (rainbow) drawRect(Brush.horizontalGradient(colors, 0f, size.width), size = Size(w, size.height))
-            else drawRect(p.acc, size = Size(w, size.height))
+        // 5.13 (gelijk aan web, 20 dec): een glazen buisje: doorzichtige goot met schaduw binnenin, glanzende vulling met een licht randje bovenin
+        Box(Modifier.fillMaxWidth().height(10.dp).drawBehind {
+            val r = CornerRadius(size.height / 2); val px = 1.dp.toPx()
+            drawRoundRect(if (p.dark) Color.White.copy(alpha = .06f) else Color.White.copy(alpha = .35f), cornerRadius = r)
+            clipPath(Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, r)) }) {
+                drawRect(Brush.verticalGradient(listOf(if (p.dark) Color.Black.copy(alpha = .6f) else Color(0x40281E0F), Color.Transparent), 0f, 3.5f * px), size = Size(size.width, 3.5f * px))
+                drawRect(if (p.dark) Color.White.copy(alpha = .08f) else Color.White.copy(alpha = .6f), Offset(0f, size.height - px), Size(size.width, px))
+                if (total > 0 && done > 0) {
+                    val w = (size.width * done / total).coerceAtMost(size.width)
+                    clipPath(Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, w, size.height, r)) }) {
+                        if (rainbow) drawRect(Brush.horizontalGradient(colors, 0f, size.width), size = Size(w, size.height))
+                        else drawRect(Brush.verticalGradient(0f to lerp(p.acc, Color.White, .3f), .55f to p.acc, 1f to lerp(p.acc, Color.Black, .15f), startY = 0f, endY = size.height), size = Size(w, size.height))
+                        drawRect(Color.White.copy(alpha = .6f), size = Size(w, 1.5f * px))
+                        drawRect(Color.Black.copy(alpha = .12f), Offset(0f, size.height - 1.5f * px), Size(w, 1.5f * px))
+                    }
+                }
+            }
         })
     }
 }
@@ -245,7 +261,8 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     var target by remember { mutableStateOf<(() -> Pair<Int, Float>?)?>(null) }   // dé neerzetberekening van de huidige sleep
     val gap = 12.dp; val half = with(density) { gap.toPx() / 2f }; val rowGap = with(density) { 3.dp.toPx() }
     val tasks = openTasks                  // 5.8: de to-do's van de gekozen dag (met tijd eerst); 5.10: alleen de open, de afgevinkte staan in Gedaan
-    val visible = db.settings.blocks.filter { when (it) { "timed" -> parts.timed.isNotEmpty() || agenda.isNotEmpty(); "untimed" -> parts.untimed.isNotEmpty(); "done" -> done.isNotEmpty() || doneTasks.isNotEmpty(); else -> showTasks } }
+    val visible = db.settings.blocks.filter { when (it) { "timed" -> parts.timed.isNotEmpty() || agenda.isNotEmpty() || openTasks.any { it.dueTime != null }; "untimed" -> parts.untimed.isNotEmpty(); "done" -> true;          // 5.13 (gelijk aan web): Gedaan staat er altijd, leeg met een korte regel
+ else -> showTasks } }
 
     /**
      * Meetpunt van het gesleepte item (volgt alleen de vinger, ook tijdens meescrollen): omhoog de bovenrand, omlaag de onderrand.
@@ -352,10 +369,12 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                     val outer = Modifier.fillMaxWidth().zIndex(if (front) 1f else 0f).onGloballyPositioned { blockRects[b] = it.fullRect() }
                         .animateContentSize(DoneMove.spring())
                     val inner = Modifier.fillMaxWidth().lifted("block:$b") { blockRects[b] }
-                    /** Kop van een habitgroep: inklapbaar, met voortgang rechts van de naam; lang indrukken = hele groep verslepen. */
+                    /** 5.13 (gelijk aan web, 19 en 20 dec): kop van een habitgroep als greepje (tik = in- of uitklappen, ingedrukt houden = slepen), zonder
+                     *  tellertje; ingeklapt een regel met de iconen van de habits. De naam en de voortgang blijven er voor de schermlezer bij. */
                     @Composable fun GroupHeader(title: String, slots: List<Slot>, open: Boolean, drag: Modifier, onToggle: () -> Unit) {
                         val n = slots.count { db.isChecked(it.habit.id, it.dateOn(date), it.time) }
-                        FoldHeader(title, "$n/${slots.size}", open, drag, blockActions(b, title), badgeDesc = tr("0_of_1_done", n, slots.size), onToggle = onToggle)
+                        val icons = slots.mapNotNull { it.habit.icon?.takeIf { i -> i.isNotEmpty() } }.distinct()
+                        GripHeader(title, "$n/${slots.size}", tr("0_of_1_done", n, slots.size), open, drag, blockActions(b, title), icons, slots.size - icons.size, onToggle)
                     }
                     when (b) {
                         // het hele blok (kop en kader) is de sleepgreep, zoals eerder het kader
@@ -366,20 +385,23 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                                 // 5.12: hele-dag-afspraken uit je agenda als smalle regel boven de geplande habits
                                 if (open) for (a in agenda.filter { it.allDay }) key("ag:" + a.key) { AgendaAllDay(a) }
                                 val timedAgenda = agenda.filter { !it.allDay }
-                                // regels op volgorde van tijd: habits en afspraken door elkaar; en waar de nu-lijn valt (alleen vandaag)
+                                // regels op volgorde van tijd: habits, to-do's met een tijd en afspraken door elkaar; en waar de nu-lijn valt (alleen vandaag)
+                                // 5.13 (gelijk aan web, 19 dec): to-do's met een tijd staan hier met de chip To-do; de volgorde wijzig je alleen met de tijd
+                                fun minOf(t: String?) = if (t != null && Regex("^\\d\\d:\\d\\d$").matches(t)) t.substring(0, 2).toInt() * 60 + t.substring(3).toInt() else 0
                                 val entries = buildList {
-                                    var ai = 0
                                     parts.timed.forEach { sl ->
-                                        val t = Planner.shownTime(AppStore.rt, sl.dateOn(date), sl.habit.id, sl.time, db) ?: sl.time ?: ""
-                                        while (ai < timedAgenda.size && timedAgenda[ai].start < t) add(TimedEntry.Ag(timedAgenda[ai++]))
-                                        add(TimedEntry.Hab(sl, t))
+                                        val on = sl.dateOn(date)
+                                        val t = Planner.shownTime(AppStore.rt, on, sl.habit.id, sl.time, db) ?: sl.time ?: ""
+                                        add(TimedEntry.Hab(sl, t, minOf(t) - if (on < date) 1440 else 0))
                                     }
-                                    while (ai < timedAgenda.size) add(TimedEntry.Ag(timedAgenda[ai++]))
-                                }
-                                val nowHm = if (date == today()) "%02d:%02d".format(rememberMinute() / 60, rememberMinute() % 60) else null
-                                val nowAt = if (nowHm == null) -1 else entries.indexOfFirst { it.time > nowHm }.let { if (it < 0) entries.size else it }
+                                    for (t in tasks) if (t.dueTime != null && Ui.taskEdit != t.id) add(TimedEntry.Todo(t, minOf(t.dueTime)))
+                                    for (a in timedAgenda) add(TimedEntry.Ag(a, minOf(a.start)))
+                                }.sortedBy { it.min }
+                                val nowMin = rememberMinute()
+                                val nowHm = if (date == today()) "%02d:%02d".format(nowMin / 60, nowMin % 60) else null
+                                val nowAt = if (nowHm == null) -1 else entries.count { it.min <= nowMin }
                                 if (open && nowAt == 0 && entries.isNotEmpty()) Box(Modifier.padding(bottom = 6.dp)) { NowLine(nowHm!!) }
-                                if (open && (parts.timed.isNotEmpty() || timedAgenda.isNotEmpty())) Column(Modifier.fillMaxWidth().glassCard(p, RoundedCornerShape(16.dp), p.surface)
+                                if (open && entries.isNotEmpty()) Column(Modifier.fillMaxWidth().glassCard(p, RoundedCornerShape(16.dp), p.surface)
                                     .semantics { contentDescription = tr("habits_with_a_time"); customActions = blockActions(b, tr("with_time")) }
                                     .animateContentSize(DoneMove.spring())) {      // 5.9: kader krimpt met dezelfde veer, de regel blijft zichtbaar tijdens het schuiven
                                     val timedSlot = parts.timed.any { !it.habit.icon.isNullOrEmpty() }       // 5.6.2: één besluit voor de hele groep
@@ -396,11 +418,12 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                                         }
                                     }
                                     // de sleutel om de hele regel (buiten de keuze habit/afspraak), zodat een regel die opschuift dezelfde blijft en kan veren
-                                    for (e in entries) key(if (e is TimedEntry.Hab) e.sl.id else "ag:" + (e as TimedEntry.Ag).a.key) {
+                                    for (e in entries) key(when (e) { is TimedEntry.Hab -> e.sl.id; is TimedEntry.Todo -> "ttask:" + e.t.id; is TimedEntry.Ag -> "ag:" + e.a.key }) {
                                         entry(idx == nowAt) {
                                             when (e) {
                                                 is TimedEntry.Hab -> Box(Modifier.doneFade(date, e.sl)) { TodayCard(e.sl, date, canCheck, framed = false, iconSlot = timedSlot, readOnly = readOnly) { toggled(e.sl, it) } }
                                                 is TimedEntry.Ag -> AgendaRow(e.a)
+                                                is TimedEntry.Todo -> TimedTask(e.t, date)
                                             }
                                         }
                                     }
@@ -417,7 +440,10 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                         "done" -> Box(outer) { Column(inner.doneBlockFade(date, done)) {
                             val dOpen = DoneMove.open
                             FoldHeader(tr("done_group"), "${done.size + doneTasks.size}", dOpen, blockDrag(b), blockActions(b, tr("done_group")),
-                                badgeDesc = "${done.size + doneTasks.size}") { DoneMove.open = !dOpen }
+                                badgeDesc = "${done.size + doneTasks.size}", day = true) { DoneMove.open = !dOpen }
+                            if (dOpen && done.isEmpty() && doneTasks.isEmpty())
+                                Text(tr(if (date == today()) "day_done_empty" else "day_done_empty_day"), color = p.muted, fontSize = 14.sp, lineHeight = 20.sp,
+                                    modifier = Modifier.padding(start = 26.dp, end = 4.dp, top = 2.dp, bottom = 8.dp).testTag("gedaan-leeg"))
                             if (dOpen) Column(Modifier.fillMaxWidth().semantics { contentDescription = tr("habits_done") }) {
                                 val slot = done.any { !it.habit.icon.isNullOrEmpty() }
                                 for (sl in done) key("d:" + sl.id) {
@@ -553,7 +579,7 @@ object DoneMove {
     }
 }
 
-enum class CardStyle { Plain, Framed, Task, Archived }
+enum class CardStyle { Plain, Framed, Task, Archived, Flat }
 
 /**
  * Eén afvinkregel (habit of taak): handgeschreven naam met pennenstreep, rechts het vinkrondje.
@@ -562,7 +588,7 @@ enum class CardStyle { Plain, Framed, Task, Archived }
  */
 @Composable fun CheckCard(name: String, done: Boolean, canCheck: Boolean, style: CardStyle, bold: Boolean = false, state: String? = null, tint: Color? = null, icon: String? = null,
                           iconSlot: Boolean = false, modifier: Modifier = Modifier, onNameClick: (() -> Unit)? = null, nameLabel: String? = null,
-                          onToggle: (() -> Boolean)?, onToggled: (Boolean) -> Unit = {}, middle: @Composable RowScope.() -> Unit = {}) {
+                          onToggle: (() -> Boolean)?, onToggled: (Boolean) -> Unit = {}, small: Boolean = false, middle: @Composable RowScope.() -> Unit = {}) {
     val p = LocalPal.current; val ctx = LocalContext.current; val view = LocalView.current
     val strike = remember { Animatable(if (done) 1f else 0f) }
     val sparkle = remember { Animatable(1f) }      // 5.5: geen schaalanimatie (pop) meer op het vinkje
@@ -586,13 +612,15 @@ enum class CardStyle { Plain, Framed, Task, Archived }
         // gekleurd over de mapkleur, zonder kleur een grijs verloop over de kaartkleur
         CardStyle.Plain -> Modifier.background(tint ?: p.surface).background(Brush.verticalGradient(listOf(p.sheenHi, if (tint != null) p.sheenLo else plainLo(p))))
         CardStyle.Framed, CardStyle.Archived -> Modifier.padding(bottom = 6.dp).glassCard(p, shape, tint ?: p.surface)
+        // 5.13 (gelijk aan web): een to-do met een tijd in het kader van Gepland: effen, zonder verloop
+        CardStyle.Flat -> Modifier.background(tint ?: p.surface)
         // 5.6.2: bij een taak staat de ruimte eronder buiten de veegkaart (Tasks.kt), zodat Bewerken/Verwijderen precies even hoog zijn als het blokje
         CardStyle.Task -> Modifier.glassCard(p, shape, tint ?: p.surface)
     }
     // 5.5: één set maten voor heel Dag (habits, Ongepland en taken): Weergave dagplanning Compact of Groot
     val d = DayTokens.of(AppStore.db.settings.dayView)
     val task = style == CardStyle.Task || style == CardStyle.Archived
-    val fontSize = ((if (task) d.taskSp else d.nameSp) * dayFontScale(AppStore.db.settings.dayFont)).sp
+    val fontSize = ((if (task || small) d.taskSp else d.nameSp) * dayFontScale(AppStore.db.settings.dayFont)).sp
     val lineSp = fontSize.value + 4
     // 5.5: naam en icoon verticaal gecentreerd in het blokje, op één lijn met het vinkrondje
     // 5.6.2: een taak is precies even hoog als een habitblokje (dat heeft rechts een tikvlak van 48dp voor de tijd), ook in Compact
@@ -609,7 +637,7 @@ enum class CardStyle { Plain, Framed, Task, Archived }
             fontWeight = if (bold) FontWeight.Bold else null,
             onTextLayout = { layout = it },
             modifier = Modifier.weight(1f).then(if (onNameClick != null) Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(6.dp))
-                .clickable(role = Role.Button, onClickLabel = nameLabel, onClick = onNameClick) else Modifier)
+                .clickable(role = Role.Button, onClickLabel = nameLabel, onClick = onNameClick).wrapContentHeight(Alignment.CenterVertically) else Modifier)   // 5.13: tekst midden in het tikvlak
                 .padding(top = 2.dp, bottom = 2.dp).drawWithContent {
                 drawContent()
                 val l = layout ?: return@drawWithContent
@@ -645,7 +673,7 @@ enum class CardStyle { Plain, Framed, Task, Archived }
                         drawLine(p.acc.copy(alpha = 1 - s), c + Offset((cos(a) * r1).toFloat(), (sin(a) * r1).toFloat()), c + Offset((cos(a) * r2).toFloat(), (sin(a) * r2).toFloat()), 2.dp.toPx(), StrokeCap.Round)
                     }
                 }
-                .clip(CircleShape).background(if (done) p.acc else if (canCheck) p.surface else p.bg).border(2.dp, if (done) p.acc else p.line, CircleShape), contentAlignment = Alignment.Center) {
+                .clip(CircleShape).background(if (done) p.acc else if (canCheck) p.surface else p.bg).border(2.dp, if (done) p.acc else checkEmpty(p), CircleShape), contentAlignment = Alignment.Center) {
                 if (done) SvgPaths(CHECK, d.tick.dp, p.on, 2.6f)
             }
         }
@@ -707,8 +735,9 @@ fun dayFontScale(font: String) = DayFonts.scale(font)
 /** Klein label in een regel (gelijk aan web .rowchip). */
 @Composable fun RowChip(text: String) {
     val p = LocalPal.current
-    Box(Modifier.clip(RoundedCornerShape(6.dp)).background(p.chipBg).padding(horizontal = 6.dp, vertical = 1.dp)) {
-        Text(text, color = p.chipText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    // 5.13 (gelijk aan web .rowchip): een pil van 44 breed, 6 links en 8 rechts ruimte
+    Box(Modifier.padding(start = 6.dp, end = 8.dp).width(44.dp).clip(RoundedCornerShape(50)).background(p.chipBg).padding(vertical = 1.dp), contentAlignment = Alignment.Center) {
+        Text(text, color = p.chipText, fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Clip, softWrap = false)
     }
 }
 
@@ -726,9 +755,10 @@ fun dayFontScale(font: String) = DayFonts.scale(font)
 }
 
 /** Een regel in het kader met tijden: een habit of een afspraak uit je agenda, met de tijd waarop hij staat. */
-sealed class TimedEntry(val time: String) {
-    class Hab(val sl: Slot, t: String) : TimedEntry(t)
-    class Ag(val a: AgItem) : TimedEntry(a.start)
+sealed class TimedEntry(val time: String, val min: Int) {
+    class Hab(val sl: Slot, t: String, m: Int) : TimedEntry(t, m)
+    class Todo(val t: Task, m: Int) : TimedEntry(t.dueTime ?: "", m)
+    class Ag(val a: AgItem, m: Int) : TimedEntry(a.start, m)
 }
 
 /** Grijs verloop onderaan voor regels zonder kleur (web --plain-lo). */
@@ -744,4 +774,39 @@ fun plainLo(p: Pal): Color = if (p.dark) Color(0f, 0f, 0f, .26f) else Color(70 /
         drawRect(top, androidx.compose.ui.geometry.Offset(0f, -w), androidx.compose.ui.geometry.Size(size.width, w))
         drawRect(bottom, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Size(size.width, w))
     }.testTag("tijd-scheiding"))
+}
+
+/** 5.13 (gelijk aan web): rand van een leeg vinkrondje. */
+fun checkEmpty(p: Pal) = if (p.dark) Color(0xFF6B7480) else Color(0xFFA89F8F)
+
+/**
+ * 5.13 (gelijk aan web, 19 en 20 dec): kop van Gepland en Ongepland als greepje. Tik = in- of uitklappen, ingedrukt houden = slepen ([drag]).
+ * Geen tellertje; ingeklapt een regel met de iconen van de habits (hoogstens 8, met +n voor de rest) en een v-tje.
+ */
+@Composable fun GripHeader(title: String, badge: String, badgeDesc: String, open: Boolean, drag: Modifier, actions: List<CustomAccessibilityAction>,
+                           icons: List<String>, more: Int, onToggle: () -> Unit) {
+    val p = LocalPal.current
+    val noRipple = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(drag.fillMaxWidth().height(22.dp).testTag("groep-greep")
+            .clickable(interactionSource = noRipple, indication = null, role = Role.Button) { AppStore.introAct(); onToggle() }
+            .semantics(mergeDescendants = true) {
+                heading(); contentDescription = "$title, $badgeDesc"; stateDescription = if (open) tr("expanded") else tr("collapsed")
+                if (actions.isNotEmpty()) customActions = actions
+            }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(36.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(if (LocalCardA.current < 1f) p.ink.copy(alpha = .75f) else p.muted.copy(alpha = .7f)))
+        }
+        // 22 dec (wens van Techpainter): de ingeklapte regel heeft hetzelfde verloop als de habits, van boven naar onder
+        if (!open) Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp)).background(p.surface)
+            .background(Brush.verticalGradient(listOf(p.sheenHi, plainLo(p)))).testTag("groep-ingeklapt")
+            .clickable(interactionSource = noRipple, indication = null) { AppStore.introAct(); onToggle() }
+            .clearAndSetSemantics { }
+            .padding(start = 12.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                icons.take(8).forEach { Text(Emoji.show(it, ""), fontSize = 18.sp, lineHeight = 22.sp) }
+                if (icons.isEmpty() || more > 0) Text(if (icons.isEmpty()) badge else "+" + maxOf(0, more), color = p.muted, fontSize = 12.5.sp)
+            }
+            SvgPaths(listOf("M6 9l6 6 6-6"), 20.dp, p.ink, 2.2f)
+        }
+    }
 }

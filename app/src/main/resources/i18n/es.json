@@ -1125,5 +1125,11 @@
  "agenda_ics_status_0_1": "{0} · hoy {1} citas",
  "agenda_ics_missing": "El archivo ya no se puede leer. Vuelve a elegirlo.",
  "agenda_remove": "Eliminar",
- "agenda_nothing": "No se encontraron citas en este archivo."
+ "agenda_nothing": "No se encontraron citas en este archivo.",
+ "day_hint_short": "Toca un título para plegar o desplegar. Mantén pulsado para arrastrar.",
+ "day_done_empty": "Nada hecho hoy todavía.",
+ "day_done_empty_day": "Nada hecho ese día.",
+ "chip_todo": "Tarea",
+ "todo_planned_for": "Planificado para el {0}",
+ "todo_view": "Ver"
 }
