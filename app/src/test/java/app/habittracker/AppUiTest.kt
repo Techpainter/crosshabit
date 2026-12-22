@@ -401,9 +401,15 @@ class AppUiTest {
             assertEquals("$v: tijd afspraak gelijk met habit", r("08:00").first().right, r("10:00").first().right, 1f)
             // geen chip Cal meer; de namen van afspraken beginnen op dezelfde plek als die van de habits (ook voor de hele dag)
             rule.onNodeWithText("Cal").assertDoesNotExist()
+            // de habits hier hebben geen icoon: alleen de afspraak heeft er een, de habits en de to-do schuiven niet op
             val x = r("Mail opruimen").first().left
-            assertEquals("$v: afspraak op één lijn", x, r("Fietsenmaker").first().left, 1f); assertEquals("$v: hele dag op één lijn", x, r("Verjaardag").first().left, 1f)
-            assertEquals("$v: to-do met tijd op één lijn", x, r("Bellen").first().left, 1f)
+            assertTrue("$v: alleen de afspraak met icoon", r("Fietsenmaker").first().left > x + 10f); assertEquals("$v: to-do aan de rand", x, r("Bellen").first().left, 1f)
+            // met een icoon bij een habit: alles in hetzelfde icoonvak, de namen op één lijn
+            rule.runOnIdle { db.habits.first { it.customName == "Mail opruimen" }.icon = "📬"; Ui.commit(app) }; rule.waitForIdle()
+            val y = r("Mail opruimen").first().left
+            assertEquals("$v: afspraak op één lijn", y, r("Fietsenmaker").first().left, 1f); assertEquals("$v: hele dag op één lijn", y, r("Verjaardag").first().left, 1f)
+            assertEquals("$v: to-do met tijd op één lijn", y, r("Bellen").first().left, 1f)
+            rule.runOnIdle { db.habits.first { it.customName == "Mail opruimen" }.icon = null; Ui.commit(app) }; rule.waitForIdle()
         }
         rule.onNodeWithContentDescription("Instellingen").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("agenda-ics-bestand").performScrollTo().assertExists(); rule.onNodeWithTag("agenda-ics-map").assertExists()

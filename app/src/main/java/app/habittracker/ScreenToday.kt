@@ -398,8 +398,9 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                                 val open = db.settings.timedOpen
                                 GroupHeader(tr("scheduled"), full.timed, open, Modifier) { db.settings.timedOpen = !open; Ui.commit(ctx) }
                                 // 5.12: hele-dag-afspraken uit je agenda als smalle regel boven de geplande habits
-                                // 22 dec: een afspraak heeft altijd een icoon; dan krijgen alle regels een icoonvak, zodat de namen op één lijn beginnen
-                                val agSlot = parts.timed.any { !it.habit.icon.isNullOrEmpty() } || agenda.isNotEmpty()
+                                // 22 dec (Techpainter): hebben de habits een icoon, dan staat het kalendericoon in hetzelfde icoonvak (namen op één lijn);
+                                // zonder iconen bij de habits heeft alleen de afspraak een icoon en schuift er verder niets op
+                                val agSlot = parts.timed.any { !it.habit.icon.isNullOrEmpty() }
                                 if (open) for (a in agenda.filter { it.allDay }) key("ag:" + a.key) { AgendaAllDay(a, agSlot) }
                                 val timedAgenda = agenda.filter { !it.allDay }
                                 // regels op volgorde van tijd: habits, to-do's met een tijd en afspraken door elkaar; en waar de nu-lijn valt (alleen vandaag)
