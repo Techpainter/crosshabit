@@ -1,5 +1,9 @@
 package app.habittracker
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -166,6 +170,7 @@ import kotlinx.coroutines.launch
  * 5.7 (gelijk aan web): Enter in Naam → Rol (alleen als er een naam staat), Enter in Rol = bevestigen.
  * Bevestigen is #7895AC met donkere tekst zolang een van de velden geselecteerd is, anders donker beige.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable private fun NameRoleEditor(initName: String, initRole: String, keepOpen: Boolean = false, onCancel: () -> Unit, extra: @Composable () -> Unit = {},
                                        icon: (@Composable () -> Unit)? = null, onSave: (String, String) -> Unit) {
     val p = LocalPal.current
@@ -199,7 +204,11 @@ import kotlinx.coroutines.launch
             shape = RoundedCornerShape(10.dp), colors = field)
         extra()                                                                   // 5.13: avatar en achtergrond (eigen personen)
         // 5.13 (gelijk aan web, U9): Annuleren links, Bevestigen rechts
-        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // 22 dec (wens van Techpainter): zolang je de naam of omschrijving typt, blijven de knoppen boven het toetsenbord
+        val btnBring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+        val imeNow = WindowInsets.ime.getBottom(LocalDensity.current)
+        LaunchedEffect(nameFocus || roleFocus, imeNow) { if (nameFocus || roleFocus) { kotlinx.coroutines.delay(80); runCatching { btnBring.bringIntoView() } } }
+        Row(Modifier.padding(top = 6.dp).bringIntoViewRequester(btnBring), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Btn(tr("cancel"), modifier = Modifier.weight(1f), onClick = onCancel)
             val focused = nameFocus || roleFocus
             val bg = if (focused) CONFIRM_FOCUS_BG else p.disabledBg; val fg = if (focused) CONFIRM_FOCUS_FG else p.disabledFg
@@ -230,14 +239,15 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
     val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val grow = remember { androidx.compose.animation.core.Animatable(1f) }
     var ring by remember { mutableStateOf(false) }
+    val cardCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }; val jumpDensity = androidx.compose.ui.platform.LocalDensity.current
     LaunchedEffect(PersonJump.n) {
         if (PersonJump.id != person.id || PersonJump.n == 0) return@LaunchedEffect
         PersonJump.id = null
-        kotlinx.coroutines.delay(80); runCatching { bring.bringIntoView() }; kotlinx.coroutines.delay(if (reduced) 0 else 300)
+        kotlinx.coroutines.delay(80); scrollUnderSearch(cardCoords[0], 8f * jumpDensity.density); kotlinx.coroutines.delay(if (reduced) 0 else 300)      // 22 dec: net onder de zoekbalk
         if (reduced) { ring = true; kotlinx.coroutines.delay(900); ring = false }
         else { grow.animateTo(1.035f, androidx.compose.animation.core.tween(200)); grow.animateTo(1f, androidx.compose.animation.core.tween(320)) }
     }
-    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).bringIntoViewRequester(bring).graphicsLayer { scaleX = grow.value; scaleY = grow.value }
+    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).bringIntoViewRequester(bring).onGloballyPositioned { cardCoords[0] = it }.graphicsLayer { scaleX = grow.value; scaleY = grow.value }
         .glassCard(p, RoundedCornerShape(16.dp), p.surface, if (ring) androidx.compose.foundation.BorderStroke(2.dp, p.sage) else null).testTag("persoon-kaart")) {
         if (isEditing) Column(Modifier.padding(12.dp)) {
             // 22 dec (wens van Techpainter): bij elke persoon (ook een bekende) onder naam en omschrijving een inklapbaar vak "Avatar en achtergrond";
@@ -473,7 +483,7 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
         androidx.compose.animation.AnimatedVisibility(shown,
             enter = if (reduced) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(100)) else androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(280, easing = PanelEasing), expandFrom = Alignment.Top) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(280)),
             exit = if (reduced) androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100)) else androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(280, easing = PanelEasing), shrinkTowards = Alignment.Top) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180))) {
-            Column(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp))
+            Column(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(resultsBg(p)).border(1.dp, p.line, RoundedCornerShape(12.dp))
                 .padding(4.dp).semantics { contentDescription = label }.testTag("rolmodel-treffers")) {
                 if (hintOn && hintShown) Text(tr("paste_hint_people"), color = p.muted, fontSize = 11.5.sp, lineHeight = 16.sp,
                     modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 4.dp).testTag("zoek-uitleg"))
@@ -532,9 +542,10 @@ object PersonJump {
     val pinned = Backdrop.isPinned(Backdrop.choice, key, row.size)
     // 22 dec (gelijk aan web .daybg-grid): hoogstens 320 breed, vakjes 9:16 met een dun lijntje; het huidige beeld met een groene ring en "nu" vet
     // 22 dec (wens van Techpainter, gelijk aan web): altijd vier kolommen, ook bij één of twee beelden (een enkel beeld wordt dus niet ineens groot)
-    BoxWithConstraints(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp).widthIn(max = 320.dp).fillMaxWidth()) {
-    val tileW = (maxWidth - 24.dp) / 4
-    Row(Modifier.fillMaxWidth().testTag("dagdeel-achtergronden"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // 22 dec (wens van Techpainter): de vier vakjes over de hele breedte van de kaart, met ruimte aan de randen
+    BoxWithConstraints(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp).fillMaxWidth()) {
+    val tileW = (maxWidth - 36.dp) / 4
+    Row(Modifier.fillMaxWidth().testTag("dagdeel-achtergronden"), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
         row.forEachIndexed { i, path ->
             Column(Modifier.width(tileW), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(8.dp))

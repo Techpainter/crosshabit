@@ -147,6 +147,23 @@ object Images {
     fun drop(key: String) { cache.remove(key); cache.remove("$key@thumb") }
     fun clear() = cache.evictAll()
     /** [path] is "asset:..." of een bestandspad; [maxW] begrenst de breedte (voor vakjes). */
+    /** 22 dec: gemiddelde helderheid (0..1) van het bovenste derde van een beeld; daar staat "Leef als …". */
+    private val lumCache = HashMap<String, Float>()
+    suspend fun topLuminance(ctx: Context, path: String): Float? {
+        lumCache[path]?.let { return it }
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val opts = BitmapFactory.Options().apply { inSampleSize = 16 }
+                val bmp = (if (path.startsWith("asset:")) ctx.assets.open(path.removePrefix("asset:")).use { BitmapFactory.decodeStream(it, null, opts) }
+                    else BitmapFactory.decodeFile(path, opts)) ?: return@runCatching null
+                var sum = 0.0; var n = 0
+                for (y in 0 until maxOf(1, bmp.height / 3)) for (x in 0 until bmp.width) {
+                    val c = bmp.getPixel(x, y); sum += (0.2126 * ((c shr 16) and 255) + 0.7152 * ((c shr 8) and 255) + 0.0722 * (c and 255)) / 255.0; n++
+                }
+                (sum / maxOf(1, n)).toFloat().also { lumCache[path] = it }
+            }.getOrNull()
+        }
+    }
     suspend fun load(ctx: Context, path: String, maxW: Int = 1080): ImageBitmap? {
         val k = if (maxW < 1080) "$path@thumb" else path
         cache.get(k)?.let { return it }

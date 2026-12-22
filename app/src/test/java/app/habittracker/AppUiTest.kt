@@ -72,7 +72,11 @@ class AppUiTest {
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
     private fun show() = rule.setContent { AppTheme { HabitApp() } }
-    private fun tab(nl: String) = rule.onAllNodesWithContentDescription(nl).onFirst().performClick()      // 5.12: "Voortgang" is ook de naam van de voortgangsbalk
+    private fun tab(nl: String) {      // 22 dec: bij voorkeur het tabblad zelf (de tabbalk staat vast bovenaan); Instellingen is het tandwiel
+        if (rule.onAllNodes(hasContentDescription(nl) and isTabRole()).fetchSemanticsNodes().isNotEmpty()) rule.onAllNodes(hasContentDescription(nl) and isTabRole()).onFirst().performClick()
+        else rule.onAllNodesWithContentDescription(nl).onFirst().performClick()
+    }
+    private fun isTabRole() = androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)      // 5.12: "Voortgang" is ook de naam van de voortgangsbalk
 
     @Test fun vandaag_alleenVandaagGepland_tijdEerst_afvinkenMetDoorstreep() {
         show()
@@ -902,8 +906,14 @@ class AppUiTest {
 
     /* ---------- 4.0: Taken ---------- */
 
+    /** 22 dec: na performScrollTo kan iets onder de vaste tabbalk vallen; dan een stukje terug schuiven. */
+    private fun clearOfTabs(n: androidx.compose.ui.test.SemanticsNodeInteraction): androidx.compose.ui.test.SemanticsNodeInteraction {
+        val top = n.fetchSemanticsNode().boundsInRoot.top; val limit = (Ui.viewport?.top ?: 0f) + Sticky.headH + Sticky.tabH + 140f
+        if (top < limit) { rule.runOnIdle { Ui.scroll?.dispatchRawDelta(top - limit) }; rule.waitForIdle() }
+        return n
+    }
     private fun addTask(text: String) {
-        rule.onNodeWithContentDescription("To-do toevoegen").performScrollTo().performClick(); rule.waitForIdle()
+        clearOfTabs(rule.onNodeWithContentDescription("To-do toevoegen").performScrollTo()).performClick(); rule.waitForIdle()
         rule.onNode(hasSetTextAction() and hasText("Nieuwe to-do")).performTextInput(text)
         rule.onNodeWithText("✓  Opslaan").performClick(); rule.waitForIdle()
     }
@@ -1114,6 +1124,8 @@ class AppUiTest {
     fun blokSlepen_bijDeBovenrand_scroltMee() {
         show(); for (i in 1..10) addTask("Taak $i")
         rule.onNodeWithText("Taak 10").performScrollTo(); rule.onNodeWithText("To-do's").performScrollTo(); rule.waitForIdle()
+        // 22 dec: de tabbalk staat vast bovenaan; de kop To-do's iets lager zetten zodat hij er niet onder valt
+        rule.runOnIdle { Ui.scroll!!.dispatchRawDelta(-250f) }; rule.waitForIdle()
         val sc = Ui.scroll!!; val start = sc.value; assertTrue(start > 0)
         rule.mainClock.autoAdvance = false
         holdAt(rule.onNodeWithText("To-do's"), Ui.viewport!!.top + 10f)
@@ -1152,7 +1164,7 @@ class AppUiTest {
         rule.onNodeWithContentDescription("Ongepland, 0 van 2 gedaan", substring = true).assertExists()
         // 4.5: de balk staat tussen de filtertrechter en de cijfers, op één regel (geen zin eronder)
         rule.onNodeWithText("van 4 vandaag gedaan", substring = true).assertDoesNotExist()
-        val nums = rule.onNodeWithText("0/4").fetchSemanticsNode().boundsInRoot; val bar = rule.onAllNodesWithContentDescription("Voortgang").onLast().fetchSemanticsNode().boundsInRoot
+        val nums = rule.onNodeWithText("0/4").fetchSemanticsNode().boundsInRoot; val bar = rule.onAllNodes(hasContentDescription("Voortgang") and !isTabRole()).onLast().fetchSemanticsNode().boundsInRoot
         val funnel = rule.onNodeWithContentDescription("Filter").fetchSemanticsNode().boundsInRoot
         assertTrue("balk rechts van de trechter", bar.left >= funnel.right - 1f); assertTrue("cijfers rechts van de balk", nums.left >= bar.right - 1f)
         assertTrue("op één regel", kotlin.math.abs(nums.center.y - bar.center.y) < 3f && kotlin.math.abs(funnel.center.y - bar.center.y) < 3f)
@@ -1179,11 +1191,11 @@ class AppUiTest {
     @Test fun regenboog_drieSecondenIndrukken_aanBlijftAan_nogmaalsUit() {
         show()
         rule.onNodeWithContentDescription("Mail opruimen").performClick(); rule.waitForIdle()
-        val bar = rule.onAllNodesWithContentDescription("Voortgang").onLast()
+        val bar = rule.onAllNodes(hasContentDescription("Voortgang") and !isTabRole()).onLast()      // 22 dec: niet het tabblad
         fun barPixel(): Int { rule.waitForIdle(); val b = bar.fetchSemanticsNode().boundsInRoot; return pixel(b.left + 3f, b.center.y) }   // melding erboven verschuift de balk
         val normal = barPixel()
         // 5.13 (gelijk aan web): een glazen buisje; in het midden ligt de kleur dicht bij de accentkleur
-        val acc = LightPal.acc.toArgb()
+        val acc = LightPal.sage.toArgb()          // 22 dec (wens van Techpainter): salie, als de tabnamen
         assertTrue("standaardkleur (${Integer.toHexString(normal)})", listOf(16, 8, 0).all { sh -> kotlin.math.abs(((normal shr sh) and 255) - ((acc shr sh) and 255)) <= 28 })
         bar.performTouchInput { down(center); advanceEventTime(1000); up() }; rule.waitForIdle()
         assertFalse("kort indrukken doet niets", db.settings.rainbow)
@@ -1247,8 +1259,9 @@ class AppUiTest {
         val before = field.fetchSemanticsNode().boundsInRoot.top
         field.performClick(); rule.waitForIdle()
         val after = field.fetchSemanticsNode().boundsInRoot.top; val vp = Ui.viewport!!
-        assertTrue("naar boven geschoven ($before -> $after)", after < before)
-        assertTrue("bovenaan in beeld ($after, viewport ${vp.top})", after >= vp.top - 1f && after <= vp.top + 8 * 2f + 4f)
+        assertTrue("niet omlaag gesprongen ($before -> $after)", after <= before + 0.5f)
+        // 22 dec: de tabbalk staat vast bovenaan; het zoekveld staat er net onder
+        assertTrue("bovenaan in beeld, net onder de tabbalk ($after, viewport ${vp.top})", after >= vp.top - 1f && after <= vp.top + Sticky.headH + Sticky.tabH + 8 * 2f + 4f)
     }
 
     @Test fun personen_zoekbalk_filtertOpNaam() {
@@ -1298,7 +1311,7 @@ class AppUiTest {
         for (lang in listOf("nl", "en")) {
             db.setLang(lang); AppStore.bump(); rule.waitForIdle()
             val names = if (lang == "nl") listOf("Dag", "Habits", "Inspiratie", "Voortgang") else listOf("Day", "Habits", "Inspiration", "Progress")
-            val b = names.map { rule.onAllNodesWithContentDescription(it).onFirst().fetchSemanticsNode().boundsInRoot }
+            val b = names.map { rule.onAllNodes(hasContentDescription(it) and isTabRole()).onFirst().fetchSemanticsNode().boundsInRoot }
             assertTrue("alle vier in beeld ($lang): ${b.last().right} <= $w", b.all { it.left >= 0f && it.right <= w })
             assertTrue("naast elkaar", b.zipWithNext().all { (a, c) -> a.right <= c.left + 0.5f })
             names.forEach { n ->                                   // tekst volledig zichtbaar, niet afgekapt
@@ -1519,7 +1532,7 @@ class AppUiTest {
     @Test fun tabbladen_onderstreept_balkjeEnStreepjes_geenVlak() {
         show(); rule.waitForIdle()
         val d = rule.density.density
-        fun b(n: String) = rule.onAllNodesWithContentDescription(n).onFirst().fetchSemanticsNode().boundsInRoot
+        fun b(n: String) = rule.onAllNodes(hasContentDescription(n) and isTabRole()).onFirst().fetchSemanticsNode().boundsInRoot
         val t = listOf("Dag", "Habits", "Inspiratie", "Voortgang").map { b(it) }
         val p = LightPal
         assertEquals("Inspiratie 1,3× zo breed", 1.3f, t[2].width / t[0].width, 0.05f)
@@ -1617,7 +1630,7 @@ class AppUiTest {
         rule.onNode(hasSetTextAction() and hasText("Zoek of voeg personen toe…")).performClick(); rule.waitForIdle()
         rule.onNode(hasSetTextAction() and hasText("Zoek of voeg personen toe…")).performTextInput("kafka"); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
         val field = rule.onNode(hasSetTextAction() and hasText("kafka")).fetchSemanticsNode().boundsInRoot.top; val vp = Ui.viewport!!.top
-        assertTrue("zoekveld bovenaan (${field - vp})", field - vp < 60f)
+        assertTrue("zoekveld bovenaan, net onder de tabbalk (${field - vp})", field - vp < 60f + Sticky.headH + Sticky.tabH)
         rule.onAllNodesWithText("Franz Kafka").onFirst().assertExists(); rule.onNodeWithText("Charles Darwin").assertDoesNotExist()   // 5.10: ook in de rolmodel-treffers
     }
     @Test fun maand_vakjesInDeKleurVanDeMap() {
@@ -1649,7 +1662,7 @@ class AppUiTest {
     }
     @Test fun tabbladen_vullenSamenDeBreedte() {
         show()
-        val b = listOf("Dag", "Habits", "Inspiratie", "Voortgang").map { rule.onAllNodesWithContentDescription(it).onFirst().fetchSemanticsNode().boundsInRoot }
+        val b = listOf("Dag", "Habits", "Inspiratie", "Voortgang").map { rule.onAllNodes(hasContentDescription(it) and isTabRole()).onFirst().fetchSemanticsNode().boundsInRoot }
         assertTrue("Dag, Habits en Maand even breed", listOf(b[0], b[1], b[3]).map { it.width }.let { it.max() - it.min() < 3f })
         val full = Ui.viewport!!.width - with(rule.density) { 28.dp.toPx() }          // binnen de zijmarges van 14dp
         assertEquals("samen de hele breedte", full, b.last().right - b.first().left, 4f)

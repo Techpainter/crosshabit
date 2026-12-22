@@ -95,10 +95,18 @@ private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color.Wh
     val shownFor = remember { mutableMapOf<String, Person>() }; if (target != null) shownFor[key] = target       // de oude inhoud blijft tijdens het uitfaden zoals hij was
     var busy by remember { mutableStateOf(false) }; var first by remember { mutableStateOf(true) }
     LaunchedEffect(key) { if (first) { first = false; return@LaunchedEffect }; busy = true; delay(if (reduced) PERSONA_FADE_MS.toLong() else OV_SWITCH_MS); busy = false }
-    val barText = if (p.dark) BarTextDark else BarTextLight
-    // 22 dec (wens van Techpainter): bij een sterke achtergrondfoto (80 % of meer) een kleine schaduw onder "Leef als …"
-    val strong = AppStore.db.settings.bgImage >= 80 && Backdrop.current(androidx.compose.ui.platform.LocalContext.current, rememberMinute()) != null
-    val shadowStyle = if (strong) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0x73000000), androidx.compose.ui.geometry.Offset(0f, 2f), 6f)) else androidx.compose.ui.text.TextStyle.Default
+    // 22 dec (wens van Techpainter): "Leef als …" is wit als de achtergrond daar donker is (ook in licht), anders de donkere kleur;
+    // in donker een subtiele lichte schaduw, in licht een subtiele donkere
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val bgPath = Backdrop.current(ctx, rememberMinute())
+    var lum by remember(bgPath) { mutableStateOf<Float?>(null) }
+    LaunchedEffect(bgPath) { lum = bgPath?.let { Images.topLuminance(ctx, it) } }
+    val k = AppStore.db.settings.bgImage / 100f
+    val pageLum = if (p.dark) .12f else .9f
+    val shown = lum?.let { pageLum + (it - pageLum) * k } ?: pageLum
+    val barText = if (p.dark || shown < .5f) Color.White else BarTextLight
+    val btnText = if (p.dark) BarTextDark else BarTextLight          // de knoppen hebben een eigen licht vlak
+    val shadowStyle = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(if (p.dark) Color(0x40FFFFFF) else Color(0x40000000), androidx.compose.ui.geometry.Offset(0f, 1.5f), 4f))
     val banner = if (p.dark) Color(0xE623272D) else Color(0xE6FFFCF6)
     Box(Modifier.fillMaxWidth().animateContentSize(if (reduced) tween(0) else tween(250)).semantics { liveRegion = LiveRegionMode.Polite }.testTag("leef-als-zone")) {
         Crossfade(key, animationSpec = tween(if (reduced) 80 else PERSONA_FADE_MS), label = "persona") { k ->
@@ -112,11 +120,11 @@ private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color.Wh
                     Text(tr("ov_bar_line1"), color = barText, fontSize = 15.sp, lineHeight = 20.sp, fontStyle = FontStyle.Italic, style = shadowStyle)
                     Text(t.name(lang), color = barText, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, style = shadowStyle)
                 }
-                PersonaButton(tr("ov_me"), CHEVRON_R, tr("ov_me_description"), !busy, barText, banner, "mezelf", onMe)
+                PersonaButton(tr("ov_me"), CHEVRON_R, tr("ov_me_description"), !busy, btnText, banner, "mezelf", onMe)
             } else Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.End) {
                 // 22 dec (wens van Techpainter): naar rechts vegen laat de knop verdampen en zet de schakelaar bij die persoon uit
                 SwipeAway(reduced, onDismiss) {
-                    PersonaButton(tr("ov_back_0", backName(t, lang)), BACK_ROUND, tr("ov_back_description_0", t.name(lang)), !busy, barText, banner, "leef-als-terug", onBack)
+                    PersonaButton(tr("ov_back_0", backName(t, lang)), BACK_ROUND, tr("ov_back_description_0", t.name(lang)), !busy, btnText, banner, "leef-als-terug", onBack)
                 }
             }
         }

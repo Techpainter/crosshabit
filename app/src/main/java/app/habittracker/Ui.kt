@@ -376,15 +376,49 @@ val SEARCH_GAP = 8.dp
  * (systeeminsets) plus [SEARCH_GAP]. Werkt in de ene scrollende kolom van de app: de rij schuift mee tot die hoogte en blijft
  * daar staan (verschoven in de tekenlaag, zonder opnieuw op te bouwen), met de achtergrondkleur erachter.
  */
-fun Modifier.stickyTop(): Modifier = composed {
-    val p = LocalPal.current; val d = LocalDensity.current
-    val limit = safeTopPx() + with(d) { SEARCH_GAP.toPx() }
+/** 22 dec: hoogte van de vaste tabbalk en de onderkant van de vaste zoekrij (px, in het venster), voor stickyTop en het springen. */
+object Sticky { var tabH by androidx.compose.runtime.mutableFloatStateOf(0f); var searchBottom = 0f
+    /** hoogte van de datumregel bovenaan, die bij scrollen samen met de tabbalk blijft staan */
+    var headH by androidx.compose.runtime.mutableFloatStateOf(0f)
+    /** plek van de tabbalk in de inhoud bij scrollstand 0 (px, t.o.v. het venster) en de hoogte waarop hij blijft staan */
+    var tabTop by androidx.compose.runtime.mutableFloatStateOf(Float.NaN); var tabLimit = 0f
+    var searchOn by androidx.compose.runtime.mutableIntStateOf(0)
+    fun tabsStuck(scroll: Int): Boolean = !tabTop.isNaN() && tabTop - scroll < tabLimit + 0.5f }
+/**
+ * [tabs] = de tabbalk (blijft onder de datumregel staan); [header] = de datumregel zelf (blijft bovenaan, onder statusbalk en cameragat);
+ * anders een zoekrij die net onder de vaste tabbalk blijft staan.
+ * 22 dec (wens van Techpainter): het hele bovenste blok (datumregel en tabs) blijft bij scrollen staan.
+ */
+fun Modifier.stickyTop(tabs: Boolean = false, header: Boolean = false): Modifier = composed {
+    val p = LocalPal.current; val d = LocalDensity.current; val cardA = LocalCardA.current
+    // bovenaan onder de statusbalk en het cameragat (bijv. Pixel), met 4 dp ruimte; daaronder de datumregel, de tabbalk en de zoekrij
+    val top0 = safeTopPx() + with(d) { 4.dp.toPx() }
+    val limit = when { header -> top0; tabs -> top0 + Sticky.headH; else -> top0 + Sticky.headH + Sticky.tabH }      // direct onder de tabbalk (die heeft zelf al ruimte onderaan): zo springt de rij niet
     val natural = remember { floatArrayOf(Float.NaN) }        // plek in de inhoud bij scrollstand 0, t.o.v. de bovenkant van het venster
     val gutter = with(d) { 14.dp.toPx() }; val gap = with(d) { SEARCH_GAP.toPx() }
-    this.zIndex(5f)
-        .onGloballyPositioned { c -> natural[0] = c.positionInRoot().y + (Ui.scroll?.value ?: 0) - (Ui.viewport?.top ?: 0f) }
-        .graphicsLayer { val y = natural[0] - (Ui.scroll?.value ?: 0); translationY = if (y.isNaN()) 0f else maxOf(0f, limit - y) }
-        // 22 dec (wens van Techpainter): geen balk meer achter de zoekbalk en de knopjes
+    // 22 dec: staat er een vaste zoekrij onder de tabbalk, dan loopt het laagje van de tabbalk niet over het zoekveld heen
+    if (!tabs && !header) androidx.compose.runtime.DisposableEffect(Unit) { Sticky.searchOn++; onDispose { Sticky.searchOn-- } }
+    this.zIndex(if (header) 7f else if (tabs) 6f else 5f)
+        .onGloballyPositioned { c -> natural[0] = c.positionInRoot().y + (Ui.scroll?.value ?: 0) - (Ui.viewport?.top ?: 0f)
+            if (tabs) { Sticky.tabTop = natural[0]; Sticky.tabLimit = limit } }
+        .graphicsLayer { val y = natural[0] - (Ui.scroll?.value ?: 0); translationY = if (y.isNaN()) 0f else maxOf(0f, limit - y)
+            if (!tabs && !header) Sticky.searchBottom = (Ui.viewport?.top ?: 0f) + maxOf(limit, if (y.isNaN()) limit else y) + size.height }
+        // 22 dec (wens van Techpainter): alleen zodra de balk blijft staan (je scrolt naar beneden) een zacht, mat laagje erachter, dat onderaan
+        // uitloopt, zodat de tekst eronder niet door de tabnamen en het zoekveld heen loopt; bovenaan de pagina is er geen balk
+        .drawBehind {
+            val sc = Ui.scroll?.value ?: 0
+            val y = natural[0] - sc; if (y.isNaN()) return@drawBehind
+            // de datumregel staat al op zijn plek: zijn laagje komt op zodra je scrolt
+            val stuck = (if (header) sc / 12.dp.toPx() else (limit - y) / 12.dp.toPx()).coerceIn(0f, 1f); if (stuck <= 0f) return@drawBehind
+            val photo = cardA < 1f
+            val c = p.bg.copy(alpha = (if (photo) .9f else 1f) * stuck)      // Android kan de inhoud eronder niet wazig maken: met een foto iets doorzichtig, zonder foto dicht (er valt dan niets te zien behalve tekst die zou mengen)
+            val top = if (tabs || header) -limit else -gap
+            // onder de datumregel alleen een uitloop zolang de tabbalk er nog niet direct onder staat
+            val fade = if ((header && Sticky.tabsStuck(sc)) || (tabs && Sticky.searchOn > 0)) 0f else 36.dp.toPx()      // 22 dec: langere uitloop onder de vaste balk
+            drawRect(c, androidx.compose.ui.geometry.Offset(-gutter, top), Size(size.width + 2 * gutter, size.height - top))
+            if (fade > 0f) drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c, c.copy(alpha = 0f)), size.height, size.height + fade),
+                androidx.compose.ui.geometry.Offset(-gutter, size.height), Size(size.width + 2 * gutter, fade))
+        }
 }
 
 /**
@@ -1019,4 +1053,14 @@ object FoldAllNow {
         exit = if (reduced) androidx.compose.animation.ExitTransition.None else
             androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.spring(stiffness = 600f), shrinkTowards = Alignment.Top) +
             androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150))) { content() }
+}
+
+
+/** 22 dec (wens van Techpainter): schuif zo dat [c] net onder de vaste zoekrij staat (bij springen naar een habit of persoon). */
+suspend fun scrollUnderSearch(c: androidx.compose.ui.layout.LayoutCoordinates?, gapPx: Float) {
+    val co = c?.takeIf { it.isAttached } ?: return; val sc = Ui.scroll ?: return
+    val top = co.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y
+    val target = (if (Sticky.searchBottom > 0f) Sticky.searchBottom else (Ui.viewport?.top ?: 0f)) + gapPx
+    val delta = top - target
+    if (kotlin.math.abs(delta) > 1f) sc.animateScrollBy(delta)
 }

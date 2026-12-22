@@ -223,7 +223,7 @@ private fun candidates(db: Db, person: Person): List<PersonSearch.Candidate> {
         AnimatedVisibility(open,
             enter = if (reduced) fadeIn(tween(100)) else expandVertically(tween(MS, easing = PanelEasing), expandFrom = Alignment.Top) + fadeIn(tween(MS)),
             exit = if (reduced) fadeOut(tween(100)) else shrinkVertically(tween(MS, easing = PanelEasing), shrinkTowards = Alignment.Top) + fadeOut(tween(180))) {
-            Column(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp))
+            Column(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(resultsBg(p)).border(1.dp, p.line, RoundedCornerShape(12.dp))
                 .padding(4.dp).semantics { contentDescription = tr("suggestions_for_0", pname) }.testTag("persoon-resultaten")) {
                 res.hits.forEachIndexed { i, h -> key(h.id) { SuggestRow(h, q, pname, okId == h.id, h.id == marked, pulseId == h.id, pulse, i, reduced) { addLibrary(h.id) } } }
                 if (showAdd) AddRow(tr("add_habit_0", q)) { create(PersonSearch.capitalizeFirst(q)) }

@@ -245,7 +245,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                     val w = (size.width * done / total).coerceAtMost(size.width)
                     clipPath(Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, w, size.height, r)) }) {
                         if (rainbow) drawRect(Brush.horizontalGradient(colors, 0f, size.width), size = Size(w, size.height))
-                        else drawRect(Brush.verticalGradient(0f to lerp(p.acc, Color.White, .3f), .55f to p.acc, 1f to lerp(p.acc, Color.Black, .15f), startY = 0f, endY = size.height), size = Size(w, size.height))
+                        else drawRect(Brush.verticalGradient(0f to lerp(p.sage, Color.White, .3f), .55f to p.sage, 1f to lerp(p.sage, Color.Black, .15f), startY = 0f, endY = size.height)      /* 22 dec: salie, als de tabnamen */, size = Size(w, size.height))
                         drawRect(Color.White.copy(alpha = .6f), size = Size(w, 1.5f * px))
                         drawRect(Color.Black.copy(alpha = .12f), Offset(0f, size.height - 1.5f * px), Size(w, 1.5f * px))
                     }
@@ -769,7 +769,7 @@ fun dayFontScale(font: String) = DayFonts.scale(font)
         .padding(start = 12.dp, top = if (s.dayView != "large") 10.dp else 4.dp, bottom = if (s.dayView != "large") 10.dp else 4.dp).testTag("agenda-afspraak"), verticalAlignment = Alignment.CenterVertically) {
         // 22 dec (Techpainter, ook op web): het kalendericoon in het icoonvak van de habits (de naam begint op dezelfde plek), groter in Groot; geen chip Cal
         AgendaIcon(iconSlot)
-        Text(item.title, color = p.ink, fontSize = (d.taskSp * dayFontScale(s.dayFont)).sp, fontFamily = dayFontFamily(s.dayFont), lineHeight = (d.taskSp * dayFontScale(s.dayFont) * 1.25f).sp,
+        Text(item.title, color = p.ink, fontSize = (d.nameSp * dayFontScale(s.dayFont)).sp      /* 22 dec: even groot als de habits */, fontFamily = dayFontFamily(s.dayFont), lineHeight = (d.nameSp * dayFontScale(s.dayFont) * 1.25f).sp,
             modifier = Modifier.weight(1f).padding(end = 6.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
         // 22 dec (Techpainter, ook op web): de tijd rechts in een vak van 44 breed, op één lijn met de tijden van de habits
         Box(Modifier.width(44.dp), contentAlignment = Alignment.CenterEnd) { Text(item.start, color = p.muted, fontSize = 13.sp, maxLines = 1, softWrap = false) }
@@ -789,7 +789,7 @@ fun dayFontScale(font: String) = DayFonts.scale(font)
         AgendaIcon(iconSlot)
         // 22 dec (Techpainter, ook op web): in het lettertype van Dag, net als de andere regels (handschrift oogt bij dezelfde grootte kleiner)
         val font = AppStore.db.settings.dayFont
-        Text(item.title, color = p.ink, fontSize = (DayTokens.of(AppStore.db.settings.dayView).taskSp * dayFontScale(font)).sp, fontFamily = dayFontFamily(font),      // 22 dec: even groot als de rest
+        Text(item.title, color = p.ink, fontSize = (DayTokens.of(AppStore.db.settings.dayView).nameSp * dayFontScale(font)).sp, fontFamily = dayFontFamily(font),      // 22 dec: even groot als de rest
             modifier = Modifier.weight(1f).padding(end = 12.dp).testTag("agenda-hele-dag-naam"), maxLines = 2, overflow = TextOverflow.Ellipsis)
         // 22 dec (Techpainter, ook op web): geen tekst "Hele dag" (de schermlezer zegt het wel) en geen chip Cal: het icoon zegt al dat het uit je agenda komt
     }

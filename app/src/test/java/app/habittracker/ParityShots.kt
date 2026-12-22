@@ -56,7 +56,7 @@ class ParityShots {
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
     private fun show() = rule.setContent { AppTheme { HabitApp() } }
-    private fun tab(name: String) { rule.onAllNodesWithContentDescription(name).onFirst().performClick(); rule.waitForIdle() }
+    private fun tab(name: String) { rule.onAllNodes(androidx.compose.ui.test.hasContentDescription(name) and androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).onFirst().performClick(); rule.waitForIdle() }
 
     @Test fun schermen() {
         show(); shot("day-light")
@@ -130,4 +130,22 @@ class ParityShots {
     }
 
 
+
+    @Test fun gescrold() {
+        show(); tab("Inspiration"); rule.runOnIdle { Ui.scroll?.dispatchRawDelta(900f) }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(500); shot("stk")
+    }
+
+    /** Tabnamen leesbaar met een foto op 100 % (licht en donker), bovenaan en gescrold. */
+    @Test fun fotoTabs() {
+        val darwin = db.persons.first { it.key == "darwin" }
+        db.settings.bgImage = 100; db.startOverride(darwin.id, today()); AppStore.save()
+        for (t in listOf("light", "dark")) {
+            db.settings.theme = t; AppStore.save()
+            if (t == "light") show() else rule.runOnIdle { Ui.commit(app) }
+            rule.waitUntil(5000) { rule.onAllNodesWithTag("achtergrond", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            rule.mainClock.advanceTimeBy(3000); shot("foto-$t")
+            tab("Habits"); rule.runOnIdle { Ui.scroll?.dispatchRawDelta(700f) }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(500); shot("foto-$t-scroll")
+            rule.runOnIdle { Ui.scroll?.dispatchRawDelta(-5000f) }; tab("Day")
+        }
+    }
 }

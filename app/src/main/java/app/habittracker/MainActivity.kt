@@ -1,5 +1,6 @@
 package app.habittracker
 
+import androidx.compose.ui.layout.onSizeChanged
 import kotlinx.coroutines.launch
 
 import android.Manifest
@@ -151,7 +152,15 @@ fun dayCheck(ctx: android.content.Context) {
     androidx.compose.runtime.CompositionLocalProvider(LocalPal provides pal, LocalCardA provides cardA) {
     Box(Modifier.fillMaxSize().then(if (bgPath != null) Modifier.drawBehind {
             // bovenaan loopt de achtergrondkleur zacht over in de foto, achter datum en tabs (geen vlak, geen rand)
-            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to p.bg.copy(alpha = .9f), .5f to p.bg.copy(alpha = .55f), 1f to p.bg.copy(alpha = 0f), endY = 150.dp.toPx()), size = Size(size.width, 150.dp.toPx()))
+            // 22 dec (wens van Techpainter): langer, zodat de tabnamen (wit en groen) ook met de foto op 100 % leesbaar blijven: tot onder
+            // de tabbalk blijft hij dicht, daarna loopt hij zacht uit; de tabbalk blijft bij scrollen bovenaan, de overgang dus ook
+            val y = Sticky.tabTop - (Ui.scroll?.value ?: 0); val vt = Ui.viewport?.top ?: 0f
+            val tb = if (y.isNaN() || Sticky.tabH <= 0f) 110.dp.toPx() else vt + maxOf(Sticky.tabLimit, y) + Sticky.tabH
+            val tail = 190.dp.toPx(); val end = tb + tail
+            val a = floatArrayOf(.8f, .66f, .5f, .35f, .22f, .12f, .05f, .015f, 0f)      // lange, geleidelijke uitloop
+            val stops = arrayOf(0f to p.bg.copy(alpha = .9f)) + a.mapIndexed { i, v -> (tb + tail * i / (a.size - 1)) / end to p.bg.copy(alpha = v) }
+            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(*stops, endY = end),
+                size = Size(size.width, end))
         } else Modifier), contentAlignment = Alignment.TopCenter) {
         val scroll = rememberScrollState(); Ui.scroll = scroll
         // Eerst de randen (statusbalk, navigatiebalk én toetsenbord), dan pas scrollen: zo eindigt het zichtbare scrollgebied boven het
@@ -165,8 +174,10 @@ fun dayCheck(ctx: android.content.Context) {
             .onGloballyPositioned { Ui.viewport = it.boundsInRoot() }
             .then(if (Ui.overlay != null) Modifier.clearAndSetSemantics { } else Modifier).verticalScroll(scroll)
             .windowInsetsPadding(WindowInsets.statusBars).padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 14.dp)) {
-            Header(settingsOpen = tab == 4, onSettings = { if (tab == 4) SettingsGroups.pulse++; tab = 4; Ui.fb = ""; Ui.openSwipe = null }) { if (tab != 0) { tab = 0; Ui.openSwipe = null } }; Quote()
-            TabRow(tabs, tab, strong = bgPath != null && AppStore.db.settings.bgImage >= 80) { tab = it; Ui.fb = ""; Ui.openSwipe = null }
+            Box(Modifier.stickyTop(header = true).onSizeChanged { Sticky.headH = it.height.toFloat() }) {
+                Header(settingsOpen = tab == 4, onSettings = { if (tab == 4) SettingsGroups.pulse++; tab = 4; Ui.fb = ""; Ui.openSwipe = null }) { if (tab != 0) { tab = 0; Ui.openSwipe = null } } }
+            Quote()
+            TabRow(tabs, tab, strong = bgPath != null && AppStore.db.settings.bgImage >= 80, photo = bgPath != null) { tab = it; Ui.fb = ""; Ui.openSwipe = null }
             when (tab) { 0 -> TodayScreen { confetti++ }; 1 -> NoTapAnimation { InspoScreen() }; 2 -> NoTapAnimation { PeopleScreen() }; 3 -> MonthScreen(); else -> androidx.compose.runtime.CompositionLocalProvider(LocalInSettings provides true) { SettingsScreen() } }
             Spacer(Modifier.height(if (Ui.bottomBar != null) 150.dp else 80.dp)); Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
@@ -307,10 +318,14 @@ fun dayCheck(ctx: android.content.Context) {
  * lijn, tussen elk paar tabbladen een kort streepje. "Inspiratie" is iets breder (1,3×). Past het niet (smal scherm, grote
  * systeemletters), dan worden eerst de tussenruimtes en daarna de letters iets kleiner, tot alles volledig leesbaar naast elkaar past.
  */
-@Composable private fun TabRow(tabs: List<String>, sel: Int, strong: Boolean = false, onSel: (Int) -> Unit) {
+@Composable private fun TabRow(tabs: List<String>, sel: Int, strong: Boolean = false, photo: Boolean = false, onSel: (Int) -> Unit) {
+    val dark = Ui.isDark(); val lightOnPhoto = strong && dark      // 22 dec: in donker lichte tabnamen met donkere schaduw; de groene zonder schaduw
     val p = LocalPal.current; val measurer = rememberTextMeasurer(); val density = LocalDensity.current; val base = androidx.compose.material3.LocalTextStyle.current
     val weights = tabs.indices.map { if (it == 2) 1.3f else 1f }; val sum = weights.sum()
-    Column(Modifier.padding(bottom = 10.dp)) {
+    // 22 dec (wens van Techpainter): de tabbladen blijven bovenin staan als je naar beneden scrolt (de zoekrij staat er dan net onder);
+    // een zachte strook in de achtergrondkleur erachter, zodat de tekst eronder niet door de tabnamen heen loopt
+    Column(Modifier.stickyTop(tabs = true).onSizeChanged { Sticky.tabH = it.height.toFloat() }
+        .padding(bottom = 10.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val avail = constraints.maxWidth - with(density) { 2.dp.roundToPx() }      // wat speling voor afronding
             val (fs, pad) = remember(tabs, avail, density, base) {
@@ -355,8 +370,10 @@ fun dayCheck(ctx: android.content.Context) {
                         .padding(top = 10.dp, bottom = 14.dp), contentAlignment = Alignment.Center) {
                         var tl by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
                         val mine = Ui.circleTab == i
-                        Text(label, color = if (chosen) p.sage else if (strong) Color(0xFFE6E8EB) else p.tabText,      // 22 dec: lichtgrijs bij een sterke foto
-                            style = if (strong && !chosen) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0x73000000), androidx.compose.ui.geometry.Offset(0f, 2f), 6f)) else androidx.compose.ui.text.TextStyle.Default, fontSize = fs.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false,
+                        Text(label, color = if (chosen) p.sage else if (lightOnPhoto) Color(0xFFE6E8EB) else p.tabText,      // 22 dec: bij een sterke foto in donker lichtgrijs, in licht donkergrijs (op de lange overgang)
+                            // 22 dec: met een achtergrondfoto een schaduw: donker onder lichte tekst, licht onder donkere tekst
+                            style = if (photo && !(dark && chosen)) androidx.compose.ui.text.TextStyle(shadow = if (dark) androidx.compose.ui.graphics.Shadow(Color(0x73000000), androidx.compose.ui.geometry.Offset(0f, 2f), 6f) else if (chosen) androidx.compose.ui.graphics.Shadow(Color(0xB3FFFFFF), androidx.compose.ui.geometry.Offset(0f, 2f), 6f)
+                                else androidx.compose.ui.graphics.Shadow(Color(0xFFFFFFFF), androidx.compose.ui.geometry.Offset(0f, 2.5f), 3.5f)) else androidx.compose.ui.text.TextStyle.Default, fontSize = fs.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false,
                             textAlign = TextAlign.Center, onTextLayout = { tl = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = pad.dp)
                                 .then(if (mine) Modifier.graphicsLayer { scaleX = circle.scale; scaleY = circle.scale } else Modifier)
                                 .then(if (mine) Modifier.drawBehind { tl?.let { drawTabCircle(it, circle, p.green) } } else Modifier)

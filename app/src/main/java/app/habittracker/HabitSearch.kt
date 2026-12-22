@@ -61,7 +61,8 @@ import kotlinx.coroutines.delay
 
 /** Lichte zoekvelden (web 21 dec): bijna wit met een fijn randje; in donker licht doorschijnend. */
 @Composable fun searchFieldColors(p: Pal): TextFieldColors {
-    val bg = if (p.dark) Color.White.copy(alpha = .12f) else Color.White.copy(alpha = .82f)
+    // 22 dec (wens van Techpainter): bijna wit en bijna ondoorzichtig, ook als kaarten doorzichtig staan (de tekst eronder mengt niet)
+    val bg = if (p.dark) Color(0xF5353A41) else Color(0xF5FCFAF6)
     val line = if (p.dark) Color.White.copy(alpha = .08f) else Color(0xFF281E0F).copy(alpha = .10f)
     return OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = line, focusedContainerColor = bg, unfocusedContainerColor = bg,
         focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc, focusedPlaceholderColor = p.muted, unfocusedPlaceholderColor = p.muted)
@@ -162,7 +163,7 @@ private fun habitCandidates(db: Db): List<PersonSearch.Candidate> {
         AnimatedVisibility(shown,
             enter = if (reduced) fadeIn(tween(100)) else expandVertically(tween(MS, easing = PanelEasing), expandFrom = Alignment.Top) + fadeIn(tween(MS)),
             exit = if (reduced) fadeOut(tween(100)) else shrinkVertically(tween(MS, easing = PanelEasing), shrinkTowards = Alignment.Top) + fadeOut(tween(180))) {
-            Column(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp))
+            Column(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(resultsBg(p)).border(1.dp, p.line, RoundedCornerShape(12.dp))
                 .padding(4.dp).semantics { contentDescription = tr("search_or_add_habits") }.testTag("habit-treffers")) {
                 if (hintOn && hintShown) Text(tr("paste_hint_habits"), color = p.muted, fontSize = 11.5.sp, lineHeight = 16.sp,
                     modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 4.dp).testTag("zoek-uitleg"))
@@ -199,3 +200,7 @@ private fun habitCandidates(db: Db): List<PersonSearch.Candidate> {
         }
     }
 }
+
+
+/** 22 dec: vlak voor zoektreffers: altijd (bijna) ondoorzichtig, los van de transparantie van de kaarten. */
+@Composable fun resultsBg(p: Pal): Color = (if (p.dark) DarkPal else LightPal).surface.copy(alpha = .97f)

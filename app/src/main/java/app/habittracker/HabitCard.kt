@@ -1,5 +1,6 @@
 package app.habittracker
 
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import kotlinx.coroutines.launch
@@ -101,10 +102,11 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
     val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val grow = remember { androidx.compose.animation.core.Animatable(1f) }
     var ring by remember { mutableStateOf(false) }
+    val cardCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }; val density = androidx.compose.ui.platform.LocalDensity.current
     LaunchedEffect(HabitJump.n) {
         if (HabitJump.id != h.id || HabitJump.n == 0) return@LaunchedEffect
         HabitJump.id = null
-        kotlinx.coroutines.delay(60); runCatching { bring.bringIntoView() }; kotlinx.coroutines.delay(if (reduced) 0 else 300)
+        kotlinx.coroutines.delay(60); scrollUnderSearch(cardCoords[0], 8f * density.density); kotlinx.coroutines.delay(if (reduced) 0 else 300)      // 22 dec: net onder de zoekbalk
         if (reduced) { ring = true; kotlinx.coroutines.delay(900); ring = false }
         else { grow.animateTo(1.035f, tween(200)); grow.animateTo(1f, tween(320)) }
     }
@@ -115,7 +117,7 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
     val toggle = { HabitCardState.open[h.id] = !open }
     val paused = db.isPausedHabit(h)
     val content = @Composable {
-        Column(Modifier.fillMaxWidth().then(dragHandle).testTag("habitkaart")
+        Column(Modifier.fillMaxWidth().then(dragHandle).onGloballyPositioned { cardCoords[0] = it }.testTag("habitkaart")
             .bringIntoViewRequester(bring).graphicsLayer { scaleX = grow.value; scaleY = grow.value; alpha = if (paused) .45f else 1f }
             .glassCard(p, shape, bg, if (ring) BorderStroke(2.dp, p.sage) else if (green) BorderStroke(3.dp, if (p.dark) Color(0xFF4FAE6E) else Color(0xFF2F7D47)) else null)       // 5.13 (gelijk aan web): 3 dik, plangroen
             .padding(9.dp)) {          // 22 dec (wens van Techpainter, gelijk aan web): compacter, 9 rondom (was 13)
