@@ -264,10 +264,10 @@ import java.time.LocalDate
         Row(Modifier.fillMaxWidth().padding(top = 4.dp).testTag("app-achtergrond"), verticalAlignment = Alignment.CenterVertically) {
             // 22 dec (gelijk aan web BgEditor): een vak met stippellijn en een plus; tik = foto kiezen; met foto een doorgetrokken lijn en Verwijderen eronder
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(56.dp, 100.dp).clip(RoundedCornerShape(8.dp)).background(p.bg)
+                Box(Modifier.size(56.dp, 100.dp).clip(RoundedCornerShape(8.dp)).background(if (has) p.bg else p.chipBg)      // 22 dec: grijs zoals bij personen
                     .drawBehind {
                         val w = 1.dp.toPx()
-                        drawRoundRect(p.line, topLeft = Offset(w / 2, w / 2), size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+                        drawRoundRect(if (has) p.line else p.muted.copy(alpha = .45f), topLeft = Offset(w / 2, w / 2), size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
                             style = androidx.compose.ui.graphics.drawscope.Stroke(w, pathEffect = if (has) null else androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))))
                     }
