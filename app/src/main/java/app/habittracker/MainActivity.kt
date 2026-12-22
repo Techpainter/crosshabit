@@ -41,6 +41,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -291,7 +292,9 @@ fun dayCheck(ctx: android.content.Context) {
             val bottom = if (p.dark) androidx.compose.ui.graphics.lerp(p.surface, p.sage, .16f) else androidx.compose.ui.graphics.lerp(p.surface, p.sage, .28f)
             Box(Modifier.fillMaxWidth().cardShadow(p, shape).clip(shape).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, bottom)))
                 .drawBehind { drawRect(androidx.compose.ui.graphics.Color.White.copy(alpha = if (p.dark) .13f else .6f), size = Size(size.width, 1.5f.dp.toPx())) }
-                .animateContentSize(androidx.compose.animation.core.tween(if (reduced) 0 else 260))
+                // 22 dec (wens van Techpainter): een vaste, niet te grote hoogte, zodat de tabs en alles eronder niet op en neer gaan bij een
+                // andere quote; een lange quote krijgt een iets kleinere letter zodat hij past
+                .height(QUOTE_H)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = tr("another_quote")) {
                     if (busy) return@clickable
                     if (reduced) { idx = Quotes.next(all.size, idx); shown = idx; return@clickable }
@@ -306,9 +309,22 @@ fun dayCheck(ctx: android.content.Context) {
                 .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
                 // 5.8 (punt 16): eerst de huidige quote helemaal uitfaden, pas daarna de volgende infaden (nooit twee tegelijk zichtbaar)
                 val q = all[shown.coerceIn(0, all.lastIndex)]
-                Column(Modifier.fillMaxWidth().graphicsLayer { alpha = fade.value }.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.Center) {
-                    Text("\u201C" + q.text(lang) + "\u201D", style = quoteStyle, color = p.ink)
-                    Text("\u2014 " + q.by(lang), style = byStyle, color = p.muted, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                val measurer = rememberTextMeasurer(); val dens = LocalDensity.current
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val text = "\u201C" + q.text(lang) + "\u201D"
+                    val wPx = constraints.maxWidth - with(dens) { 32.dp.roundToPx() }
+                    // past hij bij de kleinste letter nog niet in drie regels (enkele lange quotes), dan vier regels in een nog iets kleinere letter
+                    val (sp, lines) = remember(text, wPx) {
+                        fun n(v: Float) = measurer.measure(text, quoteStyle.merge(TextStyle(fontSize = v.sp, lineHeight = (v * 1.35f).sp)),
+                            constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxOf(1, wPx))).lineCount
+                        var v = 17f
+                        while (v > 12.5f && n(v) > 3) v -= .5f
+                        if (n(v) > 3) 12f to 4 else v to 3
+                    }
+                    Column(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.Center) {
+                        Text(text, style = quoteStyle.merge(TextStyle(fontSize = sp.sp, lineHeight = (sp * 1.35f).sp)), color = p.ink, maxLines = lines, overflow = TextOverflow.Ellipsis)
+                        Text("\u2014 " + q.by(lang), style = byStyle, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                    }
                 }
             }
         }
@@ -399,6 +415,9 @@ fun dayCheck(ctx: android.content.Context) {
         }
     }
 }
+
+/** 22 dec (Techpainter): vaste hoogte van de quote (drie regels en de auteur) */
+val QUOTE_H = 118.dp
 
 /** 22 dec (Techpainter): gekozen tabblad in licht met een foto: donkergroen op een lichtgroene gloed (zelfde groenfamilie als de app) */
 val TAB_DARK_GREEN = Color(0xFF3B6248); val TAB_GLOW = Color(0xFFD3E9D7)
