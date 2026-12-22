@@ -432,7 +432,7 @@ fun Modifier.stickyTop(tabs: Boolean = false, header: Boolean = false, quote: Bo
                 quote -> drawFrost(p, origin, 0f, size.height, 0f, stuck)
                 // 22 dec (Techpainter): zonder zoekbalk houdt het glas op bij het lijntje, met een zachte overgang die daar eindigt;
                 // met zoekbalk loopt het door en houdt het precies op bij de onderkant van de zoekbalk
-                tabs -> if (Sticky.searchOn > 0) drawFrost(p, origin, 0f, size.height, 0f, stuck) else { val t = FROST_TABS.toPx(); drawFrost(p, origin, 0f, size.height - line - t, t, stuck) }
+                tabs -> if (Sticky.searchOn > 0) drawFrost(p, origin, 0f, size.height, 0f, stuck) else drawFrost(p, origin, 0f, size.height - line, 0f, stuck)      // 22 dec (Techpainter): stopt direct onder het lijntje
                 else -> drawFrost(p, origin, 0f, rowBottom(size.height, this) - soft, soft, stuck)
             }
         }

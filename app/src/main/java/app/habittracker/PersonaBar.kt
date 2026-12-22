@@ -1,5 +1,6 @@
 package app.habittracker
 
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
@@ -113,7 +114,19 @@ private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color.Wh
             // de inhoud die bij deze sleutel hoort (de oude blijft tijdens het uitfaden staan)
             val t = shownFor[k]
             if (k.startsWith("none") || t == null) Spacer(Modifier.height(0.dp))
-            else if (k.startsWith("bar")) Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 64.dp).testTag("leef-als-balk"), verticalAlignment = Alignment.CenterVertically) {
+            else if (k.startsWith("bar")) Row(Modifier.fillMaxWidth()
+                // 22 dec (wens van Techpainter): met een achtergrondfoto een lange, zachte gloed achter de avatar en "Leef als …", zodat het
+                // leesbaar blijft: wit in licht, donker in donker, in het midden 80 % dekkend en naar de randen helemaal weg
+                .then(if (bgPath != null) Modifier.drawBehind {
+                    val col = if (p.dark) Color(0xFF16191D) else Color.White
+                    val c = androidx.compose.ui.geometry.Offset(size.width * .34f, size.height / 2f)
+                    val ry = size.height * .78f; val sx = (size.width * .46f) / ry
+                    scale(sx, 1f, c) {
+                        drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(0f to col.copy(alpha = .8f), .45f to col.copy(alpha = .55f), .75f to col.copy(alpha = .18f),
+                            1f to col.copy(alpha = 0f), center = c, radius = ry), ry, c)
+                    }
+                } else Modifier)
+                .padding(vertical = 8.dp).heightIn(min = 64.dp).testTag("leef-als-balk"), verticalAlignment = Alignment.CenterVertically) {
                 // 5.12 (gelijk aan web): avatar 72, alleen een schaduw aan de binnenkant (geen slagschaduw)
                 Box(Modifier.size(72.dp).innerShadowCircle(p.dark)) { PersonAvatar(t, lang, 72.dp) }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp).testTag("leef-als-tekst")) {

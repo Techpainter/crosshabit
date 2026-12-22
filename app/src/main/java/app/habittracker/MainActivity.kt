@@ -161,7 +161,7 @@ fun dayCheck(ctx: android.content.Context) {
             // en net als bij scrollen een zachte overgang die precies bij de onderkant van de zoekbalk of bij het lijntje ophoudt
             val soft = FROST_SOFT.toPx()
             if (Sticky.searchOn > 0 && Sticky.searchBottom > tb) drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, Sticky.searchBottom - soft, soft)
-            else { val t = FROST_TABS.toPx(); drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, tb - line - t, t) }
+            else drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, tb - line, 0f)      // 22 dec (Techpainter): stopt direct onder het lijntje
         } else Modifier), contentAlignment = Alignment.TopCenter) {
         val scroll = rememberScrollState(); Ui.scroll = scroll
         // Eerst de randen (statusbalk, navigatiebalk én toetsenbord), dan pas scrollen: zo eindigt het zichtbare scrollgebied boven het
@@ -372,9 +372,10 @@ fun dayCheck(ctx: android.content.Context) {
                         .drawBehind {
                             if (glow <= 0f) return@drawBehind
                             val c = Offset(size.width / 2f, 10.dp.toPx() + (size.height - 24.dp.toPx()) / 2f)
-                            // 22 dec (Techpainter): lange, zachte rand en minder dekkend
-                            val col = if (dark) Color.Black else TAB_GLOW; val a0 = (if (dark) .32f else .62f) * glow
-                            val r = 34.dp.toPx(); val sx = minOf(2.1f, size.width * .62f / r)
+                            // 22 dec (Techpainter): lange, zachte rand en niet opvallend; klein genoeg dat hij binnen het tabblad blijft (het glas van
+                            // de datumregel kapt hem anders af bij scrollen); in licht wit, in donker een beetje zwart
+                            val col = if (dark) Color.Black else Color.White; val a0 = (if (dark) .3f else .6f) * glow
+                            val r = minOf(c.y, size.height - c.y) * .98f; val sx = minOf(3f, size.width * .5f / r)
                             scale(sx, 1f, c) {
                                 drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(0f to col.copy(alpha = a0), .25f to col.copy(alpha = a0 * .8f), .5f to col.copy(alpha = a0 * .45f),
                                     .75f to col.copy(alpha = a0 * .15f), 1f to col.copy(alpha = 0f), center = c, radius = r), r, c)
