@@ -116,13 +116,14 @@ private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color.Wh
             if (k.startsWith("none") || t == null) Spacer(Modifier.height(0.dp))
             else if (k.startsWith("bar")) Row(Modifier.fillMaxWidth()
                 // 22 dec (wens van Techpainter): met een achtergrondfoto een lange, zachte gloed achter de avatar en "Leef als …", zodat het
-                // leesbaar blijft: wit in licht, donker in donker, in het midden 80 % dekkend en naar de randen helemaal weg
+                // leesbaar blijft: wit in licht, donker in donker, in het midden ruim half dekkend en naar de randen helemaal weg
                 .then(if (bgPath != null) Modifier.drawBehind {
                     val col = if (p.dark) Color(0xFF16191D) else Color.White
                     val c = androidx.compose.ui.geometry.Offset(size.width * .34f, size.height / 2f)
-                    val ry = size.height * .78f; val sx = (size.width * .46f) / ry
+                    // 22 dec (Techpainter): binnen de balk (de zone eromheen kapt anders af) en doorzichtiger
+                    val ry = size.height * .5f; val sx = (size.width * .46f) / ry
                     scale(sx, 1f, c) {
-                        drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(0f to col.copy(alpha = .8f), .45f to col.copy(alpha = .55f), .75f to col.copy(alpha = .18f),
+                        drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(0f to col.copy(alpha = .55f), .4f to col.copy(alpha = .38f), .72f to col.copy(alpha = .12f),
                             1f to col.copy(alpha = 0f), center = c, radius = ry), ry, c)
                     }
                 } else Modifier)
