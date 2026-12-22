@@ -349,6 +349,36 @@ class AppUiTest {
         assertTrue("zonder iconen aan de rand", left("Brood halen") < icoon - 10f)
     }
 
+    /** 5.13 (gelijk aan web): naar links vegen in Dag toont een rode knop; die haalt de habit alleen uit vandaag, met Ongedaan maken. */
+    @Test fun p513_dag_vegenHaaltUitVandaag_ongedaan() {
+        val w = db.habits.first { it.customName == "Wandelen" }
+        show()
+        rule.onNodeWithText("Wandelen").performTouchInput { swipeLeft(startX = centerX, endX = centerX - 500f) }; rule.waitForIdle()
+        shot("p513-dag-vegen")
+        rule.onNodeWithContentDescription("${trl("nl", "swipe_remove")}: Wandelen").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Wandelen").assertDoesNotExist(); assertNotNull("blijft in Habits", db.habit(w.id)); assertTrue(today in db.habit(w.id)!!.skipDates)
+        assertEquals(trl("nl", "habit_removed_today"), Ui.snack.currentSnackbarData?.visuals?.message)
+        rule.runOnIdle { Ui.snack.currentSnackbarData?.performAction() }; rule.waitForIdle()
+        rule.onNodeWithText("Wandelen").assertExists(); assertFalse(today in db.habit(w.id)!!.skipDates)
+    }
+
+    /** 5.13 (gelijk aan web): onder Leef als een regel met je eigen afspraken; tikken gaat (met de Apple TV-overgang) naar Jezelf. */
+    @Test fun p513_leefAls_regelJezelf_tvOvergang() {
+        val d = today.replace("-", "")
+        Agenda.icsSource = { listOf("BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:j1", "SUMMARY:Tandarts", "DTSTART:${d}T150000", "END:VEVENT", "END:VCALENDAR").joinToString("\r\n") }
+        Agenda.version++
+        val darwin = db.persons.first { it.key == "darwin" }; db.startOverride(darwin.id, today); AppStore.save()
+        show(); rule.waitForIdle()
+        rule.onNodeWithText("Tandarts").assertDoesNotExist()                 // bij Leef als geen eigen afspraken in de lijst
+        rule.onNodeWithTag("mezelf-regel").performScrollTo().assert(hasText("1 afspraak vandaag bij Jezelf ›"))
+        shot("p513-regel-jezelf")
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("mezelf-regel").performClick()
+        rule.mainClock.advanceTimeBy(200); assertNotNull("eerst zakken de groepen weg", db.overridePerson(today))
+        rule.mainClock.advanceTimeBy(1500); rule.mainClock.autoAdvance = true; rule.waitForIdle()
+        assertNull("daarna Jezelf", db.overridePerson(today)); rule.onNodeWithText("Tandarts").assertExists()
+    }
+
     /** 5.13 (wens van Techpainter): een lokale agenda als .ics-bestand (bijvoorbeeld Fossify) staat in Dag, ook zonder toegang tot de agenda van Android. */
     @Test fun p513_agenda_icsBestand_inDag() {
         val d = today.replace("-", "")
@@ -1226,7 +1256,8 @@ class AppUiTest {
         rule.mainClock.autoAdvance = false
         rule.onNode(hasContentDescription("Mail opruimen") and hasClickAction()).performClick()
         var lastWandel = wandel0
-        for (t in 0 until 15) {                                      // 240 ms (frames van 16 ms): niemand anders beweegt tijdens de fade
+        // 5.13 (gelijk aan web): eerst blijft de regel 700 ms staan, dan zakt hij 360 ms weg; niemand anders beweegt in die tijd
+        for (t in 0 until (DoneMove.HOLD + DoneMove.LEAVE) / 16 - 1) {
             rule.mainClock.advanceTimeBy(16)
             assertEquals("Wandelen blijft staan tijdens de fade ($t)", wandel0, top("Wandelen"), 0.5f)
         }

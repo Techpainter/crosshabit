@@ -170,7 +170,7 @@ fun taskProblemText(problem: String?): String? = when (problem) {
         else { db.editTask(task.id, text); db.setTaskTime(task.id, time); db.task(task.id)?.deadline = deadline; if (task.active) db.setTaskDay(task.id, day, now) }
         Ui.taskEdit = null; Ui.commit(ctx)
         // 5.13 (gelijk aan web, briefing 5): gepland voor een andere dag: melding met de datum en "Bekijk" (zet Dag op die dag); minstens 5 s
-        if (day != date) scope.launch { if (Ui.toast(tr("todo_planned_for", Days.longLabel(day, now, db.lang)), tr("todo_view"), TODO_TOAST_MS)) { selectDay(day); Ui.commit(ctx) } }
+        if (day != date) (Ui.scope ?: scope).launch { if (Ui.toast(tr("todo_planned_for", Days.longLabel(day, now, db.lang)), tr("todo_view"), TODO_TOAST_MS)) { selectDay(day); Ui.commit(ctx) } }
     }
     val label = if (task == null) tr("new_to_do") else tr("edit_to_do")
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).bringIntoViewRequester(bring).onSizeChanged { size = it }) {

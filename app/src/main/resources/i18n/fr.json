@@ -1131,5 +1131,13 @@
  "day_done_empty_day": "Rien de fait ce jour-là.",
  "chip_todo": "Tâche",
  "todo_planned_for": "Prévu pour {0}",
- "todo_view": "Voir"
+ "todo_view": "Voir",
+ "habit_removed_today": "Retiré d’aujourd’hui",
+ "habit_undo": "Annuler",
+ "swipe_remove": "Retirer",
+ "habit_remove_today_description": "Retirer d’aujourd’hui",
+ "myself_appt_1": "1 rendez-vous",
+ "myself_appts_0": "{0} rendez-vous",
+ "and_join": " et ",
+ "myself_line_0": "{0} aujourd'hui sous Toi-même"
 }

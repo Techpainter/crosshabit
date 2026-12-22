@@ -155,9 +155,13 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     ExportReminder()                                              // 5.8: rustige herinnering als de laatste export > 30 dagen geleden is
     // 5.10: Leef vandaag als (alleen op de echte vandaag). In de eigen dag, na eerder een persoon: alleen de knop "Leef als [naam]".
     val trying = if (date == now) db.overridePerson(now) else null
+    // 5.13 (gelijk aan web, 19 dec): wisselen tussen Jezelf en een persoon zoals het menu van Apple TV (zie [TvSwap])
+    val tvScope = rememberCoroutineScope(); val tvReduced = rememberReducedMotion()
+    Box(Modifier.tvBar()) {
     PersonaBar(trying, if (date == now) db.lastPerson() else null, db.lang,
-        onMe = { AppStore.dbRaw.endOverride(); Ui.commit(ctx) },
-        onBack = { val lp = AppStore.dbRaw.lastPerson() ?: return@PersonaBar; AppStore.dbRaw.startOverride(lp.id, now); Ui.commit(ctx) })
+        onMe = { TvSwap.run(tvScope, tvReduced) { AppStore.dbRaw.endOverride(); Ui.commit(ctx) } },
+        onBack = { val lp = AppStore.dbRaw.lastPerson() ?: return@PersonaBar; TvSwap.run(tvScope, tvReduced) { AppStore.dbRaw.startOverride(lp.id, now); Ui.commit(ctx) } })
+    }
     // 5.10 (briefing 7): staan er habits van een gepauzeerde categorie gepland, dan één regel boven de voortgangsbalk; tikken opent Instellingen
     db.pausedToday(date)?.let { pz ->
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(p.chipBg)
@@ -197,6 +201,14 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     LaunchedEffect(Agenda.on) { Agenda.watch(ctx) }
     val agenda = if (trying != null) emptyList() else remember(date, Agenda.version, Agenda.on, Ui.clock) { Agenda.itemsOn(ctx, date) }
     TodayList(open, parts, doneSlots, date, !future, toggled, showTasks = date >= now, readOnly = trying != null, openTasks = openTasks, doneTasks = doneTasks, allTasks = dayTasks, agenda = agenda)
+    // 5.13 (gelijk aan web, 19 en 20 dec): onder Leef als één kleine regel met je eigen afspraken van vandaag; een tik brengt je naar Jezelf
+    if (trying != null) {
+        val appts = remember(date, Agenda.version, Agenda.on, Ui.clock) { Agenda.itemsOn(ctx, date).size }
+        if (appts > 0) Text(tr("myself_line_0", if (appts == 1) tr("myself_appt_1") else tr("myself_appts_0", appts)) + " ›", color = p.sage, fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { TvSwap.run(tvScope, tvReduced) { AppStore.dbRaw.endOverride(); Ui.commit(ctx) } }
+                .padding(8.dp).testTag("mezelf-regel"))
+    }
     // 5.5: de uitleg staat er alleen tijdens de eerste 5 keer dat de app wordt geopend; wie 5.4 al had, ziet hem niet meer
     if (AppStore.introThisOpening) Muted(tr("day_hint_short"), 11.sp, Modifier.padding(top = 6.dp))
 }
@@ -368,7 +380,8 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                     // het blok met de gesleepte regel ligt bovenop de andere blokken
                     val front = dragId == "block:$b" || (b == "tasks" && dragId?.startsWith("task:") == true) || (b == "untimed" && parts.untimed.any { it.id == dragId })
                     // 5.8: groepen groeien en krimpen zacht mee als een habit naar of uit Gedaan gaat (de rest schuift mee)
-                    val outer = Modifier.fillMaxWidth().zIndex(if (front) 1f else 0f).onGloballyPositioned { blockRects[b] = it.fullRect() }
+                    SideEffect { TvSwap.blocks = visible.size }
+                    val outer = Modifier.fillMaxWidth().tvBlock(bi).zIndex(if (front) 1f else 0f).onGloballyPositioned { blockRects[b] = it.fullRect() }
                         .animateContentSize(DoneMove.spring())
                     val inner = Modifier.fillMaxWidth().lifted("block:$b") { blockRects[b] }
                     /** 5.13 (gelijk aan web, 19 en 20 dec): kop van een habitgroep als greepje (tik = in- of uitklappen, ingedrukt houden = slepen), zonder
@@ -498,15 +511,23 @@ object DoneMove {
     val arrived = mutableStateMapOf<String, Boolean>()
     fun <T> spring() = androidx.compose.animation.core.spring<T>(dampingRatio = 0.8f, stiffness = 400f)
     fun inDone(key: String, checked: Boolean) = if (pending.containsKey(key)) !checked else checked
-    fun moved(scope: kotlinx.coroutines.CoroutineScope, key: String, @Suppress("UNUSED_PARAMETER") nowDone: Boolean, reduced: Boolean) {
+    /** 5.13 (gelijk aan web): afvinken laat de regel eerst [HOLD] ms staan (de afgeronde stand is goed te zien); terugzetten gaat meteen. */
+    const val HOLD = 700
+    /** 5.13 (gelijk aan web, 19 dec): eerst duidelijk naar achteren zakken (kleiner, licht wazig, vervagen). */
+    const val LEAVE = 360
+    fun moved(scope: kotlinx.coroutines.CoroutineScope, key: String, nowDone: Boolean, reduced: Boolean) {
         if (reduced) { pending.remove(key); return }
+        if (pending.containsKey(key)) { pending.remove(key); return }        // tweede tik tijdens het terugtrekken: blijft staan
+        val token = Any(); tokens[key] = token
         scope.launch {
-            pending[key] = "leave"; kotlinx.coroutines.delay(FADE.toLong())
-            if (pending[key] != "leave") return@launch
+            if (nowDone) { pending[key] = "hold"; kotlinx.coroutines.delay(HOLD.toLong()); if (tokens[key] !== token || pending[key] != "hold") return@launch }
+            pending[key] = "leave"; kotlinx.coroutines.delay(LEAVE.toLong())
+            if (tokens[key] !== token || pending[key] != "leave") return@launch
             pending.remove(key); arrived[key] = true
             kotlinx.coroutines.delay(FADE + 80L); arrived.remove(key)
         }
     }
+    private val tokens = HashMap<String, Any>()
     fun state(date: String, sl: Slot): String? { val k = "$date|${sl.id}"; return if (pending[k] == "leave") "leave" else if (arrived[k] == true) "arrive" else null }
 }
 
@@ -539,15 +560,20 @@ object DoneMove {
     val sc = remember { Animatable(1f) }
     LaunchedEffect(state) {
         when (state) {
+            // 5.13 (gelijk aan web): naar achteren zakken: kleiner (0,93), licht wazig en vervagen, versnellend
             "leave" -> {
-                launch { sc.animateTo(1f, keyframes { durationMillis = DoneMove.FADE; 1.04f at (DoneMove.FADE * .3f).toInt(); .98f at (DoneMove.FADE * .65f).toInt() }) }
-                a.animateTo(0f, tween(DoneMove.FADE, easing = androidx.compose.animation.core.LinearEasing))
+                val e = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, 1f, 1f)
+                launch { sc.animateTo(.93f, tween(DoneMove.LEAVE, easing = e)) }
+                a.animateTo(0f, tween(DoneMove.LEAVE, easing = e))
             }
-            "arrive" -> { a.snapTo(0f); sc.snapTo(.96f); launch { sc.animateTo(1f, tween(DoneMove.FADE, easing = PanelEasing)) }; a.animateTo(1f, tween(DoneMove.FADE, easing = PanelEasing)) }
+            // landen: invagen en 0,97 → 1, zonder stoot
+            "arrive" -> { a.snapTo(0f); sc.snapTo(.97f); launch { sc.animateTo(1f, tween(DoneMove.FADE, easing = androidx.compose.animation.core.EaseIn)) }; a.animateTo(1f, tween(DoneMove.FADE, easing = androidx.compose.animation.core.EaseIn)) }
             else -> { a.snapTo(1f); sc.snapTo(1f) }
         }
     }
-    return graphicsLayer { alpha = a.value; scaleX = sc.value; scaleY = sc.value }
+    return graphicsLayer { alpha = a.value; scaleX = sc.value; scaleY = sc.value
+        val b = if (state == "leave") (1f - a.value) * 3.dp.toPx() else 0f
+        if (android.os.Build.VERSION.SDK_INT >= 31) renderEffect = if (b > .5f) androidx.compose.ui.graphics.BlurEffect(b, b) else null }
 }
 
 @Composable private fun TodayCard(slot: Slot, screenDate: String, canCheck: Boolean, framed: Boolean, iconSlot: Boolean, readOnly: Boolean = false, onToggled: (Boolean) -> Unit) {
@@ -560,6 +586,18 @@ object DoneMove {
     val clock = Ui.clock
     val nowHour = remember(clock) { java.time.LocalTime.now(Reminders.zone).hour }
     val current = !done && shownTime != null && screenDate == today() && shownTime.take(2).toIntOrNull() == nowHour
+    val scope = rememberCoroutineScope(); val view = LocalView.current
+    // 5.13 (gelijk aan web, 19 en 20 dec): naar links vegen toont een rode knop; pas een tik erop haalt de habit alleen uit deze dag (niet uit Habits),
+    // met Ongedaan maken. Niet bij Leef als of een dag in het verleden.
+    val canRemove = !readOnly && date >= today()
+    fun remove() {
+        val before = AppStore.dbRaw.setInToday(h.id, false, date) ?: return
+        Ui.commit(ctx); Feedback.haptic(view)
+        (Ui.scope ?: scope).launch { if (Ui.toast(tr("habit_removed_today"), tr("habit_undo"), TODAY_TOAST_MS)) { AppStore.dbRaw.restoreToday(h.id, before); Ui.commit(ctx) } }
+    }
+    SwipeCard(null, if (canRemove) ({ remove() }) else null, Modifier.semantics {
+            if (canRemove) customActions = listOf(CustomAccessibilityAction(tr("habit_remove_today_description")) { remove(); true }) },
+        deleteLabel = tr("swipe_remove") + ": " + name, deleteText = tr("swipe_remove"), radius = if (framed) 12.dp else 0.dp, bottomGap = if (framed) 6.dp else 0.dp) {
     CheckCard(name, done, canCheck, if (framed) CardStyle.Framed else CardStyle.Plain, bold = current, tint = pastel(db.habitColor(h), p)?.let { colorFill(it) }, icon = h.icon, iconSlot = iconSlot,     // kleur van de map
         state = if (current) tr("due_now") else null,
         onToggle = { db.toggleCheck(h.id, date, time) }, onToggled = onToggled) {
@@ -584,7 +622,11 @@ object DoneMove {
             SvgPaths(CLOCK_PLUS, 20.dp, p.muted, 1.7f)
         }
     }
+    }
 }
+
+/** 5.13 (gelijk aan web): zo lang blijft "Uit vandaag gehaald" met Ongedaan maken staan. */
+const val TODAY_TOAST_MS = 5000L
 
 enum class CardStyle { Plain, Framed, Task, Archived }
 
@@ -830,5 +872,62 @@ fun checkEmpty(p: Pal) = if (p.dark) Color(0xFF6B7480) else Color(0xFFA89F8F)
             }
             SvgPaths(listOf("M6 9l6 6 6-6"), 20.dp, p.ink, 2.2f)
         }
+    }
+}
+
+/**
+ * 5.13 (gelijk aan web, 19 dec, versie 25): wisselen tussen Jezelf en een persoon, zoals het menu van Apple TV. Eerst zakken de huidige groepen
+ * naar achteren (kleiner, wazig, vervagen, kort na elkaar); dan komen de nieuwe van iets dichterbij binnen en zakken met een lichte veer op hun
+ * plek. De balk van Leef als schuift mee. Met "animaties beperken" meteen wisselen.
+ */
+object TvSwap {
+    const val OUT = 420; const val OUT_STEP = 50; const val IN = 850; const val IN_STEP = 70; const val IN_WINDOW = 1400L
+    var outSeq by mutableIntStateOf(0); var inSeq by mutableIntStateOf(0)
+    /** Tot wanneer nieuw verschenen groepen nog binnenkomen (zodat een groep die later verschijnt dat niet opnieuw doet). */
+    var freshUntil = 0L
+    var blocks = 1
+    var busy by mutableStateOf(false)
+    fun run(scope: kotlinx.coroutines.CoroutineScope, reduced: Boolean, change: () -> Unit) {
+        if (reduced) { change(); return }
+        if (busy) return
+        busy = true
+        scope.launch {
+            outSeq++
+            kotlinx.coroutines.delay((OUT + OUT_STEP * (blocks - 1).coerceAtLeast(0)).toLong())
+            freshUntil = System.currentTimeMillis() + IN_WINDOW
+            change(); inSeq++; busy = false
+        }
+    }
+    fun fresh() = System.currentTimeMillis() < freshUntil
+    val OUT_EASE = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, 1f, 1f)
+    val IN_EASE = androidx.compose.animation.core.CubicBezierEasing(.2f, .9f, .25f, 1.12f)
+}
+
+@Composable fun Modifier.tvBlock(i: Int): Modifier {
+    val out = remember { Animatable(0f) }; val inn = remember { Animatable(if (TvSwap.fresh()) 0f else 1f) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    LaunchedEffect(TvSwap.outSeq) { if (TvSwap.busy) { kotlinx.coroutines.delay(i * TvSwap.OUT_STEP.toLong()); out.animateTo(1f, tween(TvSwap.OUT, easing = TvSwap.OUT_EASE)) } }
+    LaunchedEffect(TvSwap.inSeq) {
+        if (!TvSwap.fresh()) { out.snapTo(0f); inn.snapTo(1f); return@LaunchedEffect }
+        inn.snapTo(0f); out.snapTo(0f); kotlinx.coroutines.delay(i * TvSwap.IN_STEP.toLong()); inn.animateTo(1f, tween(TvSwap.IN, easing = TvSwap.IN_EASE))
+    }
+    return graphicsLayer {
+        val o = out.value; val p = inn.value; val shown = (p / .6f).coerceIn(0f, 1f)
+        alpha = (1f - o) * shown
+        val sc = (1f - .06f * o) * (1.06f - .06f * p)
+        scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, .3f)
+        translationY = with(density) { 18.dp.toPx() } * (1f - p)
+        val b = with(density) { 6.dp.toPx() } * maxOf(o, 1f - shown)
+        if (android.os.Build.VERSION.SDK_INT >= 31) renderEffect = if (b > .5f) androidx.compose.ui.graphics.BlurEffect(b, b) else null
+    }
+}
+
+/** De balk van Leef als schuift bij het wisselen van links binnen. */
+@Composable fun Modifier.tvBar(): Modifier {
+    val p = remember { Animatable(1f) }; val density = androidx.compose.ui.platform.LocalDensity.current
+    LaunchedEffect(TvSwap.inSeq) { if (TvSwap.fresh()) { p.snapTo(0f); p.animateTo(1f, tween(800, easing = TvSwap.IN_EASE)) } }
+    return graphicsLayer {
+        val v = p.value; alpha = v.coerceIn(0f, 1f)
+        translationX = with(density) { (-14).dp.toPx() } * (1f - v); val sc = .97f + .03f * v; scaleX = sc; scaleY = sc
     }
 }

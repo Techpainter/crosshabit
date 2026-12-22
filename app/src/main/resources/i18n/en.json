@@ -1131,5 +1131,13 @@
  "day_done_empty_day": "Nothing done on this day.",
  "chip_todo": "To-do",
  "todo_planned_for": "Planned for {0}",
- "todo_view": "View"
+ "todo_view": "View",
+ "habit_removed_today": "Removed from today",
+ "habit_undo": "Undo",
+ "swipe_remove": "Remove",
+ "habit_remove_today_description": "Remove from today",
+ "myself_appt_1": "1 appointment",
+ "myself_appts_0": "{0} appointments",
+ "and_join": " and ",
+ "myself_line_0": "{0} today under Yourself"
 }

@@ -50,7 +50,7 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 41 | 19 dec | `05f18e9` | Habit bewerken: schakelaar Gepland in plaats van Alles uit (dagen onthouden), geen categorie meer | Habits | open |
 | 42 | 19 dec | `092ba09` | Mappen pauzeren in Habits (alles grijs, weg uit Dag); categorieën weg uit Instellingen, filters en zoeken; oude categoriepauze blijft alleen in de export | Instellingen | open |
 | 43 | 19 dec | `3b46347` | Voortgang: filter Actief en Gepauzeerd, grijsblauwe rand om gekozen map, kopbalk in mapkleur, kalender neutraal behalve afgevinkt, lagere bredere blokjes | Voortgang | open |
-| 44 | 19 dec | `6da1ac4` | Dag: naar links vegen haalt een habit alleen uit deze dag (rood vlak Verwijderen, Ongedaan maken) | Dag | open |
+| 44 | 19 dec | `6da1ac4` | Dag: naar links vegen haalt een habit alleen uit deze dag (rood vlak Verwijderen, Ongedaan maken) | Dag | klaar (5.13) |
 | 45 | 19 dec | `fa07e49` | Dag: nu-lijn tussen de geplande habits met links het huidige tijdstip | Dag | klaar (5.13) |
 | 46 | 19 dec | `07c7829` | To-do's: klokje met plus geeft een tijd; met tijd staan ze tussen de geplande habits met chip To-do; kleinere tekst voor to-do's | Dag | klaar (5.13) |
 | 47 | 19 dec | `06d2db2` | To-do's: deadline naast Tijd en Dag; datum klein links van het rondje, rood als hij voorbij is | Dag | open |
@@ -67,7 +67,7 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 58 | 19 dec | `b7e00bc` | Open punten: ronde 2 voor Android | — | n.v.t. (alleen web of documentatie) |
 | 59 | 19 dec | `69272f4` | Habitkaart: dicht met naam, tijd en v-tje; uitklappen met doel en dagbalk; agendaknop met rondje; zoekveld naast de knoppen; lege mappen weg bij een filter | Dag | open |
 | 60 | 19 dec | `fb1fd59` | Tijden per dag: in Habit bewerken een tijd aantikken en de dagen voor die tijd kiezen; Dag en kaart tonen alleen de tijd van vandaag | Dag | open |
-| 61 | 19 dec | `325f981` | Leef als: alleen de dag van de persoon, met onderaan een regel naar Mezelf voor je eigen afspraken en To-do's | Inspiratie | open |
+| 61 | 19 dec | `325f981` | Leef als: alleen de dag van de persoon, met onderaan een regel naar Mezelf voor je eigen afspraken en To-do's | Inspiratie | deels (5.13: regel naar Jezelf onder Leef als; rest nakijken bij Inspiratie) |
 | 62 | 19 dec | `886ca63` | Inspiratie: geen dagknoppen en geen bewerken bij personen; boekenplank met geschreven vinkje; één persoon tegelijk open; eigen foto's wisselen elke 10 minuten en zijn vast te zetten; overnemen is meteen actief | Inspiratie | open |
 | 63 | 19 dec | `d6cbf6d` | To-do's in plaats van Taken; vlagje bij de deadline; afspraak aantikken toont de notities of een korte melding; zoeken springt naar een habit of persoon die er al staat | Inspiratie | open |
 | 64 | 19 dec | `3e38f3a` | Dag: groepen met een greepje in plaats van klokje en stippelrondje, ingeklapt met de iconen; Voortgang filtert zoals Habits; Instellingen: zelden gebruikte groepen inklapbaar, tekst bij exporteren zonder categorieën | Voortgang | deels (5.13: greepje en ingeklapte regel met iconen; Voortgang-filter en Instellingen nog open) |
@@ -76,7 +76,7 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 67 | 19 dec | `384e842` | Habitkaart: geen Vandaag meer, alleen de tijd verticaal in het midden | Habits | open |
 | 68 | 19 dec | `bfa22fb` | Agendaknop: groene en rode rondje in licht iets doorzichtiger | Dag | open |
 | 69 | 19 dec | `f77d0e3` | Habitkaart: rechts de eerste twee tijden met +n; open eerst het doel, dan de tijden als knopjes (dagen per tijd, wijzigen, weghalen, plus) en dan de dagen | Habits | open |
-| 70 | 19 dec | `881a1e9` | Dag: wisselen tussen Mezelf en een persoon zoals het menu van Apple TV; afvinken en terugzetten zakken eerst duidelijk naar achteren | Inspiratie | open |
+| 70 | 19 dec | `881a1e9` | Dag: wisselen tussen Mezelf en een persoon zoals het menu van Apple TV; afvinken en terugzetten zakken eerst duidelijk naar achteren | Inspiratie | klaar (5.13) |
 | 71 | 19 dec | `cbd8a56` | Habitbalk klikbaar en compacter, kleinere tijdknoppen, achtergrond inklapbaar, icoon naast naam, Voortgang zonder balkjes, levendiger donkere kleuren, langere overgang bovenaan | Voortgang | open |
 | 72 | 19 dec | `13b31a0` | Pulserende ring alleen buiten de avatar: groter worden en uitfaden | Inspiratie | open |
 | 73 | 19 dec | `499df2e` | Tijden alleen in Habit bewerken, daar intypen; tik op een tijd in de habitkaart opent Habit bewerken | Habits | open |
@@ -134,7 +134,7 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 125 | 20 dec | `41179bf` | Dagknopjes als ingedrukte vakjes | Habits | open |
 | 126 | 20 dec | `ee44bbc` | Today met licht randje bovenin | Dag | open |
 | 127 | 20 dec | `44ac2b8` | Dagenbalk als verzonken bakje met knopjes in eigen kleuren | Habits | open |
-| 128 | 20 dec | `2bb724b` | Dag: naar links vegen toont een verwijderknop zoals bij personen | Inspiratie | open |
+| 128 | 20 dec | `2bb724b` | Dag: naar links vegen toont een verwijderknop zoals bij personen | Inspiratie | klaar (5.13) |
 | 129 | 20 dec | `1dc99d5` | Habit bewerken sluit zoals het opkwam | Habits | open |
 | 130 | 20 dec | `0e918c7` | Bij wisselen van tab blijft de scrollpositie gelijk | Algemeen | open |
 | 131 | 20 dec | `5d25c47` | Fase 4 web: script in stukken, afbeeldingen offline, viewer niet meer gepubliceerd, model.ts opgesplitst | — | n.v.t. (alleen web of documentatie) |

@@ -1131,5 +1131,13 @@
  "day_done_empty_day": "Nada hecho ese día.",
  "chip_todo": "Tarea",
  "todo_planned_for": "Planificado para el {0}",
- "todo_view": "Ver"
+ "todo_view": "Ver",
+ "habit_removed_today": "Quitado de hoy",
+ "habit_undo": "Deshacer",
+ "swipe_remove": "Quitar",
+ "habit_remove_today_description": "Quitar de hoy",
+ "myself_appt_1": "1 cita",
+ "myself_appts_0": "{0} citas",
+ "and_join": " y ",
+ "myself_line_0": "{0} hoy en Tú mismo"
 }

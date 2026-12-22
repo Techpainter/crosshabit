@@ -68,6 +68,10 @@ class ParityShots {
         Agenda.icsSource = { listOf("BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:a1", "SUMMARY:Overleg met Sanne", "DTSTART:${d}T140000", "DTEND:${d}T143000", "END:VEVENT",
             "BEGIN:VEVENT", "UID:a2", "SUMMARY:Verjaardag oma", "DTSTART;VALUE=DATE:$d", "END:VEVENT", "END:VCALENDAR").joinToString("\r\n") }
         rule.runOnIdle { Agenda.version++; db.settings.dayFont = "hand"; Ui.commit(app) }; rule.waitForIdle(); shot("agenda-light")
+        // filter: menu en een gekozen map als chip
+        rule.runOnIdle { db.settings.dayFont = "standard"; Agenda.icsSource = null; Agenda.version++; Ui.commit(app) }
+        rule.onAllNodesWithContentDescription("Filter").onFirst().performClick(); rule.waitForIdle(); shot("filter-menu")
+        rule.runOnIdle { Ui.hf = HabitFilter(folders = listOf(db.folders.first { it.key == "rest" }.id)); MenuDebug.dismiss?.invoke() }; rule.waitForIdle(); shot("filter-chip")
         for (t in listOf("09:00", "14:00", "14:00", "15:00", "Cal")) rule.onAllNodesWithText(t, useUnmergedTree = true).fetchSemanticsNodes().forEach {
             println("POS $t ${it.boundsInRoot.left / rule.density.density} ${it.boundsInRoot.right / rule.density.density}") }
     }

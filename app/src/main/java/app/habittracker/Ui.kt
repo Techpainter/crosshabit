@@ -745,7 +745,8 @@ fun planSummary(days: Set<Int>, times: List<String>, lang: String): String {
  * (bijv. "Herstellen" in het Archief van Maand); pas een tik erop voert [onEdit] uit. Zonder [editButton] opent vegen naar rechts meteen het bewerken.
  */
 @Composable fun SwipeCard(onEdit: (() -> Unit)?, onDelete: (() -> Unit)?, modifier: Modifier = Modifier, deleteLabel: String? = null,
-                          editButton: String? = null, editLabel: String? = null, content: @Composable () -> Unit) {
+                          editButton: String? = null, editLabel: String? = null, deleteText: String? = null, radius: Dp = 12.dp, bottomGap: Dp = 0.dp,
+                          content: @Composable () -> Unit) {
     val p = LocalPal.current; val scope = rememberCoroutineScope(); val density = LocalDensity.current
     val me = remember { newId("sw") }
     val offset = remember { Animatable(0f) }
@@ -793,11 +794,12 @@ fun planSummary(days: Set<Int>, times: List<String>, lang: String): String {
         } else if (offset.value > 0f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)).background(p.accBtn).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
             Text(tr("edit"), color = p.onBtn, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         }
-        if (offset.value < 0f) Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
-            Box(Modifier.fillMaxHeight().width(108.dp).clip(RoundedCornerShape(12.dp)).background(p.remove)
+        // 5.13: [deleteText] = andere tekst op de rode knop (Dag: "Weghalen"), [radius] = hoeken, [bottomGap] = ruimte onder de kaart die niet rood wordt
+        if (offset.value < 0f) Box(Modifier.matchParentSize().padding(bottom = bottomGap), contentAlignment = Alignment.CenterEnd) {
+            Box(Modifier.fillMaxHeight().width(108.dp).clip(RoundedCornerShape(radius)).background(p.remove)
                 .clickable(role = Role.Button) { scope.launch { offset.snapTo(0f) }; Ui.openSwipe = null; onDeleteNow?.invoke() }
                 .semantics { contentDescription = deleteLabel ?: tr("delete") }, contentAlignment = Alignment.Center) {
-                Text(tr("delete"), color = p.onRemove, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(deleteText ?: tr("delete"), color = p.onRemove, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             }
         }
         Box(Modifier.graphicsLayer { translationX = offset.value }) { content() }
