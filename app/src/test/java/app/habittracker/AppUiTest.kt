@@ -2939,7 +2939,7 @@ class AppUiTest {
             rule.onNodeWithTag("lettertype").performScrollTo()
             val h = b("lettertype-hand"); val st = b("lettertype-standard"); val v = b("lettertype-voorbeeld")
             assertEquals("$l $view: even breed", h.width, st.width, 1f); assertEquals("$l $view: even hoog", h.height, st.height, 1f)
-            assertEquals("$l $view: naast elkaar", h.top, st.top, 1f); assertTrue(h.right <= st.left)
+            assertEquals("$l $view: naast elkaar", h.top, st.top, 1f); assertTrue("Standaard staat links (gelijk aan web)", st.right <= h.left)
             assertTrue("$l $view: voorbeeld eronder", v.top >= h.bottom)
             if (l == "nl") { if (view == "compact") compact = v.height else assertTrue("Groot: groter woord", v.height > compact) }
             if (l == "nl") shot("95-lettertype-$view")
@@ -3343,13 +3343,13 @@ class AppUiTest {
     }
     @Test fun p510_instellingen_kaartenInGroepenMetKopjes() {
         show(); tab("Instellingen"); rule.waitForIdle()
-        for ((tag, title) in listOf("groep-taal" to "Taal", "groep-weergave" to "Weergave", "groep-dag" to "Dag", "groep-meldingen" to "Meldingen", "groep-gegevens" to "Gegevensbeheer", "groep-herstellen" to "Herstellen")) {
+        for ((tag, title) in listOf("groep-taal" to "Taal", "groep-weergave" to "Weergave", "groep-dag" to "Dag", "groep-meldingen" to "Meldingen", "groep-agenda" to "Agenda", "groep-gegevens" to "Gegevensbeheer", "groep-herstellen" to "Herstellen")) {
             rule.onNodeWithTag(tag).performScrollTo().assertExists()
             rule.onNode(hasText(title) and hasAnyAncestor(hasTestTag(tag))).assertExists()
         }
         // 5.12: geen categorieën meer; de gegevenskaarten onder Gegevensbeheer, de agenda onder Dag
         rule.onNode(hasTestTag("categorieen"), useUnmergedTree = true).assertDoesNotExist()
-        rule.onNode(hasTestTag("agenda-kaart") and hasAnyAncestor(hasTestTag("groep-meldingen")), useUnmergedTree = true).assertExists()
+        rule.onNode(hasTestTag("agenda-kaart") and hasAnyAncestor(hasTestTag("groep-agenda")), useUnmergedTree = true).assertExists()     // 22 dec: eigen groep Agenda
         rule.onNode(hasTestTag("exporteren") and hasAnyAncestor(hasTestTag("groep-gegevens")), useUnmergedTree = true).assertExists()
     }
     @Test fun p510_leefVandaagAls_schakelaar_balk_mezelf_enWisselknop() {

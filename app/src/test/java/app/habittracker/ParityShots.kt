@@ -80,7 +80,7 @@ class ParityShots {
         tab("Inspiration"); shot("insp-dark"); tab("Progress"); shot("prog-dark"); tab("Habits"); shot("habits-dark")
         rule.onAllNodesWithContentDescription("Settings").onFirst().performClick(); rule.waitForIdle(); shot("set-dark")
         rule.runOnIdle { db.settings.theme = "light"; Ui.commit(app) }; rule.waitForIdle(); shot("set-light")
-        for (g in listOf("taal", "weergave", "dag", "meldingen", "achtergrond", "gegevens", "herstellen")) {
+        for (g in listOf("taal", "weergave", "dag", "meldingen", "agenda", "achtergrond", "gegevens", "herstellen")) {
             rule.runOnIdle { SettingsGroups.open = "groep-$g" }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(800)
             rule.runOnIdle { Ui.scroll?.let { kotlinx.coroutines.runBlocking { it.scrollTo(0) } } }
             rule.onNodeWithTag("groep-$g").performScrollTo(); rule.waitForIdle(); shot("grp-$g")
@@ -102,5 +102,13 @@ class ParityShots {
         rule.runOnIdle { Ui.hf = HabitFilter(folders = listOf(db.folders.first { it.key == "rest" }.id)); MenuDebug.dismiss?.invoke() }; rule.waitForIdle(); shot("filter-chip")
         for (t in listOf("09:00", "14:00", "14:00", "15:00", "Cal")) rule.onAllNodesWithText(t, useUnmergedTree = true).fetchSemanticsNodes().forEach {
             println("POS $t ${it.boundsInRoot.left / rule.density.density} ${it.boundsInRoot.right / rule.density.density}") }
+    }
+
+    /** Instellingen: elke groep open op een heel hoog scherm, zodat de hele groep in één beeld staat. */
+    @Test @Config(qualifiers = "w390dp-h2000dp-xhdpi") fun instellingenGroepen() {
+        show(); rule.onAllNodesWithContentDescription("Settings").onFirst().performClick(); rule.waitForIdle()
+        for (g in listOf("meldingen", "agenda", "dag")) {
+            rule.runOnIdle { SettingsGroups.open = "groep-$g" }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(800); shot("grpx-$g")
+        }
     }
 }

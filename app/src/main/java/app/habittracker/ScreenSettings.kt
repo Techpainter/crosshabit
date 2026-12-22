@@ -1,5 +1,8 @@
 package app.habittracker
 
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.shadow
 import androidx.compose.runtime.DisposableEffect
 
 import kotlin.math.roundToInt
@@ -87,30 +90,40 @@ import java.time.LocalDate
     SCard(null) { LanguageDropdown(db.lang, row = true) { db.setLang(it); Ui.commit(ctx) } }
     }
     SGroup(tr("settings_group_appearance"), "groep-weergave", tr(when (db.settings.theme) { "light" -> "light"; "dark" -> "dark"; else -> "auto" })) {
-    SCard(null, tr("theme_follows")) {
+    SCard(null) {
         val t = db.settings.theme.takeIf { it == "light" || it == "dark" } ?: "auto"
         PillGroup(t, listOf(Pill("light", tr("light"), SUN), Pill("dark", tr("dark"), MOON), Pill("auto", tr("auto"), MONITOR)), Modifier.testTag("weergave")) {
             db.settings.theme = it; Ui.commit(ctx)
         }
+        // 22 dec (gelijk aan web): alleen bij Auto de korte uitleg, onder de knoppen
+        if (t == "auto") Muted(tr("theme_follows"), 14.sp, Modifier.padding(top = 10.dp))
     }
     }
-    SGroup(tr("settings_group_day"), "groep-dag", tr("sg_sum_day")) {
-    SCard(tr("day_planner")) {
+    SGroup(tr("settings_group_day"), "groep-dag", tr("sg_sum_day2")) {
+    // 22 dec (gelijk aan web U4): Dag is één kaart zonder scheiding: Dagplanning, Lettertype en de uitleg over slepen (het geluid staat bij Meldingen)
+    SCard(null) {
+        @Composable fun title(t: String) = Text(t, color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp, modifier = Modifier.padding(bottom = 6.dp).semantics { heading() })
+        title(tr("day_planner"))
         PillGroup(if (db.settings.dayView == "large") "large" else "compact", listOf(Pill("compact", tr("view_compact")), Pill("large", tr("view_large"))), Modifier.testTag("dagweergave")) {
             db.settings.dayView = it; Ui.commit(ctx)
         }
-        Muted(tr("only_for_the_day_tab"), 14.sp, Modifier.padding(top = 10.dp))
-    }
-    SCard(tr("day_planner_font")) {
+        Muted(tr("only_for_the_day_tab"), 14.sp, Modifier.padding(top = 10.dp, bottom = 22.dp))
+        title(tr("day_planner_font"))
         val font = if (db.settings.dayFont == DayFonts.STANDARD) DayFonts.STANDARD else DayFonts.HAND
-        PillGroup(font, listOf(Pill(DayFonts.HAND, tr("font_handwritten"), tag = "lettertype-hand"), Pill(DayFonts.STANDARD, tr("font_standard"), tag = "lettertype-standard")),
+        // 22 dec (gelijk aan web): Standaard eerst
+        PillGroup(font, listOf(Pill(DayFonts.STANDARD, tr("font_standard"), tag = "lettertype-standard"), Pill(DayFonts.HAND, tr("font_handwritten"), tag = "lettertype-hand")),
             Modifier.testTag("lettertype")) { db.settings.dayFont = it; Ui.commit(ctx) }
         val size = DayTokens.of(db.settings.dayView).nameSp * dayFontScale(font)
         Text(tr("font_sample"), color = p.ink, fontSize = size.sp, fontFamily = dayFontFamily(font), fontWeight = if (font == DayFonts.HAND) FontWeight.SemiBold else FontWeight.Normal,
-            textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag("lettertype-voorbeeld").clearAndSetSemantics { })
+            textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp).testTag("lettertype-voorbeeld").clearAndSetSemantics { })
+        Spacer(Modifier.height(6.dp))
+        title(tr("day_help_title"))
+        Muted(tr("tap_a_header_to_fold_or"), 14.sp, Modifier.testTag("dag-uitleg"))
     }
     }
-    SGroup(tr("settings_group_notifications"), "groep-meldingen", tr("sg_sum_notifications")) { NotificationsCard(); AgendaCard() }
+    // 22 dec (ontwerp van Techpainter): Meldingen (herinneringen en geluiden) en Agenda als twee aparte groepen
+    SGroup(tr("settings_group_notifications"), "groep-meldingen", tr("sg_sum_notif2")) { NotificationsCard() }
+    SGroup(tr("settings_group_calendar"), "groep-agenda", tr("sg_sum_calendar")) { AgendaCard() }
     // 5.13 (gelijk aan web): Transparantie & achtergrond onder Meldingen
     SGroup(tr("bg_card_title"), "groep-achtergrond", tr("sg_sum_bg")) { TransparencyCard() }
     SGroup(tr("settings_group_data"), "groep-gegevens", tr("sg_sum_data")) { DataCard(); PersonsCard(); CleanupCard() }
@@ -145,7 +158,7 @@ import java.time.LocalDate
             }
             .semantics(mergeDescendants = true) { stateDescription = if (on) tr("on") else tr("off") }.testTag("agenda-schakelaar"),
             verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("agenda_android_on"), color = p.ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Text(tr("agenda_android_on"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             MiniSwitch(on)
         }
         if (on) {
@@ -162,15 +175,18 @@ import java.time.LocalDate
         // 5.13 (wens van Techpainter, 22 dec): daarnaast een lokale agenda als .ics-bestand, bijvoorbeeld uit Fossify Agenda
         val pickFile = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u -> if (u != null) Agenda.setIcs(ctx, u, false) }
         val pickFolder = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { u -> if (u != null) Agenda.setIcs(ctx, u, true) }
-        Text(tr("agenda_ics_title"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 14.dp))
+        // 22 dec (ontwerp van Techpainter): een lijn, dan de lokale agenda met brede knoppen
+        Box(Modifier.fillMaxWidth().padding(top = 14.dp).height(1.dp).background(p.line))
+        Text(tr("agenda_ics_title"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp).semantics { heading() })
         Muted(tr("agenda_ics_note"), 12.5.sp, Modifier.padding(top = 2.dp, bottom = 6.dp))
         if (Agenda.hasIcs(ctx)) {
             val info = remember(Agenda.version) { Agenda.icsDoc(ctx)?.let { d -> d.name to Agenda.itemsOn(ctx, today()).size } }
             Muted(info?.let { tr("agenda_ics_status_0_1", it.first, it.second) } ?: tr("agenda_ics_missing"), 13.sp, Modifier.testTag("agenda-ics-stand"))
         }
+        @Composable fun wide(text: String, tag: String, onClick: () -> Unit) = Btn(text, modifier = Modifier.testTag(tag), onClick = onClick)
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn(tr("agenda_ics_file"), modifier = Modifier.testTag("agenda-ics-bestand")) { runCatching { pickFile.launch(arrayOf("text/calendar", "text/x-vcalendar", "application/octet-stream", "*/*")) } }
-            Btn(tr("agenda_ics_folder"), modifier = Modifier.testTag("agenda-ics-map")) { runCatching { pickFolder.launch(null) } }
+            wide(tr("agenda_ics_file"), "agenda-ics-bestand") { runCatching { pickFile.launch(arrayOf("text/calendar", "text/x-vcalendar", "application/octet-stream", "*/*")) } }
+            wide(tr("agenda_ics_folder"), "agenda-ics-map") { runCatching { pickFolder.launch(null) } }
             if (Agenda.hasIcs(ctx)) Btn(tr("agenda_remove"), modifier = Modifier.testTag("agenda-ics-weg")) { Agenda.clearIcs(ctx) }
         }
     }
@@ -180,6 +196,7 @@ import java.time.LocalDate
  * 5.13 (gelijk aan web TransparencyCard): twee schuifjes (kaarten en balkjes 0-60 %, achtergrondafbeelding 0-100 %, stappen van 5),
  * meteen toegepast; daaronder de eigen achtergrondafbeelding van de app (staand kader), een opmerking en "Herstel standaardwaarden".
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable fun TransparencyCard() {
     val ctx = LocalContext.current; val db = AppStore.db; val p = LocalPal.current
     var crop by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
@@ -191,9 +208,14 @@ import java.time.LocalDate
                 Text("$value%", color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
             Muted(desc, 14.sp)
-            androidx.compose.material3.Slider(value.toFloat(), { set((it / 5).roundToInt() * 5) }, Modifier.fillMaxWidth().testTag(tag).semantics { stateDescription = "$value%" },
+            // 22 dec (gelijk aan web input range): smalle baan en een rond knopje in de knopkleur
+            val knob = p.accPressed
+            val frac = value / max.toFloat()
+            androidx.compose.material3.Slider(value.toFloat(), { set((it / 5).roundToInt() * 5) }, Modifier.fillMaxWidth().height(32.dp).testTag(tag).semantics { stateDescription = "$value%" },
                 valueRange = 0f..max.toFloat(), steps = max / 5 - 1,
-                colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = p.sage, activeTrackColor = p.sage, inactiveTrackColor = p.line, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent))
+                thumb = { Box(Modifier.size(22.dp).shadow(1.dp, CircleShape).clip(CircleShape).background(knob)) },
+                track = { Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(if (p.dark) Color(0xFF4A505A) else Color(0xFFE2DBD0))
+                    .border(1.dp, p.line, RoundedCornerShape(3.dp))) { Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(knob)) } })
             Spacer(Modifier.height(8.dp))
         }
         pct(tr("bg_cards_label"), tr("bg_cards_desc"), db.settings.bgCards, 60, "bg-cards") { db.settings.bgCards = it; Ui.commit(ctx) }
@@ -201,16 +223,25 @@ import java.time.LocalDate
         // eigen achtergrondafbeelding: klein vak met titel en uitleg ernaast (compact, gelijk aan web)
         val has = Backdrop.hasOwn(ctx, Backdrop.APP, 0)
         Row(Modifier.fillMaxWidth().padding(top = 4.dp).testTag("app-achtergrond"), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) { pick() }.semantics { contentDescription = tr("bg_slot_pick_0", tr("bg_app_label")) }) {
-                PhotoThumb(if (has) Backdrop.ownFile(ctx, Backdrop.APP, 0).path else null, false, 56.dp, Modifier.size(40.dp, 72.dp))
-            }
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(tr("bg_app_title"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Muted(tr("bg_hint_app"), 12.sp)
-                Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Btn(tr(if (has) "person_background_change" else "person_background_pick"), modifier = Modifier.testTag("app-achtergrond-kies")) { pick() }
-                    if (has) Btn(tr("person_background_delete"), modifier = Modifier.testTag("app-achtergrond-weg")) { Backdrop.removeOwn(ctx, Backdrop.APP, 0) }
+            // 22 dec (gelijk aan web BgEditor): een vak met stippellijn en een plus; tik = foto kiezen; met foto een doorgetrokken lijn en Verwijderen eronder
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(56.dp, 100.dp).clip(RoundedCornerShape(8.dp)).background(p.bg)
+                    .drawBehind {
+                        val w = 1.dp.toPx()
+                        drawRoundRect(p.line, topLeft = Offset(w / 2, w / 2), size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(w, pathEffect = if (has) null else androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))))
+                    }
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { pick() }.semantics { contentDescription = tr(if (has) "bg_slot_edit_0" else "bg_slot_pick_0", tr("bg_app_label")) }
+                    .testTag("app-achtergrond-kies"), contentAlignment = Alignment.Center) {
+                    if (has) PhotoThumb(Backdrop.ownFile(ctx, Backdrop.APP, 0).path, false, 100.dp, Modifier.fillMaxSize()) else Text("+", color = p.ink, fontSize = 24.sp)
                 }
+                if (has) Text(tr("bg_slot_remove"), color = p.remove, fontSize = 12.sp, modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) { Backdrop.removeOwn(ctx, Backdrop.APP, 0) }
+                    .semantics { contentDescription = tr("bg_slot_remove_0", tr("bg_app_label")) }.padding(4.dp).testTag("app-achtergrond-weg"))
+            }
+            Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                Text(tr("bg_app_title"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Muted(tr("bg_hint_app"), 13.sp, Modifier.padding(top = 4.dp))
             }
         }
         Muted(tr("bg_when_note"), 12.5.sp, Modifier.padding(top = 8.dp, bottom = 10.dp))
@@ -237,6 +268,7 @@ private val GROUP_ICONS = mapOf(
     "groep-taal" to listOf("M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z", "M3.5 12h17", "M12 3c2.6 2.8 2.6 15.2 0 18", "M12 3c-2.6 2.8-2.6 15.2 0 18"),
     "groep-weergave" to listOf("M19.5 14.6A7.8 7.8 0 1 1 9.4 4.5a6.2 6.2 0 0 0 10.1 10.1z"),
     "groep-dag" to listOf("M6.5 5.5h11a2.5 2.5 0 0 1 2.5 2.5v9.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5V8a2.5 2.5 0 0 1 2.5-2.5z", "M4 10.2h16", "M8.5 3.5v4M15.5 3.5v4"),
+    "groep-agenda" to listOf("M6.5 5.5h11a2.5 2.5 0 0 1 2.5 2.5v9.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5V8a2.5 2.5 0 0 1 2.5-2.5z", "M4 10.2h16", "M8.5 3.5v4M15.5 3.5v4"),
     "groep-meldingen" to listOf("M6.2 16.5V11a5.8 5.8 0 0 1 11.6 0v5.5l1.6 2H4.6z", "M10 20.5a2 2 0 0 0 4 0"),
     "groep-achtergrond" to listOf("M6 5h12a2.5 2.5 0 0 1 2.5 2.5v9A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5v-9A2.5 2.5 0 0 1 6 5z", "M9 8.6a1.6 1.6 0 1 0 0 3.2a1.6 1.6 0 0 0 0-3.2z", "M4.5 17l4.6-4.4 3 3 2.6-2.6 4.6 4.4"),
     "groep-gegevens" to listOf("M12 3.6c3.9 0 7 1.2 7 2.6s-3.1 2.6-7 2.6-7-1.2-7-2.6 3.1-2.6 7-2.6z", "M5 6.2v11.6c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6V6.2", "M5 12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6"),
@@ -582,50 +614,84 @@ val MORE = listOf("M5 12h.01", "M12 12h.01", "M19 12h.01")
 }
 private operator fun <T> List<T>.component5() = this[4]
 
+/** 22 dec (ontwerp van Techpainter): een tinte vlak per onderwerp (geluid, toestemming, exacte tijden, batterij), alle in dezelfde kleur. */
+@Composable private fun InfoPanel(icon: List<String>, title: String, tag: String, chip: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    val p = LocalPal.current
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(12.dp)).background(if (p.dark) Color.White.copy(alpha = .05f) else Color(0x10281E0F))
+        .padding(horizontal = 16.dp, vertical = 14.dp).testTag(tag)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SvgPaths(icon, 18.dp, p.muted, 1.8f)
+            Text(title, color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 10.dp).semantics { heading() })
+            chip?.invoke()
+        }
+        content()
+    }
+}
+
+/** Een tekstlink met een pijltje, in de knopkleur (minstens 44 hoog). */
+@Composable private fun ArrowLink(text: String, tag: String? = null, onClick: () -> Unit) {
+    // 22 dec (wens van Techpainter): dezelfde knop als elders in Instellingen, zodat het bij de rest past
+    Btn(text, modifier = Modifier.padding(top = 8.dp).then(if (tag != null) Modifier.testTag(tag) else Modifier), onClick = onClick)
+}
+
+private val ICON_SPEAKER = listOf("M4 9.5h3l4-3.5v12l-4-3.5H4z", "M14.5 9.5a3.5 3.5 0 0 1 0 5", "M17 7a7 7 0 0 1 0 10")
+private val ICON_ALERT = listOf("M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z", "M12 7.5v5.5", "M12 16.2v.3")
+private val ICON_CLOCK = listOf("M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z", "M12 7.5v4.5l3 2")
+private val ICON_BATTERY = listOf("M4.5 8h13a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 3 14.5v-5A1.5 1.5 0 0 1 4.5 8z", "M21.5 10.5v3", "M6.5 10.5v3")
+
 @Composable private fun NotificationsCard() {
-    val ctx = LocalContext.current; val db = AppStore.db
+    val ctx = LocalContext.current; val db = AppStore.db; val p = LocalPal.current
     SCard(null) {
+        Text(tr("notif_prefs"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp).semantics { heading() })
         SwitchLine(tr("pause"), tr("a_moment_of_rest_no_notifications"), db.settings.paused) { on ->
             Planner.setPaused(db, AppStore.rt, on, System.currentTimeMillis()); Ui.commit(ctx)
             Ui.fb = if (on) tr("pause_is_on") else tr("reminders_follow_your_plan_again")
         }
-        SwitchLine(tr("sound_when_ticking_off"), tr("a_short_soft_strike_through_sound"), db.settings.sound) { on ->
-            db.settings.sound = on; Ui.commit(ctx)
-        }
-        Muted(tr("a_habit_gets_a_reminder_when"), 12.sp, Modifier.padding(top = 4.dp, bottom = 6.dp))
-        val can = Reminders.canPost(ctx)
-        Btn(tr("test_sound")) {
-            if (can) Reminders.testNotice(ctx) else { Ui.askNotifPermission(); Ui.fb = tr("allow_notifications_first") }
-        }
-        if (!can) {
-            Muted(tr("notifications_are_not_allowed_yet_until"), 12.sp, Modifier.padding(top = 8.dp))
-            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (Build.VERSION.SDK_INT >= 33) Btn(tr("allow")) { Ui.askNotifPermission() }
-                Btn(tr("open_settings")) { ctx.startActivity(Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(AndroidSettings.EXTRA_APP_PACKAGE, ctx.packageName)) }
+        Box(Modifier.fillMaxWidth().padding(vertical = 10.dp).height(1.dp).background(p.line))
+        SwitchLine(tr("sound_when_ticking_off"), tr("a_short_soft_strike_through_sound"), db.settings.sound) { on -> db.settings.sound = on; Ui.commit(ctx) }
+        InfoPanel(ICON_SPEAKER, tr("sound_preview"), "geluid-proberen") {
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Muted(tr("sound_preview_desc"), 13.sp, Modifier.weight(1f))
+                Btn(tr("test_sound"), enabled = db.settings.sound && !db.settings.paused, modifier = Modifier.testTag("test-geluid")) { Feedback.pencil(ctx) }
             }
+        }
+        val can = Reminders.canPost(ctx)
+        InfoPanel(ICON_ALERT, tr("notif_permission"), "melding-toestemming", chip = {
+            val (bg, fg) = if (can) (if (p.dark) Color(0xFF2E4A37) else Color(0xFFDCEBDD)) to (if (p.dark) Color(0xFFA8D5B2) else Color(0xFF2F6B3F))
+                else (if (p.dark) Color(0x33E07A70) else Color(0xFFF3D5C6)) to (if (p.dark) Color(0xFFF0B2A9) else Color(0xFF8A3B1E))
+            Text(tr(if (can) "notif_enabled" else "notif_not_enabled"), color = fg, fontSize = 12.5.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(bg).padding(horizontal = 8.dp, vertical = 3.dp).testTag("melding-stand"))
+        }) {
+            Muted(tr(if (can) "notif_allowed_desc" else "notifications_are_not_allowed_yet_until"), 13.sp, Modifier.padding(top = 6.dp))
+            Muted(tr("a_habit_gets_a_reminder_when"), 12.sp, Modifier.padding(top = 4.dp))
+            if (!can) {
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (Build.VERSION.SDK_INT >= 33) Btn(tr("allow_notifications"), modifier = Modifier.testTag("meldingen-toestaan")) { Ui.askNotifPermission() }
+                    Btn(tr("open_settings")) { ctx.startActivity(Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(AndroidSettings.EXTRA_APP_PACKAGE, ctx.packageName)) }
+                }
+            } else ArrowLink(tr("test_notification"), "testmelding") { Reminders.testNotice(ctx) }
         }
         // 5.8 (audit): Android 12 kent alleen SCHEDULE_EXACT_ALARM (toestemming van de gebruiker); vanaf 13 geldt USE_EXACT_ALARM
         // (automatisch toegestaan), maar een fabrikant of beleid kan het toch uitzetten: dan een waarschuwing.
         val exact = Reminders.canExact(ctx)
-        if (Build.VERSION.SDK_INT in 31..32) {
-            Muted(tr("exact_alarm_12") + if (exact) "" else " " + tr("reminders_may_now_arrive_a_few"), 12.sp, Modifier.padding(top = 8.dp).testTag("exact-uitleg"))
-            if (!exact) Btn(tr("allow_exact_times"), modifier = Modifier.padding(top = 6.dp)) {
+        if (Build.VERSION.SDK_INT in 31..32) InfoPanel(ICON_CLOCK, tr("exact_times_title"), "exact-uitleg") {
+            Muted(tr("exact_alarm_12") + if (exact) "" else " " + tr("reminders_may_now_arrive_a_few"), 13.sp, Modifier.padding(top = 6.dp))
+            if (!exact) ArrowLink(tr("allow_exact_times")) {
                 runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + ctx.packageName))) }
             }
-        } else if (Build.VERSION.SDK_INT >= 33 && !exact) {
-            Row(Modifier.padding(top = 8.dp).testTag("exact-waarschuwing"), verticalAlignment = Alignment.CenterVertically) {
-                WarningSign(20.dp, decorative = true); Muted(tr("exact_alarm_off"), 12.sp, Modifier.padding(start = 8.dp))
-            }
-            Btn(tr("open_settings"), modifier = Modifier.padding(top = 6.dp)) {
+        } else if (Build.VERSION.SDK_INT >= 33 && !exact) InfoPanel(ICON_CLOCK, tr("exact_times_title"), "exact-waarschuwing") {
+            Muted(tr("exact_alarm_off"), 13.sp, Modifier.padding(top = 6.dp))
+            ArrowLink(tr("open_device_settings")) {
                 runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) }
             }
         }
-        // 5.8 (audit): batterijbesparing kan meldingen uitstellen; alleen uitleg en een knop naar de lijst (geen directe vrijstellingsvraag)
-        Body(tr("battery_title"), 14.sp, FontWeight.SemiBold, Modifier.padding(top = 14.dp))
-        Muted(tr("battery_explain"), 12.sp, Modifier.padding(top = 2.dp, bottom = 6.dp))
-        Btn(tr("battery_settings"), modifier = Modifier.testTag("batterij-knop")) {
-            runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
-                .onFailure { runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) } }
+        // 5.8 (audit): batterijbesparing kan meldingen uitstellen; alleen uitleg en een link naar de lijst (geen directe vrijstellingsvraag)
+        InfoPanel(ICON_BATTERY, tr("battery_title"), "batterij") {
+            Muted(tr("battery_explain"), 13.sp, Modifier.padding(top = 6.dp))
+            ArrowLink(tr("battery_settings"), "batterij-knop") {
+                runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                    .onFailure { runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) } }
+            }
         }
     }
 }

@@ -241,3 +241,5 @@ Noot: liggende achtergronden (tablet en computer) staan alleen op web; Android t
 | W31 | Voortgang: icoon bovenaan bij de naam, lager zoekveld, info-rondje dichter onder de zin | klaar (Android) |
 | W32 | Instellingen: geen tabbalkje zolang Instellingen open is | klaar (Android) |
 | W33 | Klein strak schaduwrandje onderaan kaarten, habits en mapbalken (gelijk aan web 0 2px 3px -1px), ook bij Ongesorteerd | klaar (Android) |
+| W34 | Instellingen Android volgens het ontwerp van Techpainter: Meldingen (voorkeuren, Pauze, Geluid bij afstrepen met Geluid proberen, vlakken voor toestemming met status, exacte tijden en batterij, alle in dezelfde kleur) en een eigen groep Agenda (afspraken, lokale agenda .ics); knoppen als elders in Instellingen | klaar (Android; web: vraag uitstaan) |
+| W35 | Instellingen: Dag als één kaart (planning, lettertype Standaard eerst, uitleg slepen); Weergave-uitleg alleen bij Auto onder de knoppen; schuifjes en achtergrondvak als op web | klaar (Android) |
