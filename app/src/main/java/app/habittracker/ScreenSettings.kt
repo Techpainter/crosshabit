@@ -1,5 +1,6 @@
 package app.habittracker
 
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.alpha
@@ -298,6 +299,8 @@ import java.time.LocalDate
 /** 5.12 (gelijk aan web): welke groep open staat; er staat er hoogstens één open, zo blijft Instellingen kort. */
 object SettingsGroups {
     var open by mutableStateOf<String?>(null)
+    /** 22 dec: verhoogt als je opnieuw op het tandwiel tikt terwijl Instellingen al open is; de balken veren dan kort naar voren. */
+    var pulse by mutableIntStateOf(0)
     /** Alleen voor tests: alle groepen open, zodat een test elke kaart direct kan bereiken. */
     var allOpen = false
 }
@@ -323,7 +326,16 @@ private val GROUP_ICONS = mapOf(
     val rot by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f,
         if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(dampingRatio = .62f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow), label = "sg-chev")
     val shape = RoundedCornerShape(16.dp)
-    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).glassCard(p, shape, p.surface).testTag(tag)) {
+    // 22 dec (wens van Techpainter): opnieuw op het tandwiel = de balken veren kort naar voren, één voor één
+    val bump = remember { androidx.compose.animation.core.Animatable(1f) }
+    val order = remember(tag) { GROUP_ICONS.keys.indexOf(tag).coerceAtLeast(0) }
+    LaunchedEffect(SettingsGroups.pulse) {
+        if (SettingsGroups.pulse == 0 || reduced) return@LaunchedEffect
+        kotlinx.coroutines.delay(order * 45L)
+        bump.animateTo(1.035f, androidx.compose.animation.core.tween(140, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        bump.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .45f, stiffness = 500f))
+    }
+    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).graphicsLayer { scaleX = bump.value; scaleY = bump.value }.glassCard(p, shape, p.surface).testTag(tag)) {
         Row(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.sheenHi, if (p.dark) Color.Black.copy(alpha = .26f) else Color(0x1A46464B))))
             .clickable(role = androidx.compose.ui.semantics.Role.Button) { SettingsGroups.open = if (open) null else tag }
             .semantics(mergeDescendants = true) { heading(); stateDescription = if (open) tr("expanded") else tr("collapsed") }.testTag("$tag-kop")

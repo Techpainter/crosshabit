@@ -102,20 +102,27 @@ import kotlinx.coroutines.launch
         if (e == null) { query = ""; foldedInSearch.clear(); Feedback.haptic(view) } else Ui.fb = e
         return e == null
     }
-    Row(Modifier.stickyTop().fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        PeopleSearch(query, multi, { searchFocused = it }, { runImport() }, Modifier.weight(1f), onAdded = { pr ->
+    // 22 dec (wens van Techpainter): de treffers vullen de hele breedte; in- en uitklappen en sorteren blijven bovenaan naast het zoekveld
+    val visible = db.sortedPersons(if (query.isBlank() || multi) db.persons.toList() else db.persons.filter { personMatches(it, query.trim(), db.lang) })
+    val allOpen = visible.isNotEmpty() && visible.all { it.id in open }
+    Box(Modifier.stickyTop().fillMaxWidth().padding(bottom = 8.dp)) {
+        PeopleSearch(query, multi, { searchFocused = it }, { runImport() }, Modifier.fillMaxWidth(), trailing = {
+            // 5.8 (punt 15): alle personen in- of uitklappen, links van het sorteericoon (zelfde knop als in Maand)
+            // 22 dec (gelijk aan web): inklappen pas als alle zichtbare personen open zijn; anders gaan ze allemaal open
+            FoldAllButton(allOpen, enabled = query.isBlank() || multi, tag = "personen-alles") {
+                if (allOpen) open.removeAll(visible.map { it.id }.toSet())
+                else {
+                    // 22 dec (wens van Techpainter): de kaarten gaan vlot na elkaar open (alles open mag wel), zodat de knop meteen reageert
+                    val todo = visible.map { it.id }.filter { it !in open }
+                    Ui.scope?.launch { for ((i, id) in todo.withIndex()) { if (id !in open) open.add(id); if (i < todo.lastIndex) kotlinx.coroutines.delay(24) } } ?: open.addAll(todo)
+                }
+            }
+            SortIcon(db.settings.personSort) { db.setPersonSort(it) }
+        }, onAdded = { pr ->
             // 5.13 (gelijk aan web): na toevoegen meteen naar die persoon, met de melding "… toegevoegd"
             Ui.setPersonOpen(pr.id, true); foldedInSearch.clear(); PersonJump.to(pr.id); PersonBar.justAdded = pr.id
             Feedback.haptic(view); Ui.scope?.launch { Ui.toast(tr("0_added", pr.name(AppStore.dbRaw.lang))) }
         }, onJump = { id -> query = ""; foldedInSearch.clear(); Ui.setPersonOpen(id, true); PersonJump.to(id) }) { query = it; foldedInSearch.clear() }
-        // 5.8 (punt 15): alle personen in- of uitklappen, links van het sorteericoon (zelfde knop als in Maand)
-        val visible = db.sortedPersons(if (query.isBlank() || multi) db.persons.toList() else db.persons.filter { personMatches(it, query.trim(), db.lang) })
-        // 22 dec (gelijk aan web): inklappen pas als alle zichtbare personen open zijn; anders gaan ze allemaal open
-        val allOpen = visible.isNotEmpty() && visible.all { it.id in open }
-        FoldAllButton(allOpen, enabled = query.isBlank() || multi, tag = "personen-alles") {
-            if (allOpen) open.removeAll(visible.map { it.id }.toSet()) else { open.clear(); open.addAll(visible.map { it.id }) }      // alles open mag wel
-        }
-        SortIcon(db.settings.personSort) { db.setPersonSort(it) }
         // 5.12 (gelijk aan web, D4): geen groene knop "Persoon toevoegen" meer; toevoegen gaat via het zoekveld (de stippelrij)
     }
     // nieuwe persoon: dezelfde compacte rij als bewerken, direct onder de kopregel; daarna habits in de kaart zelf
@@ -220,7 +227,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
     var editHabit by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     // 5.12 (gelijk aan web): glaskaart; kop met verloop, avatar 56 (groene puls zolang je vandaag als deze persoon leeft), theatericoon als status, v-tje
-    val trying = db.overridePerson(today())?.id == person.id
+    val trying = db.lastPerson()?.id == person.id          // 22 dec (gelijk aan web livePerson)
     val reduced = rememberReducedMotion()
     // 5.13 (gelijk aan web, 21 dec): naar deze persoon springen (uit de zoeklijst): in beeld schuiven en kort, subtiel iets groter
     val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
@@ -318,13 +325,12 @@ const val PERSON_HABIT_SP = 14.5f
     val ctx = LocalContext.current; val db = AppStore.db; val name = h.name(db.lang); val scope = rememberCoroutineScope()
     val copy = HabitLinks.libraryHabitOf(db, h.id)
     // 5.8 (Deel A): net toegevoegd via de zoekbalk → 1,2 s een zacht blauwe achtergrond
-    val pal = LocalPal.current; val fresh = PersonBar.justAdded == h.id
-    val bg by androidx.compose.animation.animateColorAsState(if (fresh) pal.acc.copy(alpha = .18f).compositeOver(pal.bg) else pal.bg,
-        tween(if (fresh) 150 else 1000), label = "nieuw")
+    val pal = LocalPal.current
+    // 22 dec (wens van Techpainter): geen kort oplichten meer van een net toegevoegde habit (dat gaf een sprong in helderheid)
     // 5.12 (gelijk aan web, versie 25): geen dagknoppen en geen bewerken in Inspiratie (bewerken alleen in Habits); de tijd klein achter de naam
     val insp = if (pal.dark) Color(0xFF2E333A) else Color(0xFFEDE5D6)
     // 22 dec (wens van Techpainter, ook op web): habits bij personen zijn weer te bewerken (naar rechts vegen)
-    HabitRow(h, modifier, dragHandle, bg = if (fresh) bg else insp, showPlan = false, onEdit = onEdit, onDelete = onDelete, deleteLabel = tr("delete_0", name),
+    HabitRow(h, modifier, dragHandle, bg = insp, showPlan = false, onEdit = onEdit, onDelete = onDelete, deleteLabel = tr("delete_0", name),
         subline = null, titleTime = h.times.joinToString(", ").ifEmpty { null }, nameSp = PERSON_HABIT_SP) {
         LibraryToggle(copy != null, addLabel = tr("add_0_to_habits", name), presentLabel = tr("0_is_in_your_habits_library", name)) {
             val n = db.habits.size; HabitLinks.addToLibrary(db, h.id); Ui.commit(ctx)
@@ -410,12 +416,15 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable private fun PeopleSearch(query: String, multi: Boolean, onFocus: (Boolean) -> Unit, onImport: () -> Unit, modifier: Modifier = Modifier,
-                                     onAdded: (Person) -> Unit, onJump: (String) -> Unit, onQuery: (String) -> Unit) {
+                                     trailing: @Composable RowScope.() -> Unit = {}, onAdded: (Person) -> Unit, onJump: (String) -> Unit, onQuery: (String) -> Unit) {
     val p = LocalPal.current; val db = AppStore.db; val ctx = LocalContext.current
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current; val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val label = tr("search_or_add_people"); val reduced = rememberReducedMotion()
     var focused by remember { mutableStateOf(false) }
     var list by remember { mutableStateOf<List<RoleModel>>(emptyList()) }
+    // 22 dec (wens van Techpainter): de lijst met rolmodellen alvast op de achtergrond laden, zodat het zoekveld bij de eerste tik even soepel
+    // omhoog schuift als in Habits (eerst laden tijdens het schuiven gaf een hapering)
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(400); if (list.isEmpty()) list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { RoleModels.list } }
     LaunchedEffect(focused || query.isNotBlank()) { if ((focused || query.isNotBlank()) && list.isEmpty()) list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { RoleModels.list } }
     val q = if (multi) "" else query.trim()
     val own = db.persons.map { RoleModels.Own(it.id, it.name(db.lang), it.about(db.lang)) }
@@ -438,9 +447,10 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
         Ui.commit(ctx); onQuery(""); focusManager.clearFocus(); onAdded(pr)
     }
     Column(modifier) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         // 5.10: bevat de tekst een regeleinde (geplakt), dan groeit het veld (tot 6 regels), geldt de limiet van 60 niet en importeert Enter
         OutlinedTextField(query, { onQuery(if (it.trim().contains('\n')) it.take(ImportFlow.MAX_CHARS) else it.take(60)) },
-            Modifier.fillMaxWidth().scrollToTopOnFocus(key = query.isEmpty()).onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) }.testTag("personen-zoekveld"), singleLine = false, maxLines = 6,
+            Modifier.weight(1f).scrollToTopOnFocus().onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) }.testTag("personen-zoekveld"), singleLine = false, maxLines = 6,
             placeholder = { FitText(label, 14f, 11.5f, p.muted) },
             leadingIcon = { SvgPaths(SEARCH_ICON, 20.dp, p.muted) },
             trailingIcon = {
@@ -448,7 +458,7 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
                     if (query.isNotEmpty()) Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button) { onQuery("") }
                         .semantics { contentDescription = tr("clear_search") }, contentAlignment = Alignment.Center) { Text("✕", color = p.muted, fontSize = 15.sp) }
                     // 5.13 (gelijk aan web): de microfoon alleen zolang het veld focus heeft of er tekst in staat
-                    if (focused || query.isNotEmpty()) SpeechMic(query, 60, label) { onQuery(it) }
+                    SpeechMic(query, 60, label) { onQuery(it) }          // 22 dec (wens van Techpainter): de microfoon staat er altijd
                 }
             },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
@@ -458,6 +468,8 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
                 val first = res.hits.firstOrNull { !it.inList }
                 if (first != null) add(first) else if (!res.exact) create() else keyboard?.hide()
             }), shape = RoundedCornerShape(12.dp), colors = searchFieldColors(p))
+            Row(Modifier.height(56.dp), verticalAlignment = Alignment.CenterVertically) { trailing() }
+        }
         androidx.compose.animation.AnimatedVisibility(shown,
             enter = if (reduced) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(100)) else androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(280, easing = PanelEasing), expandFrom = Alignment.Top) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(280)),
             exit = if (reduced) androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100)) else androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(280, easing = PanelEasing), shrinkTowards = Alignment.Top) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180))) {
@@ -519,9 +531,12 @@ object PersonJump {
     val now = if (chosen >= 0) chosen else Backdrop.rotationAt(minute, row.size)
     val pinned = Backdrop.isPinned(Backdrop.choice, key, row.size)
     // 22 dec (gelijk aan web .daybg-grid): hoogstens 320 breed, vakjes 9:16 met een dun lijntje; het huidige beeld met een groene ring en "nu" vet
-    Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp).widthIn(max = 320.dp).fillMaxWidth().testTag("dagdeel-achtergronden"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // 22 dec (wens van Techpainter, gelijk aan web): altijd vier kolommen, ook bij één of twee beelden (een enkel beeld wordt dus niet ineens groot)
+    BoxWithConstraints(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp).widthIn(max = 320.dp).fillMaxWidth()) {
+    val tileW = (maxWidth - 24.dp) / 4
+    Row(Modifier.fillMaxWidth().testTag("dagdeel-achtergronden"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         row.forEachIndexed { i, path ->
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.width(tileW), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(8.dp))
                     .border(if (i == now) 2.dp else 1.dp, if (i == now) p.sage else p.line, RoundedCornerShape(8.dp))
                     .clickable(role = Role.Button) { Backdrop.tap(ctx, key, i, now, row.size) }
@@ -533,6 +548,7 @@ object PersonJump {
                 }
             }
         }
+    }
     }
 }
 
@@ -547,6 +563,7 @@ class PersonPhotoEdit {
 }
 
 /** Avatar (foto, rond) en Achtergrond (vier foto's, met een v-tje) in Persoon bewerken. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable private fun PersonPhotoRows(person: Person, edit: PersonPhotoEdit) {
     val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db; val name = person.name(db.lang)
     var crop by remember { mutableStateOf<Pair<android.graphics.Bitmap, Int>?>(null) }      // foto en doel (-1 = avatar, 0..3 = vakje)
@@ -603,9 +620,10 @@ class PersonPhotoEdit {
         }
         // één foto voor alle vier, of alles weg (gelijk aan web)
         val anyBg = (0..3).any { k -> if (edit.bg.containsKey(k)) edit.bg[k] != null else Backdrop.hasOwn(ctx, person.id, k) }
-        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn(tr("bg_one_for_all"), modifier = Modifier.testTag("achtergrond-alle")) { target = 4; pick() }
-            if (anyBg) Btn(tr("bg_remove_all"), modifier = Modifier.testTag("achtergrond-alles-weg")) { for (k in 0..3) edit.bg[k] = null }
+        // 22 dec (wens van Techpainter): compacte knoppen op één regel; past het niet naast elkaar, dan onder elkaar
+        androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Btn(tr("bg_one_for_all"), small = true, modifier = Modifier.testTag("achtergrond-alle")) { target = 4; pick() }
+            if (anyBg) Btn(tr("bg_remove_all"), small = true, modifier = Modifier.testTag("achtergrond-alles-weg")) { for (k in 0..3) edit.bg[k] = null }
         }
     }
     } }
@@ -753,7 +771,8 @@ val SEARCH_ICON = listOf("M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z", "M15.
  */
 @Composable private fun OvSwitchRow(person: Person) {
     val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db; val now = today()
-    val name = person.name(db.lang); val on = db.overridePerson(now)?.id == person.id; val canTry = db.personHabits(person).isNotEmpty()
+    val name = person.name(db.lang); val on = db.lastPerson()?.id == person.id;      // 22 dec (gelijk aan web livePerson): Jezelf in Dag laat de schakelaar aan; uitzetten haalt ook de knop in Dag weg
+    val canTry = db.personHabits(person).isNotEmpty()
     fun flip() {
         val d = AppStore.dbRaw
         if (on) { d.endOverride(clearLast = true); Ui.commit(ctx); Ui.scope?.launch { Ui.toast(tr("ov_toast_off")) }; return }

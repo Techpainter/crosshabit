@@ -6,6 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -117,4 +119,15 @@ class ParityShots {
         rule.onAllNodesWithContentDescription("Settings").onFirst().performClick(); rule.waitForIdle()
         rule.runOnIdle { SettingsGroups.open = "groep-achtergrond" }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(3000); shot("grpx-achtergrond-foto")
     }
+
+    /** Lijst van Techpainter (22 dec): citaat, zoeken in Habits en Inspiratie, Dag met een afspraak voor de hele dag. */
+    @Test fun lijst22() {
+        show(); rule.onAllNodesWithContentDescription("Quotes").onFirst().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1000); shot("l-quote")
+        rule.onAllNodesWithContentDescription("Quotes").onFirst().performClick(); rule.waitForIdle()
+        tab("Habits"); rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction(), useUnmergedTree = false).onFirst().performTextInput("walk"); rule.waitForIdle(); rule.mainClock.advanceTimeBy(800); shot("l-habzoek")
+        rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction(), useUnmergedTree = false).onFirst().performTextClearance()
+        tab("Inspiration"); rule.onNodeWithTag("personen-zoekveld").performTextInput("ein"); rule.waitForIdle(); rule.mainClock.advanceTimeBy(800); shot("l-perszoek")
+    }
+
+
 }

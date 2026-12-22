@@ -244,6 +244,8 @@ private fun candidates(db: Db, person: Person): List<PersonSearch.Candidate> {
     LaunchedEffect(pulsing, pulse) { if (pulsing && !reduced) { scale.animateTo(1.08f, tween(180)); scale.animateTo(1f, tween(420)) } }
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).graphicsLayer { alpha = enter.value; translationY = (1 - enter.value) * 6.dp.toPx() }
         .clip(RoundedCornerShape(10.dp)).background(if (marked) p.chipBg else androidx.compose.ui.graphics.Color.Transparent)
+        // 22 dec (wens van Techpainter): een tik op de naam voegt hem meteen toe, net als de plus
+        .then(if (!at) Modifier.clickable(role = Role.Button, onClick = onAdd) else Modifier)
         .semantics(mergeDescendants = at) { if (at) { stateDescription = tr("already_at_0_desc", pname); disabled() } }
         .padding(start = 10.dp, top = 4.dp, bottom = 4.dp, end = 4.dp).testTag("suggestie-${h.id}"), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -252,7 +254,7 @@ private fun candidates(db: Db, person: Person): List<PersonSearch.Candidate> {
                 if (r == null) append(h.name) else {
                     append(h.name.substring(0, r.first)); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(h.name.substring(r.first, r.last + 1)) }; append(h.name.substring(r.last + 1))
                 }
-            }, color = p.ink, fontSize = 16.sp, lineHeight = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }, color = p.ink, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)      // 22 dec: kleiner, op één regel
             if (lib?.inLibrary == true) Box(Modifier.padding(top = 2.dp)) { FolderChip(lib.folderId) }      // 5.9 (3.1): de map uit de bibliotheek
         }
         if (at) Row(Modifier.widthIn(max = 160.dp).heightIn(min = 44.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value }.padding(end = 10.dp),

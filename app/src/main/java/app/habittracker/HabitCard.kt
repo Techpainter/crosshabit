@@ -1,5 +1,6 @@
 package app.habittracker
 
+import androidx.compose.foundation.layout.fillMaxSize
 import kotlinx.coroutines.launch
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -152,15 +153,18 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
                 Spacer(Modifier.width(8.dp))
                 PlanSwitch(h)
             }
-            AnimatedVisibility(open, enter = if (reduced) fadeIn(tween(0)) else expandVertically(spring(dampingRatio = .78f, stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(220)),
-                exit = if (reduced) fadeOut(tween(0)) else shrinkVertically(tween(240)) + fadeOut(tween(180))) {
+            // 22 dec (wens van Techpainter): sneller open en dicht
+            AnimatedVisibility(open, enter = if (reduced) fadeIn(tween(0)) else expandVertically(spring(dampingRatio = .9f, stiffness = Spring.StiffnessMedium)) + fadeIn(tween(140)),
+                exit = if (reduced) fadeOut(tween(0)) else shrinkVertically(tween(160)) + fadeOut(tween(110))) {
                 // 5.13 (gelijk aan web, 20 dec): doel en dagenbalk beginnen links, onder het icoonvak
                 Column(Modifier.padding(top = 12.dp)) {
                     h.goal?.takeIf { it.isNotBlank() }?.let {
                         Text(it, color = p.muted, fontSize = 12.5.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 10.dp).testTag("habit-doel"))
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // 22 dec (wens van Techpainter): het potlood uiterst rechtsonder
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                         WeekButtons(h)
+                        Spacer(Modifier.weight(1f))
                         Box(Modifier.size(34.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = tr("edit")) { onEdit() }
                             .semantics { contentDescription = tr("edit") + ": " + name }.testTag("habit-bewerk"), contentAlignment = Alignment.Center) {
                             SvgPaths(listOf("M4.5 19.5h3.8L18.6 9.2a2.2 2.2 0 0 0-3.1-3.1L5.2 16.4z", "M14 7.6l3.1 3.1"), 17.dp, p.muted, 1.9f)
@@ -231,9 +235,26 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
             .clickable(role = Role.Checkbox) { val x = AppStore.db; if (onceOn) x.setOnce(h.id, false, now) else { x.setOnce(h.id, true, now); Ui.circle(0) }; Ui.commit(ctx) }
             .semantics { contentDescription = if (onceOn) tr("chip_once_sr") else tr("chip_once"); toggleableState = ToggleableState(onceOn) }.testTag("once-knop"),
             contentAlignment = Alignment.Center) {
-            Text(tr("chip_once"), color = if (onceOn) wkOnInk(p) else p.ink, fontSize = 13.5.sp, fontWeight = if (onceOn) FontWeight.Bold else FontWeight.Medium, maxLines = 1,
-                modifier = Modifier.padding(horizontal = 10.dp).clearAndSetSemantics { })
+            // 22 dec (wens van Techpainter, ook op web): het woord Once paste niet; nu een kalendertje met een 1 erop
+            OnceIcon(22.dp, if (onceOn) wkOnInk(p) else p.ink, bold = onceOn)
         } else Spacer(onceMod)
+    }
+}
+
+/** 22 dec: kalendertje met een 1 erop (Eenmalig). */
+@Composable fun OnceIcon(size: androidx.compose.ui.unit.Dp, color: Color, bold: Boolean = false) {
+    // 22 dec (ontwerp van Techpainter): afgeronde kalender met twee ringen, een kopregel en een 1; in de kleur van de tekst in de dagknoppen
+    Box(Modifier.size(size).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val k = this.size.minDimension / 24f; val w = (if (bold) 2.4f else 2.2f) * k
+            drawRoundRect(color, topLeft = Offset(4f * k, 5.5f * k), size = androidx.compose.ui.geometry.Size(16f * k, 15f * k),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.5f * k), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+            drawLine(color, Offset(4f * k, 10.2f * k), Offset(20f * k, 10.2f * k), w)
+            drawLine(color, Offset(8.5f * k, 3.5f * k), Offset(8.5f * k, 7.1f * k), w, StrokeCap.Round)
+            drawLine(color, Offset(15.5f * k, 3.5f * k), Offset(15.5f * k, 7.1f * k), w, StrokeCap.Round)
+            drawLine(color, Offset(12.4f * k, 12.8f * k), Offset(12.4f * k, 17.6f * k), w, StrokeCap.Round)
+            drawLine(color, Offset(10.9f * k, 13.9f * k), Offset(12.4f * k, 12.8f * k), w, StrokeCap.Round)
+        }
     }
 }
 

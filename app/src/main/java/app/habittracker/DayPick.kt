@@ -165,14 +165,23 @@ fun selectDay(key: String) { Ui.day = if (key == today()) null else key }
     }
 }
 
-/** Kleine ronde knop "↻" (raakvlak 48dp): terug naar vandaag. */
+/** Kleine ronde knop met een kalendertje (raakvlak 48dp): terug naar vandaag. */
 @Composable private fun TodayChip(onClick: () -> Unit) {
     val p = LocalPal.current
     Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = tr("back_to_today") },
         contentAlignment = Alignment.Center) {
         // 4.9: compact, alleen het ↻-icoon (de tekst staat in de schermlezer)
-        Box(Modifier.size(32.dp).clip(CircleShape).background(p.chipBg).border(1.dp, p.acc.copy(alpha = .4f), CircleShape), contentAlignment = Alignment.Center) {
-            Text("↻", color = p.chipText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        Box(Modifier.size(32.dp).clip(CircleShape).background(p.chipBg), contentAlignment = Alignment.Center) {
+            // 22 dec (wens van Techpainter, gelijk aan web CalendarDot): een kalendertje met een stip in plaats van ↻
+            androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
+                val k = size.minDimension / 24f; val w = 2f * k; val c = p.chipText
+                drawRoundRect(c, topLeft = androidx.compose.ui.geometry.Offset(3f * k, 5f * k), size = androidx.compose.ui.geometry.Size(18f * k, 16f * k),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f * k), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                drawLine(c, androidx.compose.ui.geometry.Offset(3f * k, 10f * k), androidx.compose.ui.geometry.Offset(21f * k, 10f * k), w)
+                drawLine(c, androidx.compose.ui.geometry.Offset(8f * k, 3f * k), androidx.compose.ui.geometry.Offset(8f * k, 7f * k), w, androidx.compose.ui.graphics.StrokeCap.Round)
+                drawLine(c, androidx.compose.ui.geometry.Offset(16f * k, 3f * k), androidx.compose.ui.geometry.Offset(16f * k, 7f * k), w, androidx.compose.ui.graphics.StrokeCap.Round)
+                drawCircle(c, 1.8f * k, androidx.compose.ui.geometry.Offset(12f * k, 15.5f * k))
+            }
         }
     }
 }

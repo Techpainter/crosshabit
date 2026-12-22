@@ -93,15 +93,19 @@ import androidx.compose.ui.unit.sp
 }
 
 /** 5.9 (7a): keuzeknoppen als pillen in één groep met een lichte achtergrond (radiogroep). */
+/** 22 dec: true binnen Instellingen (zie [PillGroup]). */
+val LocalInSettings = androidx.compose.runtime.compositionLocalOf { false }
 class Pill(val value: String, val text: String, val icon: List<String>? = null, val tag: String? = null)
 @Composable fun PillGroup(value: String, options: List<Pill>, modifier: Modifier = Modifier, onPick: (String) -> Unit) {
     val p = LocalPal.current
+    // 22 dec (wens van Techpainter): in Instellingen is de gekozen knop donkergrijs in plaats van blauw
+    val selBg = if (LocalInSettings.current) (if (p.dark) Color(0xFF4E545D) else Color(0xFF50545A)) else p.accBtn
     val segBg = if (p.dark) Color(0xFF2C2721) else Color(0xFFF8F3EA)
     Row(modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(segBg).border(1.dp, p.line, RoundedCornerShape(24.dp)).padding(4.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         options.forEach { o ->
             val sel = o.value == value; val fg = if (sel) p.onBtn else p.ink
-            Row(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(20.dp)).background(if (sel) p.accBtn else Color.Transparent)
+            Row(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(20.dp)).background(if (sel) selBg else Color.Transparent)
                 .selectable(sel, role = Role.RadioButton) { onPick(o.value) }
                 .then(if (o.tag != null) Modifier.testTag(o.tag) else Modifier)
                 .padding(horizontal = 6.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {

@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.SemanticsActions
 import kotlinx.coroutines.launch
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.luminance
@@ -160,7 +161,7 @@ class AppUiTest {
         rule.onAllNodesWithTag("treffer-plus").onFirst().performClick(); rule.waitForIdle()
         assertEquals(voor + 1, db.library().size); assertTrue(db.library().any { it.key == sh.key && !it.active })
         // "al in je lijst": springt naar de habit
-        veld.performTextInput("Wandelen"); rule.waitForIdle()
+        veld.performTextClearance(); veld.performClick(); veld.performTextInput("Wandelen"); rule.waitForIdle()      // 22 dec: na toevoegen blijft de zoektekst staan
         rule.onAllNodesWithTag("treffer").onFirst().assert(hasText("al in je lijst", substring = true)).performClick(); rule.waitForIdle()
         assertNull(HabitJump.id)
         veld.performTextClearance(); rule.waitForIdle()
@@ -2820,8 +2821,8 @@ class AppUiTest {
         rule.onNodeWithText("Eerste").assertExists()
         now { Ui.fb = "Tweede" }; rule.mainClock.advanceTimeBy(2000)
         rule.onNodeWithText("Eerste").assertDoesNotExist(); rule.onNodeWithText("Tweede").assertExists()       // vervangen, niet over elkaar
-        rule.mainClock.advanceTimeBy(1500); rule.onNodeWithText("Tweede").assertExists()                      // na 3,5 s sinds de eerste: nog zichtbaar
-        rule.mainClock.advanceTimeBy(1500); assertEquals("", Ui.fb)
+        rule.mainClock.advanceTimeBy(800); rule.onNodeWithText("Tweede").assertExists()                       // 2,8 s na de tweede: nog zichtbaar (de tijd begon opnieuw)
+        rule.mainClock.advanceTimeBy(2200); assertEquals("", Ui.fb)
         rule.mainClock.advanceTimeBy(1000); rule.onNodeWithTag("melding").assertDoesNotExist()
         now { Ui.say("Regenboog aan", 2000) }; rule.mainClock.advanceTimeBy(1500)
         rule.onNodeWithText("Regenboog aan").assertExists()

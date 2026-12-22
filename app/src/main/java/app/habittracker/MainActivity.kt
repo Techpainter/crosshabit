@@ -165,10 +165,9 @@ fun dayCheck(ctx: android.content.Context) {
             .onGloballyPositioned { Ui.viewport = it.boundsInRoot() }
             .then(if (Ui.overlay != null) Modifier.clearAndSetSemantics { } else Modifier).verticalScroll(scroll)
             .windowInsetsPadding(WindowInsets.statusBars).padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 14.dp)) {
-            Header(settingsOpen = tab == 4, onSettings = { tab = 4; Ui.fb = ""; Ui.openSwipe = null }) { if (tab != 0) { tab = 0; Ui.openSwipe = null } }; Quote()
-            TabRow(tabs, tab) { tab = it; Ui.fb = ""; Ui.openSwipe = null }
-            Melding()
-            when (tab) { 0 -> TodayScreen { confetti++ }; 1 -> NoTapAnimation { InspoScreen() }; 2 -> NoTapAnimation { PeopleScreen() }; 3 -> MonthScreen(); else -> SettingsScreen() }
+            Header(settingsOpen = tab == 4, onSettings = { if (tab == 4) SettingsGroups.pulse++; tab = 4; Ui.fb = ""; Ui.openSwipe = null }) { if (tab != 0) { tab = 0; Ui.openSwipe = null } }; Quote()
+            TabRow(tabs, tab, strong = bgPath != null && AppStore.db.settings.bgImage >= 80) { tab = it; Ui.fb = ""; Ui.openSwipe = null }
+            when (tab) { 0 -> TodayScreen { confetti++ }; 1 -> NoTapAnimation { InspoScreen() }; 2 -> NoTapAnimation { PeopleScreen() }; 3 -> MonthScreen(); else -> androidx.compose.runtime.CompositionLocalProvider(LocalInSettings provides true) { SettingsScreen() } }
             Spacer(Modifier.height(if (Ui.bottomBar != null) 150.dp else 80.dp)); Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
         // 5.9 (2.1): geen vaste beige strook meer bovenaan, ook geen sluier: het scherm begint direct onder de statusbalk (cameragat)
@@ -182,6 +181,7 @@ fun dayCheck(ctx: android.content.Context) {
         Ui.overlay?.let { layer -> Box(Modifier.fillMaxSize()) { layer() } }
         // 5.4: een melding onderin mag een venster dat opengaat (toevoegen, bewerken) niet bedekken
         LaunchedEffect(Ui.overlay != null) { if (Ui.overlay != null) Ui.snack.currentSnackbarData?.dismiss() }
+        Melding(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (Ui.bottomBar != null) 70.dp else 0.dp).padding(12.dp))
         SnackbarHost(Ui.snack, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (Ui.bottomBar != null) 70.dp else 0.dp).padding(12.dp)) {
             Snackbar(it, shape = RoundedCornerShape(16.dp), containerColor = p.ink, contentColor = p.bg, actionColor = p.acc)      // 5.6: rondere hoekjes
         }
@@ -196,20 +196,19 @@ fun dayCheck(ctx: android.content.Context) {
  * met hetzelfde veereffect als de quote ruimte maakt, en fadet na de ingestelde duur weer weg terwijl alles soepel terugschuift.
  * Een nieuwe melding start de timer opnieuw. Met "animaties uit" (Android) verschijnt en verdwijnt hij zonder animatie.
  */
-@Composable private fun Melding() {
+@Composable private fun Melding(modifier: Modifier) {
+    // 22 dec (wens van Techpainter): korte meldingen (zoals "Regenboogmodus aan") staan onderin, in dezelfde vorm als de andere meldingen.
+    // Een nieuwe vervangt de vorige meteen en start de tijd opnieuw.
     val p = LocalPal.current; val reduced = rememberReducedMotion()
     var last by remember { mutableStateOf("") }
     if (Ui.fb.isNotEmpty()) last = Ui.fb
-    LaunchedEffect(Ui.fbSeq) { if (Ui.fb.isNotEmpty()) { kotlinx.coroutines.delay(Ui.showMs(Ui.fbMs)); Ui.fb = "" } }
-    androidx.compose.animation.AnimatedVisibility(Ui.fb.isNotEmpty(),
-        enter = if (reduced) androidx.compose.animation.EnterTransition.None else
-            androidx.compose.animation.expandVertically(androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 380f), expandFrom = Alignment.Top) +
-            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
-        exit = if (reduced) androidx.compose.animation.ExitTransition.None else
-            androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 380f), shrinkTowards = Alignment.Top) +
-            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(220))) {
-        Box(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(10.dp)).background(p.surface).padding(horizontal = 10.dp, vertical = 6.dp)
-            .testTag("melding").semantics { liveRegion = LiveRegionMode.Polite }) { Body(last, 13.sp) }
+    LaunchedEffect(Ui.fbSeq) { if (Ui.fb.isNotEmpty()) { Ui.snack.currentSnackbarData?.dismiss(); kotlinx.coroutines.delay(Ui.showMs(Ui.fbMs)); Ui.fb = "" } }
+    androidx.compose.animation.AnimatedVisibility(Ui.fb.isNotEmpty(), modifier,
+        enter = if (reduced) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) +
+            androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(220)) { it / 2 },
+        exit = if (reduced) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180))) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(p.ink).padding(horizontal = 16.dp, vertical = 14.dp)
+            .testTag("melding").semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.CenterStart) { Text(last, color = p.bg, fontSize = 14.sp) }
     }
 }
 
@@ -263,20 +262,26 @@ fun dayCheck(ctx: android.content.Context) {
             androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
         exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.spring(stiffness = 600f), shrinkTowards = Alignment.Top) +
             androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150))) {
-        // Vaste maat: het vak is altijd precies zo hoog als de langste quote (met auteur) op deze breedte, in deze taal en
-        // lettergrootte nodig heeft. Wisselen van quote laat het vak en alles eronder dus nooit verspringen.
+        // 22 dec (wens van Techpainter, gelijk aan web .quote): kaart met salie verloop, ronde hoeken, licht randje bovenin en schaduwrandje;
+        // tekst 17 cursief, auteur 12 rechts. 
+        // De hoogte blijft vast (die van de langste quote op deze breedte), zodat de tabbladen eronder nooit verspringen.
         BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
-            val density = LocalDensity.current; val measurer = rememberTextMeasurer(); val base = androidx.compose.material3.LocalTextStyle.current
-            val quoteStyle = base.merge(TextStyle(fontSize = 14.sp, fontStyle = FontStyle.Italic, lineHeight = 17.sp))
-            val byStyle = base.merge(TextStyle(fontSize = 12.sp, textAlign = TextAlign.End))
-            val textW = constraints.maxWidth - with(density) { (15 + 12).dp.roundToPx() }
-            val boxH = remember(all, lang, textW, density, base) {
+            val quoteStyle = androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(fontSize = 17.sp, fontStyle = FontStyle.Italic, lineHeight = 23.sp))
+            val byStyle = androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(fontSize = 12.sp, lineHeight = 20.sp, textAlign = TextAlign.End))
+            val density = LocalDensity.current; val measurer = rememberTextMeasurer()
+            val textW = constraints.maxWidth - with(density) { 32.dp.roundToPx() }
+            val boxH = remember(all, lang, textW, density) {
                 val cs = androidx.compose.ui.unit.Constraints(maxWidth = textW.coerceAtLeast(1))
                 val most = all.maxOf { q -> measurer.measure("\u201C" + q.text(lang) + "\u201D", quoteStyle, constraints = cs).size.height +
                     measurer.measure("\u2014 " + q.by(lang), byStyle, constraints = cs).size.height }
-                with(density) { most.toDp() + (5 + 1 + 4).dp }          // 4.9: iets minder hoog
+                with(density) { most.toDp() + (24 + 4 + 2).dp }
             }
-            Box(Modifier.fillMaxWidth().height(boxH).clip(RoundedCornerShape(topEnd = 10.dp, bottomEnd = 10.dp)).background(p.surface)
+            val shape = RoundedCornerShape(12.dp)
+            val top = if (p.dark) androidx.compose.ui.graphics.lerp(p.surface, p.sage, .30f) else androidx.compose.ui.graphics.lerp(p.surface, p.sage, .12f)
+            val bottom = if (p.dark) androidx.compose.ui.graphics.lerp(p.surface, p.sage, .16f) else androidx.compose.ui.graphics.lerp(p.surface, p.sage, .28f)
+            Box(Modifier.fillMaxWidth().cardShadow(p, shape).clip(shape).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, bottom)))
+                .drawBehind { drawRect(androidx.compose.ui.graphics.Color.White.copy(alpha = if (p.dark) .13f else .6f), size = Size(size.width, 1.5f.dp.toPx())) }
+                .height(boxH)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = tr("another_quote")) {
                     if (busy) return@clickable
                     if (reduced) { idx = Quotes.next(all.size, idx); shown = idx; return@clickable }
@@ -288,13 +293,12 @@ fun dayCheck(ctx: android.content.Context) {
                         busy = false
                     }
                 }
-                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
-                .drawBehind { drawRect(p.acc, size = Size(3.dp.toPx(), size.height)) }) {
+                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
                 // 5.8 (punt 16): eerst de huidige quote helemaal uitfaden, pas daarna de volgende infaden (nooit twee tegelijk zichtbaar)
                 val q = all[shown.coerceIn(0, all.lastIndex)]
-                Column(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.padding(start = 15.dp, end = 12.dp, top = 5.dp, bottom = 4.dp), verticalArrangement = Arrangement.Center) {
+                Column(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.Center) {
                     Text("\u201C" + q.text(lang) + "\u201D", style = quoteStyle, color = p.ink)
-                    Text("\u2014 " + q.by(lang), style = byStyle, color = p.muted, modifier = Modifier.fillMaxWidth().padding(top = 1.dp))
+                    Text("\u2014 " + q.by(lang), style = byStyle, color = p.muted, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                 }
             }
         }
@@ -307,7 +311,7 @@ fun dayCheck(ctx: android.content.Context) {
  * lijn, tussen elk paar tabbladen een kort streepje. "Inspiratie" is iets breder (1,3×). Past het niet (smal scherm, grote
  * systeemletters), dan worden eerst de tussenruimtes en daarna de letters iets kleiner, tot alles volledig leesbaar naast elkaar past.
  */
-@Composable private fun TabRow(tabs: List<String>, sel: Int, onSel: (Int) -> Unit) {
+@Composable private fun TabRow(tabs: List<String>, sel: Int, strong: Boolean = false, onSel: (Int) -> Unit) {
     val p = LocalPal.current; val measurer = rememberTextMeasurer(); val density = LocalDensity.current; val base = androidx.compose.material3.LocalTextStyle.current
     val weights = tabs.indices.map { if (it == 2) 1.3f else 1f }; val sum = weights.sum()
     Column(Modifier.padding(bottom = 10.dp)) {
@@ -355,7 +359,8 @@ fun dayCheck(ctx: android.content.Context) {
                         .padding(top = 10.dp, bottom = 14.dp), contentAlignment = Alignment.Center) {
                         var tl by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
                         val mine = Ui.circleTab == i
-                        Text(label, color = if (chosen) p.sage else p.tabText, fontSize = fs.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false,
+                        Text(label, color = if (chosen) p.sage else if (strong) Color(0xFFE6E8EB) else p.tabText,      // 22 dec: lichtgrijs bij een sterke foto
+                            style = if (strong && !chosen) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0x73000000), androidx.compose.ui.geometry.Offset(0f, 2f), 6f)) else androidx.compose.ui.text.TextStyle.Default, fontSize = fs.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1, softWrap = false,
                             textAlign = TextAlign.Center, onTextLayout = { tl = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = pad.dp)
                                 .then(if (mine) Modifier.graphicsLayer { scaleX = circle.scale; scaleY = circle.scale } else Modifier)
                                 .then(if (mine) Modifier.drawBehind { tl?.let { drawTabCircle(it, circle, p.green) } } else Modifier)

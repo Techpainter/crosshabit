@@ -1,5 +1,9 @@
 package app.habittracker
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.launch
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.drawBehind
 
 import androidx.compose.ui.draw.shadow
@@ -83,7 +87,7 @@ private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color(0x
  * Wisselen: de oude inhoud vervaagt (150 ms), de hoogte volgt in 250 ms; tijdens de overgang (1 s) staan de knoppen uit, zodat dubbel tikken niets doet.
  * Met "animaties uit" alleen een korte fade.
  */
-@Composable fun PersonaBar(person: Person?, last: Person?, lang: String, onMe: () -> Unit, onBack: () -> Unit) {
+@Composable fun PersonaBar(person: Person?, last: Person?, lang: String, onMe: () -> Unit, onBack: () -> Unit, onDismiss: () -> Unit = {}) {
     val p = LocalPal.current; val reduced = rememberReducedMotion()
     val mode = if (person != null) "bar" else if (last != null) "pill" else "none"
     val target = person ?: last
@@ -107,10 +111,38 @@ private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color(0x
                 }
                 PersonaButton(tr("ov_me"), CHEVRON_R, tr("ov_me_description"), !busy, barText, banner, "mezelf", onMe)
             } else Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.End) {
-                PersonaButton(tr("ov_back_0", backName(t, lang)), BACK_ROUND, tr("ov_back_description_0", t.name(lang)), !busy, barText, banner, "leef-als-terug", onBack)
+                // 22 dec (wens van Techpainter): naar links vegen laat de knop verdampen en zet de schakelaar bij die persoon uit
+                SwipeAway(reduced, onDismiss) {
+                    PersonaButton(tr("ov_back_0", backName(t, lang)), BACK_ROUND, tr("ov_back_description_0", t.name(lang)), !busy, barText, banner, "leef-als-terug", onBack)
+                }
             }
         }
     }
+}
+
+/** 22 dec: veeg naar links (verder dan 72 dp) = de inhoud verdampt (vervagen, iets groter, wazig) en daarna [onGone]; anders veert hij terug. */
+@Composable private fun SwipeAway(reduced: Boolean, onGone: () -> Unit, content: @Composable () -> Unit) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope(); val density = androidx.compose.ui.platform.LocalDensity.current
+    val dx = remember { androidx.compose.animation.core.Animatable(0f) }; val gone = remember { androidx.compose.animation.core.Animatable(0f) }
+    val limit = with(density) { 72.dp.toPx() }
+    Box(Modifier.graphicsLayer {
+            translationX = dx.value; alpha = 1f - gone.value; val sc = 1f + .12f * gone.value; scaleX = sc; scaleY = sc
+            if (!reduced && gone.value > 0f && android.os.Build.VERSION.SDK_INT >= 31) renderEffect = androidx.compose.ui.graphics.BlurEffect(8f * gone.value * density.density, 8f * gone.value * density.density)
+        }
+        .pointerInput(Unit) {
+            detectHorizontalDragGestures(
+                onDragEnd = {
+                    scope.launch {
+                        if (dx.value < -limit) {
+                            gone.animateTo(1f, androidx.compose.animation.core.tween(if (reduced) 80 else 420)); onGone()
+                            dx.snapTo(0f); gone.snapTo(0f)
+                        } else dx.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = .6f))
+                    }
+                },
+                onDragCancel = { scope.launch { dx.animateTo(0f) } }) { change, amount ->
+                change.consume(); scope.launch { dx.snapTo((dx.value + amount).coerceAtMost(0f)) }
+            }
+        }.testTag("leef-als-veeg")) { content() }
 }
 
 private val CHEVRON_R = listOf("M9 6l6 6-6 6")

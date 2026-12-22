@@ -94,7 +94,8 @@ data class Pal(
     val dateBg: Color,                                     // achtergrondje van de datumkiezer bovenaan
     val confetti: List<Color>, val dark: Boolean,
     /** 5.0: tabbladen en datumpijltjes: één warme bruingrijze tekstkleur (actief en niet-actief gelijk) en de streepjes ertussen. */
-    val tabText: Color = Color(0xFF5E5347), val tabDivider: Color = Color(0xFFD3C6B1),
+    val tabText: Color = Color(0xFF4A4D52),      // 22 dec (wens van Techpainter): donkergrijs
+    val tabDivider: Color = Color(0xFFD3C6B1),
     /** 5.1: compacte uitklapmenu's (mapkeuze, sorteren): achtergrond, dunne rand en scheidingslijn, tint van de gekozen rij, lichte tekst voor "Ongesorteerd". */
     val menuBg: Color = Color(0xFFFAF7F1), val menuLine: Color = Color(0x1F2B2118), val selTint: Color = Color(0xFFECE9E4), val softText: Color = Color(0xFF8C8174),
     /** 5.4: vandaag in de maandkalender zonder afvinking: iets donkerder beige dan de andere dagen. */
@@ -152,7 +153,7 @@ val LightPal = Pal(Color(0xFFF3EDE2), Color(0xFFFFFCF5), Color(0xFF2B2620), Colo
     Color(0xFF55738A), Color(0xFFE2D8C6), Color(0xFF5E5446), Color(0x267895AC), Color(0xFF4F6B80), Color(0xFFE8E0D2),
     listOf(HINDELOOPEN, Color(0xFFF2B134), Color(0xFFE4572E), Color(0xFF7BC47F), Color(0xFF6C8CFF)), dark = false, softText = Color(0xFF766B5E))
 // 5.11 (gelijk aan web): donker is neutraal grijsblauw in plaats van bruin; de achtergrond is iets lichter dan de kaarten
-val DarkPal = Pal(Color(0xFF2B3036), Color(0xFF23272D), Color(0xFFEEF1F4), Color(0xFFAEB6C0), Color(0xFF3A3F47),
+val DarkPal = Pal(Color(0xFF272B31), Color(0xFF23272D), Color(0xFFEEF1F4), Color(0xFFAEB6C0), Color(0xFF3A3F47),
     HINDELOOPEN, Color(0xFF16191D), Color(0xFF5FC07C), Color(0xFF16191D), Color(0xFFE07A70), Color(0xFF16191D),
     Color(0xFF55738A), Color(0xFF3A3F47), Color(0xFFC3CAD3), Color(0x267895AC), Color(0xFF8FA9BD), Color(0xFF333840),
     listOf(HINDELOOPEN, Color(0xFFF2B134), Color(0xFFE4572E), Color(0xFF7BC47F), Color(0xFF8CA4FF)), dark = true,
@@ -240,6 +241,7 @@ object Ui {
      * Geeft true als op de actie is getikt.
      */
     suspend fun toast(text: String, action: String? = null, ms: Long = FB_MS): Boolean = kotlinx.coroutines.coroutineScope {
+        if (fb.isNotEmpty()) fb = ""                      // 22 dec: nooit twee meldingen onderin over elkaar
         snack.currentSnackbarData?.dismiss()
         val timer = launch { kotlinx.coroutines.delay(showMs(ms, action != null)); snack.currentSnackbarData?.takeIf { it.visuals.message == text }?.dismiss() }
         val r = snack.showSnackbar(text, action, duration = SnackbarDuration.Indefinite)
@@ -372,7 +374,7 @@ fun Modifier.stickyTop(): Modifier = composed {
     this.zIndex(5f)
         .onGloballyPositioned { c -> natural[0] = c.positionInRoot().y + (Ui.scroll?.value ?: 0) - (Ui.viewport?.top ?: 0f) }
         .graphicsLayer { val y = natural[0] - (Ui.scroll?.value ?: 0); translationY = if (y.isNaN()) 0f else maxOf(0f, limit - y) }
-        .drawBehind { drawRect(p.bg, androidx.compose.ui.geometry.Offset(-gutter, -gap), Size(size.width + 2 * gutter, size.height + gap)) }
+        // 22 dec (wens van Techpainter): geen balk meer achter de zoekbalk en de knopjes
 }
 
 /**
@@ -508,7 +510,7 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
         .drawBehind { if (accent) drawRect(p.acc, size = Size(3.dp.toPx(), size.height)) }
         .padding(start = if (accent) 15.dp else 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), content = content)
 }
-@Composable fun Btn(text: String, primary: Boolean = false, enabled: Boolean = true, modifier: Modifier = Modifier, danger: Boolean = false, onClick: () -> Unit) {
+@Composable fun Btn(text: String, primary: Boolean = false, enabled: Boolean = true, modifier: Modifier = Modifier, danger: Boolean = false, small: Boolean = false, onClick: () -> Unit) {
     val p = LocalPal.current
     val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
@@ -516,11 +518,12 @@ val GEAR = listOf("M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
     // 5.8: danger = rustig rood (rode tekst, lichtrode rand en vulling), voor opschoonknoppen
     val bg = when { !enabled -> p.disabledBg; primary -> p.accBtn; danger -> p.remove.copy(alpha = if (pressed) .14f else .07f).compositeOver(p.surface); pressed -> p.line; else -> p.surface }
     val fg = when { !enabled -> p.disabledFg; primary -> p.onBtn; danger -> p.remove; else -> p.ink }
-    Box(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(bg)
+    // 22 dec: [small] = compacte knop op één regel (36 hoog), bijvoorbeeld onder de achtergrondvakjes
+    Box(modifier.heightIn(min = if (small) 36.dp else 48.dp).clip(RoundedCornerShape(10.dp)).background(bg)
         .border(1.dp, if (primary && enabled) bg else if (danger && enabled) p.remove.copy(alpha = .35f) else p.line, RoundedCornerShape(10.dp))
-        .clickable(interactionSource = src, indication = null, enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+        .clickable(interactionSource = src, indication = null, enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = if (small) 12.dp else 14.dp, vertical = if (small) 6.dp else 10.dp),
         contentAlignment = Alignment.Center) {
-        Text(text, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Text(text, color = fg, fontSize = if (small) 13.sp else 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = if (small) 1 else Int.MAX_VALUE, softWrap = !small)
     }
 }
 @Composable fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {

@@ -1,5 +1,6 @@
 package app.habittracker
 
+import kotlinx.coroutines.launch
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -114,9 +115,17 @@ private fun habitCandidates(db: Db): List<PersonSearch.Candidate> {
         focusManager.clearFocus(); Ui.commit(ctx); HabitJump.to(id)
     }
     fun add(c: PersonSearch.Candidate) {
-        if (c.atPerson) { if (c.id.startsWith("std:")) live = tr("already_in_list") else jump(c.id); return }
+        // 22 dec (wens van Techpainter, gelijk aan web): staat hij er al, dan meteen naar die habit; de zoekopdracht blijft staan en de habit veert kort op
+        if (c.atPerson) {
+            val id = if (c.id.startsWith("std:")) AppStore.db.library().firstOrNull { PersonSearch.norm(it.name(AppStore.db.lang)) == PersonSearch.norm(c.name) }?.id else c.id
+            if (id != null) jump(id) else live = tr("already_in_list"); return
+        }
+        // 22 dec (wens van Techpainter): ook een tik op de naam of het plusje van een nieuwe treffer: toevoegen en meteen naar die habit
+        // (de zoektekst blijft, de habit veert kort op)
         val h = if (c.id.startsWith("std:")) AppStore.dbRaw.addStdToLibrary(c.id.removePrefix("std:")) else null
-        after(h?.name(AppStore.dbRaw.lang))
+        if (h == null) { after(null); return }
+        Feedback.haptic(view); live = tr("0_added", h.name(AppStore.dbRaw.lang)); val say = live; Ui.scope?.launch { Ui.toast(say) }
+        jump(h.id)
     }
     fun create() {
         val r = ImportFlow.habitLine(ctx, PersonSearch.capitalizeFirst(q))
@@ -131,7 +140,7 @@ private fun habitCandidates(db: Db): List<PersonSearch.Candidate> {
     }
 
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {          // 22 dec: de knopjes blijven bovenaan, ook als het veld groeit
             OutlinedTextField(query, { setQuery(if (it.trim().contains('\n')) it.take(ImportFlow.MAX_CHARS) else it.take(60)) },
                 Modifier.scrollToTopOnFocus().weight(1f).focusRequester(focus).onFocusChanged { focused = it.isFocused }
                     .semantics { stateDescription = if (open) trn("n_results", res.hits.size) else "" }.testTag("habits-zoekveld"),
@@ -143,12 +152,12 @@ private fun habitCandidates(db: Db): List<PersonSearch.Candidate> {
                         if (query.isNotEmpty()) Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) { setQuery("") }
                             .semantics { contentDescription = tr("clear_search") }, contentAlignment = Alignment.Center) { Text("✕", color = p.muted, fontSize = 15.sp) }
                         // op een smal scherm alleen de microfoon zolang het veld focus heeft (web: max-width 430)
-                        if (focused || query.isNotEmpty()) SpeechMic(query, 60, tr("search_or_add_habits")) { setQuery(it) }
+                        SpeechMic(query, 60, tr("search_or_add_habits")) { setQuery(it) }          // 22 dec (wens van Techpainter): de microfoon staat er altijd
                     }
                 },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = false, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onDone() }), shape = RoundedCornerShape(12.dp), colors = searchFieldColors(p))
-            icons()
+            Row(Modifier.height(56.dp), verticalAlignment = Alignment.CenterVertically) { icons() }
         }
         AnimatedVisibility(shown,
             enter = if (reduced) fadeIn(tween(100)) else expandVertically(tween(MS, easing = PanelEasing), expandFrom = Alignment.Top) + fadeIn(tween(MS)),
@@ -180,7 +189,7 @@ private fun habitCandidates(db: Db): List<PersonSearch.Candidate> {
             if (r == null) append(c.name) else {
                 append(c.name.substring(0, r.first)); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(c.name.substring(r.first, r.last + 1)) }; append(c.name.substring(r.last + 1))
             }
-        }, color = p.ink, fontSize = 16.sp, lineHeight = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        }, color = p.ink, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))      // 22 dec: kleiner, op één regel
         if (c.atPerson) Row(Modifier.heightIn(min = 44.dp).padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("already_in_list"), color = p.muted, fontSize = 13.sp, maxLines = 1)
             Text("✓", color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))

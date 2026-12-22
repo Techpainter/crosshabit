@@ -160,7 +160,8 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     Box(Modifier.tvBar()) {
     PersonaBar(trying, if (date == now) db.lastPerson() else null, db.lang,
         onMe = { TvSwap.run(tvScope, tvReduced) { AppStore.dbRaw.endOverride(); Ui.commit(ctx) } },
-        onBack = { val lp = AppStore.dbRaw.lastPerson() ?: return@PersonaBar; TvSwap.run(tvScope, tvReduced) { AppStore.dbRaw.startOverride(lp.id, now); Ui.commit(ctx) } })
+        onBack = { val lp = AppStore.dbRaw.lastPerson() ?: return@PersonaBar; TvSwap.run(tvScope, tvReduced) { AppStore.dbRaw.startOverride(lp.id, now); Ui.commit(ctx) } },
+        onDismiss = { AppStore.dbRaw.endOverride(clearLast = true); Ui.commit(ctx); Ui.scope?.launch { Ui.toast(tr("ov_toast_off")) } })
     }
     // 5.10 (briefing 7): staan er habits van een gepauzeerde categorie gepland, dan één regel boven de voortgangsbalk; tikken opent Instellingen
     db.pausedToday(date)?.let { pz ->
@@ -421,6 +422,8 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                                 if (open && nowAt == 0 && entries.isNotEmpty()) Box(Modifier.padding(bottom = 6.dp)) { NowLine(nowHm!!) }
                                 if (open && entries.isNotEmpty()) Column(Modifier.fillMaxWidth().glassCard(p, RoundedCornerShape(16.dp), p.surface)
                                     .semantics { contentDescription = tr("habits_with_a_time"); customActions = blockActions(b, tr("with_time")) }
+                                    // 22 dec (wens van Techpainter): ook de bovenste habit krijgt het lichte randje bovenin (over de rij heen getekend)
+                                    .drawWithContent { drawContent(); drawRect(Color.White.copy(alpha = if (p.dark) .13f else .6f), size = androidx.compose.ui.geometry.Size(size.width, 1.5f.dp.toPx())) }
                                     .animateContentSize(DoneMove.spring())) {      // 5.9: kader krimpt met dezelfde veer, de regel blijft zichtbaar tijdens het schuiven
                                     // 5.6.2: één besluit voor de hele groep; 22 dec: een afspraak heeft altijd een icoon, dus dan ook een icoonvak
                                     val timedSlot = agSlot
@@ -456,7 +459,8 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                             GroupHeader(tr("unscheduled"), full.untimed, open, blockDrag(b)) { db.settings.untimedOpen = !open; Ui.commit(ctx) }
                             if (open) for (sl in parts.untimed) key(sl.id) { Untimed(sl) }
                         } }
-                        "done" -> Box(outer) { Column(inner.doneBlockFade(date, done)) {
+                        // 22 dec (wens van Techpainter): de groep Gedaan wordt bij afvinken niet meer even onzichtbaar (alleen de regel zelf komt binnen)
+                        "done" -> Box(outer) { Column(inner) {
                             val dOpen = DoneMove.open
                             FoldHeader(tr("done_group"), "${done.size + doneTasks.size}", dOpen, blockDrag(b), blockActions(b, tr("done_group")),
                                 badgeDesc = "${done.size + doneTasks.size}", day = true) { DoneMove.open = !dOpen }
@@ -783,7 +787,7 @@ fun dayFontScale(font: String) = DayFonts.scale(font)
         AgendaIcon(iconSlot)
         // 22 dec (Techpainter, ook op web): in het lettertype van Dag, net als de andere regels (handschrift oogt bij dezelfde grootte kleiner)
         val font = AppStore.db.settings.dayFont
-        Text(item.title, color = p.ink, fontSize = (13f / 0.76f * dayFontScale(font)).sp, fontFamily = dayFontFamily(font),
+        Text(item.title, color = p.ink, fontSize = (DayTokens.of(AppStore.db.settings.dayView).taskSp * dayFontScale(font)).sp, fontFamily = dayFontFamily(font),      // 22 dec: even groot als de rest
             modifier = Modifier.weight(1f).padding(end = 12.dp).testTag("agenda-hele-dag-naam"), maxLines = 2, overflow = TextOverflow.Ellipsis)
         // 22 dec (Techpainter, ook op web): geen tekst "Hele dag" (de schermlezer zegt het wel) en geen chip Cal: het icoon zegt al dat het uit je agenda komt
     }
