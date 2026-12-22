@@ -432,6 +432,9 @@ class AppUiTest {
         rule.onNodeWithTag("avatar-achtergrond-uitklap").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("avatar-rij").assertExists(); rule.onNodeWithTag("achtergrond-rij").assertExists()
         rule.onNodeWithTag("avatar-achtergrond-uitklap").performScrollTo(); shot("p513-persoon-bewerken-open")
+        // de avatar naast het naamveld opent hetzelfde venster
+        rule.onNodeWithTag("bewerk-avatar").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("avatar-venster").assertExists(); rule.onNodeWithTag("tab-emoji").assertExists()
     }
 
     /** 5.13 (wens van Techpainter): een lokale agenda als .ics-bestand (bijvoorbeeld Fossify) staat in Dag, ook zonder toegang tot de agenda van Android. */

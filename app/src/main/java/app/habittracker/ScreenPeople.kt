@@ -157,7 +157,8 @@ import kotlinx.coroutines.launch
  * 5.7 (gelijk aan web): Enter in Naam → Rol (alleen als er een naam staat), Enter in Rol = bevestigen.
  * Bevestigen is #7895AC met donkere tekst zolang een van de velden geselecteerd is, anders donker beige.
  */
-@Composable private fun NameRoleEditor(initName: String, initRole: String, keepOpen: Boolean = false, onCancel: () -> Unit, extra: @Composable () -> Unit = {}, onSave: (String, String) -> Unit) {
+@Composable private fun NameRoleEditor(initName: String, initRole: String, keepOpen: Boolean = false, onCancel: () -> Unit, extra: @Composable () -> Unit = {},
+                                       icon: (@Composable () -> Unit)? = null, onSave: (String, String) -> Unit) {
     val p = LocalPal.current
     var name by remember { mutableStateOf(initName) }; var role by remember { mutableStateOf(initRole) }
     var nameFocus by remember { mutableStateOf(false) }; var roleFocus by remember { mutableStateOf(false) }
@@ -171,12 +172,16 @@ import kotlinx.coroutines.launch
     // 5.8 (punt 14): Naam en Rol op de lichte vlakkleur, net als de andere invoervelden
     val field = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedContainerColor = p.surface, unfocusedContainerColor = p.surface)
     Column(Modifier.fillMaxWidth()) {
-        OutlinedTextField(name, { name = it.take(60) }, Modifier.aboveKeyboard().fillMaxWidth().focusRequester(nameReq).onFocusChanged { nameFocus = it.isFocused }.testTag("persoon-naam"),
+      // 22 dec (wens van Techpainter): de avatar naast het naamveld; een tik opent hetzelfde venster als op de kaart (Avatar of emoji)
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) Box(Modifier.padding(end = 8.dp, top = 6.dp)) { icon() }
+        OutlinedTextField(name, { name = it.take(60) }, Modifier.weight(1f).aboveKeyboard().focusRequester(nameReq).onFocusChanged { nameFocus = it.isFocused }.testTag("persoon-naam"),
             singleLine = true, label = { Text(tr("name")) },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { if (name.isNotBlank()) runCatching { roleReq.requestFocus() } }),
             trailingIcon = { SpeechMic(name, 60, tr("name")) { name = it } },
             shape = RoundedCornerShape(10.dp), colors = field)
+      }
         OutlinedTextField(role, { role = it.take(60) }, Modifier.aboveKeyboard().fillMaxWidth().padding(top = 6.dp).focusRequester(roleReq).onFocusChanged { roleFocus = it.isFocused }.testTag("persoon-rol"),
             singleLine = true, label = { Text(tr("role")) },
             placeholder = { Text(tr("for_example_composer")) }, trailingIcon = { SpeechMic(role, 60, tr("role")) { role = it } },
@@ -229,12 +234,18 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
             // 22 dec (wens van Techpainter): bij elke persoon (ook een bekende) onder naam en omschrijving een inklapbaar vak "Avatar en achtergrond";
             // bewaard bij Bevestigen
             val edit = remember(person.id) { PersonPhotoEdit() }
+            var picking by remember { mutableStateOf(false) }
             NameRoleEditor(person.name(db.lang), person.about(db.lang), onCancel = onEditDone,
-                extra = { PersonPhotoRows(person, edit) }) { name, role ->
+                extra = { PersonPhotoRows(person, edit) },
+                icon = {
+                    Box(Modifier.size(52.dp).clip(CircleShape).innerShadowCircle(p.dark).clickable(role = Role.Button, onClickLabel = tr("person_icon_pick_description")) { picking = true }
+                        .semantics { contentDescription = tr("person_icon_pick_description") }.testTag("bewerk-avatar"), contentAlignment = Alignment.Center) { PersonAvatar(person, db.lang, 52.dp) }
+                }) { name, role ->
                 db.setPersonNameAndRole(person.id, name, role)
                 edit.apply(ctx, person.id)
                 Ui.commit(ctx); onEditDone()
             }
+            if (picking) PersonAvatarSheet(person) { picking = false }
         }
         // veeg op de kop (naam + rol): → alleen naam en rol bewerken, ← knop "Verwijderen"
         else SwipeCard(onEdit = onEdit, onDelete = onDelete, deleteLabel = tr("delete_0", person.name(db.lang))) {
