@@ -485,9 +485,12 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                             val dOpen = DoneMove.open
                             FoldHeader(tr("done_group"), "${done.size + doneTasks.size}", dOpen, blockDrag(b), blockActions(b, tr("done_group")),
                                 badgeDesc = "${done.size + doneTasks.size}", day = true) { DoneMove.open = !dOpen }
-                            if (dOpen && done.isEmpty() && doneTasks.isEmpty())
-                                Text(tr(if (date == today()) "day_done_empty" else "day_done_empty_day"), color = p.muted, fontSize = 14.sp, lineHeight = 20.sp,
-                                    modifier = Modifier.padding(start = 26.dp, end = 4.dp, top = 2.dp, bottom = 8.dp).testTag("gedaan-leeg"))
+                            if (dOpen && done.isEmpty() && doneTasks.isEmpty()) {
+                                // 22 dec (Techpainter): op een te donkere foto wit, anders met een foto de gewone tekstkleur (beter leesbaar dan grijs)
+                                val onDarkE = Frost.darkPage(p); val photoE = Frost.img != null && Frost.pct > 0f
+                                Text(tr(if (date == today()) "day_done_empty" else "day_done_empty_day"), color = if (onDarkE) Color.White else if (photoE) p.ink else p.muted, fontSize = 14.sp, lineHeight = 20.sp,
+                                    style = if (photoE) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(if (onDarkE || p.dark) Color(0x66000000) else Color(0x80FFFFFF), androidx.compose.ui.geometry.Offset(0f, 1.5f), 4f)) else androidx.compose.ui.text.TextStyle.Default,
+                                    modifier = Modifier.padding(start = 26.dp, end = 4.dp, top = 2.dp, bottom = 8.dp).testTag("gedaan-leeg")) }
                             if (dOpen) Column(Modifier.fillMaxWidth().semantics { contentDescription = tr("habits_done") }) {
                                 val slot = done.any { !it.habit.icon.isNullOrEmpty() }
                                 for (sl in done) key("d:" + sl.id) {
@@ -599,8 +602,20 @@ object DoneMove {
             else -> { a.snapTo(1f); sc.snapTo(1f) }
         }
     }
-    // 22 dec (Techpainter): geen vervaging meer bij het wegzakken; die liet de lichte rand van de kaart uitlopen (lelijk op een foto)
-    return graphicsLayer { alpha = a.value; scaleX = sc.value; scaleY = sc.value }
+    // 22 dec (Techpainter): geen vervaging meer bij het wegzakken (die liet de lichte rand uitlopen); in plaats daarvan lossen de randen
+    // van de kaart zacht op terwijl hij wegzakt, zodat je geen scherp randje in de diepte ziet verdwijnen
+    val leaving = state == "leave"
+    return graphicsLayer { alpha = a.value; scaleX = sc.value; scaleY = sc.value
+            compositingStrategy = if (leaving) androidx.compose.ui.graphics.CompositingStrategy.Offscreen else androidx.compose.ui.graphics.CompositingStrategy.Auto }
+        .then(if (!leaving) Modifier else Modifier.drawWithContent {
+            drawContent()
+            val f = (1f - a.value).coerceIn(0f, 1f) * 18.dp.toPx(); if (f < .5f) return@drawWithContent
+            val w = size.width; val h = size.height; val clear = Color.Black; val none = Color.Transparent; val m = androidx.compose.ui.graphics.BlendMode.DstOut
+            drawRect(Brush.verticalGradient(listOf(clear, none), 0f, f), size = androidx.compose.ui.geometry.Size(w, f), blendMode = m)
+            drawRect(Brush.verticalGradient(listOf(none, clear), h - f, h), androidx.compose.ui.geometry.Offset(0f, h - f), androidx.compose.ui.geometry.Size(w, f), blendMode = m)
+            drawRect(Brush.horizontalGradient(listOf(clear, none), 0f, f), size = androidx.compose.ui.geometry.Size(f, h), blendMode = m)
+            drawRect(Brush.horizontalGradient(listOf(none, clear), w - f, w), androidx.compose.ui.geometry.Offset(w - f, 0f), androidx.compose.ui.geometry.Size(f, h), blendMode = m)
+        })
 }
 
 @Composable private fun TodayCard(slot: Slot, screenDate: String, canCheck: Boolean, framed: Boolean, iconSlot: Boolean, readOnly: Boolean = false, onToggled: (Boolean) -> Unit) {

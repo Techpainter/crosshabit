@@ -373,8 +373,8 @@ fun dayCheck(ctx: android.content.Context) {
                             if (glow <= 0f) return@drawBehind
                             // 22 dec (Techpainter): als een spotje dat vanaf het lijntje omhoog op de tabnaam schijnt; subtiel, zonder banding
                             val line = size.height
-                            val rx = minOf(size.width * .55f, 70.dp.toPx()); val ry = size.height * .95f
-                            softGlow(Offset(size.width / 2f, line), rx, ry, if (dark) Color.Black else Color.White, (if (dark) .2f else .38f) * glow,
+                            val rx = minOf(size.width * .6f, 76.dp.toPx()); val ry = size.height * .98f      // 22 dec: iets duidelijker, nog steeds subtiel
+                            softGlow(Offset(size.width / 2f, line), rx, ry, if (dark) Color.Black else Color.White, (if (dark) .3f else .55f) * glow,
                                 androidx.compose.ui.geometry.Rect(0f, 0f, size.width, line))
                         }
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSel(i) }

@@ -228,4 +228,24 @@ class ParityShots {
         rule.onNodeWithTag("personen-zoekveld").performTextInput("ein"); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle(); shot("z-1")
         rule.onAllNodesWithTag("persoon-kop")[0].performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1500); shot("z-2")
     }
+
+    /** 22 dec: Dag stap voor stap omhoog vegen (licht, foto). */
+    @Test fun dagVegen() {
+        val darwin = db.persons.first { it.key == "darwin" }
+        db.settings.bgImage = 100; db.settings.bgCards = 40; db.startOverride(darwin.id, today()); db.settings.theme = "light"; AppStore.save()
+        show(); rule.waitUntil(5000) { Frost.img != null }; rule.mainClock.advanceTimeBy(3000)
+        for (k in 0 until 8) { shot("veeg-$k"); rule.runOnIdle { Ui.scroll?.dispatchRawDelta(140f) }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(300) }
+    }
+
+    /** 22 dec: afvinken halverwege het wegzakken (foto). */
+    @Test fun wegzakken() {
+        val darwin = db.persons.first { it.key == "darwin" }
+        db.settings.bgImage = 100; db.settings.bgCards = 40; AppStore.save()
+        show(); rule.waitUntil(5000) { Frost.img != null || true }; rule.mainClock.advanceTimeBy(3000)
+        val boxes = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Checkbox))
+        rule.mainClock.autoAdvance = false
+        boxes[3].performClick()
+        for ((k, t) in listOf(700L, 120L, 120L, 100L).withIndex()) { rule.mainClock.advanceTimeBy(t); shot("zak-$k") }
+        rule.mainClock.autoAdvance = true
+    }
 }
