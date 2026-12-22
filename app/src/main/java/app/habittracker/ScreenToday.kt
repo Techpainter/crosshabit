@@ -579,7 +579,7 @@ object DoneMove {
     }
 }
 
-enum class CardStyle { Plain, Framed, Task, Archived, Flat }
+enum class CardStyle { Plain, Framed, Task, Archived }
 
 /**
  * Eén afvinkregel (habit of taak): handgeschreven naam met pennenstreep, rechts het vinkrondje.
@@ -612,8 +612,6 @@ enum class CardStyle { Plain, Framed, Task, Archived, Flat }
         // gekleurd over de mapkleur, zonder kleur een grijs verloop over de kaartkleur
         CardStyle.Plain -> Modifier.background(tint ?: p.surface).background(Brush.verticalGradient(listOf(p.sheenHi, if (tint != null) p.sheenLo else plainLo(p))))
         CardStyle.Framed, CardStyle.Archived -> Modifier.padding(bottom = 6.dp).glassCard(p, shape, tint ?: p.surface)
-        // 5.13 (gelijk aan web): een to-do met een tijd in het kader van Gepland: effen, zonder verloop
-        CardStyle.Flat -> Modifier.background(tint ?: p.surface)
         // 5.6.2: bij een taak staat de ruimte eronder buiten de veegkaart (Tasks.kt), zodat Bewerken/Verwijderen precies even hoog zijn als het blokje
         CardStyle.Task -> Modifier.glassCard(p, shape, tint ?: p.surface)
     }
@@ -639,7 +637,7 @@ enum class CardStyle { Plain, Framed, Task, Archived, Flat }
             modifier = Modifier.weight(1f).then(if (onNameClick != null) Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(6.dp))
                 .clickable(role = Role.Button, onClickLabel = nameLabel, onClick = onNameClick).wrapContentHeight(Alignment.CenterVertically) else Modifier)   // 5.13: tekst midden in het tikvlak
                 // 22 dec (Techpainter): in Compact in het kader met tijden ruimte boven en onder de naam voor de nu-lijn (die ligt op de grens tussen twee regels)
-                .padding(vertical = if ((style == CardStyle.Plain || style == CardStyle.Flat) && AppStore.db.settings.dayView != "large") 10.dp else 2.dp).drawWithContent {
+                .padding(vertical = if (style == CardStyle.Plain && AppStore.db.settings.dayView != "large") 10.dp else 2.dp).drawWithContent {
                 drawContent()
                 val l = layout ?: return@drawWithContent
                 val f = strike.value; if (f <= 0f) return@drawWithContent
@@ -715,8 +713,9 @@ fun dayFontScale(font: String) = DayFonts.scale(font)
         Text(item.title, color = p.ink, fontSize = (d.taskSp * dayFontScale(s.dayFont)).sp, fontFamily = dayFontFamily(s.dayFont), lineHeight = (d.taskSp * dayFontScale(s.dayFont) * 1.25f).sp,
             modifier = Modifier.weight(1f).padding(start = 6.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
         RowChip(tr("chip_cal"))
-        Text(item.start, color = p.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
-        Spacer(Modifier.width(44.dp))
+        // 22 dec (Techpainter, ook op web): de tijd rechts in een vak van 44 breed, op één lijn met de tijden van de habits
+        Box(Modifier.width(44.dp), contentAlignment = Alignment.CenterEnd) { Text(item.start, color = p.muted, fontSize = 13.sp, maxLines = 1, softWrap = false) }
+        Spacer(Modifier.width((d.touch + 12).dp))
     }
 }
 
@@ -728,14 +727,14 @@ fun dayFontScale(font: String) = DayFonts.scale(font)
         .background(p.acc.copy(alpha = .12f)).background(Brush.verticalGradient(listOf(p.sheenHi, p.sheenLo)))
         .clickable(role = Role.Button) { val t = item.notes.ifEmpty { item.loc }; if (t.isNotEmpty()) Ui.fb = t }
         .semantics(mergeDescendants = true) { contentDescription = tr("agenda_item_0", item.title + ", " + tr("agenda_all_day")) }
-        .padding(start = 12.dp, end = 12.dp).testTag("agenda-hele-dag"), verticalAlignment = Alignment.CenterVertically) {
+        .padding(start = 12.dp).testTag("agenda-hele-dag"), verticalAlignment = Alignment.CenterVertically) {
         SvgPaths(CAL_ICON, 14.dp, p.muted)
         // 22 dec (Techpainter, ook op web): in het lettertype van Dag, net als de andere regels (handschrift oogt bij dezelfde grootte kleiner)
         val font = AppStore.db.settings.dayFont
         Text(item.title, color = p.ink, fontSize = (13f / 0.76f * dayFontScale(font)).sp, fontFamily = dayFontFamily(font),
-            modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("agenda-hele-dag-naam"), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(tr("agenda_all_day"), color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 8.dp))
-        RowChip(tr("chip_cal"))
+            modifier = Modifier.weight(1f).padding(start = 6.dp).testTag("agenda-hele-dag-naam"), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // 22 dec (Techpainter, ook op web): geen tekst "Hele dag" (de schermlezer zegt het wel); Cal helemaal rechts
+        Box(Modifier.padding(end = 4.dp)) { RowChip(tr("chip_cal")) }
     }
 }
 

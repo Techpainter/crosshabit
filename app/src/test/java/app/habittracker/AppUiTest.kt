@@ -340,7 +340,7 @@ class AppUiTest {
         val d = today.replace("-", "")
         Agenda.icsSource = { listOf("BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:f1", "SUMMARY:Fietsenmaker", "DTSTART:${d}T100000", "DTEND:${d}T103000", "END:VEVENT",
             "BEGIN:VEVENT", "UID:f2", "SUMMARY:Verjaardag", "DTSTART;VALUE=DATE:$d", "END:VEVENT", "END:VCALENDAR").joinToString("\r\n") }
-        Agenda.version++
+        Agenda.version++; db.addTask("Bellen", today, "11:00")
         show(); rule.waitForIdle()
         rule.onNodeWithText("Fietsenmaker").performScrollTo().assertExists()
         rule.onNodeWithTag("agenda-afspraak").assertExists()
@@ -349,6 +349,17 @@ class AppUiTest {
             rule.onNodeWithText(text).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(l); return l.first().layoutInput.style.fontFamily }
         rule.runOnIdle { db.settings.dayFont = "hand"; Ui.commit(app) }; rule.waitForIdle()
         assertEquals(DayFonts.family("hand"), family("Fietsenmaker")); assertEquals(DayFonts.family("hand"), family("Verjaardag"))
+        // 22 dec (Techpainter): de tijd van een afspraak op één lijn met de tijden van de habits; Cal op dezelfde plek, ook voor de hele dag (zonder "Hele dag")
+        rule.onNodeWithText("Hele dag").assertDoesNotExist()
+        for (v in listOf("compact", "large")) {
+            rule.runOnIdle { db.settings.dayView = v; Ui.commit(app) }; rule.waitForIdle()
+            fun r(t: String) = rule.onAllNodesWithText(t, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+            assertEquals("$v: tijd afspraak gelijk met habit", r("08:00").first().right, r("10:00").first().right, 1f)
+            // Cal en To-do op de regels met een tijd op één lijn; bij een afspraak voor de hele dag staat Cal helemaal rechts
+            val cal = r("Cal").sortedBy { it.top }; assertEquals(2, cal.size)
+            val todo = r("To-do"); assertEquals("$v: To-do op één lijn met Cal", cal[1].center.x, todo.first().center.x, 1f)
+            assertTrue("$v: Cal van de hele dag helemaal rechts", cal[0].right > r("08:00").first().right)
+        }
         rule.onNodeWithContentDescription("Instellingen").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("agenda-ics-bestand").performScrollTo().assertExists(); rule.onNodeWithTag("agenda-ics-map").assertExists()
         shot("p513-agenda-ics-instellingen")

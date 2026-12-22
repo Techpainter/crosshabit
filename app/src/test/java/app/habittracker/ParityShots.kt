@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -62,5 +63,12 @@ class ParityShots {
         // een to-do met een tijd en Ongepland ingeklapt
         rule.runOnIdle { db.settings.theme = "light"; db.setTaskTime(db.activeTasks().first().id, "14:00"); db.settings.untimedOpen = false; Ui.commit(app) }
         rule.waitForIdle(); shot("day2-light")
+        // afspraken: tijd en chip op dezelfde plek als bij de habits
+        val d = today().replace("-", "")
+        Agenda.icsSource = { listOf("BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:a1", "SUMMARY:Overleg met Sanne", "DTSTART:${d}T140000", "DTEND:${d}T143000", "END:VEVENT",
+            "BEGIN:VEVENT", "UID:a2", "SUMMARY:Verjaardag oma", "DTSTART;VALUE=DATE:$d", "END:VEVENT", "END:VCALENDAR").joinToString("\r\n") }
+        rule.runOnIdle { Agenda.version++; db.settings.dayFont = "hand"; Ui.commit(app) }; rule.waitForIdle(); shot("agenda-light")
+        for (t in listOf("09:00", "14:00", "14:00", "15:00", "Cal")) rule.onAllNodesWithText(t, useUnmergedTree = true).fetchSemanticsNodes().forEach {
+            println("POS $t ${it.boundsInRoot.left / rule.density.density} ${it.boundsInRoot.right / rule.density.density}") }
     }
 }

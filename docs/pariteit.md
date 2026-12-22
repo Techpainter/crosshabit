@@ -139,7 +139,7 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 | 130 | 20 dec | `0e918c7` | Bij wisselen van tab blijft de scrollpositie gelijk | Algemeen | open |
 | 131 | 20 dec | `5d25c47` | Fase 4 web: script in stukken, afbeeldingen offline, viewer niet meer gepubliceerd, model.ts opgesplitst | — | n.v.t. (alleen web of documentatie) |
 | 132 | 20 dec | `c405531` | Verloop alleen van boven naar onder, grijs verloop zonder mapkleur, personen doorzichtig met verloop, dagtik zet uitgeschakelde habit niet aan | Inspiratie | open |
-| 133 | 20 dec | `18d3d3d` | To-do's met subtiel verloop | Dag | open |
+| 133 | 20 dec | `18d3d3d` | To-do's met subtiel verloop | Dag | klaar (5.13) |
 | 134 | 20 dec | `162f3e4` | Naam zonder tijd gecentreerd bij het icoonvak; overgang bovenaan langer, lichter en geleidelijk | Algemeen | open |
 | 135 | 20 dec | `f188f7a` | Sterkere schaduw onder de avatar in Dag, avatars bij personen verzonken | Inspiratie | open |
 | 136 | 20 dec | `80d2f81` | Grote avatar in Dag verzonken | Inspiratie | open |
@@ -215,3 +215,4 @@ Iets weglaten of anders doen dan web gebeurt alleen na akkoord van Techpainter.
 - W13 (wens van Techpainter, 22 dec): afspraken (ook voor de hele dag) met het verloop van de habits (ook op web) | klaar (5.13)
 - W14 (wens van Techpainter, 22 dec): de knop terug naar je eigen dag heet Jezelf (en Yourself, Du selbst, Toi-même, Tú mismo; ook op web) | klaar (5.13)
 - W15 (wens van Techpainter, 22 dec): afspraak voor de hele dag in het lettertype van Dag (ook op web) | klaar (5.13)
+- W16 (wens van Techpainter, 22 dec): tijd van een afspraak op één lijn met de tijden van de habits; Cal en To-do op één lijn; bij de hele dag Cal rechts en geen tekst Hele dag; to-do met tijd met verloop (ook op web) | klaar (5.13)

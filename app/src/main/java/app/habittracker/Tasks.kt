@@ -288,13 +288,14 @@ val UNARCHIVE = listOf("M3.5 4.5h17v4.5h-17z", "M5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h1
 @Composable fun TimedTask(task: Task, date: String) {
     val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db; val now = today()
     val scope = rememberCoroutineScope(); val reduced = rememberReducedMotion()
-    CheckCard(task.text, task.done, canCheck = date == now, style = CardStyle.Flat, small = true, modifier = Modifier.testTag("geplande-taak"),
+    CheckCard(task.text, task.done, canCheck = date == now, style = CardStyle.Plain, small = true      /* 22 dec (Techpainter): met hetzelfde verloop als de habits */, modifier = Modifier.testTag("geplande-taak"),
         onNameClick = { Ui.taskEdit = task.id; db.settings.tasksOpen = true; Ui.commit(ctx) }, nameLabel = tr("edit"),
         onToggle = { db.toggleTask(task.id, now) }, onToggled = { nowDone -> DoneMove.moved(scope, "$date|task:${task.id}", nowDone, reduced); Ui.commit(ctx) }) {
         TaskDeadline(task)
         RowChip(tr("chip_todo"))
-        Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { pickTime(ctx, task.dueTime) { tm -> db.setTaskTime(task.id, tm); Ui.commit(ctx) } }
-            .semantics { contentDescription = tr("change_time_0", task.dueTime ?: "") }.padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+        // 22 dec: even breed als de tijd van een afspraak, zodat To-do en Cal op één lijn staan
+        Box(Modifier.heightIn(min = 48.dp).width(48.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { pickTime(ctx, task.dueTime) { tm -> db.setTaskTime(task.id, tm); Ui.commit(ctx) } }
+            .semantics { contentDescription = tr("change_time_0", task.dueTime ?: "") }.padding(end = 4.dp), contentAlignment = Alignment.CenterEnd) {
             Text(task.dueTime ?: "", color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
         }
     }
