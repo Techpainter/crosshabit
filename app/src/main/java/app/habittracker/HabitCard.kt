@@ -129,13 +129,14 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
                 // naam (tik = open/dicht) met klein de tijd eronder
                 Column(Modifier.weight(1f).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = toggle)
                     .semantics { stateDescription = if (open) tr("expanded") else tr("collapsed") }.testTag("hc-name")) {
-                    Text(name, color = p.ink, fontSize = 16.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    // 22 dec (wens van Techpainter, ook op web): kleinere tekst op de kaarten in Habits
+                    Text(name, color = p.ink, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val times = h.times
                     // 5.13 (gelijk aan web): "+2" in de accentkleur
                     if (times.isNotEmpty()) Text(androidx.compose.ui.text.buildAnnotatedString {
                             append(times.first())
                             if (times.size > 1) withStyle(androidx.compose.ui.text.SpanStyle(color = p.acc, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)) { append(" +${times.size - 1}") }
-                        }, color = if (p.dark) p.muted else Color(0xFF4A443C), fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium,
+                        }, color = if (p.dark) p.muted else Color(0xFF4A443C), fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(top = 1.dp).testTag("hc-when"))
                 }
                 // v-tje: draait soepel 180 graden met een lichte veer
@@ -156,7 +157,7 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
                 // 5.13 (gelijk aan web, 20 dec): doel en dagenbalk beginnen links, onder het icoonvak
                 Column(Modifier.padding(top = 12.dp)) {
                     h.goal?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, color = p.muted, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 10.dp).testTag("habit-doel"))
+                        Text(it, color = p.muted, fontSize = 12.5.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 10.dp).testTag("habit-doel"))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         WeekButtons(h)
