@@ -53,12 +53,21 @@ class PersonaTest {
         assertTrue(db.dayOverride!!.done.isEmpty())
     }
 
+    @Test fun nieuweDag_naMezelf_weerAlsDiePersoon_uitzettenHaaltWeg() {
+        val db = setup(); db.startOverride("ben", T); db.endOverride()
+        assertNull(db.overridePerson(T)); assertEquals("ben", db.lastPerson()?.id)
+        db.expireOverride("2026-12-13"); assertEquals("ben", db.overridePerson("2026-12-13")?.id)
+        db.endOverride(true); assertNull(db.lastPerson())
+    }
+
     @Test fun ongedaanMaken_herstelt_verlooptNaMiddernacht_enBijVerwijderen() {
         val db = setup()
         db.startOverride("ben", T); val prev = db.startOverride("ann", T)
         db.restoreOverride(prev); assertEquals("ben", db.dayOverride!!.personId)
         assertFalse(db.expireOverride(T))
-        assertTrue(db.expireOverride("2026-12-13")); assertNull(db.dayOverride)
+        // 22 dec (gelijk aan web): de schakelaar staat nog aan, dus de nieuwe dag begint weer als die persoon (met lege vinkjes)
+        assertTrue(db.expireOverride("2026-12-13")); assertEquals("2026-12-13", db.dayOverride!!.date)
+        assertEquals(db.lastPerson()?.id, db.dayOverride!!.personId); assertTrue(db.dayOverride!!.done.isEmpty())
         db.startOverride("ben", T); db.deletePerson("ben"); assertNull(db.dayOverride?.personId); assertNull(db.lastPerson())
     }
 

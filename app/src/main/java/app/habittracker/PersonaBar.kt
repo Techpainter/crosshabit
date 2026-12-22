@@ -118,17 +118,11 @@ private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color.Wh
                 // 22 dec (wens van Techpainter): met een achtergrondfoto een lange, zachte gloed achter de avatar en "Leef als …", zodat het
                 // leesbaar blijft: wit in licht, donker in donker, in het midden ruim half dekkend en naar de randen helemaal weg
                 .then(if (bgPath != null) Modifier.drawBehind {
+                    // 22 dec (Techpainter): een zachte gloed achter de avatar en "Leef als …", zichtbaar genoeg om het op een donkere foto te
+                    // lezen, met een heel geleidelijke rand en zonder banding; binnen de balk, zodat er niets afgekapt wordt
                     val col = if (p.dark) Color(0xFF16191D) else Color.White
-                    val c = androidx.compose.ui.geometry.Offset(size.width * .4f, size.height / 2f)
-                    // 22 dec (Techpainter): binnen de balk (de zone eromheen kapt anders af) en doorzichtiger
-                    // 22 dec (Techpainter): groter, zodat "Leef als" ook bij een foto op 100 % goed leesbaar is: een breed, vol midden
-                    // 22 dec (Techpainter): subtieler, met een langere zachte rand
-                    val a = .36f + .14f * AppStore.db.settings.bgImage / 100f
-                    val ry = size.height * .5f; val sx = (size.width * .62f) / ry
-                    scale(sx, 1f, c) {
-                        drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(0f to col.copy(alpha = a), .3f to col.copy(alpha = a * .82f), .65f to col.copy(alpha = a * .38f),
-                            1f to col.copy(alpha = 0f), center = c, radius = ry), ry, c)
-                    }
+                    val a = .44f + .18f * AppStore.db.settings.bgImage / 100f
+                    softGlow(androidx.compose.ui.geometry.Offset(size.width * .4f, size.height / 2f), size.width * .62f, size.height * .5f, col, a)
                 } else Modifier)
                 .padding(vertical = 12.dp).heightIn(min = 64.dp).testTag("leef-als-balk")      /* 22 dec: wat ruimte voor de gloed */, verticalAlignment = Alignment.CenterVertically) {
                 // 5.12 (gelijk aan web): avatar 72, alleen een schaduw aan de binnenkant (geen slagschaduw)

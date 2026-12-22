@@ -205,13 +205,22 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     // 5.13 (gelijk aan web, 19 en 20 dec): onder Leef als één kleine regel met je eigen afspraken van vandaag; een tik brengt je naar Jezelf
     if (trying != null) {
         val appts = remember(date, Agenda.version, Agenda.on, Ui.clock) { Agenda.itemsOn(ctx, date).size }
-        if (appts > 0) Text(tr("myself_line_0", if (appts == 1) tr("myself_appt_1") else tr("myself_appts_0", appts)) + " ›", color = p.sage, fontSize = 13.sp,
+        // 22 dec (Techpainter): leesbaar op een foto: wit op een te donkere foto, anders donkergroen; in donker met een donkere schaduw
+        val onDark = Frost.darkPage(p); val photoOn = Frost.img != null && Frost.pct > 0f
+        if (appts > 0) Text(tr("myself_line_0", if (appts == 1) tr("myself_appt_1") else tr("myself_appts_0", appts)) + " ›",
+            color = if (onDark) Color.White else if (photoOn && !p.dark) TAB_DARK_GREEN else p.sage, fontSize = 13.sp,
+            style = if (photoOn) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(if (onDark || p.dark) Color(0x80000000) else Color(0x80FFFFFF), androidx.compose.ui.geometry.Offset(0f, 1.5f), 5f)) else androidx.compose.ui.text.TextStyle.Default,
             fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { TvSwap.run(tvScope, tvReduced) { AppStore.dbRaw.endOverride(); Ui.commit(ctx) } }
                 .padding(8.dp).testTag("mezelf-regel"))
     }
     // 5.5: de uitleg staat er alleen tijdens de eerste 5 keer dat de app wordt geopend; wie 5.4 al had, ziet hem niet meer
-    if (AppStore.introThisOpening) Muted(tr("day_hint_short"), 11.sp, Modifier.padding(start = 26.dp, top = 6.dp))      // 22 dec: gelijk met "Nog niets gedaan"
+    if (AppStore.introThisOpening) {      // 22 dec: gelijk met "Nog niets gedaan"; op een te donkere foto wit (Techpainter)
+        val onDark = Frost.darkPage(p)
+        Text(tr("day_hint_short"), color = if (onDark) Color.White.copy(alpha = .92f) else p.muted, fontSize = 11.sp, lineHeight = (11 * 1.35f).sp,
+            style = if (onDark) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0x66000000), androidx.compose.ui.geometry.Offset(0f, 1.5f), 4f)) else androidx.compose.ui.text.TextStyle.Default,
+            modifier = Modifier.padding(start = 26.dp, top = 6.dp))
+    }
 }
 
 /**

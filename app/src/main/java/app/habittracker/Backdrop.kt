@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.composed
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -190,8 +191,12 @@ object Images {
     val ctx = LocalContext.current; val reduced = rememberReducedMotion()
     val img by produceState<ImageBitmap?>(null, path, Backdrop.version) { value = path?.let { Images.load(ctx, it) } }
     // 22 dec (wens van Techpainter): een eenmalig sterk geblurde kopie voor het laagje bovenin en de doorzichtige kaarten
-    LaunchedEffect(img, path) { Frost.img = if (path == null) null else img?.let { Frost.make(it) } }
-    androidx.compose.runtime.SideEffect { Frost.pct = pct / 100f }
+    // 22 dec (Techpainter): de achtergrond komt en gaat rustig; het glas en de doorzichtige kaarten vervagen mee (de geblurde kopie blijft
+    // tot het uitvagen klaar is)
+    LaunchedEffect(img, path) { if (path != null) img?.let { Frost.img = Frost.make(it) } }
+    val shown by androidx.compose.animation.core.animateFloatAsState(if (path != null && img != null) pct / 100f else 0f,
+        tween(if (reduced) 150 else 2500), label = "achtergrond-glas")
+    val nowPct = shown; androidx.compose.runtime.SideEffect { Frost.pct = nowPct }      // gelezen in de compositie, zodat elke stap van het vervagen doorkomt
     Crossfade(img, animationSpec = tween(if (reduced) 150 else 2500), label = "achtergrond") { b ->
         if (b != null) Image(b, null, Modifier.fillMaxSize().alpha(pct / 100f).testTag("achtergrond"), contentScale = ContentScale.Crop)
         else Box(Modifier.fillMaxSize())
@@ -215,6 +220,13 @@ object Frost {
     var pct by androidx.compose.runtime.mutableFloatStateOf(0f)
     /** schermmaat (px), voor dezelfde uitsnede als de foto zelf (ContentScale.Crop, midden) */
     var screenW = 0f; var screenH = 0f
+    /** gemiddelde helderheid (0..1) van de huidige foto */
+    var lum by androidx.compose.runtime.mutableFloatStateOf(1f)
+    /**
+     * 22 dec (wens van Techpainter): staat er in licht een foto die (met de gekozen zichtbaarheid) te donker is, dan komt tekst die los op
+     * de pagina staat (To-do's, Gedaan, de uitleg onder de lijst) in wit, zodat hij leesbaar blijft.
+     */
+    fun darkPage(p: Pal): Boolean = !p.dark && img != null && pct > 0f && (.9f + (lum - .9f) * pct) < .5f
     /** lichte tint over de blur: beige in licht, donker in donker */
     fun tint(p: Pal): Color = p.bg.copy(alpha = if (p.dark) .28f else .2f)      // 22 dec (Techpainter): minder dekkend
 
@@ -226,6 +238,9 @@ object Frost {
         val mid = Bitmap.createScaledBitmap(b, w * 3, h * 3, true); val small = Bitmap.createScaledBitmap(mid, w, h, true)
         val px = IntArray(w * h); small.getPixels(px, 0, w, 0, 0, w, h)
         repeat(2) { boxBlur(px, w, h, 2) }
+        // 22 dec: gemiddelde helderheid van de foto, voor witte tekst op een donkere achtergrond
+        var sum = 0.0; for (c in px) sum += (.2126 * ((c shr 16) and 255) + .7152 * ((c shr 8) and 255) + .0722 * (c and 255)) / 255.0
+        lum = (sum / px.size).toFloat()
         Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
 
@@ -252,9 +267,9 @@ object Frost {
  * met onderaan een uitloop van [fade] px. [origin] = schermplek van de linkerbovenhoek van dit element. Over de hele schermbreedte.
  */
 fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrost(p: Pal, origin: androidx.compose.ui.geometry.Offset, top: Float, bottom: Float,
-                                                              fade: Float = 0f, alpha: Float = 1f, tint: Boolean = true, fullWidth: Boolean = true) {
+                                                              fade: Float = 0f, alpha: Float = 1f, tint: Boolean = true, fullWidth: Boolean = true, w: Float = -1f) {
     if (alpha <= 0f || bottom + fade <= top) return
-    val left = if (fullWidth) -origin.x else 0f; val w = if (fullWidth && Frost.screenW > 0f) Frost.screenW else size.width
+    val left = if (fullWidth) -origin.x else 0f; val w = if (fullWidth && Frost.screenW > 0f) Frost.screenW else if (w > 0f) w else size.width
     val rect = androidx.compose.ui.geometry.Rect(left, top, left + w, bottom + fade)
     val layer = alpha < 1f || fade > 0f
     val cv = drawContext.canvas
@@ -281,11 +296,23 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrost(p: Pal, origin: a
  * Leest de scrollstand bij het tekenen, zodat de foto stil blijft staan terwijl de kaart erover schuift.
  */
 fun Modifier.frostBehind(p: Pal): Modifier = this.then(Modifier.composed {
-    val pos = androidx.compose.runtime.remember { floatArrayOf(Float.NaN, Float.NaN) }
-    Modifier.onGloballyPositioned { c -> val r = c.positionInRoot(); pos[0] = r.x; pos[1] = r.y + (Ui.scroll?.value ?: 0) }
+    val me = androidx.compose.runtime.remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    // 22 dec (Techpainter: de foto in de kaarten stond soms niet gelijk met de achtergrond): de plek wordt bij het tekenen opgevraagd
+    // (niet onthouden), ook met de schaal van een kaart die even veert, zodat de foto erachter altijd precies op de achtergrond aansluit
+    Modifier.onGloballyPositioned { me[0] = it }
         .drawBehind {
-            if (Frost.img == null || pos[1].isNaN()) return@drawBehind
-            val y = pos[1] - (Ui.scroll?.value ?: 0)
-            drawFrost(p, androidx.compose.ui.geometry.Offset(pos[0], y), 0f, size.height, tint = false, fullWidth = false)
+            Ui.scroll?.value; Frost.pct
+            val c = me[0]?.takeIf { it.isAttached } ?: return@drawBehind
+            // 22 dec (Techpainter: soms bleef een kaart dicht): alleen als de foto echt getekend kan worden; anders niets, zodat de kaart
+            // gewoon doorzichtig blijft in plaats van een dichte achtergrond te krijgen
+            if (Frost.img == null || Frost.screenW <= 0f || Frost.screenH <= 0f || Frost.pct <= 0.01f) return@drawBehind
+            val tl = c.localToRoot(androidx.compose.ui.geometry.Offset.Zero)
+            val br = c.localToRoot(androidx.compose.ui.geometry.Offset(size.width, size.height))
+            val sx = if (size.width > 0f) (br.x - tl.x) / size.width else 1f; val sy = if (size.height > 0f) (br.y - tl.y) / size.height else 1f
+            if (kotlin.math.abs(sx - 1f) < .002f && kotlin.math.abs(sy - 1f) < .002f) drawFrost(p, tl, 0f, size.height, tint = false, fullWidth = false)
+            else scale(1f / sx, 1f / sy, androidx.compose.ui.geometry.Offset.Zero) {
+                // in een geschaalde kaart: tekenen in schermmaat, dan terugschalen
+                drawFrost(p, tl, 0f, size.height * sy, tint = false, fullWidth = false, w = size.width * sx)
+            }
         }
 })

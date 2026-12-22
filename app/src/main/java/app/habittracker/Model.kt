@@ -597,8 +597,13 @@ class Db(
     private fun copyOverride(): DayOverride? = dayOverride?.let { DayOverride(it.date, it.personId, it.done.mapValuesTo(linkedMapOf()) { e -> e.value.toMutableList() }) }
     /** Na middernacht of als de persoon weg is: stil wissen. Geeft true als er iets veranderde. */
     fun expireOverride(today: String): Boolean {
-        val o = dayOverride ?: return false
-        if (o.date != today || (o.personId != null && person(o.personId) == null)) { dayOverride = null; return true }
+        val o = dayOverride
+        if (o == null) { val lp = lastPerson() ?: return false; dayOverride = DayOverride(today, lp.id, linkedMapOf()); return true }
+        if (o.personId != null && person(o.personId) == null) { dayOverride = null; return true }
+        // 22 dec (gelijk aan web, 19 dec, wens van Techpainter): Leef als blijft aan zolang de schakelaar bij de persoon aan staat: elke nieuwe
+        // dag begint weer als die persoon (met lege vinkjes), ook als je gisteren via Mezelf even je eigen dag bekeek. Zo zijn ook de
+        // achtergronden van die persoon er meteen bij het opstarten.
+        if (o.date != today) { val lp = lastPerson(); dayOverride = lp?.let { DayOverride(today, it.id, linkedMapOf()) }; return true }
         return false
     }
     var dayOverride: DayOverride? = null

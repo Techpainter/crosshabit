@@ -371,15 +371,11 @@ fun dayCheck(ctx: android.content.Context) {
                         .onGloballyPositioned { centers[i] = it.positionInParent().x + it.size.width / 2f }
                         .drawBehind {
                             if (glow <= 0f) return@drawBehind
-                            val c = Offset(size.width / 2f, 10.dp.toPx() + (size.height - 24.dp.toPx()) / 2f)
-                            // 22 dec (Techpainter): lange, zachte rand en niet opvallend; klein genoeg dat hij binnen het tabblad blijft (het glas van
-                            // de datumregel kapt hem anders af bij scrollen); in licht wit, in donker een beetje zwart
-                            val col = if (dark) Color.Black else Color.White; val a0 = (if (dark) .22f else .42f) * glow      // 22 dec: subtieler
-                            val r = minOf(c.y, size.height - c.y) * .98f; val sx = minOf(3f, size.width * .5f / r)
-                            scale(sx, 1f, c) {
-                                drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(0f to col.copy(alpha = a0), .25f to col.copy(alpha = a0 * .8f), .5f to col.copy(alpha = a0 * .45f),
-                                    .75f to col.copy(alpha = a0 * .15f), 1f to col.copy(alpha = 0f), center = c, radius = r), r, c)
-                            }
+                            // 22 dec (Techpainter): als een spotje dat vanaf het lijntje omhoog op de tabnaam schijnt; subtiel, zonder banding
+                            val line = size.height
+                            val rx = minOf(size.width * .55f, 70.dp.toPx()); val ry = size.height * .95f
+                            softGlow(Offset(size.width / 2f, line), rx, ry, if (dark) Color.Black else Color.White, (if (dark) .2f else .38f) * glow,
+                                androidx.compose.ui.geometry.Rect(0f, 0f, size.width, line))
                         }
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSel(i) }
                         .semantics { contentDescription = label; stateDescription = if (chosen) tr("selected") else "" }

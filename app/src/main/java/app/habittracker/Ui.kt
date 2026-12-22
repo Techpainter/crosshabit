@@ -28,6 +28,9 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.material3.DropdownMenu
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import kotlin.math.abs
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -470,12 +473,32 @@ val FROST_WIDE = 18.dp      // 22 dec (Techpainter): de rand stopt eerder onder 
 /** zachte overgang die bij het lijntje onder de tabs eindigt (zonder zoekbalk) */
 val FROST_TABS = 14.dp
 /** 22 dec (Techpainter): het bovenste blok staat zoveel hoger dan de onderkant van de statusbalk */
-val TOP_LIFT = 6.dp
+val TOP_LIFT = 12.dp      // 22 dec (Techpainter): nog iets hoger, met ruimte onder de systeemiconen
 /** ruimte onder het lijntje van de tabbalk */
 val TAB_PAD = 10.dp
 /** onderkant van de zoekrij zelf (zonder treffers), met een klein randje */
 private fun rowBottom(h: Float, d: androidx.compose.ui.unit.Density): Float =
     with(d) { if (Sticky.rowH > 0f && Sticky.rowH < h) Sticky.rowH else h - 8.dp.toPx() }      // 22 dec: precies de onderkant van de zoekbalk
+
+/**
+ * 22 dec (wens van Techpainter): zachte gloed zonder banding: een ovale radiale overgang met veel tussenstappen (vloeiend aflopend,
+ * (1 - t²)²) en dithering, zodat er geen zichtbare ringen in de rand ontstaan. [clip] beperkt de gloed (bijv. tot boven het lijntje).
+ */
+fun androidx.compose.ui.graphics.drawscope.DrawScope.softGlow(center: Offset, rx: Float, ry: Float, color: Color, alpha: Float,
+                                                              clip: androidx.compose.ui.geometry.Rect? = null) {
+    if (alpha <= 0f || rx <= 0f || ry <= 0f) return
+    val n = 16
+    val stops = FloatArray(n + 1) { it / n.toFloat() }
+    val cols = IntArray(n + 1) { i -> val t = stops[i]; val k = (1f - t * t).let { it * it }; color.copy(alpha = (alpha * k).coerceIn(0f, 1f)).toArgb() }
+    val sh = android.graphics.RadialGradient(0f, 0f, 1f, cols, stops, android.graphics.Shader.TileMode.CLAMP)
+    sh.setLocalMatrix(android.graphics.Matrix().apply { setScale(rx, ry); postTranslate(center.x, center.y) })
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { shader = sh; isDither = true }
+    drawIntoCanvas { cv ->
+        val nc = cv.nativeCanvas; nc.save()
+        clip?.let { nc.clipRect(it.left, it.top, it.right, it.bottom) }
+        nc.drawOval(center.x - rx, center.y - ry, center.x + rx, center.y + ry, paint); nc.restore()
+    }
+}
 
 /** 22 dec: markeert de zoekrij zelf (veld en knoppen) binnen een vaste zoekrij met treffers eronder. */
 fun Modifier.stickyRow(): Modifier = composed {
