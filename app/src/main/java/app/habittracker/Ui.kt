@@ -462,7 +462,7 @@ fun Modifier.stickyTop(tabs: Boolean = false, header: Boolean = false, quote: Bo
                 quote -> drawFrost(p, origin, -seam, size.height + seam, 0f, stuck)
                 // 22 dec (Techpainter): zonder zoekbalk houdt het glas op bij het lijntje, met een zachte overgang die daar eindigt;
                 // met zoekbalk loopt het door en houdt het precies op bij de onderkant van de zoekbalk
-                tabs -> if (Sticky.searchOn > 0) drawFrost(p, origin, -seam, size.height + seam, 0f, stuck) else drawFrost(p, origin, -seam, size.height - line, 0f, stuck)      // 22 dec (Techpainter): stopt direct onder het lijntje
+                tabs -> if (Sticky.searchOn > 0) drawFrost(p, origin, -seam, size.height + seam, 0f, stuck) else drawFrost(p, origin, -seam, size.height - line + TABS_BELOW.toPx(), FROST_TABS.toPx(), stuck)      // 22 dec (Techpainter): een zachte rand iets onder de tabbalk
                 // 22 dec (Techpainter): iets voorbij de zoekbalk, met een brede zachte overgang, zodat zoekbalk en habits duidelijk gescheiden zijn
                 else -> drawFrost(p, origin, -seam, rowBottom(size.height, this) + below, wide, stuck)
             }
@@ -473,10 +473,12 @@ val FROST_FADE = 10.dp
 /** 22 dec (Techpainter): zachte, langere overgang onderaan het glas, die precies bij het lijntje of de onderkant van de zoekbalk ophoudt */
 val FROST_SOFT = 22.dp
 /** 22 dec (Techpainter): het glas loopt zoveel voorbij de onderkant van de zoekbalk door, en vervaagt daarna over een brede rand */
-val FROST_BELOW = 8.dp
-val FROST_WIDE = 26.dp      // 22 dec (Techpainter): de rand stopt eerder onder de zoekbalk
+val FROST_BELOW = 2.dp
+val FROST_WIDE = 10.dp      // 22 dec (Techpainter): kort onder de zoekbalk, zodat de treffers geen verloop over zich krijgen      // 22 dec (Techpainter): de rand stopt eerder onder de zoekbalk
 /** zachte overgang die bij het lijntje onder de tabs eindigt (zonder zoekbalk) */
 val FROST_TABS = 14.dp
+/** zoveel loopt het glas zonder zoekbalk nog onder de tabbalk door, voor de zachte rand begint */
+val TABS_BELOW = 4.dp
 /** 22 dec (Techpainter): het bovenste blok staat zoveel hoger dan de onderkant van de statusbalk */
 val TOP_LIFT = 12.dp      // 22 dec (Techpainter): nog iets hoger, met ruimte onder de systeemiconen
 /** ruimte onder het lijntje van de tabbalk */

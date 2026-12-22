@@ -69,7 +69,8 @@ val SEARCH_R = 18.dp
     // geen schaduw of gloed
     val bg = if (p.dark) Color(0xE0353A41) else Color(0xE0FCFAF6)
     val line = if (p.dark) Color.White.copy(alpha = .09f) else Color(0xFF281E0F).copy(alpha = .08f)
-    return OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = line, focusedContainerColor = bg, unfocusedContainerColor = bg,
+    // 22 dec (Techpainter): de zoekbalk houdt tijdens het typen dezelfde vorm: geen dikke gekleurde rand bij focus
+    return OutlinedTextFieldDefaults.colors(focusedBorderColor = line, unfocusedBorderColor = line, focusedContainerColor = bg, unfocusedContainerColor = bg,
         focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc, focusedPlaceholderColor = p.muted, unfocusedPlaceholderColor = p.muted)
 }
 
