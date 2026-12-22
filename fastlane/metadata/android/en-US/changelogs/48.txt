@@ -5,3 +5,5 @@
 • Swipe left to remove a habit from today
 • Clearer settings with a Calendar group
 • Preview for transparency
+• New logo
+• Frosted top bar, tabs with a green button

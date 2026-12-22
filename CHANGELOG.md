@@ -21,6 +21,12 @@ Versiegeschiedenis van CrossHabit (in het Nederlands).
 - Instellingen: Meldingen (Pauze, Geluid bij afstrepen met Geluid proberen, toestemming, exacte tijden en batterij) en een eigen groep Agenda; Dag als één kaart; een klein voorbeeld bij Transparantie en achtergrond.
 - Overal: een subtieler verloop en een klein schaduwrandje onder kaarten, zoals op web.
 - Een testversie (`app.crosshabit.test`, "CrossHabit test") staat naast de gewone app.
+- Nieuw logo: het woord "habit" in salie met een bruine penseelstreek en blaadjes; ook als app-icoon en meldingsicoon.
+- Bovenin wazig glas: de datumregel, de quote, de tabbalk en de zoekbalk blijven bij scrollen staan, met de geblurde achtergrondfoto erachter en een zachte rand. In Instellingen scrollen ze mee.
+- Tabbalk: een ronde balk met vier even brede tabbladen en een groene knop die meeschuift.
+- Zoekbalken met ronde hoeken, een rustig randje en dezelfde vorm tijdens het typen; zoekresultaten duwen de lijst omlaag in plaats van eroverheen te liggen. Een gevonden habit of persoon komt precies onder de zoekbalk en veert heel even op.
+- De quote heeft een vaste hoogte en past zijn tekst daarin; met een donkere achtergrondfoto zijn de teksten in Dag wit. Een zachte gloed houdt "Leef als …" leesbaar.
+- Achtergrondfoto's en het glas wisselen geleidelijk; Leef als loopt na middernacht door bij dezelfde persoon.
 
 ## Versie 5.12 (de volledige webversie op Android, met je agenda)
 - Agenda: afspraken uit de agenda-apps op je toestel (zoals Google Agenda) staan in Dag op hun tijd tussen de geplande habits; hele dagen als smalle regel erboven. Alleen lezen, met toestemming, live bijgewerkt. Aan en uit in Instellingen onder Meldingen. Er gaat niets mee in de export.
