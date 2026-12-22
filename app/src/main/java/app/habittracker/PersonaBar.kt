@@ -122,7 +122,7 @@ private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color.Wh
                     // lezen, met een heel geleidelijke rand en zonder banding; binnen de balk, zodat er niets afgekapt wordt
                     val col = if (p.dark) Color(0xFF16191D) else Color.White
                     val a = .44f + .18f * AppStore.db.settings.bgImage / 100f
-                    softGlow(androidx.compose.ui.geometry.Offset(size.width * .4f, size.height / 2f), size.width * .62f, size.height * .5f, col, a)
+                    softGlow(androidx.compose.ui.geometry.Offset(size.width * .41f, size.height * .46f), size.width * .41f, size.height * .5f, col, a)      // 22 dec: vooral achter "Leef als" en de naam, een beetje achter de avatar; aan de linkerrand al helemaal weg
                 } else Modifier)
                 .padding(vertical = 12.dp).heightIn(min = 64.dp).testTag("leef-als-balk")      /* 22 dec: wat ruimte voor de gloed */, verticalAlignment = Alignment.CenterVertically) {
                 // 5.12 (gelijk aan web): avatar 72, alleen een schaduw aan de binnenkant (geen slagschaduw)

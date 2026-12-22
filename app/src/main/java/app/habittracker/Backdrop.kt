@@ -288,7 +288,8 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrost(p: Pal, origin: a
     val layer = alpha < 1f || fade > 0f
     val cv = drawContext.canvas
     if (layer) cv.saveLayer(rect, androidx.compose.ui.graphics.Paint().also { it.alpha = alpha })
-    drawRect(p.bg.copy(alpha = 1f), rect.topLeft, rect.size)
+    // 22 dec (Techpainter: soms bleef een kaart dicht): bij kaarten geen dichte ondergrond; lukt de wazige foto even niet, dan blijft de kaart doorzichtig
+    if (!card) drawRect(p.bg.copy(alpha = 1f), rect.topLeft, rect.size)
     val cur = if (card) Frost.cardImg ?: Frost.img else Frost.img; val prev = if (card) Frost.prevCard ?: Frost.prevImg else Frost.prevImg
     if (cur != null && Frost.pct > 0f && Frost.screenW > 0f) {
         clipRect(rect.left, rect.top, rect.right, rect.bottom) {

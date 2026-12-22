@@ -362,8 +362,9 @@ fun dayCheck(ctx: android.content.Context) {
                 // breedte van het tabblad (niet afgekapt aan de zijkanten); het schuift mee met het balkje
                 if (spot > 0f && barX >= 0f && sel in tabs.indices) {
                     val tw = widths[sel] ?: (size.width / tabs.size)
-                    softGlow(Offset(barX, size.height), minOf(tw * .46f, 66.dp.toPx()), size.height * .95f, if (dark) Color.Black else Color.White,
-                        (if (dark) .3f else .55f) * spot, androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
+                    // 22 dec (Techpainter): iets hoger, zodat ook het woord zelf goed leesbaar is
+                    softGlow(Offset(barX, size.height), minOf(tw * .46f, 66.dp.toPx()), size.height * 1.35f, if (dark) Color.Black else Color.White,
+                        (if (dark) .3f else .55f) * spot, androidx.compose.ui.geometry.Rect(0f, -10.dp.toPx(), size.width, size.height))
                 }
                 drawRect(p.rule, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx()))
                 if (barX >= 0f && sel in tabs.indices) {      // 22 dec (gelijk aan web): geen balkje zolang Instellingen open is

@@ -247,16 +247,19 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
     LaunchedEffect(PersonJump.n) {
         if (PersonJump.id != person.id || PersonJump.n == 0) return@LaunchedEffect
         PersonJump.id = null
-        kotlinx.coroutines.delay(80); scrollUnderSearch(cardCoords[0], 26f * jumpDensity.density)      /* 22 dec (Techpainter): iets lager, onder het glas */
-        // 22 dec (Techpainter): de kaart klapt intussen open (en de lijst wordt weer volledig); schuif mee tot hij echt net onder de zoekbalk staat
+        kotlinx.coroutines.delay(80)
+        // 22 dec (Techpainter): net onder de zoekbalk (iets lager, onder het glas); het opveren begint zodra hij daar staat
+        scrollUnderSearchArrive(cardCoords[0], 26f * jumpDensity.density) {
+            if (reduced) { ring = true; kotlinx.coroutines.delay(900); ring = false }
+            else { grow.animateTo(1.035f, androidx.compose.animation.core.tween(200)); grow.animateTo(1f, androidx.compose.animation.core.tween(320)) }
+        }
+        // de kaart klapt intussen open (en de lijst wordt weer volledig); schuif mee tot hij echt net onder de zoekbalk staat
         run { val sc = Ui.scroll; val t0 = androidx.compose.runtime.withFrameNanos { it }; var t = t0
             while (sc != null && t - t0 < 700_000_000L) {
                 t = androidx.compose.runtime.withFrameNanos { it }
                 val top = cardCoords[0]?.takeIf { it.isAttached }?.localToRoot(androidx.compose.ui.geometry.Offset.Zero)?.y ?: break
                 val d = top - (Sticky.searchBottom + 26f * jumpDensity.density); if (kotlin.math.abs(d) > 1f) sc.dispatchRawDelta(d * .35f)
-            } }; kotlinx.coroutines.delay(if (reduced) 0 else 100)      // 22 dec: net onder de zoekbalk
-        if (reduced) { ring = true; kotlinx.coroutines.delay(900); ring = false }
-        else { grow.animateTo(1.035f, androidx.compose.animation.core.tween(200)); grow.animateTo(1f, androidx.compose.animation.core.tween(320)) }
+            } }
     }
     // 22 dec (wens van Techpainter): een persoon openen sluit de vorige; schuift daardoor alles omhoog, dan blijft deze kaart staan waar hij was
     // (en altijd onder de vaste zoekrij), zodat "Leef als …" in beeld blijft in plaats van meteen door te schuiven naar de habits

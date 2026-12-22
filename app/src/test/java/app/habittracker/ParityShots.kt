@@ -281,4 +281,19 @@ class ParityShots {
         val t2 = System.nanoTime(); tab("Habits"); repeat(5) { rule.runOnIdle { Ui.scroll?.dispatchRawDelta(40f) }; rule.waitForIdle() }; out.append("scroll ${(System.nanoTime() - t2) / 5_000_000} ms\n")
         File("/home/claude/work/job/out/meting.txt").writeText(out.toString())
     }
+
+    /** 22 dec: quote in- en uitklappen terwijl gescrold (beeld voor beeld). */
+    @Test fun quoteFrames() {
+        val darwin = db.persons.first { it.key == "darwin" }
+        db.settings.bgImage = 100; db.settings.bgCards = 40; db.startOverride(darwin.id, today()); AppStore.save()
+        show(); rule.waitUntil(5000) { Frost.img != null }; rule.mainClock.advanceTimeBy(3000)
+        tab("Habits"); rule.runOnIdle { Ui.scroll?.dispatchRawDelta(700f) }; rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.runOnIdle { db.settings.quotes = true; Ui.commit(app) }
+        for (k in 0 until 6) { rule.mainClock.advanceTimeBy(50); shot("qf-open-$k") }
+        rule.mainClock.advanceTimeBy(500)
+        rule.runOnIdle { db.settings.quotes = false; Ui.commit(app) }
+        for (k in 0 until 6) { rule.mainClock.advanceTimeBy(45); shot("qf-close-$k") }
+        rule.mainClock.autoAdvance = true
+    }
 }

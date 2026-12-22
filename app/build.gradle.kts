@@ -47,6 +47,16 @@ android {
             applicationIdSuffix = ".test"
             resValue("string", "app_name", "CrossHabit test")
         }
+        // snelle testversie: zoals de release (geoptimaliseerd en niet debugbaar, dus net zo vlot), maar met de testsleutel ondertekend en
+        // als "CrossHabit test" naast de echte app; bouwen met ./gradlew assembleSnel
+        create("snel") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".test"
+            resValue("string", "app_name", "CrossHabit test")
+            signingConfig = signingConfigs.getByName("debug")
+            isDebuggable = false
+            matchingFallbacks += listOf("release")
+        }
     }
     // F-Droid: geen versleuteld afhankelijkhedenblok (van Google) in de APK
     dependenciesInfo { includeInApk = false; includeInBundle = false }

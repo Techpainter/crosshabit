@@ -420,7 +420,9 @@ fun Modifier.stickyTop(tabs: Boolean = false, header: Boolean = false, quote: Bo
     val top0 = maxOf(0f, safeTopPx() - with(d) { TOP_LIFT.toPx() })
     // 22 dec (Techpainter): de quote hoort bij het vaste blok: open je hem verder naar beneden, dan verschijnt hij onder de datumregel en
     // schuiven de tabs en de zoekrij eronder mee, zonder dat er iets van eronder doorheen komt
-    val limit = when { header -> top0; quote -> top0 + Sticky.headH; tabs -> top0 + Sticky.headH + Sticky.quoteH; else -> top0 + Sticky.headH + Sticky.quoteH + Sticky.tabH }      // direct onder de tabbalk (die heeft zelf al ruimte onderaan): zo springt de rij niet
+    // 22 dec (Techpainter: bij het in- en uitklappen van de quote kwam er soms iets doorheen): de hoogte wordt pas bij het tekenen bepaald,
+    // in hetzelfde beeld als de nieuwe maat van de quote (niet een beeld later bij het opnieuw opbouwen)
+    fun lim(): Float = when { header -> top0; quote -> top0 + Sticky.headH; tabs -> top0 + Sticky.headH + Sticky.quoteH; else -> top0 + Sticky.headH + Sticky.quoteH + Sticky.tabH }      // direct onder de tabbalk (die heeft zelf al ruimte onderaan): zo springt de rij niet
     val natural = remember { floatArrayOf(Float.NaN, 0f) }        // plek in de inhoud bij scrollstand 0, t.o.v. de bovenkant van het venster, en x op het scherm
     // 22 dec (Techpainter: de bovenkant zag er na het opstarten raar uit): de plek wordt gemeten in de scrollende inhoud zelf (los van de
     // scrollstand), en opnieuw bij elke beeldwissel, zodat een herstelde scrollstand bij het opstarten geen verkeerde plek meer geeft
@@ -434,16 +436,16 @@ fun Modifier.stickyTop(tabs: Boolean = false, header: Boolean = false, quote: Bo
     if (search) androidx.compose.runtime.DisposableEffect(Unit) { Sticky.searchOn++; onDispose { Sticky.searchOn-- } }
     this.zIndex(if (header) 7f else if (quote) 6.5f else if (tabs) 6f else 5f)
         .onGloballyPositioned { c -> me[0] = c; val r = c.positionInRoot(); natural[0] = r.y + (Ui.scroll?.value ?: 0) - (Ui.viewport?.top ?: 0f); natural[1] = r.x
-            nat(); if (!(natural[0].isNaN()) && !(kotlin.math.abs(natural[0] - natState.floatValue) <= .5f)) natState.floatValue = natural[0]
+            val limit = lim(); nat(); if (!(natural[0].isNaN()) && !(kotlin.math.abs(natural[0] - natState.floatValue) <= .5f)) natState.floatValue = natural[0]
             if (tabs) { Sticky.tabTop = natural[0]; Sticky.tabLimit = limit } }
-        .graphicsLayer { natState.floatValue; val y = nat() - (Ui.scroll?.value ?: 0); if (tabs && !y.isNaN() && kotlin.math.abs(natural[0] - Sticky.tabTop) > .5f) Sticky.tabTop = natural[0]; translationY = if (y.isNaN()) 0f else maxOf(0f, limit - y)
+        .graphicsLayer { natState.floatValue; val limit = lim(); val y = nat() - (Ui.scroll?.value ?: 0); if (tabs && !y.isNaN() && kotlin.math.abs(natural[0] - Sticky.tabTop) > .5f) Sticky.tabTop = natural[0]; translationY = if (y.isNaN()) 0f else maxOf(0f, limit - y)
             if (tabs) Sticky.tabLimit = limit
             if (search) { Sticky.searchNat = natural[0]; Sticky.searchLimit = limit; val sb = (Ui.viewport?.top ?: 0f) + maxOf(limit, if (y.isNaN()) limit else y) + rowBottom(size.height, d); if (kotlin.math.abs(sb - Sticky.searchBottom) > .5f) Sticky.searchBottom = sb } }
         // 22 dec (wens van Techpainter): zodra het blok blijft staan (je scrolt naar beneden) wazig glas erachter: de geblurde foto met een
         // lichte tint (zonder foto de achtergrondkleur). Met een zoekrij loopt het door tot onder die rij, anders tot het lijntje onder de
         // tabs; daar een korte, zachte uitloop. De drie delen sluiten precies op elkaar aan.
         .drawBehind {
-            val sc = Ui.scroll?.value ?: 0; natState.floatValue
+            val sc = Ui.scroll?.value ?: 0; natState.floatValue; val limit = lim()
             val y = nat() - sc; if (y.isNaN()) return@drawBehind
             // de datumregel staat al op zijn plek: zijn laagje komt op zodra je scrolt
             val stuck = (if (header) sc / 12.dp.toPx() else (limit - y) / 12.dp.toPx()).coerceIn(0f, 1f); if (stuck <= 0f) return@drawBehind
@@ -1156,6 +1158,20 @@ object FoldAllNow {
 
 
 /** 22 dec (wens van Techpainter): schuif zo dat [c] net onder de vaste zoekrij staat (bij springen naar een habit of persoon). */
+/**
+ * 22 dec (Techpainter: het opveren kwam wat laat): scrolt de kaart net onder de zoekbalk en start [arrive] zodra hij daar (bijna) staat,
+ * niet pas als het scrollen helemaal uitgelopen is.
+ */
+suspend fun scrollUnderSearchArrive(c: androidx.compose.ui.layout.LayoutCoordinates?, gapPx: Float, arrive: suspend () -> Unit) = kotlinx.coroutines.coroutineScope {
+    val job = launch { scrollUnderSearch(c, gapPx) }
+    while (true) {
+        androidx.compose.runtime.withFrameNanos { }
+        val co = c?.takeIf { it.isAttached }
+        val target = (if (Sticky.searchBottom > 0f) Sticky.searchBottom else (Ui.viewport?.top ?: 0f)) + gapPx
+        if (co == null || job.isCompleted || kotlin.math.abs(co.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y - target) < gapPx * .5f) break
+    }
+    launch { arrive() }
+}
 suspend fun scrollUnderSearch(c: androidx.compose.ui.layout.LayoutCoordinates?, gapPx: Float) {
     val co = c?.takeIf { it.isAttached } ?: return; val sc = Ui.scroll ?: return
     val top = co.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y
