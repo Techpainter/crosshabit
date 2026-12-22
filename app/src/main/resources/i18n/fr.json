@@ -1141,5 +1141,6 @@
  "and_join": " et ",
  "myself_line_0": "{0} aujourd'hui sous Toi-même",
  "schedule_activated": "Planning activé",
- "schedule_deactivated": "Planning désactivé"
+ "schedule_deactivated": "Planning désactivé",
+ "paste_hint_people": "Tu peux aussi coller des noms de modèles suivis de : et de leurs habitudes, heures et jours."
 }

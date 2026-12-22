@@ -1141,5 +1141,6 @@
  "and_join": " und ",
  "myself_line_0": "{0} heute bei Du selbst",
  "schedule_activated": "Plan aktiviert",
- "schedule_deactivated": "Plan deaktiviert"
+ "schedule_deactivated": "Plan deaktiviert",
+ "paste_hint_people": "Du kannst auch Namen von Vorbildern einfügen, gefolgt von : und ihren Habits, Zeiten und Tagen."
 }

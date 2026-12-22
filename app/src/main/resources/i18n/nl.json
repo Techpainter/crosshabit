@@ -1141,5 +1141,6 @@
  "and_join": " en ",
  "myself_line_0": "{0} vandaag bij Jezelf",
  "schedule_activated": "Schema geactiveerd",
- "schedule_deactivated": "Schema gedeactiveerd"
+ "schedule_deactivated": "Schema gedeactiveerd",
+ "paste_hint_people": "Je kunt ook namen van rolmodellen plakken, gevolgd door : en hun habits, tijden en dagen."
 }

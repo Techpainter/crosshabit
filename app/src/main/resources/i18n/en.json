@@ -1141,5 +1141,6 @@
  "and_join": " and ",
  "myself_line_0": "{0} today under Yourself",
  "schedule_activated": "Schedule activated",
- "schedule_deactivated": "Schedule deactivated"
+ "schedule_deactivated": "Schedule deactivated",
+ "paste_hint_people": "You can also paste role model names followed by : and their habits, times and days."
 }

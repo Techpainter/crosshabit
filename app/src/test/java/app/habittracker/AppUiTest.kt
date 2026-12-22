@@ -395,6 +395,22 @@ class AppUiTest {
         assertNull("ongedaan", db.habits.firstOrNull { it.customName == "Schaken" })
     }
 
+    /** 5.13 (gelijk aan web): zoeken in Inspiratie: tik op iemand die je al hebt = naar die persoon; tik op de naam van een rolmodel = toevoegen en erheen. */
+    @Test fun p513_inspiratie_zoeken_springen_toevoegenOpNaam() {
+        show(); tab("Inspiratie")
+        val veld = rule.onNodeWithTag("personen-zoekveld")
+        veld.performClick(); veld.performTextInput("Kant"); rule.mainClock.advanceTimeBy(800); rule.waitForIdle()
+        val kant = db.persons.first { it.key == "kant" }
+        rule.onNodeWithTag("rolmodel-${kant.id}").performClick(); rule.mainClock.advanceTimeBy(1200); rule.waitForIdle()
+        assertEquals(listOf(kant.id), Ui.openPersons.toList())
+        veld.performClick(); veld.performTextInput("Pieter Zeeman"); rule.mainClock.advanceTimeBy(800); rule.waitForIdle()
+        rule.onAllNodes(hasTestTag("rolmodel-treffers")).onFirst().assertExists()
+        rule.onNode(hasText("Pieter Zeeman", substring = true) and hasAnyAncestor(hasTestTag("rolmodel-treffers"))).performClick(); rule.mainClock.advanceTimeBy(1200); rule.waitForIdle()
+        val zeeman = db.persons.first { it.name("nl") == "Pieter Zeeman" }
+        assertEquals("toegevoegd en open", listOf(zeeman.id), Ui.openPersons.toList())
+        assertEquals(trl("nl", "0_added").replace("{0}", "Pieter Zeeman"), Ui.snack.currentSnackbarData?.visuals?.message)
+    }
+
     /** 5.13 (wens van Techpainter): een lokale agenda als .ics-bestand (bijvoorbeeld Fossify) staat in Dag, ook zonder toegang tot de agenda van Android. */
     @Test fun p513_agenda_icsBestand_inDag() {
         val d = today.replace("-", "")
@@ -1811,12 +1827,11 @@ class AppUiTest {
         val field = rule.onNode(hasSetTextAction() and hasText("Zoek of voeg personen toe…")).fetchSemanticsNode().boundsInRoot
         val s = bounds("Sorteren: Nieuwste")
         assertTrue(field.right <= s.left + .5f)                                                         // 5.12: geen plusknop meer (web D4)
-        val hintTop = rule.onNodeWithText(hint).fetchSemanticsNode().boundsInRoot.top
-        assertTrue("uitleg direct onder de kopregel", hintTop >= s.bottom && hintTop - s.bottom < px(24f))
+        // 5.13 (gelijk aan web, 19 dec): geen vaste uitleg meer onder de kopregel; de eerste keer staat de uitleg over plakken in de zoeklijst
+        rule.onNodeWithText(hint).assertDoesNotExist()
         shot("51-personen-kopregel")
-        repeat(4) { tab("Dag"); tab("Inspiratie"); rule.onNodeWithText(hint).assertExists() }
-        tab("Dag"); tab("Inspiratie"); rule.onNodeWithText(hint).assertDoesNotExist()                // 6e keer
-        assertEquals("aparte teller", 0, app.getSharedPreferences("device-ui", 0).getInt("hint-habits", 0))
+        rule.onNode(hasSetTextAction() and hasText("Zoek of voeg personen toe…")).performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("zoek-uitleg").assertExists()
         // sorteren: stip bij een andere keuze
         rule.onNodeWithContentDescription("Sorteren: Nieuwste").performClick(); rule.onNodeWithText("Naam (A–Z)").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("sorteer-stip", useUnmergedTree = true).assertExists(); assertEquals("new", db.settings.sort)
@@ -2520,8 +2535,7 @@ class AppUiTest {
         show(); tab("Inspiratie")
         rule.onNodeWithText("Charles Darwin").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Immanuel Kant").performScrollTo().performClick(); rule.waitForIdle()
-        assertEquals(setOf(db.persons.first { it.key == "darwin" }.id, db.persons.first { it.key == "kant" }.id), Ui.openPersons.toSet())
-        rule.onNodeWithText("Charles Darwin").performScrollTo().performClick(); rule.waitForIdle()
+        // 5.13 (gelijk aan web, 19 dec): één persoon tegelijk open; een andere openen sluit de vorige
         assertEquals(listOf(db.persons.first { it.key == "kant" }.id), Ui.openPersons.toList())
         rule.onNodeWithText("Charles Darwin").performClick(); rule.waitForIdle()
         rule.onNodeWithContentDescription("Zet Speel 's avonds een spelletje met iemand in Habits").performScrollTo().performClick(); rule.mainClock.advanceTimeBy(2000); rule.waitForIdle()

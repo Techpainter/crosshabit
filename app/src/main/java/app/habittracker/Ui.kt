@@ -264,6 +264,8 @@ object Ui {
     /** Welke persoon in Dagritmes opengeklapt is (blijft bewaard bij wisselen van tabblad). */
     /** 5.6: welke personen in Inspiratie zijn uitgeklapt; meerdere tegelijk, elk los in en uit te klappen. */
     val openPersons = mutableStateListOf<String>()
+    /** 5.13 (gelijk aan web, 19 dec): één persoon tegelijk open; een andere openen sluit de vorige. */
+    fun setPersonOpen(id: String, on: Boolean) { if (on) { openPersons.clear(); openPersons += id } else openPersons.remove(id) }
     /** Welke categorieën in Inspiratie opengeklapt zijn. */
     val open = mutableStateMapOf<String, Boolean>()
     /** Scrollpositie van het hoofdscherm (om bij een bewerkpagina bovenaan te beginnen). */

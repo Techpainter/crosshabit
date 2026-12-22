@@ -63,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -99,11 +100,15 @@ import kotlinx.coroutines.launch
         return e == null
     }
     Row(Modifier.stickyTop().fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        PeopleSearch(query, multi, { searchFocused = it }, { runImport() }, Modifier.weight(1f)) { query = it; foldedInSearch.clear() }
+        PeopleSearch(query, multi, { searchFocused = it }, { runImport() }, Modifier.weight(1f), onAdded = { pr ->
+            // 5.13 (gelijk aan web): na toevoegen meteen naar die persoon, met de melding "… toegevoegd"
+            Ui.setPersonOpen(pr.id, true); foldedInSearch.clear(); PersonJump.to(pr.id); PersonBar.justAdded = pr.id
+            Feedback.haptic(view); Ui.scope?.launch { Ui.toast(tr("0_added", pr.name(AppStore.dbRaw.lang))) }
+        }, onJump = { id -> query = ""; foldedInSearch.clear(); Ui.setPersonOpen(id, true); PersonJump.to(id) }) { query = it; foldedInSearch.clear() }
         // 5.8 (punt 15): alle personen in- of uitklappen, links van het sorteericoon (zelfde knop als in Maand)
         val visible = db.sortedPersons(if (query.isBlank() || multi) db.persons.toList() else db.persons.filter { personMatches(it, query.trim(), db.lang) })
         FoldAllButton(visible.any { it.id in open }, enabled = query.isBlank() || multi, tag = "personen-alles") {
-            if (visible.any { it.id in open }) open.removeAll(visible.map { it.id }.toSet()) else visible.forEach { if (it.id !in open) open += it.id }
+            if (visible.any { it.id in open }) open.removeAll(visible.map { it.id }.toSet()) else { open.clear(); open.addAll(visible.map { it.id }) }      // alles open mag wel
         }
         SortIcon(db.settings.personSort) { db.setPersonSort(it) }
         // 5.12 (gelijk aan web, D4): geen groene knop "Persoon toevoegen" meer; toevoegen gaat via het zoekveld (de stippelrij)
@@ -112,19 +117,12 @@ import kotlinx.coroutines.launch
     if (adding) Column(Modifier.padding(bottom = 8.dp)) {
         NameRoleEditor("", "", keepOpen = true, onCancel = { adding = false }) { name, role ->
             val pr = db.addPerson(name, emptyList()); db.setPersonNameAndRole(pr.id, name, role); Ui.commit(ctx)
-            if (pr.id !in open) open += pr.id
+            Ui.setPersonOpen(pr.id, true)
             Ui.fb = tr("0_is_at_the_top_add", name)
         }
     }
-    // 5.10 (gelijk aan web): onder het zoekveld de treffers uit je eigen personen en de ingebouwde lijst, met "+" om toe te voegen
-    if (searchFocused && !multi && query.trim().isNotEmpty()) RoleModelPanel(query.trim()) { pr ->
-        if (pr.id !in open) open += pr.id
-        query = ""; foldedInSearch.clear(); Feedback.haptic(view); Ui.fb = tr("0_is_at_the_top_add", pr.name(db.lang))
-    }
-    val showHint = remember { DeviceHints.firstOpenings(ctx, "hint-people") }       // eigen teller, los van die in Habits
-    if (db.persons.isEmpty()) {
-        if (!adding) Muted(tr("no_people_yet_tap_the_plus"), 13.sp, Modifier.padding(start = 4.dp, bottom = 8.dp))
-    } else if (showHint) Muted(tr("tap_a_person_for_the_habits"), 12.sp, Modifier.padding(bottom = 8.dp))
+    // 5.13 (gelijk aan web, 19 dec): geen vaste uitleg meer onder het zoekveld; de uitleg over plakken staat de eerste keer in de zoeklijst
+    if (db.persons.isEmpty() && !adding) Muted(tr("no_people_yet_tap_the_plus"), 13.sp, Modifier.padding(start = 4.dp, bottom = 8.dp))
     val q = if (multi) "" else query.trim()
     val shown = db.sortedPersons(if (q.isEmpty()) db.persons.toList() else db.persons.filter { personMatches(it, q, db.lang) })
     if (q.isNotEmpty() && shown.isEmpty()) Muted(tr("no_people_found_for_0", q), 14.sp, Modifier.padding(vertical = 8.dp, horizontal = 4.dp))
@@ -134,8 +132,7 @@ import kotlinx.coroutines.launch
         PersonCard(person, if (q.isNotEmpty()) person.id !in foldedInSearch else person.id in open, editing == person.id, if (q.isEmpty()) handle else Modifier, onToggle = {
                 when {
                     q.isNotEmpty() -> if (person.id in foldedInSearch) foldedInSearch.remove(person.id) else foldedInSearch += person.id
-                    person.id in open -> open.remove(person.id)
-                    else -> open += person.id
+                    else -> Ui.setPersonOpen(person.id, person.id !in open)          // 5.13 (gelijk aan web): één persoon tegelijk open
                 }
             },
             onEdit = { editing = person.id }, onEditDone = { editing = null }, onDelete = {
@@ -206,6 +203,7 @@ import kotlinx.coroutines.launch
 val CONFIRM_FOCUS_BG = androidx.compose.ui.graphics.Color(0xFF7895AC)
 val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable private fun PersonCard(person: Person, isOpen: Boolean, isEditing: Boolean, handle: Modifier, onToggle: () -> Unit, onEdit: () -> Unit, onEditDone: () -> Unit, onDelete: () -> Unit) {
     val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db
     var editHabit by remember { mutableStateOf<String?>(null) }
@@ -213,7 +211,19 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
     // 5.12 (gelijk aan web): glaskaart; kop met verloop, avatar 56 (groene puls zolang je vandaag als deze persoon leeft), theatericoon als status, v-tje
     val trying = db.overridePerson(today())?.id == person.id
     val reduced = rememberReducedMotion()
-    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).glassCard(p, RoundedCornerShape(16.dp), p.surface).testTag("persoon-kaart")) {
+    // 5.13 (gelijk aan web, 21 dec): naar deze persoon springen (uit de zoeklijst): in beeld schuiven en kort, subtiel iets groter
+    val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val grow = remember { androidx.compose.animation.core.Animatable(1f) }
+    var ring by remember { mutableStateOf(false) }
+    LaunchedEffect(PersonJump.n) {
+        if (PersonJump.id != person.id || PersonJump.n == 0) return@LaunchedEffect
+        PersonJump.id = null
+        kotlinx.coroutines.delay(80); runCatching { bring.bringIntoView() }; kotlinx.coroutines.delay(if (reduced) 0 else 300)
+        if (reduced) { ring = true; kotlinx.coroutines.delay(900); ring = false }
+        else { grow.animateTo(1.035f, androidx.compose.animation.core.tween(200)); grow.animateTo(1f, androidx.compose.animation.core.tween(320)) }
+    }
+    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).bringIntoViewRequester(bring).graphicsLayer { scaleX = grow.value; scaleY = grow.value }
+        .glassCard(p, RoundedCornerShape(16.dp), p.surface, if (ring) androidx.compose.foundation.BorderStroke(2.dp, p.sage) else null).testTag("persoon-kaart")) {
         if (isEditing) Column(Modifier.padding(12.dp)) {
             // 5.13 (gelijk aan web): bij een eigen persoon ook de avatar (foto, rond bijgesneden) en de achtergrond (vier foto's); bewaard bij Bevestigen
             val own = person.key == null
@@ -385,25 +395,106 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
 }
 
 /** Zoekbalk in de kopregel: zelfde stijl als het zoekveld in Habits. */
-@Composable private fun PeopleSearch(query: String, multi: Boolean, onFocus: (Boolean) -> Unit, onImport: () -> Unit, modifier: Modifier = Modifier, onQuery: (String) -> Unit) {
-    val p = LocalPal.current; val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val label = tr("search_or_add_people")
-    // 5.10: bevat de tekst een regeleinde (geplakt), dan groeit het veld (tot 6 regels), geldt de limiet van 60 niet en importeert Enter
-    OutlinedTextField(query, { onQuery(if (it.trim().contains('\n')) it.take(ImportFlow.MAX_CHARS) else it.take(60)) },
-        modifier.scrollToTopOnFocus(key = query.isEmpty()).onFocusChanged { onFocus(it.isFocused) }.testTag("personen-zoekveld"), singleLine = false, maxLines = 6,
-        placeholder = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingIcon = { SvgPaths(SEARCH_ICON, 20.dp, p.muted) },
-        trailingIcon = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (query.isNotEmpty()) Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button) { onQuery("") }
-                    .semantics { contentDescription = tr("clear_search") }, contentAlignment = Alignment.Center) { Text("✕", color = p.muted, fontSize = 15.sp) }
-                SpeechMic(query, 60, label) { onQuery(it) }
+/**
+ * 5.13 (gelijk aan web SearchAddBar, 19-21 dec): zoek- en toevoegveld voor personen. Typen filtert de kaarten en opent een lijst met hoogstens 3 treffers
+ * uit je eigen personen en de ingebouwde lijst. Een tik op een treffer die je al hebt, springt naar die persoon; een tik op een rolmodel dat je nog
+ * niet hebt (ook op de naam), voegt hem toe en springt erheen. De stippelrij voegt de getypte naam toe. De eerste keer staat er een kleine uitleg over plakken.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable private fun PeopleSearch(query: String, multi: Boolean, onFocus: (Boolean) -> Unit, onImport: () -> Unit, modifier: Modifier = Modifier,
+                                     onAdded: (Person) -> Unit, onJump: (String) -> Unit, onQuery: (String) -> Unit) {
+    val p = LocalPal.current; val db = AppStore.db; val ctx = LocalContext.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current; val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val label = tr("search_or_add_people"); val reduced = rememberReducedMotion()
+    var focused by remember { mutableStateOf(false) }
+    var list by remember { mutableStateOf<List<RoleModel>>(emptyList()) }
+    LaunchedEffect(focused || query.isNotBlank()) { if ((focused || query.isNotBlank()) && list.isEmpty()) list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { RoleModels.list } }
+    val q = if (multi) "" else query.trim()
+    val own = db.persons.map { RoleModels.Own(it.id, it.name(db.lang), it.about(db.lang)) }
+    val res = RoleModels.hits(list, own, q, db.lang, 3)
+    val open = focused && q.isNotEmpty()
+    val hintKey = "search-hint-rolmodel-zoekveld"
+    val hintOn = remember { !DeviceHints.seen(ctx, hintKey) }
+    var hintShown by remember { mutableStateOf(false) }
+    val shown = open || (focused && q.isEmpty() && !multi && hintOn)
+    LaunchedEffect(shown) { if (shown && hintOn) hintShown = true else if (!shown && hintShown) DeviceHints.done(ctx, hintKey) }
+    androidx.activity.compose.BackHandler(enabled = open) { focusManager.clearFocus() }
+    fun add(h: RoleHit) {
+        if (h.inList) { focusManager.clearFocus(); onJump(h.id); return }
+        val m = h.model ?: return
+        val pr = AppStore.dbRaw.addRoleModel(m.n, RoleModels.roleLine(m, AppStore.dbRaw.lang)) ?: return
+        Ui.commit(ctx); onQuery(""); focusManager.clearFocus(); onAdded(pr)
+    }
+    fun create() {
+        val pr = AppStore.dbRaw.addRoleModel(PersonSearch.capitalizeFirst(q), "") ?: return
+        Ui.commit(ctx); onQuery(""); focusManager.clearFocus(); onAdded(pr)
+    }
+    Column(modifier) {
+        // 5.10: bevat de tekst een regeleinde (geplakt), dan groeit het veld (tot 6 regels), geldt de limiet van 60 niet en importeert Enter
+        OutlinedTextField(query, { onQuery(if (it.trim().contains('\n')) it.take(ImportFlow.MAX_CHARS) else it.take(60)) },
+            Modifier.fillMaxWidth().scrollToTopOnFocus(key = query.isEmpty()).onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) }.testTag("personen-zoekveld"), singleLine = false, maxLines = 6,
+            placeholder = { FitText(label, 14f, 11.5f, p.muted) },
+            leadingIcon = { SvgPaths(SEARCH_ICON, 20.dp, p.muted) },
+            trailingIcon = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (query.isNotEmpty()) Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button) { onQuery("") }
+                        .semantics { contentDescription = tr("clear_search") }, contentAlignment = Alignment.Center) { Text("✕", color = p.muted, fontSize = 15.sp) }
+                    // 5.13 (gelijk aan web): de microfoon alleen zolang het veld focus heeft of er tekst in staat
+                    if (focused || query.isNotEmpty()) SpeechMic(query, 60, label) { onQuery(it) }
+                }
+            },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
+                if (multi) { onImport(); return@KeyboardActions }
+                if (q.isEmpty()) { keyboard?.hide(); return@KeyboardActions }
+                val first = res.hits.firstOrNull { !it.inList }
+                if (first != null) add(first) else if (!res.exact) create() else keyboard?.hide()
+            }), shape = RoundedCornerShape(12.dp), colors = searchFieldColors(p))
+        androidx.compose.animation.AnimatedVisibility(shown,
+            enter = if (reduced) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(100)) else androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(280, easing = PanelEasing), expandFrom = Alignment.Top) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(280)),
+            exit = if (reduced) androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100)) else androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(280, easing = PanelEasing), shrinkTowards = Alignment.Top) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180))) {
+            Column(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp))
+                .padding(4.dp).semantics { contentDescription = label }.testTag("rolmodel-treffers")) {
+                if (hintOn && hintShown) Text(tr("paste_hint_people"), color = p.muted, fontSize = 11.5.sp, lineHeight = 16.sp,
+                    modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 4.dp).testTag("zoek-uitleg"))
+                if (open) {
+                    val anyAvatar = res.hits.any { Avatars.fileFor(it.name) != null }
+                    res.hits.forEach { h -> key(h.id) {
+                        // de hele regel is de knop: al in je lijst = naar die persoon, anders toevoegen
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { add(h) }
+                            .semantics(mergeDescendants = true) { if (h.inList) stateDescription = tr("already_in_list") }
+                            .padding(start = 10.dp, top = 4.dp, bottom = 4.dp, end = 4.dp).testTag("rolmodel-${h.id}"), verticalAlignment = Alignment.CenterVertically) {
+                            if (anyAvatar) Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { AvatarImage(h.name, 36.dp) }
+                            Column(Modifier.weight(1f).padding(start = if (anyAvatar) 10.dp else 0.dp)) {
+                                val r = PersonSearch.matchRange(h.name, q)
+                                Text(buildAnnotatedString {
+                                    if (r == null) append(h.name) else {
+                                        append(h.name.substring(0, r.first)); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(h.name.substring(r.first, r.last + 1)) }; append(h.name.substring(r.last + 1))
+                                    }
+                                }, color = p.ink, fontSize = 16.sp, lineHeight = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                if (h.sub.isNotEmpty()) Muted(h.sub, 13.sp)
+                            }
+                            if (h.inList) Row(Modifier.widthIn(max = 140.dp).heightIn(min = 44.dp).padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(tr("already_in_list"), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                Text("✓", color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
+                            } else Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { add(h) }
+                                .semantics { contentDescription = tr("add_role_model_0", h.name) }.testTag("rolmodel-plus-${h.id}"), contentAlignment = Alignment.Center) {
+                                Text("+", color = p.acc, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    } }
+                    if (!res.exact) AddRow(tr("add_role_model_0", q), "rolmodel-toevoegen-rij") { create() }
+                }
             }
-        },
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false,
-            imeAction = if (multi) androidx.compose.ui.text.input.ImeAction.Done else androidx.compose.ui.text.input.ImeAction.Search),
-        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keyboard?.hide() }, onDone = { if (multi) onImport() else keyboard?.hide() }), shape = RoundedCornerShape(12.dp),
-        colors = searchFieldColors(p))
+        }
+    }
+}
+
+/** 5.13 (gelijk aan web): naar een persoon springen (uit de zoeklijst): openklappen, in beeld schuiven en kort iets groter. */
+object PersonJump {
+    var id by mutableStateOf<String?>(null)
+    var n by mutableIntStateOf(0)
+    fun to(personId: String) { id = personId; n++ }
 }
 
 /**
@@ -569,43 +660,6 @@ val SEARCH_ICON = listOf("M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z", "M15.
  * ingebouwde lijst (naam of alias, op woordbegin). "+" voegt toe met rol en jaartallen; de stippellijn voegt de getypte naam toe (rol leeg).
  * Een naam die al in je lijst staat wordt nooit een tweede rolmodel ("al in je lijst"). Heeft een persoon een aangeleverde avatar, dan staat die voor de naam.
  */
-@Composable private fun RoleModelPanel(q: String, onAdded: (Person) -> Unit) {
-    val p = LocalPal.current; val db = AppStore.db; val ctx = LocalContext.current
-    var list by remember { mutableStateOf<List<RoleModel>>(emptyList()) }
-    LaunchedEffect(Unit) { list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { RoleModels.list } }
-    val own = db.persons.map { RoleModels.Own(it.id, it.name(db.lang), it.about(db.lang)) }
-    val res = RoleModels.hits(list, own, q, db.lang)
-    if (res.hits.isEmpty() && res.exact) return
-    val anyAvatar = res.hits.any { Avatars.fileFor(it.name) != null }
-    fun add(name: String, about: String) { val pr = AppStore.dbRaw.addRoleModel(name, about) ?: return; Ui.commit(ctx); onAdded(pr) }
-    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp))
-        .padding(4.dp).semantics { contentDescription = tr("search_or_type_role_model") }.testTag("rolmodel-treffers")) {
-        res.hits.forEach { h -> key(h.id) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 10.dp, top = 4.dp, bottom = 4.dp, end = 4.dp).testTag("rolmodel-${h.id}"), verticalAlignment = Alignment.CenterVertically) {
-                if (anyAvatar) Box(Modifier.size(36.dp).padding(end = 0.dp), contentAlignment = Alignment.Center) { AvatarImage(h.name, 36.dp) }
-                Column(Modifier.weight(1f).padding(start = if (anyAvatar) 10.dp else 0.dp)) {
-                    val r = PersonSearch.matchRange(h.name, q)
-                    Text(buildAnnotatedString {
-                        if (r == null) append(h.name) else {
-                            append(h.name.substring(0, r.first)); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(h.name.substring(r.first, r.last + 1)) }; append(h.name.substring(r.last + 1))
-                        }
-                    }, color = p.ink, fontSize = 16.sp, lineHeight = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (h.sub.isNotEmpty()) Muted(h.sub, 13.sp)
-                }
-                if (h.inList) Row(Modifier.widthIn(max = 140.dp).heightIn(min = 44.dp).padding(end = 10.dp).semantics(mergeDescendants = true) { stateDescription = tr("already_in_list"); disabled() },
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("already_in_list"), color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    Text("✓", color = p.acc, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
-                } else Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { h.model?.let { add(it.n, RoleModels.roleLine(it, AppStore.dbRaw.lang)) } }
-                    .semantics { contentDescription = tr("add_role_model_0", h.name) }.testTag("rolmodel-plus-${h.id}"), contentAlignment = Alignment.Center) {
-                    Text("+", color = p.acc, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        } }
-        if (!res.exact) AddRow(tr("add_role_model_0", q), "rolmodel-toevoegen-rij") { add(PersonSearch.capitalizeFirst(q), "") }
-    }
-}
-
 /**
  * 5.10 (gelijk aan web, rolmodellen 8.2): schakelaar "Leef vandaag als [naam]" in de uitgeklapte kaart, met een korte uitleg. Aan: vandaag het schema
  * van deze persoon in Dag (een andere actieve persoon gaat uit). Zonder habits staat de schakelaar uit, met de reden eronder.

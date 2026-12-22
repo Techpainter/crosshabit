@@ -1141,5 +1141,6 @@
  "and_join": " y ",
  "myself_line_0": "{0} hoy en Tú mismo",
  "schedule_activated": "Horario activado",
- "schedule_deactivated": "Horario desactivado"
+ "schedule_deactivated": "Horario desactivado",
+ "paste_hint_people": "También puedes pegar nombres de referentes seguidos de : y sus hábitos, horas y días."
 }
