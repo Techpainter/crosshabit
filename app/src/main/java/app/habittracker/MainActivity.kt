@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -159,7 +160,7 @@ fun dayCheck(ctx: android.content.Context) {
             // 22 dec (wens van Techpainter): bovenaan wazig glas (geblurde foto met een lichte tint) achter datum en tabs, tot het lijntje
             // onder de tabs, met daar een korte, zachte overgang naar de scherpe foto; de tabbalk blijft bij scrollen staan, het glas dus ook
             val y = Sticky.tabTop - (Ui.scroll?.value ?: 0); val vt = Ui.viewport?.top ?: 0f
-            val tb = if (y.isNaN() || Sticky.tabH <= 0f) 110.dp.toPx() else vt + maxOf(Sticky.tabLimit, y) + Sticky.tabH
+            val tb = if (y.isNaN() || Sticky.tabH <= 0f) 110.dp.toPx() else vt + (if (Sticky.off) y else maxOf(Sticky.tabLimit, y)) + Sticky.tabH
             val line = TAB_PAD.toPx()
             // 22 dec (Techpainter): bovenaan even lang als bij scrollen: met een zoekrij (Habits, Inspiratie, Voortgang) tot onder die rij
             // en net als bij scrollen een zachte overgang die precies bij de onderkant van de zoekbalk of bij het lijntje ophoudt
@@ -169,6 +170,7 @@ fun dayCheck(ctx: android.content.Context) {
         })
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val scroll = rememberScrollState(); Ui.scroll = scroll
+        androidx.compose.runtime.SideEffect { Sticky.off = tab == 4 }
         // Eerst de randen (statusbalk, navigatiebalk én toetsenbord), dan pas scrollen: zo eindigt het zichtbare scrollgebied boven het
         // toetsenbord en schuift een veld met focus echt boven het toetsenbord in beeld (niet erachter).
         // 4.9: onderaan geen vaste beige strook meer: de inhoud loopt door achter de navigatiebalk (de ruimte daarvoor zit onderaan ín de lijst)
@@ -385,15 +387,25 @@ fun dayCheck(ctx: android.content.Context) {
             Row(Modifier.fillMaxWidth().drawBehind {
                 // 22 dec (wens van Techpainter): de tabs als een ronde balk (matglas bij een achtergrondfoto) met een groene knop onder het
                 // gekozen tabblad, die meeschuift; geen dun lijntje en geen streepje meer
-                val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2f)
+                // 22 dec (Techpainter: het randje werd bij scrollen soms afgekapt): de balk en zijn randje liggen iets binnen de rij
+                val e = 1.5.dp.toPx(); val sw = 1.dp.toPx(); val bh = size.height - 2 * e
+                val r = androidx.compose.ui.geometry.CornerRadius(bh / 2f)
                 val strip = if (dark) Color.Black.copy(alpha = .22f * spot).compositeOver(Color(0xFF30353C).copy(alpha = 1f - spot))
                     else Color.White.copy(alpha = .34f * spot).compositeOver(Color(0xFFE7E0D3).copy(alpha = 1f - spot))
-                drawRoundRect(strip, size = size, cornerRadius = r)
-                drawRoundRect(Color.White.copy(alpha = if (dark) .07f else .5f), size = size, cornerRadius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                drawRoundRect(strip, Offset(0f, e), Size(size.width, bh), r)
+                drawRoundRect(Color.White.copy(alpha = if (dark) .07f else .5f), Offset(sw / 2f, e + sw / 2f), Size(size.width - sw, bh - sw), r,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
                 if (barX >= 0f && sel in tabs.indices && pillW > 0f) {      // geen knop zolang Instellingen open is
-                    val inset = 4.dp.toPx(); val w = pillW - 2 * inset; val h = size.height - 2 * inset; val pr = androidx.compose.ui.geometry.CornerRadius(h / 2f)
-                    drawRoundRect(Color.Black.copy(alpha = if (dark) .3f else .16f), Offset(barX - w / 2f, inset + 1.5.dp.toPx()), Size(w, h), pr)      // zachte schaduw
-                    drawRoundRect(if (dark) TAB_PILL_DARK else TAB_PILL, Offset(barX - w / 2f, inset), Size(w, h), pr)
+                    val inset = 4.dp.toPx() + e; val w = pillW - 2 * 4.dp.toPx(); val h = size.height - 2 * inset; val pr = androidx.compose.ui.geometry.CornerRadius(h / 2f)
+                    val o = Offset(barX - w / 2f, inset)
+                    drawRoundRect(Color.Black.copy(alpha = if (dark) .3f else .16f), o + Offset(0f, 1.5.dp.toPx()), Size(w, h), pr)      // zachte schaduw
+                    drawRoundRect(if (dark) TAB_PILL_DARK else TAB_PILL, o, Size(w, h), pr)
+                    // 22 dec (Techpainter): een subtiel glanslaagje en een licht randje bovenin, zoals bij de habits
+                    val path = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(o.x, o.y, o.x + w, o.y + h, pr)) }
+                    clipPath(path) {
+                        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = if (dark) .18f else .24f), Color.White.copy(alpha = .04f), Color.Black.copy(alpha = if (dark) .12f else .1f)), o.y, o.y + h), o, Size(w, h))      // verloop van licht naar iets donkerder, zoals de habits
+                        drawRect(Color.White.copy(alpha = if (dark) .3f else .45f), o, Size(w, 1.2.dp.toPx()))
+                    }
                 }
             }, verticalAlignment = Alignment.Top) {
                 // 5.5: handgetekende groene cirkel (zie [TabCircle]); het omcirkelde woord wordt tegelijk iets groter

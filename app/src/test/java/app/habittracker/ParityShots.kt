@@ -296,4 +296,13 @@ class ParityShots {
         for (k in 0 until 6) { rule.mainClock.advanceTimeBy(45); shot("qf-close-$k") }
         rule.mainClock.autoAdvance = true
     }
+
+    /** 22 dec: Instellingen gescrold (blok niet vast). */
+    @Test fun instellingenScroll() {
+        val darwin = db.persons.first { it.key == "darwin" }
+        db.settings.bgImage = 100; db.settings.bgCards = 40; db.startOverride(darwin.id, today()); AppStore.save()
+        show(); rule.waitUntil(5000) { Frost.img != null }; rule.mainClock.advanceTimeBy(3000)
+        rule.onAllNodesWithContentDescription("Settings").onFirst().performClick(); rule.waitForIdle()
+        rule.runOnIdle { Ui.scroll?.dispatchRawDelta(300f) }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(500); shot("set-scroll")
+    }
 }

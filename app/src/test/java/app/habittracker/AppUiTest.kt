@@ -1216,7 +1216,7 @@ class AppUiTest {
         val sel = rule.onNodeWithContentDescription("Dag").fetchSemanticsNode().boundsInRoot
         val d = rule.density.density
         // 22 dec (wens van Techpainter): een ronde balk met een groene knop onder het gekozen tabblad
-        assertEquals("groene knop onder het gekozen tabblad", TAB_PILL_DARK.toArgb(), pixel(sel.center.x, sel.top + 7f * d))
+        assertTrue("groene knop onder het gekozen tabblad", groen(pixel(sel.center.x, sel.top + 9f * d)))
         shot("29b-tabbladen-donker")
     }
 
@@ -1529,6 +1529,9 @@ class AppUiTest {
     /* ---------- 4.6 ---------- */
 
     /** 5.0: onderstreepstijl: geen vlak, een kort balkje onder het actieve label op de dunne lijn, een streepje tussen elk paar tabbladen. */
+    /** Duidelijk groen (de knop heeft een verloop, dus geen vaste kleur). */
+    private fun groen(c: Int): Boolean { val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255; return g > r + 15 && g > b + 8 }
+
     @Test fun tabbladen_rondeBalk_groeneKnopSchuiftMee() {
         show(); rule.waitForIdle()
         val d = rule.density.density
@@ -1537,14 +1540,14 @@ class AppUiTest {
         assertEquals("Inspiratie 1,3× zo breed", 1.3f, t[2].width / t[0].width, 0.05f)
         assertEquals(t[0].width, t[3].width, 2f)
         // 22 dec (wens van Techpainter): een ronde balk met een groene knop onder het gekozen tabblad
-        val y = t[0].top + 7f * d
-        assertEquals("groene knop onder Dag", TAB_PILL.toArgb(), pixel(t[0].center.x, y))
-        assertTrue("geen knop onder Habits", pixel(t[1].center.x, y) != TAB_PILL.toArgb())
+        val y = t[0].top + 9f * d
+        assertTrue("groene knop onder Dag", groen(pixel(t[0].center.x, y)))
+        assertTrue("geen knop onder Habits", !groen(pixel(t[1].center.x, y)))
         shot("29-tabbladen")
         rule.onNodeWithContentDescription("Inspiratie").performClick(); rule.mainClock.advanceTimeBy(400); rule.waitForIdle()
         assertEquals(t[2], b("Inspiratie")); assertEquals(t[0], b("Dag"))
-        assertEquals("knop is meegeschoven", TAB_PILL.toArgb(), pixel(t[2].center.x, y))
-        assertTrue(pixel(t[0].center.x, y) != TAB_PILL.toArgb())
+        assertTrue("knop is meegeschoven", groen(pixel(t[2].center.x, y)))
+        assertTrue(!groen(pixel(t[0].center.x, y)))
     }
 
     /** Het quotevak heeft een vaste maat (de langste quote past erin): wisselen laat de tabbladen eronder niet verspringen. */

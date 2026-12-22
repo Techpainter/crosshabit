@@ -250,7 +250,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
         // 22 dec (Techpainter: na het landen schoof hij nog wat door): eerst wachten tot de lijst en de kaart stilstaan (de zoeklijst wordt
         // weer volledig, de vorige persoon klapt dicht), dan in één beweging net onder de zoekbalk, en daar opveren
         run { val t0 = androidx.compose.runtime.withFrameNanos { it }; var t = t0; var last = Float.NaN; var still = 0
-            while (still < 4 && t - t0 < 700_000_000L) {
+            while (still < 2 && t - t0 < 300_000_000L) {      // 22 dec (Techpainter): korter wachten, zodat het opveren eerder komt
                 t = androidx.compose.runtime.withFrameNanos { it }
                 val top = cardCoords[0]?.takeIf { it.isAttached }?.localToRoot(androidx.compose.ui.geometry.Offset.Zero)?.y ?: continue
                 if (kotlin.math.abs(top - last) < .5f) still++ else still = 0; last = top

@@ -394,6 +394,8 @@ object Sticky { var tabH by androidx.compose.runtime.mutableFloatStateOf(0f)
     /** plek van de tabbalk in de inhoud bij scrollstand 0 (px, t.o.v. het venster) en de hoogte waarop hij blijft staan */
     var tabTop by androidx.compose.runtime.mutableFloatStateOf(Float.NaN); var tabLimit = 0f
     var searchOn by androidx.compose.runtime.mutableIntStateOf(0)
+    /** 22 dec (Techpainter): in Instellingen blijven datumregel en tabs niet staan, zodat je bovenaan de instellingen ziet */
+    var off by androidx.compose.runtime.mutableStateOf(false)
     /** plek van de vaste zoekrij in de inhoud (bij scrollstand 0) en de hoogte waarop hij blijft staan, px */
     var searchNat = 0f; var searchLimit = 0f
     /**
@@ -406,7 +408,7 @@ object Sticky { var tabH by androidx.compose.runtime.mutableFloatStateOf(0f)
     }
     /** hoogte van alleen de zoekrij zelf (zonder de treffers eronder), zodat het laagje erachter niet meerekt als de treffers openklappen */
     var rowH by androidx.compose.runtime.mutableFloatStateOf(0f)
-    fun tabsStuck(scroll: Int): Boolean = !tabTop.isNaN() && tabTop - scroll < tabLimit + 0.5f }
+    fun tabsStuck(scroll: Int): Boolean = !off && !tabTop.isNaN() && tabTop - scroll < tabLimit + 0.5f }
 /**
  * [tabs] = de tabbalk (blijft onder de datumregel staan); [header] = de datumregel zelf (blijft bovenaan, onder statusbalk en cameragat);
  * anders een zoekrij die net onder de vaste tabbalk blijft staan.
@@ -438,7 +440,7 @@ fun Modifier.stickyTop(tabs: Boolean = false, header: Boolean = false, quote: Bo
         .onGloballyPositioned { c -> me[0] = c; val r = c.positionInRoot(); natural[0] = r.y + (Ui.scroll?.value ?: 0) - (Ui.viewport?.top ?: 0f); natural[1] = r.x
             val limit = lim(); nat(); if (!(natural[0].isNaN()) && !(kotlin.math.abs(natural[0] - natState.floatValue) <= .5f)) natState.floatValue = natural[0]
             if (tabs) { Sticky.tabTop = natural[0]; Sticky.tabLimit = limit } }
-        .graphicsLayer { natState.floatValue; val limit = lim(); val y = nat() - (Ui.scroll?.value ?: 0); if (tabs && !y.isNaN() && kotlin.math.abs(natural[0] - Sticky.tabTop) > .5f) Sticky.tabTop = natural[0]; translationY = if (y.isNaN()) 0f else maxOf(0f, limit - y)
+        .graphicsLayer { natState.floatValue; val limit = lim(); val y = nat() - (Ui.scroll?.value ?: 0); if (tabs && !y.isNaN() && kotlin.math.abs(natural[0] - Sticky.tabTop) > .5f) Sticky.tabTop = natural[0]; translationY = if (y.isNaN() || Sticky.off) 0f else maxOf(0f, limit - y)
             if (tabs) Sticky.tabLimit = limit
             if (search) { Sticky.searchNat = natural[0]; Sticky.searchLimit = limit; val sb = (Ui.viewport?.top ?: 0f) + maxOf(limit, if (y.isNaN()) limit else y) + rowBottom(size.height, d); if (kotlin.math.abs(sb - Sticky.searchBottom) > .5f) Sticky.searchBottom = sb } }
         // 22 dec (wens van Techpainter): zodra het blok blijft staan (je scrolt naar beneden) wazig glas erachter: de geblurde foto met een
@@ -446,6 +448,7 @@ fun Modifier.stickyTop(tabs: Boolean = false, header: Boolean = false, quote: Bo
         // tabs; daar een korte, zachte uitloop. De drie delen sluiten precies op elkaar aan.
         .drawBehind {
             val sc = Ui.scroll?.value ?: 0; natState.floatValue; val limit = lim()
+            if (Sticky.off) return@drawBehind
             val y = nat() - sc; if (y.isNaN()) return@drawBehind
             // de datumregel staat al op zijn plek: zijn laagje komt op zodra je scrolt
             val stuck = (if (header) sc / 12.dp.toPx() else (limit - y) / 12.dp.toPx()).coerceIn(0f, 1f); if (stuck <= 0f) return@drawBehind
@@ -470,8 +473,8 @@ val FROST_FADE = 10.dp
 /** 22 dec (Techpainter): zachte, langere overgang onderaan het glas, die precies bij het lijntje of de onderkant van de zoekbalk ophoudt */
 val FROST_SOFT = 22.dp
 /** 22 dec (Techpainter): het glas loopt zoveel voorbij de onderkant van de zoekbalk door, en vervaagt daarna over een brede rand */
-val FROST_BELOW = 2.dp
-val FROST_WIDE = 18.dp      // 22 dec (Techpainter): de rand stopt eerder onder de zoekbalk
+val FROST_BELOW = 8.dp
+val FROST_WIDE = 26.dp      // 22 dec (Techpainter): de rand stopt eerder onder de zoekbalk
 /** zachte overgang die bij het lijntje onder de tabs eindigt (zonder zoekbalk) */
 val FROST_TABS = 14.dp
 /** 22 dec (Techpainter): het bovenste blok staat zoveel hoger dan de onderkant van de statusbalk */
@@ -1168,7 +1171,7 @@ suspend fun scrollUnderSearchArrive(c: androidx.compose.ui.layout.LayoutCoordina
         androidx.compose.runtime.withFrameNanos { }
         val co = c?.takeIf { it.isAttached }
         val target = (if (Sticky.searchBottom > 0f) Sticky.searchBottom else (Ui.viewport?.top ?: 0f)) + gapPx
-        if (co == null || job.isCompleted || kotlin.math.abs(co.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y - target) < gapPx * .5f) break
+        if (co == null || job.isCompleted || kotlin.math.abs(co.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y - target) < gapPx) break      // 22 dec: iets eerder
     }
     launch { arrive() }
 }
