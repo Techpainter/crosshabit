@@ -161,7 +161,7 @@ object Json {
      * uit deze lijst en wordt het een gewoon veld.
      */
     val PASS_ROOT = emptySet<String>()
-    val PASS_SETTINGS = setOf("bgCards", "bgImage")
+    val PASS_SETTINGS = emptySet<String>()      // 5.13: bgCards en bgImage gebruikt Android nu zelf
     private const val PASS_MAX_BIG = 1_000_000
     private const val PASS_MAX_SMALL = 100_000
     private fun pick(o: JSONObject, keys: Set<String>, max: Int): String? {
@@ -203,6 +203,8 @@ object Json {
             .apply { if (d.settings.people1226) put("people1226", true); if (d.settings.famousDays1412) put("famousDays1412", true) }
             // 5.8: alleen als ze gezet zijn (gelijk aan web)
             .apply { if (d.settings.lastExport > 0) put("lastExport", d.settings.lastExport); if (d.settings.exportNag > 0) put("exportNag", d.settings.exportNag) }
+            // 5.13 (gelijk aan web): alleen als ze afwijken van de standaard
+            .apply { if (d.settings.bgCards != 0) put("bgCards", d.settings.bgCards); if (d.settings.bgImage != 20) put("bgImage", d.settings.bgImage) }
             .apply { putExtra(this, d.extraSettings) })
         // 4.1: tijd op één dag (de standaardtijd van de habit blijft ongewijzigd)
         put("dayTimes", JSONObject(d.dayTimes as Map<*, *>))
@@ -322,6 +324,8 @@ object Json {
         } }
         o.optJSONObject("settings")?.let { s ->
             d.extraSettings = pick(s, PASS_SETTINGS, PASS_MAX_BIG)
+            fun pct(k: String, def: Int, hi: Int) = (s.optInt(k, def) / 5 * 5).coerceIn(0, hi)
+            d.settings.bgCards = pct("bgCards", 0, 60); d.settings.bgImage = pct("bgImage", 20, 100)
             d.settings.lang = s.optString("lang").takeIf { it in I18n.LANGS } ?: "nl"; d.settings.paused = s.optBoolean("paused"); d.settings.customOrder = s.optBoolean("customOrder"); d.settings.sort = s.optString("sort", "new").takeIf { it in SORTS } ?: "new"; d.settings.personSort = s.optString("personSort", "new").takeIf { it in SORTS } ?: "new"; d.settings.foldersSeeded = s.optBoolean("foldersSeeded"); d.settings.personCopies = s.optBoolean("personCopies")
             d.settings.theme = s.optString("theme", "auto").takeIf { it in setOf("auto", "light", "dark") } ?: "auto"; d.settings.sound = s.optBoolean("sound", true); d.settings.goalsFromHints = s.optBoolean("goalsFromHints"); d.settings.startDates = s.optBoolean("startDates"); d.settings.todayZones = s.optBoolean("todayZones"); d.settings.looseExpanded = s.optBoolean("looseExpanded", true)
             // "energy" (stemming, tot en met 3.10) wordt niet meer gelezen en verdwijnt bij de volgende keer opslaan

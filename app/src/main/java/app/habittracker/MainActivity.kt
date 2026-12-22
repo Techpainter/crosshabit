@@ -142,7 +142,17 @@ fun dayCheck(ctx: android.content.Context) {
     LaunchedEffect(Unit) { Ui.askNotifPermission = { if (Build.VERSION.SDK_INT >= 33 && !Reminders.canPost(ctx)) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) } }
     // Instellingen (tab 4) zit niet meer in de tabrij maar achter het tandwiel rechtsboven
     val tabs = listOf(tr("day"), tr("habits"), tr("inspiration"), tr("month"))      // 4.9: nieuwe namen
-    Box(Modifier.fillMaxSize().background(p.bg), contentAlignment = Alignment.TopCenter) {
+    // 5.13 (gelijk aan web): achtergrondfoto achter alles; zolang er een is, worden kaarten en balkjes doorzichtig volgens de schuif
+    val minute = rememberMinute()
+    val bgPath = androidx.compose.runtime.remember(minute, Backdrop.version, AppStore.version, Ui.clock) { Backdrop.current(ctx, minute) }
+    val cardA = if (bgPath != null) 1f - AppStore.db.settings.bgCards / 100f else 1f
+    val pal = if (bgPath != null) p.copy(surface = p.surface.copy(alpha = cardA), dateBg = p.dateBg.copy(alpha = cardA), menuBg = p.menuBg) else p
+    Box(Modifier.fillMaxSize().background(p.bg)) { BgLayer(bgPath, AppStore.db.settings.bgImage) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalPal provides pal, LocalCardA provides cardA) {
+    Box(Modifier.fillMaxSize().then(if (bgPath != null) Modifier.drawBehind {
+            // bovenaan loopt de achtergrondkleur zacht over in de foto, achter datum en tabs (geen vlak, geen rand)
+            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to p.bg.copy(alpha = .9f), .5f to p.bg.copy(alpha = .55f), 1f to p.bg.copy(alpha = 0f), endY = 150.dp.toPx()), size = Size(size.width, 150.dp.toPx()))
+        } else Modifier), contentAlignment = Alignment.TopCenter) {
         val scroll = rememberScrollState(); Ui.scroll = scroll
         // Eerst de randen (statusbalk, navigatiebalk én toetsenbord), dan pas scrollen: zo eindigt het zichtbare scrollgebied boven het
         // toetsenbord en schuift een veld met focus echt boven het toetsenbord in beeld (niet erachter).
@@ -177,6 +187,7 @@ fun dayCheck(ctx: android.content.Context) {
         }
         if (confetti > 0) Confetti(confetti)
         DataHost()                                                  // 5.8: exporteren/importeren met wachtwoord, opslagproblemen
+    }
     }
 }
 

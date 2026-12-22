@@ -53,7 +53,7 @@ class AppUiTest {
         app.getSharedPreferences("habit-tracker", 0).edit().clear().commit(); app.getSharedPreferences("device-ui", 0).edit().clear().commit()
         AppStore.resetForTests(app); db.setLang("nl"); Feedback.init(app)      // 5.5: een nieuwe installatie volgt de taal van het toestel; de tests zijn in het Nederlands
         Ui.filters.keys.toList().forEach { Ui.filters[it] = ALL }; Ui.habitStatus = ""; Ui.fb = ""
-        SettingsGroups.allOpen = true; SettingsGroups.open = null; HabitCardState.open.clear(); HabitCardState.all = false      // 5.12: groepen in Instellingen open
+        Backdrop.choice = null; SettingsGroups.allOpen = true; SettingsGroups.open = null; HabitCardState.open.clear(); HabitCardState.all = false      // 5.12: groepen in Instellingen open
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val werk = db.categories.first { it.key == "work" }.id
         db.createHabit("Mail opruimen", "08:00", ALL_DAYS, werk).also { db.setActive(it.id, true) }
@@ -252,6 +252,40 @@ class AppUiTest {
         rule.mainClock.autoAdvance = false; rule.mainClock.advanceTimeBy(500)
         shot("p512-inspiratie-leef-als")
         rule.mainClock.autoAdvance = true
+    }
+
+    /** 5.13 (gelijk aan web): achtergrond van een bekend persoon bij Leef als, beelden in de persoonskaart (kiezen, vastzetten), schuifjes in Instellingen. */
+    @Test fun p513_achtergronden_leefAls_kiezenVastzetten_transparantie() {
+        val darwin = db.persons.first { it.key == "darwin" }
+        db.settings.bgCards = 40; db.startOverride(darwin.id, today); AppStore.save()
+        show(); rule.waitForIdle()
+        rule.onNodeWithTag("achtergrond", useUnmergedTree = true).assertExists()
+        shot("p513-dag-achtergrond")
+        tab("Inspiratie"); rule.onNodeWithText("Charles Darwin").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("dagdeel-achtergronden").performScrollTo().assertExists()
+        val n = (1..9).first { rule.onAllNodesWithTag("achtergrond-$it").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("achtergrond-$n").performClick(); rule.waitForIdle()
+        assertEquals(n - 1, Backdrop.choice!!.i); assertFalse(Backdrop.choice!!.pinned)
+        rule.onNodeWithTag("achtergrond-nu").performClick(); rule.waitForIdle()
+        assertTrue("tweede tik zet vast", Backdrop.choice!!.pinned)
+        rule.onNodeWithText("vast", substring = true, useUnmergedTree = true).assertExists()
+        shot("p513-persoon-achtergronden")
+        rule.onNodeWithTag("achtergrond-nu").performClick(); rule.waitForIdle(); assertNull("nog een tik maakt los", Backdrop.choice)
+        rule.onNodeWithContentDescription("Instellingen").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("bg-cards").performScrollTo().assertExists(); rule.onNodeWithTag("app-achtergrond").assertExists()
+        shot("p513-instellingen-achtergrond")
+        rule.onNodeWithTag("transparantie-herstel").performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals(0, db.settings.bgCards); assertEquals(20, db.settings.bgImage)
+    }
+
+    /** 5.13 (gelijk aan web): tik op de avatar = icoonkiezer met bovenin Avatar of Icoon; een gekozen icoon gaat voor de avatar. */
+    @Test fun p513_avatarOfIcoon() {
+        val darwin = db.persons.first { it.key == "darwin" }
+        show(); tab("Inspiratie")
+        rule.onAllNodesWithTag("persoon-avatar").filter(hasAnyAncestor(hasTestTag("persoon-kaart") and hasAnyDescendant(hasText("Charles Darwin")))).onFirst().performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("kies-avatar").assertExists(); rule.onNodeWithTag("kies-icoon").performClick(); rule.waitForIdle()
+        assertTrue(db.person(darwin.id)!!.iconFirst)
+        db.setPersonEmoji(darwin.id, null); assertFalse("geen icoon = de avatar weer", db.person(darwin.id)!!.iconFirst)
     }
 
     /** 5.12 (gelijk aan web): de schakelaar zonder dagen zet de habit op alle dagen aan; uit onthoudt de dagen. */
@@ -909,7 +943,7 @@ class AppUiTest {
     @Test fun nieuwePersoon_smileyMetPlus() {
         db.addPerson("Oma Truus", emptyList()); AppStore.save()
         show(); tab("Inspiratie")
-        rule.onNodeWithContentDescription("Icoon kiezen voor Oma Truus").performScrollTo().assertExists()
+        rule.onAllNodesWithTag("persoon-avatar").filter(hasAnyAncestor(hasTestTag("persoon-kaart") and hasAnyDescendant(hasText("Oma Truus")))).onFirst().performScrollTo().assertExists()
     }
 
     /* ---------- 4.3 ---------- */
@@ -1228,7 +1262,7 @@ class AppUiTest {
         show()
         val p = LightPal; assertTrue(p.dateBg != p.bg)
         tab("Inspiratie")
-        rule.onNodeWithContentDescription("Icoon kiezen voor Oma Truus").performScrollTo().assertExists().performClick(); rule.waitForIdle()
+        rule.onAllNodesWithTag("persoon-avatar").filter(hasAnyAncestor(hasTestTag("persoon-kaart") and hasAnyDescendant(hasText("Oma Truus")))).onFirst().performScrollTo().assertExists().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Kies een icoon").assertExists(); rule.onNodeWithText("Geen icoon").assertDoesNotExist()
         shot("13-geen-icoon")
     }
@@ -1960,7 +1994,7 @@ class AppUiTest {
             val b = db.habit(d.habitIds.first { db.habit(it)?.key == "p.darwin.1" })!!
             assertEquals("Werk in ongestoorde blokken met volledige aandacht", b.name("nl")); assertEquals(STD_HABIT_BY_KEY["p.darwin.1"]!!.emoji, b.icon); assertEquals(listOf("08:00"), b.times)
             assertTrue("verwijderde standaardhabit terug", d.habitIds.any { db.habit(it)?.key == "p.darwin.2" })
-            assertEquals("standaard eerst, eigen habit eronder", eigenBijDarwin.id, d.habitIds.last()); assertNotNull(db.habit(eigenBijDarwin.id))
+            assertFalse("5.13 (gelijk aan web): eigen habit bij een bekend persoon gaat weg", eigenBijDarwin.id in d.habitIds); assertNull(db.habit(eigenBijDarwin.id))
             assertNotNull(db.persons.firstOrNull { it.id == oma.id }); assertNotNull(db.habit(omaH.id))
             assertTrue("voortgang blijft", db.isChecked(wandelen.id, today))
             assertEquals("kopie in Habits blijft zoals hij was", "Mijn blokken", db.habit(kopie.id)!!.name("nl")); assertEquals(listOf("10:00"), db.habit(kopie.id)!!.times)

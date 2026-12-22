@@ -503,7 +503,7 @@ object DoneMove {
     val clock = Ui.clock
     val nowHour = remember(clock) { java.time.LocalTime.now(Reminders.zone).hour }
     val current = !done && shownTime != null && screenDate == today() && shownTime.take(2).toIntOrNull() == nowHour
-    CheckCard(name, done, canCheck, if (framed) CardStyle.Framed else CardStyle.Plain, bold = current, tint = pastel(db.habitColor(h), p), icon = h.icon, iconSlot = iconSlot,     // kleur van de map
+    CheckCard(name, done, canCheck, if (framed) CardStyle.Framed else CardStyle.Plain, bold = current, tint = pastel(db.habitColor(h), p)?.let { colorFill(it) }, icon = h.icon, iconSlot = iconSlot,     // kleur van de map
         state = if (current) tr("due_now") else null,
         onToggle = { db.toggleCheck(h.id, date, time) }, onToggled = onToggled) {
         // tijdstip rechts uitgelijnd, op één regel; het vinkje staat helemaal rechts

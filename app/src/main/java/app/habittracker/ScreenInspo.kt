@@ -211,7 +211,7 @@ object InspoDrag {
     val rot by animateFloatAsState(if (expanded) 90f else 0f, if (reduced) snap() else tween(220), label = "map-pijl")
     Row(Modifier.fillMaxWidth().then(handle ?: Modifier)
         // mapbalk met verloop en korte schaduw, zonder rand; "Ongesorteerd" (niet te verslepen) heeft de kleur van een map zonder kleur, flink doorzichtiger
-        .glassCard(p, RoundedCornerShape(12.dp), if (highlighted) p.acc.copy(alpha = .22f) else if (fixed) p.surface.copy(alpha = .4f) else pastel(color, p) ?: p.surface,
+        .glassCard(p, RoundedCornerShape(12.dp), if (highlighted) p.acc.copy(alpha = .22f) else if (fixed) p.surface.copy(alpha = p.surface.alpha * .4f) else pastel(color, p)?.let { colorFill(it) } ?: p.surface.copy(alpha = p.surface.alpha * .85f),
             if (highlighted) androidx.compose.foundation.BorderStroke(2.dp, p.acc) else null, shadow = !fixed)
         .clickable(role = Role.Button, onClick = onToggle)
         .semantics { contentDescription = description; stateDescription = if (expanded) tr("expanded") else tr("collapsed") }

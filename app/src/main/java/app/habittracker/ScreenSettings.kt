@@ -1,5 +1,9 @@
 package app.habittracker
 
+import androidx.compose.runtime.DisposableEffect
+
+import kotlin.math.roundToInt
+
 import androidx.compose.runtime.setValue
 
 import androidx.compose.runtime.getValue
@@ -107,6 +111,8 @@ import java.time.LocalDate
     }
     }
     SGroup(tr("settings_group_notifications"), "groep-meldingen", tr("sg_sum_notifications")) { NotificationsCard(); AgendaCard() }
+    // 5.13 (gelijk aan web): Transparantie & achtergrond onder Meldingen
+    SGroup(tr("bg_card_title"), "groep-achtergrond", tr("sg_sum_bg")) { TransparencyCard() }
     SGroup(tr("settings_group_data"), "groep-gegevens", tr("sg_sum_data")) { DataCard(); PersonsCard(); CleanupCard() }
     SGroup(tr("settings_group_reset"), "groep-herstellen", tr("sg_sum_reset")) { DefaultContentCard(); StartOverCard() }
     val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
@@ -156,6 +162,55 @@ import java.time.LocalDate
     }
 }
 
+/**
+ * 5.13 (gelijk aan web TransparencyCard): twee schuifjes (kaarten en balkjes 0-60 %, achtergrondafbeelding 0-100 %, stappen van 5),
+ * meteen toegepast; daaronder de eigen achtergrondafbeelding van de app (staand kader), een opmerking en "Herstel standaardwaarden".
+ */
+@Composable fun TransparencyCard() {
+    val ctx = LocalContext.current; val db = AppStore.db; val p = LocalPal.current
+    var crop by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    val pick = rememberPhotoPicker { crop = it }
+    SCard(null, tr("bg_card_sub"), tag = "transparantie") {
+        @Composable fun pct(label: String, desc: String, value: Int, max: Int, tag: String, set: (Int) -> Unit) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                Text(label, color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text("$value%", color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Muted(desc, 14.sp)
+            androidx.compose.material3.Slider(value.toFloat(), { set((it / 5).roundToInt() * 5) }, Modifier.fillMaxWidth().testTag(tag).semantics { stateDescription = "$value%" },
+                valueRange = 0f..max.toFloat(), steps = max / 5 - 1,
+                colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = p.sage, activeTrackColor = p.sage, inactiveTrackColor = p.line, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent))
+            Spacer(Modifier.height(8.dp))
+        }
+        pct(tr("bg_cards_label"), tr("bg_cards_desc"), db.settings.bgCards, 60, "bg-cards") { db.settings.bgCards = it; Ui.commit(ctx) }
+        pct(tr("bg_image_label"), tr("bg_image_desc"), db.settings.bgImage, 100, "bg-image") { db.settings.bgImage = it; Ui.commit(ctx) }
+        // eigen achtergrondafbeelding: klein vak met titel en uitleg ernaast (compact, gelijk aan web)
+        val has = Backdrop.hasOwn(ctx, Backdrop.APP, 0)
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp).testTag("app-achtergrond"), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) { pick() }.semantics { contentDescription = tr("bg_slot_pick_0", tr("bg_app_label")) }) {
+                PhotoThumb(if (has) Backdrop.ownFile(ctx, Backdrop.APP, 0).path else null, false, 56.dp, Modifier.size(40.dp, 72.dp))
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(tr("bg_app_title"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Muted(tr("bg_hint_app"), 12.sp)
+                Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Btn(tr(if (has) "person_background_change" else "person_background_pick"), modifier = Modifier.testTag("app-achtergrond-kies")) { pick() }
+                    if (has) Btn(tr("person_background_delete"), modifier = Modifier.testTag("app-achtergrond-weg")) { Backdrop.removeOwn(ctx, Backdrop.APP, 0) }
+                }
+            }
+        }
+        Muted(tr("bg_when_note"), 12.5.sp, Modifier.padding(top = 8.dp, bottom = 10.dp))
+        Btn(tr("bg_reset"), modifier = Modifier.testTag("transparantie-herstel")) { db.settings.bgCards = 0; db.settings.bgImage = 20; Ui.commit(ctx) }
+    }
+    crop?.let { b ->
+        val title = tr("bg_app_title")
+        DisposableEffect(b) {
+            Ui.overlay = { CropLayer(b, 1080f / 2400f, false, 1080, title, onCancel = { crop = null; Ui.overlay = null }) { out -> Backdrop.saveOwn(ctx, Backdrop.APP, 0, out); crop = null; Ui.overlay = null } }
+            onDispose { }
+        }
+    }
+}
+
 /** 5.12 (gelijk aan web): welke groep open staat; er staat er hoogstens één open, zo blijft Instellingen kort. */
 object SettingsGroups {
     var open by mutableStateOf<String?>(null)
@@ -169,6 +224,7 @@ private val GROUP_ICONS = mapOf(
     "groep-weergave" to listOf("M19.5 14.6A7.8 7.8 0 1 1 9.4 4.5a6.2 6.2 0 0 0 10.1 10.1z"),
     "groep-dag" to listOf("M6.5 5.5h11a2.5 2.5 0 0 1 2.5 2.5v9.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5V8a2.5 2.5 0 0 1 2.5-2.5z", "M4 10.2h16", "M8.5 3.5v4M15.5 3.5v4"),
     "groep-meldingen" to listOf("M6.2 16.5V11a5.8 5.8 0 0 1 11.6 0v5.5l1.6 2H4.6z", "M10 20.5a2 2 0 0 0 4 0"),
+    "groep-achtergrond" to listOf("M6 5h12a2.5 2.5 0 0 1 2.5 2.5v9A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5v-9A2.5 2.5 0 0 1 6 5z", "M9 8.6a1.6 1.6 0 1 0 0 3.2a1.6 1.6 0 0 0 0-3.2z", "M4.5 17l4.6-4.4 3 3 2.6-2.6 4.6 4.4"),
     "groep-gegevens" to listOf("M12 3.6c3.9 0 7 1.2 7 2.6s-3.1 2.6-7 2.6-7-1.2-7-2.6 3.1-2.6 7-2.6z", "M5 6.2v11.6c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6V6.2", "M5 12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6"),
     "groep-herstellen" to listOf("M4.6 12a7.4 7.4 0 1 0 2.2-5.2", "M4.6 4.4v3.8h3.8"))
 
@@ -237,7 +293,7 @@ private val GROUP_ICONS = mapOf(
             Row2 {
                 Btn(tr("cancel_short"), modifier = Modifier.weight(1f)) { ask = false }
                 Btn(tr("restore"), primary = true, modifier = Modifier.weight(1f).testTag("herstel-ja")) {
-                    AppStore.dbRaw.restoreDefaults(); Ui.commit(ctx); ask = false; Ui.fb = tr("default_content_restored_your_own_content")
+                    AppStore.dbRaw.restoreDefaults(); Backdrop.clearChoice(ctx); Ui.commit(ctx); ask = false; Ui.fb = tr("default_content_restored_your_own_content")
                 }
             }
         }
@@ -312,7 +368,7 @@ fun oldestLabel(date: String, now: String): String {
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val go = {
         if (ok) {
-            onClose(); AppStore.resetAll(); Ui.resetState(); Ui.commit(ctx)
+            onClose(); AppStore.resetAll(); Ui.resetState(); Backdrop.clearChoice(ctx); Backdrop.removeEverything(ctx); OwnAvatars.removeEverything(ctx); Ui.commit(ctx)
             Ui.fb = tr("reset_done")          // na de reset: in de (nieuwe) taal van de telefoon
         }
     }

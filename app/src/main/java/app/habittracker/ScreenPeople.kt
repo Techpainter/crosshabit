@@ -1,5 +1,19 @@
 package app.habittracker
 
+import androidx.compose.runtime.setValue
+
+import androidx.compose.foundation.layout.aspectRatio
+
+import androidx.compose.runtime.DisposableEffect
+
+import androidx.compose.runtime.mutableIntStateOf
+
+import androidx.compose.runtime.mutableStateMapOf
+
+import androidx.compose.ui.graphics.asImageBitmap
+
+import androidx.compose.ui.semantics.selected
+
 import androidx.compose.animation.core.animateFloat
 
 import androidx.compose.runtime.getValue
@@ -145,7 +159,7 @@ import kotlinx.coroutines.launch
  * 5.7 (gelijk aan web): Enter in Naam → Rol (alleen als er een naam staat), Enter in Rol = bevestigen.
  * Bevestigen is #7895AC met donkere tekst zolang een van de velden geselecteerd is, anders donker beige.
  */
-@Composable private fun NameRoleEditor(initName: String, initRole: String, keepOpen: Boolean = false, onCancel: () -> Unit, onSave: (String, String) -> Unit) {
+@Composable private fun NameRoleEditor(initName: String, initRole: String, keepOpen: Boolean = false, onCancel: () -> Unit, extra: @Composable () -> Unit = {}, onSave: (String, String) -> Unit) {
     val p = LocalPal.current
     var name by remember { mutableStateOf(initName) }; var role by remember { mutableStateOf(initRole) }
     var nameFocus by remember { mutableStateOf(false) }; var roleFocus by remember { mutableStateOf(false) }
@@ -171,6 +185,7 @@ import kotlinx.coroutines.launch
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { save() }),
             shape = RoundedCornerShape(10.dp), colors = field)
+        extra()                                                                   // 5.13: avatar en achtergrond (eigen personen)
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val focused = nameFocus || roleFocus
             val bg = if (focused) CONFIRM_FOCUS_BG else p.disabledBg; val fg = if (focused) CONFIRM_FOCUS_FG else p.disabledFg
@@ -199,8 +214,14 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
     val reduced = rememberReducedMotion()
     Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).glassCard(p, RoundedCornerShape(16.dp), p.surface).testTag("persoon-kaart")) {
         if (isEditing) Column(Modifier.padding(12.dp)) {
-            NameRoleEditor(person.name(db.lang), person.about(db.lang), onCancel = onEditDone) { name, role ->
-                db.setPersonNameAndRole(person.id, name, role); Ui.commit(ctx); onEditDone()
+            // 5.13 (gelijk aan web): bij een eigen persoon ook de avatar (foto, rond bijgesneden) en de achtergrond (vier foto's); bewaard bij Bevestigen
+            val own = person.key == null
+            val edit = remember(person.id) { PersonPhotoEdit() }
+            NameRoleEditor(person.name(db.lang), person.about(db.lang), onCancel = onEditDone,
+                extra = { if (own) PersonPhotoRows(person, edit) }) { name, role ->
+                db.setPersonNameAndRole(person.id, name, role)
+                if (own) edit.apply(ctx, person.id)
+                Ui.commit(ctx); onEditDone()
             }
         }
         // veeg op de kop (naam + rol): → alleen naam en rol bewerken, ← knop "Verwijderen"
@@ -209,13 +230,15 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
                 .then(handle).clickable(role = Role.Button, onClick = onToggle)
                 .semantics { stateDescription = if (isOpen) tr("expanded") else tr("collapsed") }.testTag("persoon-kop").padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(56.dp).ovPulse(trying && !reduced, p), contentAlignment = Alignment.Center) {
-                    // 5.10: een aangeleverde avatar gaat altijd voor het icoon (dat blijft bewaard); wie er geen heeft, houdt zijn icoon
-                    if (Avatars.fileFor(person.name(db.lang)) != null) Box(Modifier.size(56.dp).testTag("persoon-avatar"), contentAlignment = Alignment.Center) { AvatarImage(person.name(db.lang), 56.dp) }
-                    else EmojiButton(person.emoji(), DEFAULT_PERSON_ICON, if (person.emoji().isEmpty()) tr("choose_icon_for_0", person.name(db.lang))
-                        else tr("icon_0", person.emoji()), size = 48, clearable = true,
-                        onPick = { e -> db.setPersonEmoji(person.id, e); Ui.commit(ctx) })
+                // 5.13 (gelijk aan web): een tik op de avatar opent de icoonkiezer; met een avatar bovenin de keuze Avatar of Icoon
+                var picking by remember { mutableStateOf(false) }
+                Box(Modifier.size(56.dp).ovPulse(trying && !reduced, p).clip(CircleShape).innerShadowCircle(p.dark)
+                    .clickable(role = Role.Button, onClickLabel = tr("person_icon_pick_description")) { picking = true }
+                    .semantics { contentDescription = tr("person_icon_pick_description") }.testTag("persoon-avatar"), contentAlignment = Alignment.Center) {
+                    PersonAvatar(person, db.lang, 56.dp)
                 }
+                if (picking) EmojiSheet(clearable = person.emoji().isNotEmpty() && !hasAvatar(ctx, person, db.lang), onDismiss = { picking = false },
+                    top = if (hasAvatar(ctx, person, db.lang)) ({ AvatarIconSwitch(person) { picking = false } }) else null) { e -> db.setPersonEmoji(person.id, e); Ui.commit(ctx); picking = false }
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Body(person.name(db.lang), 17.sp, FontWeight.Bold)
                     person.about(db.lang).takeIf { it.isNotEmpty() }?.let { Muted(it, 13.sp) }
@@ -232,6 +255,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
         Expand(isOpen) { Column {
             Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))       // dun lijntje: alleen de kop is horizontaal veegbaar
             OvSwitchRow(person)
+            Expand(trying) { DayBgRow(person) }                                   // 5.13 (gelijk aan web): de beelden van deze persoon (alleen als Leef als aan staat)
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)) {
                 // 4.9: alleen de habits; het dagschema (tijden en activiteiten) blijft bewaard maar wordt niet meer getoond
                 Legend(tr("habits"))
@@ -379,6 +403,136 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
             imeAction = if (multi) androidx.compose.ui.text.input.ImeAction.Done else androidx.compose.ui.text.input.ImeAction.Search),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keyboard?.hide() }, onDone = { if (multi) onImport() else keyboard?.hide() }), shape = RoundedCornerShape(12.dp),
         colors = searchFieldColors(p))
+}
+
+/**
+ * 5.13 (gelijk aan web FamousBgRow/OwnBgRow): de beelden van de persoon. Een tik toont dat beeld nu (10 minuten), een tweede tik op het huidige
+ * zet het vast tot middernacht (speldje); nog een tik maakt het los.
+ */
+@Composable private fun DayBgRow(person: Person) {
+    val p = LocalPal.current; val ctx = LocalContext.current
+    val minute = rememberMinute(); Backdrop.version; Backdrop.load(ctx)
+    val row = remember(person.id, Backdrop.version) { Backdrop.rowFor(ctx, person) }
+    if (row.isEmpty()) return
+    val key = person.key ?: person.id
+    val chosen = Backdrop.chosenIndex(Backdrop.choice, key, row.size)
+    val now = if (chosen >= 0) chosen else Backdrop.rotationAt(minute, row.size)
+    val pinned = Backdrop.isPinned(Backdrop.choice, key, row.size)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).testTag("dagdeel-achtergronden"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        row.forEachIndexed { i, path ->
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.fillMaxWidth().aspectRatio(1080f / 2400f).clip(RoundedCornerShape(8.dp))
+                    .then(if (i == now) Modifier.border(2.dp, p.sage, RoundedCornerShape(8.dp)) else Modifier)
+                    .clickable(role = Role.Button) { Backdrop.tap(ctx, key, i, now, row.size) }
+                    .semantics { contentDescription = tr(if (i != now) "choose_background_0" else if (pinned) "unpin_background_0" else "pin_background_0", i + 1); selected = i == now }
+                    .testTag(if (i == now) "achtergrond-nu" else "achtergrond-${i + 1}")) { PhotoThumb(path, false, 200.dp, Modifier.fillMaxSize()) }
+                Row(Modifier.heightIn(min = 18.dp).padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (i == now && pinned) { SvgPaths(listOf("M9 3h6", "M10 3v6l-3 4h10l-3-4V3", "M12 13v8"), 12.dp, p.ink); Text(tr("background_pinned"), color = p.ink, fontSize = 11.sp, modifier = Modifier.padding(start = 2.dp)) }
+                    else if (i == now) Text(tr("daypart_now"), color = p.muted, fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+/** Wat je in Persoon bewerken kiest; pas bij Bevestigen bewaard (gelijk aan web). */
+class PersonPhotoEdit {
+    var avatar by mutableStateOf<android.graphics.Bitmap?>(null); var avatarGone by mutableStateOf(false)
+    val bg = mutableStateMapOf<Int, android.graphics.Bitmap?>()                 // null = weg
+    fun apply(ctx: android.content.Context, id: String) {
+        avatar?.let { OwnAvatars.save(ctx, id, it); AppStore.dbRaw.setPersonIconFirst(id, false) } ?: run { if (avatarGone) OwnAvatars.remove(ctx, id) }
+        for ((k, b) in bg) if (b == null) Backdrop.removeOwn(ctx, id, k) else Backdrop.saveOwn(ctx, id, k, b)
+    }
+}
+
+/** Avatar (foto, rond) en Achtergrond (vier foto's, met een v-tje) in Persoon bewerken. */
+@Composable private fun PersonPhotoRows(person: Person, edit: PersonPhotoEdit) {
+    val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db; val name = person.name(db.lang)
+    var crop by remember { mutableStateOf<Pair<android.graphics.Bitmap, Int>?>(null) }      // foto en doel (-1 = avatar, 0..3 = vakje)
+    var target by remember { mutableIntStateOf(-1) }
+    val pick = rememberPhotoPicker { crop = it to target }
+    // avatar
+    val hasAv = !edit.avatarGone && (edit.avatar != null || OwnAvatars.has(ctx, person.id))
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp).testTag("avatar-rij"), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(48.dp).clip(CircleShape).background(p.chipBg).clickable(role = Role.Button) { target = -1; pick() }
+            .semantics { contentDescription = tr("person_avatar_thumb_description_0", name) }, contentAlignment = Alignment.Center) {
+            val b = edit.avatar
+            if (b != null) androidx.compose.foundation.Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            else if (hasAv) PhotoThumb(OwnAvatars.path(ctx, person.id), true, 48.dp)
+        }
+        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+            Text(tr("person_avatar_row"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Muted(if (hasAv) tr("person_background_status_own") else tr("person_avatar_hint"), 12.sp)
+        }
+        Btn(tr(if (hasAv) "person_background_change" else "person_background_pick"), modifier = Modifier.testTag("avatar-kies")) { target = -1; pick() }
+        if (hasAv) Btn(tr("person_background_delete"), modifier = Modifier.padding(start = 6.dp).testTag("avatar-weg")) { edit.avatar = null; edit.avatarGone = true }
+    }
+    // achtergrond: standaard dicht, met een v-tje
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 44.dp).clickable(role = Role.Button) { open = !open }
+        .semantics { stateDescription = if (open) tr("expanded") else tr("collapsed") }.testTag("achtergrond-uitklap"), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("person_background_row"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        val rot by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, label = "bgfold")
+        Box(Modifier.size(20.dp).graphicsLayer { rotationZ = rot }) { SvgPaths(listOf("M6 9l6 6 6-6"), 18.dp, p.ink, 2f) }
+    }
+    Expand(open) { Column(Modifier.fillMaxWidth().testTag("achtergrond-rij")) {
+        Muted(tr("bg_hint_person"), 12.sp, Modifier.padding(bottom = 6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (k in 0..3) {
+                val label = tr("photo_0", k + 1)
+                val pending = edit.bg.containsKey(k); val b = edit.bg[k]
+                val has = if (pending) b != null else Backdrop.hasOwn(ctx, person.id, k)
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(1080f / 2400f).clip(RoundedCornerShape(8.dp)).background(p.chipBg)
+                        .clickable(role = Role.Button) { target = k; pick() }
+                        .semantics { contentDescription = tr(if (has) "bg_slot_edit_0" else "bg_slot_pick_0", label) }.testTag("achtergrond-vak-$k"), contentAlignment = Alignment.Center) {
+                        if (b != null) androidx.compose.foundation.Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        else if (has) PhotoThumb(Backdrop.ownFile(ctx, person.id, k).path, false, 200.dp, Modifier.fillMaxSize())
+                        else Text("+", color = p.muted, fontSize = 22.sp)
+                    }
+                    Text(label, color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                    if (has) Text(tr("bg_slot_remove"), color = p.remove, fontSize = 12.sp, modifier = Modifier.clickable(role = Role.Button) { edit.bg[k] = null }
+                        .semantics { contentDescription = tr("bg_slot_remove_0", label) }.padding(4.dp))
+                }
+            }
+        }
+        // één foto voor alle vier, of alles weg (gelijk aan web)
+        val anyBg = (0..3).any { k -> if (edit.bg.containsKey(k)) edit.bg[k] != null else Backdrop.hasOwn(ctx, person.id, k) }
+        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Btn(tr("bg_one_for_all"), modifier = Modifier.testTag("achtergrond-alle")) { target = 4; pick() }
+            if (anyBg) Btn(tr("bg_remove_all"), modifier = Modifier.testTag("achtergrond-alles-weg")) { for (k in 0..3) edit.bg[k] = null }
+        }
+    } }
+    crop?.let { (b, t) ->
+        val title = if (t < 0) tr("person_avatar_crop_title") else if (t == 4) tr("bg_one_for_all") else tr("bg_slot_edit_0", tr("photo_0", t + 1))
+        DisposableEffect(b) {
+            Ui.overlay = { CropLayer(b, if (t < 0) 1f else 1080f / 2400f, t < 0, if (t < 0) 512 else 1080, title, onCancel = { crop = null; Ui.overlay = null }) { out ->
+                if (t < 0) { edit.avatar = out; edit.avatarGone = false } else if (t == 4) { for (k in 0..3) edit.bg[k] = out } else edit.bg[t] = out
+                crop = null; Ui.overlay = null } }
+            onDispose { }
+        }
+    }
+}
+
+/** 5.13 (gelijk aan web): bovenin de icoonkiezer: Avatar of Icoon. Wat je het laatst kiest, staat op de kaart en in Dag. */
+@Composable fun AvatarIconSwitch(person: Person, onDone: () -> Unit) {
+    val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db
+    val emoji = person.emoji(); val icon = person.iconFirst && emoji.isNotEmpty()
+    Column(Modifier.padding(top = 6.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.chipBg).padding(3.dp).semantics { contentDescription = tr("avatar_or_icon") }) {
+            @Composable fun seg(on: Boolean, label: String, tag: String, enabled: Boolean, lead: @Composable () -> Unit, pick: () -> Unit) =
+                Row(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).background(if (on) p.surface else Color.Transparent)
+                    .clickable(enabled = enabled, role = Role.RadioButton, onClick = pick).semantics { selected = on }.testTag(tag),
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    lead(); Text(label, color = p.ink, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.padding(start = 6.dp))
+                }
+            seg(!icon, tr("seg_avatar"), "kies-avatar", true, { Box(Modifier.size(26.dp)) { if (OwnAvatars.has(ctx, person.id)) PhotoThumb(OwnAvatars.path(ctx, person.id), true, 26.dp) else AvatarImage(person.name(db.lang), 26.dp) } }) {
+                db.setPersonIconFirst(person.id, false); Ui.commit(ctx); onDone() }
+            seg(icon, tr("seg_icon"), "kies-icoon", emoji.isNotEmpty(), { if (emoji.isNotEmpty()) Text(Emoji.show(emoji, ""), fontSize = 18.sp) }) {
+                db.setPersonIconFirst(person.id, true); Ui.commit(ctx); onDone() }
+        }
+        Text(tr("avatar_icon_hint"), color = p.muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
+    }
 }
 
 /** Theatermaskers (Material-symbool, gevuld; viewBox 0 -960 960 960), gelijk aan web TheaterIcon. */

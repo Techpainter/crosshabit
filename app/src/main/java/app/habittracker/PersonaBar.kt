@@ -47,6 +47,9 @@ fun initialsOf(name: String): String {
     return (w.first().take(1) + w.last().take(1)).uppercase()
 }
 
+/** Heeft deze persoon een avatar (eigen foto of aangeleverd)? */
+fun hasAvatar(ctx: android.content.Context, person: Person, lang: String) = OwnAvatars.has(ctx, person.id) || Avatars.fileFor(person.name(lang)) != null
+
 /** Naam op de knop "Leef als ...": de volledige naam, of alleen de korte naam als die te lang is. */
 fun backName(p: Person, lang: String): String { val full = p.name(lang); return if (full.length > 18) p.shortName(lang) else full }
 
@@ -55,8 +58,14 @@ fun backName(p: Person, lang: String): String { val full = p.name(lang); return 
  * Er worden geen nieuwe avatars gemaakt: wie er geen heeft, houdt zijn icoon of de initialen.
  */
 @Composable fun PersonAvatar(person: Person, lang: String, size: Dp) {
-    val p = LocalPal.current; val name = person.name(lang); val emoji = person.emoji()
-    if (Avatars.fileFor(name) != null) { AvatarImage(name, size); return }
+    val p = LocalPal.current; val name = person.name(lang); val emoji = person.emoji(); val ctx = androidx.compose.ui.platform.LocalContext.current
+    // 5.13 (gelijk aan web): eigen foto, dan de aangeleverde avatar, dan het icoon, dan de initialen; koos je het laatst een icoon, dan het icoon
+    val icon = person.iconFirst && emoji.isNotEmpty()
+    if (!icon) {
+        OwnAvatars.version
+        if (OwnAvatars.has(ctx, person.id)) { PhotoThumb(OwnAvatars.path(ctx, person.id), true, size, Modifier.testTag("eigen-avatar")); return }
+        if (Avatars.fileFor(name) != null) { AvatarImage(name, size); return }
+    }
     val ini = emoji.isEmpty()
     Box(Modifier.size(size).clip(CircleShape).background(if (ini) (if (p.dark) Color(0xFF3A3F47) else Color(0xFFE9E1D2)) else p.bg)
         .border(1.dp, if (ini) Color.Transparent else p.line, CircleShape).semantics { contentDescription = "" }, contentAlignment = Alignment.Center) {

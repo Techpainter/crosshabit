@@ -329,7 +329,7 @@ private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, wid
     Column(Modifier.fillMaxWidth().then(handle).glassCard(p, RoundedCornerShape(12.dp), p.surface)) {      // 5.11: verloop, licht randje bovenin en korte schaduw (gelijk aan web)
         // 5.4: geen klikanimatie (geen rimpel) bij tikken op de kop; de mapkleur staat als smalle streep links
         // 5.12 (gelijk aan web): de kopbalk heeft de mapkleur (licht, met verloop); een map zonder kleur krijgt een rustige beige balk
-        val head = pastel(habit?.let { db.folder(it.folderId ?: NEW_FOLDER)?.color }, p) ?: if (p.dark) androidx.compose.ui.graphics.Color(0xFF333840) else androidx.compose.ui.graphics.Color(0xFFE8E0D2)
+        val head = pastel(habit?.let { db.folder(it.folderId ?: NEW_FOLDER)?.color }, p)?.let { colorFill(it) } ?: (if (p.dark) androidx.compose.ui.graphics.Color(0xFF333840) else androidx.compose.ui.graphics.Color(0xFFE8E0D2)).copy(alpha = LocalCardA.current)
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).background(head).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.sheenHi, p.sheenLo)))
             .drawBehind { drawRect(androidx.compose.ui.graphics.Color.White.copy(alpha = if (p.dark) .13f else .6f), size = androidx.compose.ui.geometry.Size(size.width, 1.5f.dp.toPx())) }
             .testTag("maand-kop")

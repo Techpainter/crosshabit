@@ -71,7 +71,7 @@ object Emoji {
  * Schermvullend venster met de emoji-kiezer. Geen uitschuifblad: dat versleept zichzelf en dan scrolt de lijst niet.
  * Zo scrolt de kiezer zelf en is ook de onderste rij te zien en te kiezen.
  */
-@Composable fun EmojiSheet(clearable: Boolean = false, onDismiss: () -> Unit, onPick: (String?) -> Unit) {
+@Composable fun EmojiSheet(clearable: Boolean = false, onDismiss: () -> Unit, top: (@Composable () -> Unit)? = null, onPick: (String?) -> Unit) {
     val p = LocalPal.current
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding().padding(horizontal = 12.dp).padding(top = 8.dp, bottom = 8.dp)) {
@@ -81,6 +81,7 @@ object Emoji {
                 Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onDismiss)
                     .semantics { contentDescription = tr("close") }, contentAlignment = Alignment.Center) { Text("✕", color = p.ink, fontSize = 20.sp) }
             }
+            top?.invoke()                                         // 5.13: bij een persoon met een avatar de keuze Avatar of Icoon
             // eigen thema (beige of donker), los van het systeemthema: koppen en categorie-iconen zwart of wit
             key(p.dark) { AndroidView(factory = { ctx -> EmojiPickerView(emojiContext(ctx, p.dark)).apply { emojiGridColumns = 8; setOnEmojiPickedListener { item -> Emoji.single(item.emoji)?.let { onPick(it) } } } },
                 modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp)) }

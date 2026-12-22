@@ -156,6 +156,8 @@ class Person(
 }
 
 class Settings(var lang: String = "nl", var paused: Boolean = false,
+               /** 5.13 (gelijk aan web): doorzichtigheid van kaarten en balkjes (0-60 %) en zichtbaarheid van de achtergrondfoto (0-100 %), stappen van 5. */
+               var bgCards: Int = 0, var bgImage: Int = 20,
                /** false = Vandaag staat op tijdstip; true = na de eerste keer slepen in Vandaag geldt de eigen volgorde. */
                var customOrder: Boolean = false,
                /** 4.9: sortering in Habits: "az", "za", "new" (nieuwste eerst, standaard) of "old". */
@@ -433,7 +435,7 @@ class Db(
         settings.removedPeople.clear()
         for (sp in STD_PEOPLE) {
             val p = persons.firstOrNull { it.key == sp.key } ?: addStdPerson(sp)
-            p.customName = null; p.customAbout = null; p.customLines = null; p.customEmoji = null
+            p.customName = null; p.customAbout = null; p.customLines = null; p.customEmoji = null; p.iconFirst = false     // 5.13: ook de avatar weer
             sp.habitKeys.forEachIndexed { i, k ->
                 val s = STD_HABIT_BY_KEY[k] ?: return@forEachIndexed
                 val h = p.habitIds.mapNotNull { habit(it) }.firstOrNull { it.key == k }
@@ -443,10 +445,11 @@ class Db(
                     h.times = emptyList(); h.days = NO_DAYS; recommend(h, sp.key)      // 12-2026: zonder aanbeveling geen dagen
                 }
             }
-            // de standaardhabits weer in hun oorspronkelijke volgorde bovenaan; eigen habits van deze persoon blijven eronder staan
+            // 5.13 (gelijk aan web): helemaal terug; habits die je zelf bij een bekend persoon zette, gaan weg (een kopie in Habits blijft)
             val std = sp.habitKeys.mapNotNull { k -> p.habitIds.firstOrNull { habit(it)?.key == k } }
             val rest = p.habitIds.filter { it !in std }
-            p.habitIds.clear(); p.habitIds.addAll(std + rest)
+            habits.removeAll { it.id in rest && !it.inLibrary && persons.none { o -> o !== p && it.id in o.habitIds } }
+            p.habitIds.clear(); p.habitIds.addAll(std)
         }
         return STD_PEOPLE.size
     }
@@ -1345,7 +1348,9 @@ class Db(
         p.customAbout = about.trim().takeIf { it.isNotEmpty() && !(std != null && it.trim() in std.all()) }
     }
     /** Icoon van een persoon; null = "Geen icoon" (dan toont de knop de smiley met plusje). */
-    fun setPersonEmoji(id: String, emoji: String?) { person(id)?.let { p -> p.customEmoji = when { emoji == null -> ""; emoji == STD_PERSON_BY_KEY[p.key]?.emoji -> null; else -> emoji } } }
+    fun setPersonEmoji(id: String, emoji: String?) { person(id)?.let { p -> p.customEmoji = when { emoji == null -> ""; emoji == STD_PERSON_BY_KEY[p.key]?.emoji -> null; else -> emoji }
+        p.iconFirst = emoji != null } }                         // 5.13 (gelijk aan web): een gekozen icoon gaat voor de avatar; geen icoon = de avatar weer
+    fun setPersonIconFirst(id: String, on: Boolean) { person(id)?.let { it.iconFirst = on && it.emoji().isNotEmpty() } }
     fun setPersonLines(id: String, lines: List<Line>) { person(id)?.let { editPerson(id, it.name(lang), lines) } }
     fun editPerson(id: String, name: String, lines: List<Line>) {
         val p = person(id) ?: return

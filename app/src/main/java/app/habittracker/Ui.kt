@@ -386,7 +386,8 @@ fun pastelName(hex: String): String = when (OLD_BY_FRESH[freshHex(hex)] ?: hex) 
     "EBD8C8" -> tr("latte"); "DCEBC5" -> tr("pistachio"); "C6E5DA" -> tr("seafoam"); "DCD8E6" -> tr("lilac_grey"); else -> hex
 }
 /** Achtergrond van een habitkaart: de kleur van zijn map, anders het gewone kaartvlak. */
-@Composable fun habitBg(h: Habit): Color { val p = LocalPal.current; return pastel(AppStore.db.habitColor(h), p) ?: p.surface }
+/** 5.13 (gelijk aan web): een gekleurde habit is de mapkleur (0,85, volgt "Kaarten en balkjes"); zonder kleur de kaartkleur. Het verloop komt van [glassCard]. */
+@Composable fun habitBg(h: Habit): Color { val p = LocalPal.current; return pastel(AppStore.db.habitColor(h), p)?.let { colorFill(it) } ?: p.surface }
 
 /** Kleurkeuze voor een map: rond knopje met de huidige kleur; een tik toont de pasteltinten (en "geen kleur"). */
 @OptIn(ExperimentalLayoutApi::class)
