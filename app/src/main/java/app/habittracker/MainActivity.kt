@@ -318,16 +318,21 @@ fun dayCheck(ctx: android.content.Context) {
                     val text = "\u201C" + q.text(lang) + "\u201D"
                     val wPx = constraints.maxWidth - with(dens) { 32.dp.roundToPx() }
                     // past hij bij de kleinste letter nog niet in drie regels (enkele lange quotes), dan vier regels in een nog iets kleinere letter
-                    val (sp, lines) = remember(text, wPx) {
-                        fun n(v: Float) = measurer.measure(text, quoteStyle.merge(TextStyle(fontSize = v.sp, lineHeight = (v * 1.35f).sp)),
-                            constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxOf(1, wPx))).lineCount
+                    // 22 dec (Techpainter: een lange quote paste niet en de auteur viel weg): gemeten op de hoogte, met de auteur erbij en met de
+                    // lettergrootte van het toestel; de letter wordt kleiner tot alles in het vak past
+                    val author = "\u2014 " + q.by(lang)
+                    val hPx = constraints.maxHeight - with(dens) { 20.dp.roundToPx() }
+                    val (sp, lines) = remember(text, author, wPx, hPx) {
+                        val wc = androidx.compose.ui.unit.Constraints(maxWidth = maxOf(1, wPx))
+                        val byH = measurer.measure(author, byStyle, constraints = wc).size.height + with(dens) { 4.dp.roundToPx() }
+                        fun h(v: Float) = measurer.measure(text, quoteStyle.merge(TextStyle(fontSize = v.sp, lineHeight = (v * 1.35f).sp)), constraints = wc)
                         var v = 17f
-                        while (v > 12.5f && n(v) > 3) v -= .5f
-                        if (n(v) > 3) 12f to 4 else v to 3
+                        while (v > 9.5f && h(v).size.height + byH > hPx) v -= .5f
+                        v to Int.MAX_VALUE
                     }
                     Column(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.Center) {
                         Text(text, style = quoteStyle.merge(TextStyle(fontSize = sp.sp, lineHeight = (sp * 1.35f).sp)), color = p.ink, maxLines = lines, overflow = TextOverflow.Ellipsis)
-                        Text("\u2014 " + q.by(lang), style = byStyle, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                        Text(author, style = byStyle, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                     }
                 }
             }
@@ -378,15 +383,16 @@ fun dayCheck(ctx: android.content.Context) {
             Row(Modifier.fillMaxWidth().drawBehind {
                 // dunne lijn over de hele breedte, met daarop het balkje (afgeronde bovenhoeken, vlakke onderkant)
                 // 5.11 (gelijk aan web): lijn in een donkerder beige; balkje in salie, 42 breed en 4 hoog met ronde uiteinden
-                // 22 dec (Techpainter): het spotje op het gekozen tabblad ligt onder het lijntje, schijnt vanaf daar omhoog en blijft binnen de
-                // breedte van het tabblad (niet afgekapt aan de zijkanten); het schuift mee met het balkje
-                if (spot > 0f && barX >= 0f && sel in tabs.indices) {
-                    val tw = widths[sel] ?: (size.width / tabs.size)
-                    // 22 dec (Techpainter): iets hoger, zodat ook het woord zelf goed leesbaar is
-                    softGlow(Offset(barX, size.height), minOf(tw * .46f, 66.dp.toPx()), size.height * 1.35f, if (dark) Color.Black else Color.White,
-                        (if (dark) .3f else .55f) * spot, androidx.compose.ui.geometry.Rect(0f, -10.dp.toPx(), size.width, size.height))
+                // 22 dec (wens van Techpainter): met een achtergrondfoto een matglazen strook achter de tabnamen (in plaats van een gloed),
+                // met eronder het dunne lijntje over alle tabs en het groene streepje onder het gekozen tabblad
+                if (spot > 0f) {
+                    val top = 2.dp.toPx(); val h = size.height - 1.dp.toPx() - top; val r = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx())
+                    drawRoundRect(if (dark) Color.Black.copy(alpha = .22f * spot) else Color.White.copy(alpha = .34f * spot), Offset(0f, top), Size(size.width, h), r)
+                    drawRoundRect(Color.White.copy(alpha = (if (dark) .09f else .55f) * spot), Offset(0f, top), Size(size.width, h), r,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
                 }
-                drawRect(p.rule, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx()))
+                // 22 dec (Techpainter): met de matglazen strook geen dun lijntje meer (zonder foto blijft het)
+                if (spot < 1f) drawRect(p.rule.copy(alpha = p.rule.alpha * (1f - spot)), Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx()))
                 if (barX >= 0f && sel in tabs.indices) {      // 22 dec (gelijk aan web): geen balkje zolang Instellingen open is
                     val w = 42.dp.toPx(); val h = 4.dp.toPx(); val r = 2.dp.toPx()
                     drawRoundRect(p.sage, Offset(barX - w / 2, size.height - h), Size(w, h), androidx.compose.ui.geometry.CornerRadius(r))

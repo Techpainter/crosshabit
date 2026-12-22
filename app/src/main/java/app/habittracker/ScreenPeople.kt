@@ -246,27 +246,27 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
     val cardCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }; val jumpDensity = androidx.compose.ui.platform.LocalDensity.current
     LaunchedEffect(PersonJump.n) {
         if (PersonJump.id != person.id || PersonJump.n == 0) return@LaunchedEffect
-        PersonJump.id = null
-        kotlinx.coroutines.delay(80)
-        // 22 dec (Techpainter): net onder de zoekbalk (iets lager, onder het glas); het opveren begint zodra hij daar staat
+        PersonJump.busy = person.id; PersonJump.id = null
+        // 22 dec (Techpainter: na het landen schoof hij nog wat door): eerst wachten tot de lijst en de kaart stilstaan (de zoeklijst wordt
+        // weer volledig, de vorige persoon klapt dicht), dan in één beweging net onder de zoekbalk, en daar opveren
+        run { val t0 = androidx.compose.runtime.withFrameNanos { it }; var t = t0; var last = Float.NaN; var still = 0
+            while (still < 4 && t - t0 < 700_000_000L) {
+                t = androidx.compose.runtime.withFrameNanos { it }
+                val top = cardCoords[0]?.takeIf { it.isAttached }?.localToRoot(androidx.compose.ui.geometry.Offset.Zero)?.y ?: continue
+                if (kotlin.math.abs(top - last) < .5f) still++ else still = 0; last = top
+            } }
         scrollUnderSearchArrive(cardCoords[0], 26f * jumpDensity.density) {
             if (reduced) { ring = true; kotlinx.coroutines.delay(900); ring = false }
             else { grow.animateTo(1.035f, androidx.compose.animation.core.tween(200)); grow.animateTo(1f, androidx.compose.animation.core.tween(320)) }
         }
-        // de kaart klapt intussen open (en de lijst wordt weer volledig); schuif mee tot hij echt net onder de zoekbalk staat
-        run { val sc = Ui.scroll; val t0 = androidx.compose.runtime.withFrameNanos { it }; var t = t0
-            while (sc != null && t - t0 < 700_000_000L) {
-                t = androidx.compose.runtime.withFrameNanos { it }
-                val top = cardCoords[0]?.takeIf { it.isAttached }?.localToRoot(androidx.compose.ui.geometry.Offset.Zero)?.y ?: break
-                val d = top - (Sticky.searchBottom + 26f * jumpDensity.density); if (kotlin.math.abs(d) > 1f) sc.dispatchRawDelta(d * .35f)
-            } }
+        kotlinx.coroutines.delay(400); if (PersonJump.busy == person.id) PersonJump.busy = null
     }
     // 22 dec (wens van Techpainter): een persoon openen sluit de vorige; schuift daardoor alles omhoog, dan blijft deze kaart staan waar hij was
     // (en altijd onder de vaste zoekrij), zodat "Leef als …" in beeld blijft in plaats van meteen door te schuiven naar de habits
     var prevOpen by remember { mutableStateOf(isOpen) }
     LaunchedEffect(isOpen) {
         val opened = isOpen && !prevOpen; prevOpen = isOpen
-        if (!opened || PersonJump.id == person.id) return@LaunchedEffect
+        if (!opened || PersonJump.id == person.id || PersonJump.busy == person.id) return@LaunchedEffect
         val sc = Ui.scroll ?: return@LaunchedEffect
         val start = cardCoords[0]?.takeIf { it.isAttached }?.let { c -> c.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y } ?: return@LaunchedEffect
         val target = maxOf(start, Sticky.searchBottom + 26f * jumpDensity.density)
@@ -561,6 +561,8 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
 /** 5.13 (gelijk aan web): naar een persoon springen (uit de zoeklijst): openklappen, in beeld schuiven en kort iets groter. */
 object PersonJump {
     var id by mutableStateOf<String?>(null)
+    /** 22 dec: de persoon waar nu naartoe gesprongen wordt (dan schuift het openen er niet doorheen) */
+    var busy: String? = null
     var n by mutableIntStateOf(0)
     fun to(personId: String) { id = personId; n++ }
 }
