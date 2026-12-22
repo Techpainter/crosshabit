@@ -170,7 +170,6 @@ fun dayCheck(ctx: android.content.Context) {
         })
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val scroll = rememberScrollState(); Ui.scroll = scroll
-        androidx.compose.runtime.SideEffect { Sticky.off = tab == 4 }
         // Eerst de randen (statusbalk, navigatiebalk én toetsenbord), dan pas scrollen: zo eindigt het zichtbare scrollgebied boven het
         // toetsenbord en schuift een veld met focus echt boven het toetsenbord in beeld (niet erachter).
         // 4.9: onderaan geen vaste beige strook meer: de inhoud loopt door achter de navigatiebalk (de ruimte daarvoor zit onderaan ín de lijst)
@@ -184,6 +183,9 @@ fun dayCheck(ctx: android.content.Context) {
             .onGloballyPositioned { Ui.viewport = it.boundsInRoot() }
             .then(if (Ui.overlay != null) Modifier.clearAndSetSemantics { } else Modifier).verticalScroll(scroll).onGloballyPositioned { Ui.content = it }
             .padding(top = with(LocalDensity.current) { (WindowInsets.statusBars.getTop(this).toDp() - TOP_LIFT).coerceAtLeast(0.dp) }).padding(start = 14.dp, end = 14.dp, top = 0.dp, bottom = 14.dp)) {      // 22 dec (Techpainter): het bovenste blok iets hoger, net onder de systeemiconen
+            // 22 dec (Techpainter: na een wissel naar donker bleef het bovenste blok niet meer staan): hier, waar het tabblad gelezen
+            // wordt, zodat dit bij elke tabwissel opnieuw gezet wordt
+            val inSettings = tab == 4; androidx.compose.runtime.SideEffect { Sticky.off = inSettings }
             Box(Modifier.stickyTop(header = true).onSizeChanged { Sticky.headH = it.height.toFloat() }) {
                 Header(settingsOpen = tab == 4, onSettings = { if (tab == 4) SettingsGroups.pulse++; tab = 4; Ui.fb = ""; Ui.openSwipe = null }) { if (tab != 0) { tab = 0; Ui.openSwipe = null } } }
             Box(Modifier.stickyTop(quote = true).onSizeChanged { Sticky.quoteH = it.height.toFloat() }) { Quote() }
@@ -352,26 +354,28 @@ fun dayCheck(ctx: android.content.Context) {
 @Composable private fun TabRow(tabs: List<String>, sel: Int, strong: Boolean = false, photo: Boolean = false, onSel: (Int) -> Unit) {
     val dark = Ui.isDark(); val lightOnPhoto = strong && dark      // 22 dec: in donker lichte tabnamen met donkere schaduw; de groene zonder schaduw
     val p = LocalPal.current; val measurer = rememberTextMeasurer(); val density = LocalDensity.current; val base = androidx.compose.material3.LocalTextStyle.current
-    val weights = tabs.indices.map { if (it == 2) 1.3f else 1f }; val sum = weights.sum()
     // 22 dec (wens van Techpainter): de tabbladen blijven bovenin staan als je naar beneden scrolt (de zoekrij staat er dan net onder);
     // een zachte strook in de achtergrondkleur erachter, zodat de tekst eronder niet door de tabnamen heen loopt
     Column(Modifier.stickyTop(tabs = true).onSizeChanged { Sticky.tabH = it.height.toFloat() }
         .padding(bottom = 10.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val avail = constraints.maxWidth - with(density) { 2.dp.roundToPx() }      // wat speling voor afronding
-            val (fs, pad) = remember(tabs, avail, density, base) {
+            val side = with(density) { TABS_SIDE.roundToPx() }
+            val avail = constraints.maxWidth - with(density) { 2.dp.roundToPx() } - 2 * side      // wat speling voor afronding
+            val (fs, pad, weights) = remember(tabs, avail, density, base) {
                 // gemeten met het zwaarste gewicht (actief), zodat geen enkel tabblad afgekapt wordt
                 // 5.13 (wens van Techpainter, 22 dec): één maat in alle talen, zodat de tabs niet groter of kleiner worden bij een andere taal;
                 // gemeten over de namen in alle vijf talen, met dezelfde letterafstand als web (0,5)
                 val all = I18n.LANGS.keys.map { l -> listOf(trl(l, "day"), trl(l, "habits"), trl(l, "inspiration"), trl(l, "month")) } + listOf(tabs)
-                fun fits(sp: Float, padDp: Float) = all.all { names -> names.indices.all { i ->
-                    measurer.measure(names[i], base.merge(TextStyle(fontSize = sp.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)), maxLines = 1, softWrap = false).size.width +
-                        with(density) { (padDp * 2).dp.roundToPx() } <= avail * weights[i] / sum
-                } }
+                // 22 dec (Techpainter): elk tabblad is zo breed als zijn naam plus een gelijk deel van de vrije ruimte, zodat de tussenruimtes
+                // gelijk ogen en Progress niet tegen de rand staat
+                fun tw(name: String, sp: Float) = measurer.measure(name, base.merge(TextStyle(fontSize = sp.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)), maxLines = 1, softWrap = false).size.width
+                fun fits(sp: Float, padDp: Float) = all.all { names -> names.sumOf { tw(it, sp) + with(density) { (padDp * 2).dp.roundToPx() } } <= avail }
                 var sp = 15f; var pd = 8f
                 while (pd > 2f && !fits(sp, pd)) pd -= 1f
                 while (sp > 9f && !fits(sp, pd)) sp -= 0.5f
-                sp to pd
+                val basis = tabs.map { tw(it, sp) + with(density) { (pd * 2).dp.roundToPx() }.toFloat() }
+                val share = ((avail - basis.sum()) / tabs.size).coerceAtLeast(0f)
+                Triple(sp, pd, basis.map { (it + share).coerceAtLeast(1f) })
             }
             val centers = remember { mutableStateMapOf<Int, Float>() }
             val widths = remember { mutableStateMapOf<Int, Float>() }
@@ -410,6 +414,7 @@ fun dayCheck(ctx: android.content.Context) {
             }, verticalAlignment = Alignment.Top) {
                 // 5.5: handgetekende groene cirkel (zie [TabCircle]); het omcirkelde woord wordt tegelijk iets groter
                 val circle = rememberTabCircle()
+                Spacer(Modifier.width(TABS_SIDE))
                 tabs.forEachIndexed { i, label ->
                     val chosen = i == sel
                     // (het spotje op het gekozen tabblad wordt in de rij hierboven getekend, onder het lijntje)
@@ -430,10 +435,14 @@ fun dayCheck(ctx: android.content.Context) {
                                 .then(when (i) { 0 -> Modifier.testTag("tab-dag"); 1 -> Modifier.testTag("tab-habits"); else -> Modifier }))
                     }
                 }
+                Spacer(Modifier.width(TABS_SIDE))
             }
         }
     }
 }
+
+/** 22 dec (Techpainter): ruimte tussen de rand van de tabbalk en het eerste en laatste tabblad */
+val TABS_SIDE = 6.dp
 
 /** 22 dec (Techpainter): vaste hoogte van de quote (drie regels en de auteur) */
 val QUOTE_H = 118.dp

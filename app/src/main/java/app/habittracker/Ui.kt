@@ -1178,9 +1178,19 @@ suspend fun scrollUnderSearchArrive(c: androidx.compose.ui.layout.LayoutCoordina
     launch { arrive() }
 }
 suspend fun scrollUnderSearch(c: androidx.compose.ui.layout.LayoutCoordinates?, gapPx: Float) {
-    val co = c?.takeIf { it.isAttached } ?: return; val sc = Ui.scroll ?: return
-    val top = co.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y
-    val target = (if (Sticky.searchBottom > 0f) Sticky.searchBottom else (Ui.viewport?.top ?: 0f)) + gapPx
-    val delta = top - target
-    if (kotlin.math.abs(delta) > 1f) sc.animateScrollBy(delta)
+    // 22 dec (Techpainter: een gevonden habit of persoon stond niet altijd net onder de zoekbalk): verandert de lijst tijdens het schuiven
+    // (een map klapt open, de treffers of het toetsenbord gaan weg), dan wordt daarna nog bijgestuurd tot hij precies op zijn plek staat
+    repeat(4) { round ->
+        val co = c?.takeIf { it.isAttached } ?: return; val sc = Ui.scroll ?: return
+        val top = co.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y
+        val target = (if (Sticky.searchBottom > 0f) Sticky.searchBottom else (Ui.viewport?.top ?: 0f)) + gapPx
+        val delta = top - target
+        if (kotlin.math.abs(delta) <= 1.5f) return
+        if (round == 0) sc.animateScrollBy(delta) else sc.animateScrollBy(delta, androidx.compose.animation.core.tween(160))
+        if (sc.value == 0 && delta < 0f || sc.value == sc.maxValue && delta > 0f) return      // verder kan niet
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+    }
 }
+/** 22 dec (Techpainter): een gevonden habit of persoon komt precies onder de zachte rand van het glas onder de zoekbalk, zodat er geen
+ *  andere habit of persoon boven hem te zien is */
+val JUMP_GAP get() = FROST_BELOW + FROST_WIDE

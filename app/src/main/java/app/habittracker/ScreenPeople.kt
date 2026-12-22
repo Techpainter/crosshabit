@@ -255,7 +255,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
                 val top = cardCoords[0]?.takeIf { it.isAttached }?.localToRoot(androidx.compose.ui.geometry.Offset.Zero)?.y ?: continue
                 if (kotlin.math.abs(top - last) < .5f) still++ else still = 0; last = top
             } }
-        scrollUnderSearchArrive(cardCoords[0], 26f * jumpDensity.density) {
+        scrollUnderSearchArrive(cardCoords[0], JUMP_GAP.value * jumpDensity.density) {
             if (reduced) { ring = true; kotlinx.coroutines.delay(900); ring = false }
             else { grow.animateTo(1.035f, androidx.compose.animation.core.tween(200)); grow.animateTo(1f, androidx.compose.animation.core.tween(320)) }
         }
@@ -269,7 +269,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
         if (!opened || PersonJump.id == person.id || PersonJump.busy == person.id) return@LaunchedEffect
         val sc = Ui.scroll ?: return@LaunchedEffect
         val start = cardCoords[0]?.takeIf { it.isAttached }?.let { c -> c.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y } ?: return@LaunchedEffect
-        val target = maxOf(start, Sticky.searchBottom + 26f * jumpDensity.density)
+        val target = maxOf(start, Sticky.searchBottom + JUMP_GAP.value * jumpDensity.density)
         val t0 = androidx.compose.runtime.withFrameNanos { it }; var t = t0      // in beeldtijd, niet in kloktijd
         while (t - t0 < 600_000_000L) {
             t = androidx.compose.runtime.withFrameNanos { it }

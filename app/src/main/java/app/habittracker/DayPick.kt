@@ -158,7 +158,8 @@ fun selectDay(key: String) { Ui.day = if (key == today()) null else key }
     Box(Modifier.size(width = 44.dp, height = 48.dp)
         .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-        Text(arrow, color = p.tabText, fontSize = 30.sp, fontWeight = FontWeight.Light, fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+        // 22 dec (Techpainter): dezelfde kleur als de datum (Today)
+        Text(arrow, color = p.ink, fontSize = 30.sp, fontWeight = FontWeight.Light, fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
             maxLines = 1, softWrap = false, style = androidx.compose.ui.text.TextStyle(lineHeight = 30.sp,
                 lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both),
                 platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)))
