@@ -118,13 +118,13 @@ class PlakTest {
         assertEquals("kaart staat stil", t0, top(), .5f)
     }
 
-    /** 30 dec: een nieuwe gebruiker en Alles wissen geven het standaardlettertype; een bewaard handschrift blijft. */
-    @Test fun lettertype_standaardBijNieuwEnNaWissen() {
-        assertEquals(DayFonts.STANDARD, db.settings.dayFont)
-        db.settings.dayFont = DayFonts.HAND; AppStore.save(); AppStore.resetForTests(app)
-        assertEquals("bewaard handschrift blijft", DayFonts.HAND, db.settings.dayFont)
+    /** 30 dec (Techpainter): een nieuwe gebruiker en Alles wissen geven het handschrift; een bewaarde keuze blijft. */
+    @Test fun lettertype_handschriftBijNieuwEnNaWissen() {
+        assertEquals(DayFonts.HAND, db.settings.dayFont)
+        db.settings.dayFont = DayFonts.STANDARD; AppStore.save(); AppStore.resetForTests(app)
+        assertEquals("bewaarde keuze Standaard blijft", DayFonts.STANDARD, db.settings.dayFont)
         AppStore.resetAll()
-        assertEquals("na Alles wissen", DayFonts.STANDARD, AppStore.dbRaw.settings.dayFont)
+        assertEquals("na Alles wissen", DayFonts.HAND, AppStore.dbRaw.settings.dayFont)
     }
 
     /** 30 dec: Alles wissen past met de knop Wissen boven een geopend toetsenbord (hier: een scherm van 420 hoog). */

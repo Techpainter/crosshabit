@@ -1353,6 +1353,21 @@ class AppUiTest {
     /* ---------- 4.0: overige punten ---------- */
 
     /** 5.9 (1.1): afvinken = schaalpuls en fade (260 ms) op de oude plek; rijen die niet bewegen, houden hun y; daarna veren de rijen eronder omhoog. */
+    /** 30 dec (Techpainter): afvinken en meteen naar Habits; terug in Dag staat de habit gewoon in Gedaan, zonder opnieuw te verdwijnen of een leeg blokje. */
+    @Test fun p514_afvinken_tabWisselTijdensWegzakken_geenLeegBlokje() {
+        TestClock.minute = 7 * 60
+        show()
+        val wandel0 = rule.onNode(hasContentDescription("Wandelen") and hasClickAction()).fetchSemanticsNode().positionInRoot.y
+        rule.mainClock.autoAdvance = false
+        rule.onNode(hasContentDescription("Mail opruimen") and hasClickAction()).performClick()
+        rule.mainClock.advanceTimeBy(300)                                  // nog in de 700 ms dat de regel blijft staan
+        rule.onAllNodes(hasContentDescription("Habits") and isTabRole()).onFirst().performClick(); rule.mainClock.advanceTimeBy(500)
+        rule.mainClock.autoAdvance = true; rule.waitForIdle()
+        assertTrue("geen wegzakkende regel meer", DoneMove.pending.isEmpty())
+        tab("Dag"); rule.waitForIdle()
+        assertTrue("Wandelen is opgeschoven naar de plek van Mail opruimen", rule.onNode(hasContentDescription("Wandelen") and hasClickAction()).fetchSemanticsNode().positionInRoot.y < wandel0 - 10f)
+    }
+
     @Test fun v59_afvinken_nietBewegendeRijenBlijvenStaan_rijenEronderVerenOmhoog() {
         TestClock.minute = 7 * 60         // vaste tijd: de nu-lijn staat niet tussen de rijen (de test hing af van de klok)
         show()
@@ -2374,7 +2389,7 @@ class AppUiTest {
     @Test fun d_weergaveEnLettertype_vierCombinaties_proportioneel_alleenDag() {
         show()
         rule.onNodeWithTag("dag-icoon").assertExists()
-        assertEquals("nieuwe installatie: Compact", "compact", db.settings.dayView); assertEquals("5.13 (gelijk aan web): Standaard", "standard", db.settings.dayFont)
+        assertEquals("nieuwe installatie: Compact", "compact", db.settings.dayView); assertEquals("30 dec (Techpainter): nieuwe installatie: handschrift", "hand", db.settings.dayFont)
         val gh = sizes("large", "hand"); shot("64a-dag-groot-handgeschreven")
         val gs = sizes("large", "standard"); shot("64b-dag-groot-standaard")
         val ch = sizes("compact", "hand"); shot("64c-dag-compact-handgeschreven")

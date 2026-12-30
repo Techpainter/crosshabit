@@ -178,8 +178,9 @@ object DayFonts {
     const val HAND = "hand"; const val STANDARD = "standard"
     fun family(font: String): FontFamily = if (font == STANDARD) FontFamily.Default else HandFont
     fun scale(font: String): Float = if (font == STANDARD) 0.76f else 1f
-    /** 5.13 (gelijk aan web): alleen een bewaard "hand" blijft het handschrift; al het andere (ook "serif" uit 5.5) wordt het standaardlettertype. */
-    fun migrate(stored: String?): String = if (stored == HAND) HAND else STANDARD
+    /** Een bewaarde keuze blijft; "serif" uit 5.5 wordt het standaardlettertype. 30 dec (wens van Techpainter): niets bewaard (een nieuwe
+     *  gebruiker) = het handschrift. */
+    fun migrate(stored: String?): String = if (stored.isNullOrEmpty() || stored == HAND) HAND else STANDARD
 }
 
 @Composable fun AppTheme(content: @Composable () -> Unit) {
@@ -487,7 +488,7 @@ fun Modifier.stickyTop(tabs: Boolean = false, header: Boolean = false, quote: Bo
                 quote -> drawFrost(p, origin, -seam, size.height + seam, 0f, stuck)
                 // 22 dec (Techpainter): zonder zoekbalk houdt het glas op bij het lijntje, met een zachte overgang die daar eindigt;
                 // met zoekbalk loopt het door en houdt het precies op bij de onderkant van de zoekbalk
-                tabs -> if (Sticky.searchOn > 0 && Sticky.searchHolds()) drawFrost(p, origin, -seam, size.height + seam, 0f, stuck) else drawFrost(p, origin, -seam, size.height - line + TABS_BELOW.toPx(), FROST_TABS.toPx(), stuck)      // 22 dec (Techpainter): een zachte rand iets onder de tabbalk
+                tabs -> if (Sticky.searchOn > 0 && Sticky.searchHolds()) drawFrost(p, origin, -seam, size.height + seam, 0f, stuck) else drawFrost(p, origin, -seam, size.height - line + TABS_END.toPx() - FROST_TABS.toPx(), FROST_TABS.toPx(), stuck)      // 22 dec (Techpainter): een zachte rand iets onder de tabbalk
                 // 22 dec (Techpainter): iets voorbij de zoekbalk, met een brede zachte overgang, zodat zoekbalk en habits duidelijk gescheiden zijn
                 // 30 dec: staat het bovenste blok niet vast, dan loopt het glas achter de zoekrij door tot de bovenkant van het scherm
                 else -> drawFrost(p, origin, if (Sticky.off) -origin.y else -seam, rowBottom(size.height, this) + below, wide, stuck)
@@ -502,9 +503,9 @@ val FROST_SOFT = 22.dp
 val FROST_BELOW = 2.dp
 val FROST_WIDE = 10.dp      // 22 dec (Techpainter): kort onder de zoekbalk, zodat de treffers geen verloop over zich krijgen      // 22 dec (Techpainter): de rand stopt eerder onder de zoekbalk
 /** zachte overgang die bij het lijntje onder de tabs eindigt (zonder zoekbalk) */
-val FROST_TABS = 14.dp
-/** zoveel loopt het glas zonder zoekbalk nog onder de tabbalk door, voor de zachte rand begint */
-val TABS_BELOW = 4.dp
+val FROST_TABS = 10.dp
+/** 30 dec (Techpainter): zonder zoekbalk houdt het glas (met zijn zachte rand) zoveel onder de tabbalk op: net eronder */
+val TABS_END = 3.dp
 /** 22 dec (Techpainter): het bovenste blok staat zoveel hoger dan de onderkant van de statusbalk */
 val TOP_LIFT = 12.dp      // 22 dec (Techpainter): nog iets hoger, met ruimte onder de systeemiconen
 /** ruimte onder het lijntje van de tabbalk */
@@ -1058,7 +1059,7 @@ fun planSummary(days: Set<Int>, times: List<String>, lang: String): String {
             val k = key(it)
             key(k) {
                 val dragging = dragKey == k
-                Box(Modifier.zIndex(if (dragging) 1f else 0f).onGloballyPositioned { c -> tops[k] = c.positionInRoot().y; heights[k] = c.size.height; if (dragging) waitLayout = false }) {
+                Box(Modifier.zIndex(if (dragging) 1f else if (JumpZ.key == k) .5f else 0f).onGloballyPositioned { c -> tops[k] = c.positionInRoot().y; heights[k] = c.size.height; if (dragging) waitLayout = false }) {
                     val handle = Modifier.pointerInput(k) {
                         detectDragGesturesAfterLongPress(
                             onDragStart = { off -> dragKey = k; acc = 0f; topAtStart = tops[k] ?: 0f; grab = off.y; waitLayout = false; Feedback.haptic(view) },
@@ -1195,8 +1196,10 @@ object FoldAllNow {
  * onder de tabs), zonder na te schuiven. Daarna wordt het resultaat duidelijk even groter, vanaf de bovenkant, zodat het nooit onder de
  * zoekbalk verdwijnt. Met animaties beperken: kort een salie rand.
  */
+/** 30 dec (Techpainter): het resultaat dat groter wordt, ligt boven de kaarten eromheen (en niet eronder) */
+object JumpZ { var key by androidx.compose.runtime.mutableStateOf<Any?>(null) }
 suspend fun jumpToResult(cards: Array<androidx.compose.ui.layout.LayoutCoordinates?>, density: Float, grow: androidx.compose.animation.core.Animatable<Float, *>,
-                         reduced: Boolean, ring: (Boolean) -> Unit) {
+                         reduced: Boolean, key: Any? = null, ring: (Boolean) -> Unit) {
     run { val t0 = androidx.compose.runtime.withFrameNanos { it }; var t = t0; var last = Float.NaN; var still = 0
         while (still < 3 && t - t0 < 450_000_000L) {
             t = androidx.compose.runtime.withFrameNanos { it }
@@ -1210,9 +1213,12 @@ suspend fun jumpToResult(cards: Array<androidx.compose.ui.layout.LayoutCoordinat
         sc.animateScrollBy(delta, androidx.compose.animation.core.tween(ms, easing = androidx.compose.animation.core.FastOutSlowInEasing))
     }
     if (reduced) { ring(true); kotlinx.coroutines.delay(900); ring(false); return }
-    grow.animateTo(JUMP_GROW, androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-    kotlinx.coroutines.delay(140)
-    grow.animateTo(1f, androidx.compose.animation.core.tween(340, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    JumpZ.key = key
+    try {
+        grow.animateTo(JUMP_GROW, androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        kotlinx.coroutines.delay(140)
+        grow.animateTo(1f, androidx.compose.animation.core.tween(340, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    } finally { if (JumpZ.key == key) JumpZ.key = null }
 }
 /** 30 dec (Techpainter): duidelijk groter (was 1,2 %) */
 const val JUMP_GROW = 1.04f
@@ -1221,7 +1227,7 @@ fun jumpTarget(density: Float): Float {
     val vt = Ui.viewport?.top ?: 0f; val gap = JUMP_GAP.value * density
     return when {
         Sticky.searchOn > 0 && Sticky.searchHolds() -> vt + Sticky.searchLimit + Sticky.searchRowOff + gap
-        !Sticky.off && !Sticky.tabTop.isNaN() -> vt + Sticky.tabLimit + Sticky.tabH + (TABS_BELOW.value + FROST_TABS.value - TAB_PAD.value) * density
+        !Sticky.off && !Sticky.tabTop.isNaN() -> vt + Sticky.tabLimit + Sticky.tabH + (TABS_END.value - TAB_PAD.value) * density
         else -> vt + 12f * density
     }
 }

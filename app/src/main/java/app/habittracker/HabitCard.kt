@@ -107,7 +107,7 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
         if (HabitJump.id != h.id || HabitJump.n == 0) return@LaunchedEffect
         HabitJump.id = null
         kotlinx.coroutines.delay(60)
-        jumpToResult(cardCoords, density.density, grow, reduced) { ring = it }
+        jumpToResult(cardCoords, density.density, grow, reduced, key = h.id) { ring = it }
     }
     var picking by remember { mutableStateOf(false) }
     val bg = habitBg(h)

@@ -249,7 +249,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
     LaunchedEffect(PersonJump.n) {
         if (PersonJump.id != person.id || PersonJump.n == 0) return@LaunchedEffect
         PersonJump.busy = person.id; PersonJump.id = null
-        jumpToResult(cardCoords, jumpDensity.density, grow, reduced) { ring = it }
+        jumpToResult(cardCoords, jumpDensity.density, grow, reduced, key = person.id) { ring = it }
         kotlinx.coroutines.delay(400); if (PersonJump.busy == person.id) PersonJump.busy = null
     }
     // 22 dec (wens van Techpainter): een persoon openen sluit de vorige; schuift daardoor alles omhoog, dan blijft deze kaart staan waar hij was
@@ -316,12 +316,12 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
             }
         }
         Expand(isOpen) { Column {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))       // dun lijntje: alleen de kop is horizontaal veegbaar
+            TimedDivider()       // 30 dec (wens van Techpainter): hetzelfde lijntje als tussen de geplande habits in Dag; alleen de kop is horizontaal veegbaar
             OvSwitchRow(person)
             Expand(trying) { DayBgRow(person) }                                   // 5.13 (gelijk aan web): de beelden van deze persoon (alleen als Leef als aan staat)
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)) {
                 // 4.9: alleen de habits; het dagschema (tijden en activiteiten) blijft bewaard maar wordt niet meer getoond
-                Legend(tr("habits"))
+                // 30 dec (wens van Techpainter): geen kopje Habits meer; die ruimte is voor de habits zelf
                 val habits = person.habitIds.mapNotNull { db.habit(it) }
                 ReorderColumn(habits, { it.id }, { from, to -> db.movePersonHabit(person.id, from, to); Ui.commit(ctx) }) { h, _, dragHandle ->
                     // veeg → bewerken, ← verwijderen (met Ongedaan maken); een kopie in Habits blijft gewoon staan. Lang indrukken = slepen
@@ -383,10 +383,12 @@ const val PERSON_HABIT_SP = 14.5f
     val p = LocalPal.current; val reduce = rememberReducedMotion()
     val badge = remember { androidx.compose.animation.core.Animatable(1f) }
     val write = remember { androidx.compose.animation.core.Animatable(if (inLibrary) 1f else 0f) }
+    val rays = remember { androidx.compose.animation.core.Animatable(1f) }      // 30 dec: groene streepjes, net als bij afvinken in Dag
     var was by remember { mutableStateOf(inLibrary) }
     LaunchedEffect(inLibrary) {
         if (inLibrary && !was && !reduce) {
             launch { badge.animateTo(1f, androidx.compose.animation.core.keyframes { durationMillis = LIB_ANIM_MS; 1.35f at (LIB_ANIM_MS * .35f).toInt(); .94f at (LIB_ANIM_MS * .7f).toInt() }) }
+            launch { rays.snapTo(0f); rays.animateTo(1f, androidx.compose.animation.core.tween(520)) }
             write.snapTo(0f); kotlinx.coroutines.delay(120); write.animateTo(1f, androidx.compose.animation.core.tween(520, easing = androidx.compose.animation.core.CubicBezierEasing(.45f, 0f, .25f, 1f)))
         } else write.snapTo(if (inLibrary) 1f else 0f)
         was = inLibrary
@@ -409,6 +411,13 @@ const val PERSON_HABIT_SP = 14.5f
             line(8.6f to 6.2f, 8.6f to 18.2f); line(11.6f to 6.2f, 11.6f to 18.2f); line(8.6f to 6.2f, 11.6f to 6.2f)
             line(13f to 7.4f, 16.1f to 6.5f, 18.4f to 14.5f); line(1.8f to 19.4f, 16.4f to 19.4f)
             val c = o(17.6f, 17.6f)
+            // 30 dec (wens van Techpainter): bij het toevoegen groene streepjes rond het rondje, net als bij afvinken in Dag
+            val rs = rays.value
+            if (rs < 1f) for (k in 0 until 8) {
+                val ang = Math.toRadians(k * 45.0 + 22.5); val r1 = 6.3f * u * 1.25f * (1.1f + .55f * rs); val r2 = r1 + 4.dp.toPx() * (1 - rs)
+                drawLine(plan.copy(alpha = 1 - rs), c + androidx.compose.ui.geometry.Offset((kotlin.math.cos(ang) * r1).toFloat(), (kotlin.math.sin(ang) * r1).toFloat()),
+                    c + androidx.compose.ui.geometry.Offset((kotlin.math.cos(ang) * r2).toFloat(), (kotlin.math.sin(ang) * r2).toFloat()), 2.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+            }
             // 22 dec (wens van Techpainter): het plusje en vinkje iets groter
             scale(1.25f, pivot = c) {
             drawCircle(gap, 6.3f * u, c)
@@ -619,6 +628,8 @@ class PersonPhotoEdit {
     var fold by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { fold = !fold }
         .semantics { stateDescription = if (fold) tr("expanded") else tr("collapsed") }.testTag("avatar-achtergrond-uitklap"), verticalAlignment = Alignment.CenterVertically) {
+        // 30 dec (wens van Techpainter): een klein fotolijstje links, zodat je ziet dat hier foto's zitten
+        Box(Modifier.padding(end = 8.dp).testTag("fotolijst-icoon")) { SvgPaths(listOf("M4 5h16v14H4z", "M4 16l5-5 4 4 3-3 4 4", "M15.5 9.5h.01"), 20.dp, p.ink, 1.8f) }
         // 22 dec (wens van Techpainter): het v-tje direct naast de tekst
         Text(tr("person_avatar_bg_fold"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         val rot by androidx.compose.animation.core.animateFloatAsState(if (fold) 180f else 0f, label = "avbgfold")
@@ -687,11 +698,12 @@ class PersonPhotoEdit {
         // 30 dec: bij een bekend persoon de meegeleverde foto's terugzetten (eigen foto's in die vakjes gaan dan weg)
         val canRestore = (0..3).any { k -> Backdrop.famousAt(person, k) != null && (famHidden(k) || ownAt(k)) }
         // 22 dec (wens van Techpainter): compacte knoppen op één regel; past het niet naast elkaar, dan onder elkaar
-        androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Btn(tr("bg_one_for_all"), small = true, modifier = Modifier.testTag("achtergrond-alle")) { target = 4; pick() }
-            if (anyBg) Btn(tr("bg_remove_all"), small = true, modifier = Modifier.testTag("achtergrond-alles-weg")) {
+        // 30 dec (wens van Techpainter): de knoppen onder elkaar, allemaal even breed, de tekst in het midden
+        Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Btn(tr("bg_one_for_all"), small = true, modifier = Modifier.fillMaxWidth().testTag("achtergrond-alle")) { target = 4; pick() }
+            if (anyBg) Btn(tr("bg_remove_all"), small = true, modifier = Modifier.fillMaxWidth().testTag("achtergrond-alles-weg")) {
                 for (k in 0..3) { edit.bg[k] = null; if (Backdrop.famousAt(person, k) != null) edit.hidden[k] = true } }
-            if (canRestore) Btn(tr("bg_restore_famous"), small = true, modifier = Modifier.testTag("achtergrond-terug")) {
+            if (canRestore) Btn(tr("bg_restore_famous"), small = true, modifier = Modifier.fillMaxWidth().testTag("achtergrond-terug")) {
                 for (k in 0..3) if (Backdrop.famousAt(person, k) != null) { edit.bg[k] = null; edit.hidden[k] = false } }
         }
     }

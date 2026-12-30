@@ -12,6 +12,8 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -278,6 +280,30 @@ class ParityShots {
         tab("Habits"); rule.mainClock.advanceTimeBy(800); shot("donker$theme$cards-hab")
         tab("Progress"); rule.mainClock.advanceTimeBy(800); shot("donker$theme$cards-mon")
         rule.runOnIdle { Ui.scroll?.dispatchRawDelta(3000f) }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(500); shot("donker$theme$cards-mon2")
+    }
+
+    /** 30 dec: ronde met kaarten op 55 %, het glas onder de tabs, een opengeklapte persoon, Persoon bewerken en Instellingen. */
+    @Test fun ronde30() {
+        db.setLang("nl"); TopPin.reset()
+        val fr = db.persons.first { it.key == "franklin" }
+        db.settings.bgImage = 100; db.settings.bgCards = 55; db.startOverride(fr.id, today()); db.settings.theme = "light"; AppStore.save()
+        Backdrop.choice = Backdrop.makeChoice("franklin", 3, System.currentTimeMillis(), true)
+        show(); rule.waitUntil(5000) { Frost.img != null }; rule.mainClock.advanceTimeBy(3000); shot("r30-dag55")
+        rule.runOnIdle { Ui.scroll?.dispatchRawDelta(500f) }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(500); shot("r30-dag55-gescrold")
+        rule.runOnIdle { db.endOverride(true); db.settings.bgImage = 0; Backdrop.choice = null; AppStore.save(); Ui.commit(app) }; rule.waitForIdle()
+        rule.runOnIdle { Ui.scroll?.dispatchRawDelta(-9999f) }
+        tab("Inspiratie"); rule.waitForIdle()
+        rule.onAllNodesWithTag("persoon-kop")[0].performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(800); shot("r30-persoon-open")
+        rule.onAllNodesWithTag("persoon-kop")[0].performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }; rule.waitForIdle()
+        rule.onNodeWithTag("avatar-achtergrond-uitklap").performScrollTo().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1500)
+        rule.onNodeWithTag("achtergrond-rij").performScrollTo(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(800); shot("r30-persoon-bewerken")
+        rule.onNodeWithTag("avatar-achtergrond-uitklap").performScrollTo(); rule.mainClock.advanceTimeBy(300); shot("r30-persoon-bewerken-boven")
+    }
+    @Test fun ronde30instellingen() {
+        db.setLang("nl"); SettingsGroups.allOpen = true
+        show(); rule.onAllNodesWithContentDescription("Instellingen").onFirst().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(500); shot("r30-instellingen")
+        rule.onNodeWithTag("melding-toestemming").performScrollTo(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(300); shot("r30-meldingen")
+        SettingsGroups.allOpen = false
     }
 
     /** 22 dec: bestaande persoon zoeken en Enter. */

@@ -548,12 +548,18 @@ object DoneMove {
         if (pending.containsKey(key)) { pending.remove(key); return }        // tweede tik tijdens het terugtrekken: blijft staan
         val token = Any(); tokens[key] = token
         scope.launch {
-            if (nowDone) { pending[key] = "hold"; kotlinx.coroutines.delay(HOLD.toLong()); if (tokens[key] !== token || pending[key] != "hold") return@launch }
-            // 22 dec (wens van Techpainter): pas weghalen als het uitfaden echt klaar is (anders ging de regel ineens uit)
-            pending[key] = "leave"; kotlinx.coroutines.delay(LEAVE + 90L)
-            if (tokens[key] !== token || pending[key] != "leave") return@launch
-            pending.remove(key); arrived[key] = true
-            kotlinx.coroutines.delay(FADE + 80L); arrived.remove(key)
+            try {
+                if (nowDone) { pending[key] = "hold"; kotlinx.coroutines.delay(HOLD.toLong()); if (tokens[key] !== token || pending[key] != "hold") return@launch }
+                // 22 dec (wens van Techpainter): pas weghalen als het uitfaden echt klaar is (anders ging de regel ineens uit)
+                pending[key] = "leave"; kotlinx.coroutines.delay(LEAVE + 90L)
+                if (tokens[key] !== token || pending[key] != "leave") return@launch
+                pending.remove(key); arrived[key] = true
+                kotlinx.coroutines.delay(FADE + 80L); arrived.remove(key)
+            } finally {
+                // 30 dec (Techpainter: terug naar Dag verdween een afgevinkte habit opnieuw en bleef er een leeg blokje): wissel je van tab
+                // terwijl de regel nog wegzakt, dan stopt deze beweging; de regel staat dan meteen op zijn nieuwe plek
+                if (tokens[key] === token) { pending.remove(key); arrived.remove(key); tokens.remove(key) }
+            }
         }
     }
     private val tokens = HashMap<String, Any>()

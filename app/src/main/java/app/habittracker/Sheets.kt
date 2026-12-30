@@ -47,7 +47,10 @@ import androidx.compose.ui.unit.sp
     }
 }
 
-@Composable fun BottomSheet(tag: String, title: String, onDismiss: () -> Unit, locked: Boolean = false, compact: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+@Composable fun BottomSheet(tag: String, title: String, onDismiss: () -> Unit, locked: Boolean = false, compact: Boolean = false, content: @Composable ColumnScope.() -> Unit) =
+    // 30 dec: een onderblad houdt de tekstkleur van het thema
+    androidx.compose.runtime.CompositionLocalProvider(LocalPal provides themeText()) { BottomSheetIn(tag, title, onDismiss, locked, compact, content) }
+@Composable private fun BottomSheetIn(tag: String, title: String, onDismiss: () -> Unit, locked: Boolean, compact: Boolean, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPal.current; val reduced = rememberReducedMotion()
     val dismiss by rememberUpdatedState { if (!locked) onDismiss() }
     androidx.activity.compose.BackHandler { dismiss() }

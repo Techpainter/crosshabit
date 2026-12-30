@@ -68,10 +68,11 @@ val SEARCH_R = 18.dp
     // 22 dec (Techpainter): donker antraciet (in licht bijna wit) voor 88 % dekkend, op het wazige glas; een heel subtiele rand van 1 dp,
     // geen schaduw of gloed
     val bg = if (p.dark) Color(0xE0353A41) else Color(0xE0FCFAF6)
+    val t = if (p.dark) DarkPal else LightPal      // 30 dec: het veld is bijna dekkend, dus de tekst volgt het thema en niet de foto
     val line = if (p.dark) Color.White.copy(alpha = .09f) else Color(0xFF281E0F).copy(alpha = .08f)
     // 22 dec (Techpainter): de zoekbalk houdt tijdens het typen dezelfde vorm: geen dikke gekleurde rand bij focus
     return OutlinedTextFieldDefaults.colors(focusedBorderColor = line, unfocusedBorderColor = line, focusedContainerColor = bg, unfocusedContainerColor = bg,
-        focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc, focusedPlaceholderColor = p.muted, unfocusedPlaceholderColor = p.muted)
+        focusedTextColor = t.ink, unfocusedTextColor = t.ink, cursorColor = p.acc, focusedPlaceholderColor = t.muted, unfocusedPlaceholderColor = t.muted)
 }
 
 /** Naar een habit springen: Habits klapt de map open, de kaart schuift in beeld en wordt even iets groter. */

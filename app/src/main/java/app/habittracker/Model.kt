@@ -196,7 +196,7 @@ class Settings(var lang: String = "nl", var paused: Boolean = false,
                /** 5.5: weergave dagplanning: "compact" (standaard bij een nieuwe installatie) of "large" (vervangt Icoongrootte en Tekstgrootte uit 5.4). */
                var dayView: String = "compact",
                /** Lettertype van de dagplanning: "hand" (handgeschreven) of "standard" (5.13: de standaard) (5.6: het lettertype van de rest van de app; vervangt Noto Serif). */
-               var dayFont: String = "standard",       // 5.13 (gelijk aan web): Standaard is de standaardwaarde
+               var dayFont: String = "hand",           // 30 dec (wens van Techpainter): bij de eerste keer het handschrift (op web nog Standaard)
                /** 5.5: aantal keer dat de app is geopend, voor de uitleg in Dag (alleen de eerste 5 openingen). */
                var introOpens: Int = 0,
                /** 5.6: hoe vaak je in Dag een habit of groep hebt gesleept of een groep hebt in- of uitgeklapt terwijl de uitleg er stond. Bij 2 verdwijnt de uitleg definitief. */

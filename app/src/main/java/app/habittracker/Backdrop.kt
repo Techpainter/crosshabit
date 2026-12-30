@@ -52,6 +52,13 @@ import java.time.ZoneId
 
 /** Doorzichtigheid van kaarten en balkjes (1 = dicht). Alleen kleiner dan 1 zolang er een achtergrondfoto is. */
 val LocalCardA = compositionLocalOf { 1f }
+/** 30 dec: het palet van het thema zelf, zonder de tekstkleuren die zich aan een te donkere of te lichte foto aanpassen */
+val LocalThemePal = compositionLocalOf { LightPal }
+/**
+ * 30 dec (Techpainter): de tekstkleuren van het thema terug, voor vlakken met een eigen, dekkende achtergrond (menu's, onderbladen,
+ * zoekvelden): daar hoort de tekst niet mee te veranderen met de foto.
+ */
+@Composable fun themeText(): Pal { val t = LocalThemePal.current; return LocalPal.current.copy(ink = t.ink, muted = t.muted, softText = t.softText, tabText = t.tabText, addPlus = t.addPlus) }
 
 /** Een gekleurde habit, mapbalk of mapchip: de mapkleur met een vaste basis van 0,85, die ook de schuif "Kaarten en balkjes" volgt. */
 @Composable fun colorFill(c: Color): Color = c.copy(alpha = c.alpha * .85f * LocalCardA.current)
@@ -250,6 +257,17 @@ object Frost {
     fun lightPage(p: Pal): Boolean = p.dark && img != null && pct > 0f && (.15f + (lum - .15f) * pct) > .58f
     /** de foto botst met de tekstkleur van het thema (donkere foto in licht, lichte foto in donker) */
     fun clashes(p: Pal): Boolean = darkPage(p) || lightPage(p)
+    /**
+     * 30 dec (Techpainter): hoe licht een kaart oogt met [cardA] dekking: de kaartkleur gemengd met de foto die erdoor schijnt. Botst dat met de
+     * tekstkleur van het thema (een donkere kaart in licht, een lichte kaart in donker), dan passen de teksten zich aan.
+     */
+    fun cardsClash(p: Pal, cardA: Float): Boolean {
+        if (img == null || pct <= 0f) return false
+        val base = if (p.dark) .15f else .9f; val photo = base + (lum - base) * pct
+        val surf = if (p.dark) .14f else .96f
+        val eff = cardA * surf + (1f - cardA) * photo
+        return if (p.dark) eff > .55f else eff < .5f
+    }
     /** lichte tint over de blur: beige in licht, donker in donker */
     fun tint(p: Pal): Color = p.bg.copy(alpha = if (p.dark) .28f else .2f)      // 22 dec (Techpainter): minder dekkend
 

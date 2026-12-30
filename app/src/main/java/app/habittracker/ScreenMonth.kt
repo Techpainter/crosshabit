@@ -446,7 +446,7 @@ private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, wid
         .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial, requireUnconsumed = false)
             val up = waitForUpOrCancellation(androidx.compose.ui.input.pointer.PointerEventPass.Initial); if (up != null) onTap() } }
         .onFocusChanged { onFocus(it.isFocused) }, singleLine = true, interactionSource = src,
-        textStyle = androidx.compose.ui.text.TextStyle(color = p.ink, fontSize = 16.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(p.acc),
+        textStyle = androidx.compose.ui.text.TextStyle(color = (if (p.dark) DarkPal else LightPal).ink, fontSize = 16.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(p.acc),
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences, autoCorrectEnabled = false, imeAction = androidx.compose.ui.text.input.ImeAction.Search),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keyboard?.hide() })) { inner ->
         androidx.compose.material3.OutlinedTextFieldDefaults.DecorationBox(value = query, innerTextField = inner, enabled = true, singleLine = true,

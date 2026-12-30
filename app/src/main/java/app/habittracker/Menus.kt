@@ -116,7 +116,9 @@ private class MenuPosition(val up: Boolean, val alignEnd: Boolean, val endInset:
         with(density) { MenuPosition(up, alignEnd, endInset.roundToPx(), MENU_GAP.roundToPx(), MENU_MARGIN.roundToPx()) }
     }
     DisposableEffect(onDismiss) { MenuDebug.dismiss = onDismiss; onDispose { if (MenuDebug.dismiss === onDismiss) MenuDebug.dismiss = null } }
-    Popup(popupPositionProvider = provider, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) { content() }
+    Popup(popupPositionProvider = provider, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalPal provides themeText()) { content() }      // 30 dec: menu's houden de tekstkleur van het thema
+    }
 }
 
 fun Modifier.menuBox(p: Pal): Modifier = this.clip(RoundedCornerShape(12.dp)).background(p.menuBg).border(0.5.dp, p.menuLine, RoundedCornerShape(12.dp))

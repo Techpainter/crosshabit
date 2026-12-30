@@ -153,12 +153,14 @@ fun dayCheck(ctx: android.content.Context) {
     val bgPath = androidx.compose.runtime.remember(minute, Backdrop.version, AppStore.version, Ui.clock) { Backdrop.current(ctx, minute) }
     val cardA = if (bgPath != null) 1f - AppStore.db.settings.bgCards / 100f else 1f
     // 30 dec (wens van Techpainter): zijn de kaarten grotendeels doorzichtig en botst de foto met de tekstkleur (een donkere foto in licht,
-    // een lichte foto in donker), dan volgen alle teksten en het glas de foto: de app tekent dan met de kleuren van het andere thema
-    val flip = bgPath != null && cardA < PHOTO_FLIP_CARDS && Frost.clashes(p)
-    val base = if (flip) (if (p.dark) LightPal else DarkPal) else p
+    // een lichte foto in donker), dan passen alleen de teksten zich aan de foto aan; kaarten, glas en knoppen houden de kleuren van het thema
+    // 30 dec (Techpainter: op 55 % werd een groot deel donker): alleen als de kaart zelf, met de foto erdoor, echt donker (of in donker licht) oogt
+    val flip = bgPath != null && Frost.cardsClash(p, cardA)
+    val other = if (p.dark) LightPal else DarkPal
+    val base = if (flip) p.copy(ink = other.ink, muted = other.muted, softText = other.softText, tabText = other.tabText, addPlus = other.addPlus) else p
     val pal = if (bgPath != null) base.copy(surface = base.surface.copy(alpha = cardA), dateBg = base.dateBg.copy(alpha = cardA), menuBg = p.menuBg) else p
     Box(Modifier.fillMaxSize().background(p.bg).onSizeChanged { Frost.screenW = it.width.toFloat(); Frost.screenH = it.height.toFloat() }) { BgLayer(bgPath, AppStore.db.settings.bgImage) }
-    androidx.compose.runtime.CompositionLocalProvider(LocalPal provides pal, LocalCardA provides cardA) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalPal provides pal, LocalCardA provides cardA, LocalThemePal provides p) {
     // 22 dec (Techpainter: alles voelde traag): het glas in een eigen laag naast de inhoud, zodat scrollen alleen het glas opnieuw tekent
     if (bgPath != null) Box(Modifier.fillMaxSize().graphicsLayer().drawBehind {
             // 22 dec (wens van Techpainter): bovenaan wazig glas (geblurde foto met een lichte tint) achter datum en tabs, tot het lijntje
@@ -169,8 +171,8 @@ fun dayCheck(ctx: android.content.Context) {
             // 22 dec (Techpainter): bovenaan even lang als bij scrollen: met een zoekrij (Habits, Inspiratie, Voortgang) tot onder die rij
             // en net als bij scrollen een zachte overgang die precies bij de onderkant van de zoekbalk of bij het lijntje ophoudt
             val soft = FROST_SOFT.toPx()
-            if (Sticky.searchOn > 0 && Sticky.searchBottom > tb) drawFrost(base, androidx.compose.ui.geometry.Offset.Zero, 0f, Sticky.searchBottom + FROST_BELOW.toPx(), FROST_WIDE.toPx())
-            else drawFrost(base, androidx.compose.ui.geometry.Offset.Zero, 0f, tb - line + TABS_BELOW.toPx(), FROST_TABS.toPx())      // 22 dec (Techpainter): een zachte rand iets onder de tabbalk
+            if (Sticky.searchOn > 0 && Sticky.searchBottom > tb) drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, Sticky.searchBottom + FROST_BELOW.toPx(), FROST_WIDE.toPx())
+            else drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, tb - line + TABS_END.toPx() - FROST_TABS.toPx(), FROST_TABS.toPx())      // 22 dec (Techpainter): een zachte rand iets onder de tabbalk
         })
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val scroll = rememberScrollState(); Ui.scroll = scroll
@@ -190,7 +192,7 @@ fun dayCheck(ctx: android.content.Context) {
             // 22 dec (Techpainter: na een wissel naar donker bleef het bovenste blok niet meer staan): hier, waar het tabblad gelezen
             // wordt, zodat dit bij elke tabwissel opnieuw gezet wordt
             val inSettings = tab == 4; TopPin.load(LocalContext.current); val pinned = TopPin.on      // 30 dec: of de gebruiker het blok wil vastzetten
-            androidx.compose.runtime.SideEffect { Sticky.off = inSettings || !pinned }
+            androidx.compose.runtime.SideEffect { Sticky.off = !pinned }      // 30 dec (Techpainter): ook in Instellingen volgens de keuze
             Box(Modifier.stickyTop(header = true).onSizeChanged { Sticky.headH = it.height.toFloat() }) {
                 Header(settingsOpen = tab == 4, onSettings = { if (tab == 4) SettingsGroups.pulse++; tab = 4; Ui.fb = ""; Ui.openSwipe = null }) { if (tab != 0) { tab = 0; Ui.openSwipe = null } } }
             Box(Modifier.stickyTop(quote = true).onSizeChanged { Sticky.quoteH = it.height.toFloat() }) { Quote() }
@@ -445,9 +447,6 @@ fun dayCheck(ctx: android.content.Context) {
         }
     }
 }
-
-/** 30 dec: onder deze dekking van de kaarten (0..1) volgen teksten de foto */
-const val PHOTO_FLIP_CARDS = .5f
 
 /** 22 dec (Techpainter): ruimte tussen de rand van de tabbalk en het eerste en laatste tabblad */
 val TABS_SIDE = 0.dp

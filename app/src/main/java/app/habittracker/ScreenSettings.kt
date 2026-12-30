@@ -374,8 +374,12 @@ private val GROUP_ICONS = mapOf(
 /** Kaart: titel (rood bij [danger]), optionele uitleg, inhoud. In een groep zonder eigen vlak, met een fijne lijn erboven. */
 @Composable fun SCard(title: String?, text: String? = null, danger: Boolean = false, tag: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPal.current; val shape = RoundedCornerShape(18.dp); val inGroup = LocalInGroup.current
-    val rule = if (p.dark) Color(0xFF4A505A) else Color(0xFFC9BAA1)
-    Column(Modifier.fillMaxWidth().then(if (inGroup) Modifier.drawBehind { drawRect(rule, Offset.Zero, androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
+    // 30 dec (wens van Techpainter): in een opengeklapte groep hetzelfde randje als tussen de geplande habits in Dag (donker lijntje met
+    // een licht lijntje eronder)
+    val ruleTop = if (p.dark) Color(0f, 0f, 0f, .45f) else Color(40 / 255f, 30 / 255f, 15 / 255f, .14f)
+    val ruleBottom = if (p.dark) Color(1f, 1f, 1f, .07f) else Color(1f, 1f, 1f, .55f)
+    Column(Modifier.fillMaxWidth().then(if (inGroup) Modifier.drawBehind { val w = 1.dp.toPx()
+                drawRect(ruleTop, Offset.Zero, androidx.compose.ui.geometry.Size(size.width, w)); drawRect(ruleBottom, Offset(0f, w), androidx.compose.ui.geometry.Size(size.width, w)) }
             else Modifier.padding(bottom = 12.dp).clip(shape).background(p.surface).border(1.dp, p.line, shape)).padding(16.dp)
         .then(if (tag != null) Modifier.testTag(tag) else Modifier)) {
         if (title != null) Text(title, color = if (danger) p.remove else p.ink, fontSize = if (inGroup) 15.sp else 18.sp, fontWeight = FontWeight.Bold, lineHeight = if (inGroup) 20.sp else 24.sp,
@@ -728,9 +732,10 @@ private val ICON_BATTERY = listOf("M4.5 8h13a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0
             Muted(tr(if (can) "notif_allowed_desc" else "notifications_are_not_allowed_yet_until"), 13.sp, Modifier.padding(top = 6.dp))
             Muted(tr("a_habit_gets_a_reminder_when"), 12.sp, Modifier.padding(top = 4.dp))
             if (!can) {
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (Build.VERSION.SDK_INT >= 33) Btn(tr("allow_notifications"), modifier = Modifier.testTag("meldingen-toestaan")) { Ui.askNotifPermission() }
-                    Btn(tr("open_settings")) { ctx.startActivity(Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(AndroidSettings.EXTRA_APP_PACKAGE, ctx.packageName)) }
+                // 30 dec (wens van Techpainter): twee gelijke knoppen, even breed en even hoog
+                Row(Modifier.padding(top = 8.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (Build.VERSION.SDK_INT >= 33) Btn(tr("allow_notifications"), modifier = Modifier.weight(1f).fillMaxHeight().testTag("meldingen-toestaan")) { Ui.askNotifPermission() }
+                    Btn(tr("open_settings"), modifier = Modifier.weight(1f).fillMaxHeight().testTag("meldingen-instellingen")) { ctx.startActivity(Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(AndroidSettings.EXTRA_APP_PACKAGE, ctx.packageName)) }
                 }
             } else ArrowLink(tr("test_notification"), "testmelding") { Reminders.testNotice(ctx) }
         }
