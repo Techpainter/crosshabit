@@ -365,7 +365,9 @@ fun Modifier.scrollToTopOnFocus(margin: Dp = SEARCH_GAP, key: Any? = null): Modi
         kotlinx.coroutines.delay(60)
         val c = box[0]?.takeIf { it.isAttached } ?: return@LaunchedEffect
         val top = c.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y; val vp = Ui.viewport ?: return@LaunchedEffect
-        val delta = top - vp.top - m
+        // 30 dec: het veld komt net onder de vaste tabbalk (de zoekrij zelf blijft niet staan), anders bovenaan
+        val target = searchRowTarget(density.density) ?: (vp.top + m)
+        val delta = top - target
         if (kotlin.math.abs(delta) > 1f) Ui.scroll?.animateScrollBy(delta)
     }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Sticky.searchFocus = false } }
@@ -416,7 +418,8 @@ object Sticky { var tabH by androidx.compose.runtime.mutableFloatStateOf(0f)
     var searching by androidx.compose.runtime.mutableStateOf(false)
     /** 30 dec: ook zolang het zoekveld actief is (je gaat typen), zodat de zoekrij niet onder de tabs verdwijnt */
     var searchFocus by androidx.compose.runtime.mutableStateOf(false)
-    fun searchHolds(): Boolean = searching || searchFocus
+    /** 30 dec (Techpainter: te veel haperingen): de zoekrij blijft nooit meer staan; hij scrolt altijd gewoon mee */
+    fun searchHolds(): Boolean = false
     /** plek van de vaste zoekrij in de inhoud (bij scrollstand 0) en de hoogte waarop hij blijft staan, px */
     var searchNat = 0f; var searchLimit = 0f
     /**
@@ -1222,6 +1225,9 @@ suspend fun jumpToResult(cards: Array<androidx.compose.ui.layout.LayoutCoordinat
 }
 /** 30 dec (Techpainter): duidelijk groter (was 1,2 %) */
 const val JUMP_GROW = 1.04f
+/** 30 dec: waar een zoekrij komt als je erop tikt: net onder de vaste tabbalk (null als die niet vaststaat) */
+fun searchRowTarget(density: Float): Float? =
+    if (!Sticky.off && !Sticky.tabTop.isNaN() && Sticky.tabH > 0f) (Ui.viewport?.top ?: 0f) + Sticky.tabLimit + Sticky.tabH + (6f - TAB_PAD.value) * density else null
 /** waar de bovenkant van een gevonden resultaat moet komen: net onder het glas van de zoekbalk tijdens het zoeken, anders onder de tabs */
 fun jumpTarget(density: Float): Float {
     val vt = Ui.viewport?.top ?: 0f; val gap = JUMP_GAP.value * density

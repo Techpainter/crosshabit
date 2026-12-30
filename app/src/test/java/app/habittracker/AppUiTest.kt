@@ -382,6 +382,17 @@ class AppUiTest {
         assertTrue("terug na Ongedaan maken", db.tasks.any { it.text == "Fietsenmaker bellen" })
     }
 
+    /** 30 dec (Techpainter): een to-do met een tijd bewerk je in Dag op zijn eigen plek. */
+    @Test fun p514_dag_geplandeTodo_bewerkenOpDePlek() {
+        db.addTask("Fietsenmaker bellen", today, "11:00"); AppStore.save()
+        show()
+        rule.onNodeWithText("Fietsenmaker bellen").performScrollTo().performClick(); rule.waitForIdle()
+        val field = rule.onNode(hasSetTextAction() and hasText("Fietsenmaker bellen")); field.assertExists(); shot("p514-todo-bewerken")
+        field.performTextReplacement("Fietsenmaker mailen"); rule.onNodeWithText("✓  " + trl("nl", "save")).performClick(); rule.waitForIdle()
+        assertTrue(db.tasks.any { it.text == "Fietsenmaker mailen" && it.dueTime == "11:00" })
+        rule.onNodeWithText("Fietsenmaker mailen").assertExists()
+    }
+
     /** 5.13 (gelijk aan web): onder Leef als een regel met je eigen afspraken; tikken gaat (met de Apple TV-overgang) naar Jezelf. */
     @Test fun p513_leefAls_regelJezelf_tvOvergang() {
         val d = today.replace("-", "")
@@ -2234,7 +2245,8 @@ class AppUiTest {
         val title = rule.onNodeWithContentDescription("Vorige maand").fetchSemanticsNode().boundsInRoot
         assertTrue("maand en jaar in beeld (${title.top} vs ${vp.top})", title.top >= vp.top - 1f && title.bottom <= vp.bottom)
         val f2 = rule.onNode(hasSetTextAction()).fetchSemanticsNode().boundsInRoot
-        assertTrue("zoekveld omhoog (${f2.top - vp.top})", f2.top - vp.top < px(120f))
+        // 30 dec: de tabbalk staat vast; maandnaam en zoekveld komen er net onder
+        assertTrue("zoekveld omhoog, net onder de maandnaam (${f2.top - title.top})", f2.top - title.top < px(80f) && title.top >= (searchRowTarget(rule.density.density) ?: vp.top) - px(12f))
         shot("59-maand-zoeken")
         rule.onNode(hasSetTextAction()).performTextReplacement("xyz"); rule.waitForIdle()
         rule.onNodeWithText("Geen habit gevonden voor \"xyz\".").assertExists()
@@ -2740,7 +2752,8 @@ class AppUiTest {
         val vp = Ui.viewport!!
         rule.runOnIdle { kotlinx.coroutines.runBlocking { Ui.scroll!!.scrollTo(Ui.scroll!!.maxValue) } }; rule.waitForIdle()
         rule.onNode(hasSetTextAction()).performClick(); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
-        fun titleTop() = rule.onNodeWithContentDescription("Vorige maand").fetchSemanticsNode().boundsInRoot.top - vp.top
+        // 30 dec: de tabbalk staat vast; maandnaam en zoekbalk komen er net onder
+        fun titleTop() = rule.onNodeWithContentDescription("Vorige maand").fetchSemanticsNode().boundsInRoot.top - (searchRowTarget(rule.density.density) ?: vp.top)
         assertTrue("maandnaam bovenaan (${titleTop()})", kotlin.math.abs(titleTop()) < px(12f))
         // categorie kiezen: maandnaam en zoekbalk blijven bovenaan
         rule.runOnIdle { kotlinx.coroutines.runBlocking { Ui.scroll!!.scrollTo(Ui.scroll!!.maxValue) } }; rule.waitForIdle()
@@ -3121,9 +3134,9 @@ class AppUiTest {
         fun check(what: String) {
             rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
             val vp = Ui.viewport!!; val title = rule.onNodeWithContentDescription("Vorige maand").fetchSemanticsNode().boundsInRoot
-            assertEquals("$what: maand bovenaan", vp.top, title.top, px(12f))
+            assertEquals("$what: maand bovenaan (onder de vaste tabbalk)", searchRowTarget(rule.density.density) ?: vp.top, title.top, px(12f))
             val f = rule.onNode(hasSetTextAction()).fetchSemanticsNode().boundsInRoot
-            assertTrue("$what: zoekbalk direct onder de maand", f.top - vp.top < px(120f))
+            assertTrue("$what: zoekbalk direct onder de maand", f.top - title.top < px(80f))
             rule.onNode(hasSetTextAction() and hasText("a")).assertExists()                         // zoekopdracht niet gewist
         }
         check("zoeken")

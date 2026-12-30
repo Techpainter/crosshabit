@@ -48,7 +48,7 @@ class PlakTest {
         for (k in 1..12) { rule.runOnIdle { Ui.scroll?.dispatchRawDelta(60f) }; rule.waitForIdle(); assertEquals("na ${k * 60} px", start, tabTop(), 1.5f) }
     }
 
-    /** Een gevonden habit komt precies onder de zachte rand van het glas onder de zoekbalk. */
+    /** Een gevonden habit komt precies onder de zachte rand van het glas onder de tabbalk. */
     @Test fun gevondenHabit_netOnderHetGlas() {
         for (k in 1..14) db.createHabit("Morning routine $k", null, (1..7).toSet(), null)
         db.createHabit("Zebra stretch", null, (1..7).toSet(), null)
@@ -58,12 +58,11 @@ class PlakTest {
         tab("Habits")
         rule.onNodeWithTag("habits-zoekveld").performTextInput("Zebra"); rule.waitForIdle(); rule.mainClock.advanceTimeBy(800)
         rule.onAllNodesWithTag("treffer").onFirst().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(2500); rule.waitForIdle()
-        val card = rule.onAllNodesWithText("Zebra stretch").fetchSemanticsNodes().map { it.boundsInRoot }.maxBy { it.top }
-        val gap = with(rule.density) { JUMP_GAP.toPx() }
-        // de kaart wordt aan de buitenkant gemeten; de tekst staat iets lager, dus alleen: niet hoger dan het glas en niet ver eronder
-        val cardTop = rule.onAllNodes(hasText("Zebra stretch"), useUnmergedTree = true).fetchSemanticsNodes().maxOf { it.boundsInRoot.top }
-        assert(cardTop >= Sticky.searchBottom + gap) { "kaart onder het glas: $cardTop < ${Sticky.searchBottom + gap}" }
-        assert(card.top - (Sticky.searchBottom + gap) < with(rule.density) { 40.dp.toPx() }) { "kaart net onder het glas: ${card.top} vs ${Sticky.searchBottom + gap}" }
+        // de kaart zelf (niet de tekst erin, die staat iets lager)
+        val card = rule.onAllNodes(hasTestTag("habitkaart") and hasAnyDescendant(hasText("Zebra stretch")), useUnmergedTree = true).fetchSemanticsNodes().single().boundsInRoot
+        // 30 dec: de zoekrij blijft niet meer staan, dus de kaart komt net onder het glas van de tabbalk
+        val target = jumpTarget(rule.density.density)
+        assert(kotlin.math.abs(card.top - target) < with(rule.density) { 4.dp.toPx() }) { "kaart net onder het glas: ${card.top} vs $target" }
     }
 
     private fun manyHabits() {
@@ -87,19 +86,17 @@ class PlakTest {
         for (k in 1..6) { rule.runOnIdle { Ui.scroll?.dispatchRawDelta(60f) }; rule.waitForIdle(); assertEquals(top, tabTop(), 1.5f) }
     }
 
-    /** 30 dec: de zoekrij scrolt mee, maar blijft staan zolang er tekst in de zoekbalk staat. */
-    @Test fun zoekrij_scroltMee_behalveTijdensZoeken() {
+    /** 30 dec (Techpainter): de zoekrij blijft nooit staan, ook niet tijdens het zoeken. */
+    @Test fun zoekrij_scroltAltijdMee() {
         manyHabits()
         rule.setContent { AppTheme { HabitApp() } }; rule.waitForIdle()
         tab("Habits"); val start = fieldTop()
         rule.runOnIdle { Ui.scroll?.dispatchRawDelta(30f) }; rule.waitForIdle()
         assertEquals("zonder tekst scrolt de zoekbalk mee", start - 30f, fieldTop(), 1.5f)
-        rule.runOnIdle { Ui.scroll?.dispatchRawDelta(-9999f) }; rule.waitForIdle()
         rule.onNodeWithTag("habits-zoekveld").performTextInput("routine"); rule.waitForIdle(); rule.mainClock.advanceTimeBy(800)
-        rule.runOnIdle { Ui.scroll?.dispatchRawDelta(400f) }; rule.waitForIdle(); val held = fieldTop()
-        rule.runOnIdle { Ui.scroll?.dispatchRawDelta(200f) }; rule.waitForIdle()
-        assertEquals("met tekst blijft de zoekbalk staan", held, fieldTop(), 1.5f)
-        assert(held >= tabTop()) { "zoekbalk onder de tabs" }
+        val t0 = fieldTop()
+        rule.runOnIdle { Ui.scroll?.dispatchRawDelta(40f) }; rule.waitForIdle()
+        assertEquals("met tekst scrolt hij ook mee", t0 - 40f, fieldTop(), 1.5f)
     }
 
     /** 30 dec: het springen stopt precies op de plek en schuift daarna niet meer door. */

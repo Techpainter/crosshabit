@@ -171,7 +171,7 @@ fun dayCheck(ctx: android.content.Context) {
             // 22 dec (Techpainter): bovenaan even lang als bij scrollen: met een zoekrij (Habits, Inspiratie, Voortgang) tot onder die rij
             // en net als bij scrollen een zachte overgang die precies bij de onderkant van de zoekbalk of bij het lijntje ophoudt
             val soft = FROST_SOFT.toPx()
-            if (Sticky.searchOn > 0 && Sticky.searchBottom > tb) drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, Sticky.searchBottom + FROST_BELOW.toPx(), FROST_WIDE.toPx())
+            if (Sticky.searchOn > 0 && Sticky.searchHolds() && Sticky.searchBottom > tb) drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, Sticky.searchBottom + FROST_BELOW.toPx(), FROST_WIDE.toPx())
             else drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, tb - line + TABS_END.toPx() - FROST_TABS.toPx(), FROST_TABS.toPx())      // 22 dec (Techpainter): een zachte rand iets onder de tabbalk
         })
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {

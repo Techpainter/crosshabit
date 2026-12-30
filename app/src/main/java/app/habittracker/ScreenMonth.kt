@@ -66,10 +66,14 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
     // 5.9 (2.2): de zoekrij komt op dezelfde vaste hoogte als in de andere schermen (onder statusbalk en cameragat)
     val searchRow = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val limit = safeTopPx() + with(androidx.compose.ui.platform.LocalDensity.current) { SEARCH_GAP.toPx() }
+    val dens = androidx.compose.ui.platform.LocalDensity.current.density
     fun toTop() = scope.launch {
         kotlinx.coroutines.delay(60)
-        val c = searchRow[0]?.takeIf { it.isAttached } ?: return@launch; val vp = Ui.viewport ?: return@launch
-        val delta = c.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y - vp.top - limit
+        val vp = Ui.viewport ?: return@launch
+        // 30 dec: de zoekrij blijft niet meer staan; staat de tabbalk vast, dan komen maandnaam en zoekbalk er net onder
+        val below = searchRowTarget(dens)
+        val c = (if (below != null) header[0] else searchRow[0])?.takeIf { it.isAttached } ?: return@launch
+        val delta = c.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y - (below ?: (vp.top + limit))
         if (kotlin.math.abs(delta) > 1f) Ui.scroll?.animateScrollBy(delta, androidx.compose.animation.core.tween(280, easing = androidx.compose.animation.core.FastOutSlowInEasing))
     }
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).onGloballyPositioned { header[0] = it }, verticalAlignment = Alignment.CenterVertically) {
