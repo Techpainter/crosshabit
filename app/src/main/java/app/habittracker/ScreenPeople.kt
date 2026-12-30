@@ -113,7 +113,9 @@ import kotlinx.coroutines.launch
     // 22 dec (wens van Techpainter): de treffers vullen de hele breedte; in- en uitklappen en sorteren blijven bovenaan naast het zoekveld
     val visible = db.sortedPersons(if (query.isBlank() || multi) db.persons.toList() else db.persons.filter { personMatches(it, query.trim(), db.lang) })
     val allOpen = visible.isNotEmpty() && visible.all { it.id in open }
-    Box(Modifier.stickyTop().fillMaxWidth().padding(bottom = 8.dp)) { Scoped {
+    // 30 dec: alleen opnieuw opbouwen als het zoeken begint of stopt, niet bij elke letter
+    val searchingNow by remember { androidx.compose.runtime.derivedStateOf { qs.value.isNotBlank() } }
+    Box(Modifier.stickyTop(searching = searchingNow).fillMaxWidth().padding(bottom = 8.dp)) { Scoped {
         val live = qs.value
         PeopleSearch(live, HabitImport.isMultiLine(live.trim()), { searchFocused = it }, { runImport() }, Modifier.fillMaxWidth(), trailing = {
             // 5.8 (punt 15): alle personen in- of uitklappen, links van het sorteericoon (zelfde knop als in Maand)
@@ -247,19 +249,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
     LaunchedEffect(PersonJump.n) {
         if (PersonJump.id != person.id || PersonJump.n == 0) return@LaunchedEffect
         PersonJump.busy = person.id; PersonJump.id = null
-        // 22 dec (Techpainter: na het landen schoof hij nog wat door): eerst wachten tot de lijst en de kaart stilstaan (de zoeklijst wordt
-        // weer volledig, de vorige persoon klapt dicht), dan in één beweging net onder de zoekbalk, en daar opveren
-        run { val t0 = androidx.compose.runtime.withFrameNanos { it }; var t = t0; var last = Float.NaN; var still = 0
-            while (still < 2 && t - t0 < 300_000_000L) {      // 22 dec (Techpainter): korter wachten, zodat het opveren eerder komt
-                t = androidx.compose.runtime.withFrameNanos { it }
-                val top = cardCoords[0]?.takeIf { it.isAttached }?.localToRoot(androidx.compose.ui.geometry.Offset.Zero)?.y ?: continue
-                if (kotlin.math.abs(top - last) < .5f) still++ else still = 0; last = top
-            } }
-        scrollUnderSearchArrive(cardCoords[0], JUMP_GAP.value * jumpDensity.density) {
-            if (reduced) { ring = true; kotlinx.coroutines.delay(900); ring = false }
-            // 22 dec (Techpainter): heel subtiel groter, alleen als teken dat het resultaat bovenaan staat
-            else { grow.animateTo(1.012f, androidx.compose.animation.core.tween(200)); grow.animateTo(1f, androidx.compose.animation.core.tween(320)) }
-        }
+        jumpToResult(cardCoords, jumpDensity.density, grow, reduced) { ring = it }
         kotlinx.coroutines.delay(400); if (PersonJump.busy == person.id) PersonJump.busy = null
     }
     // 22 dec (wens van Techpainter): een persoon openen sluit de vorige; schuift daardoor alles omhoog, dan blijft deze kaart staan waar hij was
@@ -270,7 +260,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
         if (!opened || PersonJump.id == person.id || PersonJump.busy == person.id) return@LaunchedEffect
         val sc = Ui.scroll ?: return@LaunchedEffect
         val start = cardCoords[0]?.takeIf { it.isAttached }?.let { c -> c.localToRoot(androidx.compose.ui.geometry.Offset.Zero).y } ?: return@LaunchedEffect
-        val target = maxOf(start, Sticky.searchBottom + JUMP_GAP.value * jumpDensity.density)
+        val target = maxOf(start, jumpTarget(jumpDensity.density))
         val t0 = androidx.compose.runtime.withFrameNanos { it }; var t = t0      // in beeldtijd, niet in kloktijd
         while (t - t0 < 600_000_000L) {
             t = androidx.compose.runtime.withFrameNanos { it }
@@ -278,7 +268,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
             val d = top - target; if (d < -0.5f) sc.dispatchRawDelta(d)
         }
     }
-    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).bringIntoViewRequester(bring).onGloballyPositioned { cardCoords[0] = it }.graphicsLayer { scaleX = grow.value; scaleY = grow.value }
+    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).bringIntoViewRequester(bring).onGloballyPositioned { cardCoords[0] = it }.graphicsLayer { transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f); scaleX = grow.value; scaleY = grow.value }
         .glassCard(p, RoundedCornerShape(16.dp), p.surface, if (ring) androidx.compose.foundation.BorderStroke(2.dp, p.sage) else null).testTag("persoon-kaart")) {
         if (isEditing) Column(Modifier.padding(12.dp)) {
             // 22 dec (wens van Techpainter): bij elke persoon (ook een bekende) onder naam en omschrijving een inklapbaar vak "Avatar en achtergrond";

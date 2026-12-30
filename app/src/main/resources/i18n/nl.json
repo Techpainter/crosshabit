@@ -1171,5 +1171,7 @@
  "bg_preview": "Voorbeeld",
  "bg_preview_desc": "Zo ziet een hoekje van een habit in Dag eruit.",
  "in_list": "Toegevoegd",
- "already_present": "Toegevoegd"
+ "already_present": "Toegevoegd",
+ "sticky_top": "Tabs en bovenkant vastzetten",
+ "sticky_top_hint": "Aan: datum, quote en tabs blijven bovenaan als je scrolt. Uit: alles scrolt mee, zodat je meer ruimte hebt."
 }

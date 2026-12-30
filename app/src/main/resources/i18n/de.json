@@ -1171,5 +1171,7 @@
  "bg_preview": "Vorschau",
  "bg_preview_desc": "So sieht eine Ecke eines Habits in Tag aus.",
  "in_list": "Hinzugefügt",
- "already_present": "Hinzugefügt"
+ "already_present": "Hinzugefügt",
+ "sticky_top": "Tabs und Kopfzeile fixieren",
+ "sticky_top_hint": "An: Datum, Zitat und Tabs bleiben beim Scrollen oben. Aus: alles scrollt mit, so hast du mehr Platz."
 }

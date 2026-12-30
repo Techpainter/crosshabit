@@ -164,7 +164,9 @@ object InspoDrag {
 /** Vaste rij (5.12, gelijk aan web): zoek- en invoerveld (filter links), uitklappen, dagknoppen bij alles, sorteren en "Nieuwe map". */
 @Composable private fun InspoToolbar(filter: HabitFilter, onNewFolder: () -> Unit) {
     val p = LocalPal.current; val db = AppStore.db; val ctx = LocalContext.current
-    Box(Modifier.stickyTop().fillMaxWidth().padding(bottom = 8.dp)) {
+    // 30 dec: alleen opnieuw opbouwen als het zoeken begint of stopt, niet bij elke letter
+    val searchingNow by remember { androidx.compose.runtime.derivedStateOf { InspoDrag.query.isNotBlank() } }
+    Box(Modifier.stickyTop(searching = searchingNow).fillMaxWidth().padding(bottom = 8.dp)) {
         HabitSearchBar(InspoDrag.query, { InspoDrag.query = it }) {
             val narrow = Modifier.size(38.dp, 48.dp)
             FoldAllButton(db.folders.all { it.expanded }, enabled = InspoDrag.query.isBlank() || InspoDrag.query.trim().contains('\n'), tag = "habits-alles", modifier = narrow) {

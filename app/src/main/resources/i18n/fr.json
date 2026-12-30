@@ -1171,5 +1171,7 @@
  "bg_preview": "Aperçu",
  "bg_preview_desc": "Voici un coin d'une habitude dans Jour.",
  "in_list": "Ajouté",
- "already_present": "Ajouté"
+ "already_present": "Ajouté",
+ "sticky_top": "Fixer les onglets et le haut",
+ "sticky_top_hint": "Activé : la date, la citation et les onglets restent en haut quand tu fais défiler. Désactivé : tout défile, pour plus de place."
 }

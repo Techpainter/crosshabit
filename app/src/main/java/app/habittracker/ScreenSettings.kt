@@ -98,6 +98,15 @@ import java.time.LocalDate
         PillGroup(t, listOf(Pill("light", tr("light"), SUN), Pill("dark", tr("dark"), MOON), Pill("auto", tr("auto"), MONITOR)), Modifier.testTag("weergave")) {
             db.settings.theme = it; Ui.commit(ctx)
         }
+        // 30 dec (wens van Techpainter): zelf kiezen of het bovenste blok bij scrollen blijft staan
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+            .clickable(role = androidx.compose.ui.semantics.Role.Switch) { TopPin.set(ctx, !TopPin.on) }
+            .semantics(mergeDescendants = true) { stateDescription = if (TopPin.on) tr("on") else tr("off") }.testTag("vastzetten-schakelaar"),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("sticky_top"), color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            MiniSwitch(TopPin.on)
+        }
+        Muted(tr("sticky_top_hint"), 13.sp, Modifier.padding(top = 2.dp))
         // 22 dec (gelijk aan web): alleen bij Auto de korte uitleg, onder de knoppen
         if (t == "auto") Muted(tr("theme_follows"), 14.sp, Modifier.padding(top = 10.dp))
     }

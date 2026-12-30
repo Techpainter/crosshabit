@@ -51,7 +51,7 @@ class AppUiTest {
     @Before fun setUp() {
         DataFlow.exporting = false; DataFlow.importing = null; PersonBar.active = null; PersonBar.justAdded = null
         Ui.open.clear(); Ui.openPersons.clear(); Ui.overlay = null; Ui.day = null; Ui.taskEdit = null
-        app.getSharedPreferences("habit-tracker", 0).edit().clear().commit(); app.getSharedPreferences("device-ui", 0).edit().clear().commit()
+        app.getSharedPreferences("habit-tracker", 0).edit().clear().commit(); app.getSharedPreferences("device-ui", 0).edit().clear().commit(); TopPin.reset()
         AppStore.resetForTests(app); db.setLang("nl"); Feedback.init(app)      // 5.5: een nieuwe installatie volgt de taal van het toestel; de tests zijn in het Nederlands
         Ui.clearHabitFilter(); Ui.fb = ""
         DoneMove.open = true      // 22 dec: in de app staat Gedaan standaard dicht; de tests werken met de open groep

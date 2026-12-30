@@ -185,7 +185,8 @@ fun dayCheck(ctx: android.content.Context) {
             .padding(top = with(LocalDensity.current) { (WindowInsets.statusBars.getTop(this).toDp() - TOP_LIFT).coerceAtLeast(0.dp) }).padding(start = 14.dp, end = 14.dp, top = 0.dp, bottom = 14.dp)) {      // 22 dec (Techpainter): het bovenste blok iets hoger, net onder de systeemiconen
             // 22 dec (Techpainter: na een wissel naar donker bleef het bovenste blok niet meer staan): hier, waar het tabblad gelezen
             // wordt, zodat dit bij elke tabwissel opnieuw gezet wordt
-            val inSettings = tab == 4; androidx.compose.runtime.SideEffect { Sticky.off = inSettings }
+            val inSettings = tab == 4; TopPin.load(LocalContext.current); val pinned = TopPin.on      // 30 dec: of de gebruiker het blok wil vastzetten
+            androidx.compose.runtime.SideEffect { Sticky.off = inSettings || !pinned }
             Box(Modifier.stickyTop(header = true).onSizeChanged { Sticky.headH = it.height.toFloat() }) {
                 Header(settingsOpen = tab == 4, onSettings = { if (tab == 4) SettingsGroups.pulse++; tab = 4; Ui.fb = ""; Ui.openSwipe = null }) { if (tab != 0) { tab = 0; Ui.openSwipe = null } } }
             Box(Modifier.stickyTop(quote = true).onSizeChanged { Sticky.quoteH = it.height.toFloat() }) { Quote() }

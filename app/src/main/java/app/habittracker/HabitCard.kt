@@ -107,12 +107,7 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
         if (HabitJump.id != h.id || HabitJump.n == 0) return@LaunchedEffect
         HabitJump.id = null
         kotlinx.coroutines.delay(60)
-        // 22 dec (Techpainter): net onder de zoekbalk (iets lager, onder het glas); het opveren begint zodra hij daar staat
-        scrollUnderSearchArrive(cardCoords[0], JUMP_GAP.value * density.density) {
-            if (reduced) { ring = true; kotlinx.coroutines.delay(900); ring = false }
-            // 22 dec (Techpainter): heel subtiel groter, alleen als teken dat het resultaat bovenaan staat
-            else { grow.animateTo(1.012f, tween(200)); grow.animateTo(1f, tween(320)) }
-        }
+        jumpToResult(cardCoords, density.density, grow, reduced) { ring = it }
     }
     var picking by remember { mutableStateOf(false) }
     val bg = habitBg(h)
@@ -122,7 +117,7 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
     val paused = db.isPausedHabit(h)
     val content = @Composable {
         Column(Modifier.fillMaxWidth().then(dragHandle).onGloballyPositioned { cardCoords[0] = it }.testTag("habitkaart")
-            .bringIntoViewRequester(bring).graphicsLayer { scaleX = grow.value; scaleY = grow.value; alpha = if (paused) .45f else 1f }
+            .bringIntoViewRequester(bring).graphicsLayer { transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f); scaleX = grow.value; scaleY = grow.value; alpha = if (paused) .45f else 1f }
             .glassCard(p, shape, bg, if (ring) BorderStroke(2.dp, p.sage) else if (green) BorderStroke(3.dp, if (p.dark) Color(0xFF4FAE6E) else Color(0xFF2F7D47)) else null)       // 5.13 (gelijk aan web): 3 dik, plangroen
             .padding(9.dp)) {          // 22 dec (wens van Techpainter, gelijk aan web): compacter, 9 rondom (was 13)
             Row(verticalAlignment = Alignment.CenterVertically) {

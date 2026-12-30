@@ -1171,5 +1171,7 @@
  "bg_preview": "Preview",
  "bg_preview_desc": "This is how a corner of a habit in Day looks.",
  "in_list": "Added",
- "already_present": "Added"
+ "already_present": "Added",
+ "sticky_top": "Pin tabs and top bar",
+ "sticky_top_hint": "On: the date, quote and tabs stay at the top while you scroll. Off: everything scrolls along, so you have more room."
 }

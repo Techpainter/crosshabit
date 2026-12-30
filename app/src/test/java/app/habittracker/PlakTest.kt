@@ -35,7 +35,7 @@ class PlakTest {
         Ui.open.clear(); Ui.openPersons.clear(); Ui.overlay = null; Ui.day = null; Ui.taskEdit = null
         AppStore.resetForTests(app); db.setLang("en"); Feedback.init(app); Ui.clearHabitFilter(); Ui.fb = ""
         Backdrop.choice = null; TestClock.minute = null; Agenda.icsSource = null; SettingsGroups.open = null; HabitCardState.open.clear(); HabitCardState.all = false
-        HabitJump.id = null; Sticky.off = false
+        HabitJump.id = null; Sticky.off = false; TopPin.reset()
     }
 
     /** Na een wissel naar donker in Instellingen bleef de tabbalk bij scrollen niet meer bovenaan staan. */
@@ -63,5 +63,67 @@ class PlakTest {
         val cardTop = rule.onAllNodes(hasText("Zebra stretch"), useUnmergedTree = true).fetchSemanticsNodes().maxOf { it.boundsInRoot.top }
         assert(cardTop >= Sticky.searchBottom + gap) { "kaart onder het glas: $cardTop < ${Sticky.searchBottom + gap}" }
         assert(card.top - (Sticky.searchBottom + gap) < with(rule.density) { 40.dp.toPx() }) { "kaart net onder het glas: ${card.top} vs ${Sticky.searchBottom + gap}" }
+    }
+
+    private fun manyHabits() {
+        for (k in 1..14) db.createHabit("Morning routine $k", null, (1..7).toSet(), null)
+        db.createHabit("Zebra stretch", null, (1..7).toSet(), null)
+        for (k in 1..6) db.createHabit("Evening routine $k", null, (1..7).toSet(), null)
+        AppStore.save()
+    }
+    private fun fieldTop() = rule.onNodeWithTag("habits-zoekveld").fetchSemanticsNode().boundsInRoot.top
+
+    /** 30 dec: met Tabs en bovenkant vastzetten uit scrollen datumregel en tabs gewoon mee. */
+    @Test fun vastzettenUit_tabsScrollenMee() {
+        TopPin.set(app, false)
+        rule.setContent { AppTheme { HabitApp() } }; rule.waitForIdle()
+        tab("Inspiration"); val start = tabTop()
+        rule.runOnIdle { Ui.scroll?.dispatchRawDelta(40f) }; rule.waitForIdle()
+        assertEquals("tabs schuiven mee", start - 40f, tabTop(), 1.5f)
+        // en weer aan: meteen vast
+        rule.runOnIdle { TopPin.set(app, true) }; rule.waitForIdle()
+        rule.runOnIdle { Ui.scroll?.dispatchRawDelta(-9999f) }; rule.waitForIdle(); val top = tabTop()
+        for (k in 1..6) { rule.runOnIdle { Ui.scroll?.dispatchRawDelta(60f) }; rule.waitForIdle(); assertEquals(top, tabTop(), 1.5f) }
+    }
+
+    /** 30 dec: de zoekrij scrolt mee, maar blijft staan zolang er tekst in de zoekbalk staat. */
+    @Test fun zoekrij_scroltMee_behalveTijdensZoeken() {
+        manyHabits()
+        rule.setContent { AppTheme { HabitApp() } }; rule.waitForIdle()
+        tab("Habits"); val start = fieldTop()
+        rule.runOnIdle { Ui.scroll?.dispatchRawDelta(30f) }; rule.waitForIdle()
+        assertEquals("zonder tekst scrolt de zoekbalk mee", start - 30f, fieldTop(), 1.5f)
+        rule.runOnIdle { Ui.scroll?.dispatchRawDelta(-9999f) }; rule.waitForIdle()
+        rule.onNodeWithTag("habits-zoekveld").performTextInput("routine"); rule.waitForIdle(); rule.mainClock.advanceTimeBy(800)
+        rule.runOnIdle { Ui.scroll?.dispatchRawDelta(400f) }; rule.waitForIdle(); val held = fieldTop()
+        rule.runOnIdle { Ui.scroll?.dispatchRawDelta(200f) }; rule.waitForIdle()
+        assertEquals("met tekst blijft de zoekbalk staan", held, fieldTop(), 1.5f)
+        assert(held >= tabTop()) { "zoekbalk onder de tabs" }
+    }
+
+    /** 30 dec: het springen stopt precies op de plek en schuift daarna niet meer door. */
+    @Test fun sprong_stoptPrecies_zonderNaschuiven() {
+        manyHabits()
+        rule.setContent { AppTheme { HabitApp() } }; rule.waitForIdle()
+        tab("Habits")
+        rule.onNodeWithTag("habits-zoekveld").performTextInput("Zebra"); rule.waitForIdle(); rule.mainClock.advanceTimeBy(800)
+        rule.mainClock.autoAdvance = false
+        rule.onAllNodesWithTag("treffer").onFirst().performClick()
+        repeat(90) { rule.mainClock.advanceTimeByFrame() }        // 1,5 s: wachten, schuiven en opveren
+        fun top() = rule.onAllNodesWithTag("habitkaart").fetchSemanticsNodes().map { it.boundsInRoot.top }.filter { it > 0f }.minOrNull() ?: Float.NaN
+        val scroll0 = Ui.scroll!!.value; val t0 = top()
+        repeat(30) { rule.mainClock.advanceTimeByFrame() }
+        rule.mainClock.autoAdvance = true
+        assertEquals("niet meer geschoven", scroll0, Ui.scroll!!.value)
+        assertEquals("kaart staat stil", t0, top(), .5f)
+    }
+
+    /** 30 dec: een nieuwe gebruiker en Alles wissen geven het standaardlettertype; een bewaard handschrift blijft. */
+    @Test fun lettertype_standaardBijNieuwEnNaWissen() {
+        assertEquals(DayFonts.STANDARD, db.settings.dayFont)
+        db.settings.dayFont = DayFonts.HAND; AppStore.save(); AppStore.resetForTests(app)
+        assertEquals("bewaard handschrift blijft", DayFonts.HAND, db.settings.dayFont)
+        AppStore.resetAll()
+        assertEquals("na Alles wissen", DayFonts.STANDARD, AppStore.dbRaw.settings.dayFont)
     }
 }
