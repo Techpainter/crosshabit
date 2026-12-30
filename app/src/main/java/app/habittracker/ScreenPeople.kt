@@ -281,8 +281,9 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
                     Box(Modifier.size(52.dp).clip(CircleShape).innerShadowCircle(p.dark).clickable(role = Role.Button, onClickLabel = tr("person_icon_pick_description")) { picking = true }
                         .semantics { contentDescription = tr("person_icon_pick_description") }.testTag("bewerk-avatar"), contentAlignment = Alignment.Center) { PersonAvatar(person, db.lang, 52.dp) }
                 }) { name, role ->
+                val key = person.key      // vóór het bewaren: de meegeleverde achtergronden horen bij de bekende persoon
                 db.setPersonNameAndRole(person.id, name, role)
-                edit.apply(ctx, person.id)
+                edit.apply(ctx, person.id, key)
                 Ui.commit(ctx); onEditDone()
             }
             if (picking) PersonAvatarSheet(person) { picking = false }
@@ -598,9 +599,12 @@ object PersonJump {
 class PersonPhotoEdit {
     var avatar by mutableStateOf<android.graphics.Bitmap?>(null); var avatarGone by mutableStateOf(false)
     val bg = mutableStateMapOf<Int, android.graphics.Bitmap?>()                 // null = weg
-    fun apply(ctx: android.content.Context, id: String) {
+    /** 30 dec: bij een bekend persoon: meegeleverde foto in dit vakje weggehaald (true) of teruggezet (false) */
+    val hidden = mutableStateMapOf<Int, Boolean>()
+    fun apply(ctx: android.content.Context, id: String, key: String?) {
         avatar?.let { OwnAvatars.save(ctx, id, it); AppStore.dbRaw.setPersonIconFirst(id, false) } ?: run { if (avatarGone) OwnAvatars.remove(ctx, id) }
         for ((k, b) in bg) if (b == null) Backdrop.removeOwn(ctx, id, k) else Backdrop.saveOwn(ctx, id, k, b)
+        if (key != null) for ((k, h) in hidden) Backdrop.setHidden(ctx, key, k, h)
     }
 }
 
@@ -644,30 +648,51 @@ class PersonPhotoEdit {
     Column(Modifier.fillMaxWidth().testTag("achtergrond-rij")) {
         Muted(tr("bg_hint_person"), 12.sp, Modifier.padding(bottom = 6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 30 dec (Techpainter): het beeld dat nu als achtergrond staat (als je vandaag als deze persoon leeft) met een groene rand en "nu"
+            val minute = rememberMinute()
+            val nowPath = remember(minute, Backdrop.version, AppStore.version) { Backdrop.current(ctx, minute) }
+            val live = db.overridePerson(today())?.id == person.id
             for (k in 0..3) {
                 val label = tr("photo_0", k + 1)
                 val pending = edit.bg.containsKey(k); val b = edit.bg[k]
-                val has = if (pending) b != null else Backdrop.hasOwn(ctx, person.id, k)
+                val ownNow = if (pending) b != null else Backdrop.hasOwn(ctx, person.id, k)
+                val fam = Backdrop.famousAt(person, k)
+                val famShown = fam != null && !ownNow && !(edit.hidden[k] ?: Backdrop.isHidden(ctx, person.key!!, k))
+                val has = ownNow || famShown
+                val path = if (b != null) null else if (ownNow) Backdrop.ownFile(ctx, person.id, k).path else if (famShown) fam else null
+                val isNow = live && path != null && path == nowPath && edit.bg.isEmpty() && edit.hidden.isEmpty()
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.fillMaxWidth().aspectRatio(1080f / 2400f).clip(RoundedCornerShape(8.dp)).background(p.chipBg)
+                        .border(if (isNow) 2.dp else 0.dp, if (isNow) p.sage else Color.Transparent, RoundedCornerShape(8.dp))
                         .clickable(role = Role.Button) { target = k; pick() }
                         .semantics { contentDescription = tr(if (has) "bg_slot_edit_0" else "bg_slot_pick_0", label) }.testTag("achtergrond-vak-$k"), contentAlignment = Alignment.Center) {
                         if (b != null) androidx.compose.foundation.Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                        else if (has) PhotoThumb(Backdrop.ownFile(ctx, person.id, k).path, false, 200.dp, Modifier.fillMaxSize())
+                        else if (path != null) PhotoThumb(path, false, 200.dp, Modifier.fillMaxSize())
                         else Text("+", color = p.muted, fontSize = 22.sp)
                     }
-                    Text(label, color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
-                    if (has) Text(tr("bg_slot_remove"), color = p.remove, fontSize = 12.sp, modifier = Modifier.clickable(role = Role.Button) { edit.bg[k] = null }
-                        .semantics { contentDescription = tr("bg_slot_remove_0", label) }.padding(4.dp))
+                    if (isNow) Text(tr("daypart_now"), color = p.ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
+                    else Text(label, color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                    if (has) Text(tr("bg_slot_remove"), color = p.remove, fontSize = 12.sp, modifier = Modifier.clickable(role = Role.Button) {
+                            if (ownNow) edit.bg[k] = null
+                            if (fam != null) edit.hidden[k] = true            // weg is weg: ook de meegeleverde foto komt niet terug in dit vakje
+                        }
+                        .semantics { contentDescription = tr("bg_slot_remove_0", label) }.padding(4.dp).testTag("achtergrond-weg-$k"))
                 }
             }
         }
         // één foto voor alle vier, of alles weg (gelijk aan web)
-        val anyBg = (0..3).any { k -> if (edit.bg.containsKey(k)) edit.bg[k] != null else Backdrop.hasOwn(ctx, person.id, k) }
+        fun ownAt(k: Int) = if (edit.bg.containsKey(k)) edit.bg[k] != null else Backdrop.hasOwn(ctx, person.id, k)
+        fun famHidden(k: Int) = edit.hidden[k] ?: (person.key?.let { Backdrop.isHidden(ctx, it, k) } ?: false)
+        val anyBg = (0..3).any { k -> ownAt(k) || (Backdrop.famousAt(person, k) != null && !famHidden(k)) }
+        // 30 dec: bij een bekend persoon de meegeleverde foto's terugzetten (eigen foto's in die vakjes gaan dan weg)
+        val canRestore = (0..3).any { k -> Backdrop.famousAt(person, k) != null && (famHidden(k) || ownAt(k)) }
         // 22 dec (wens van Techpainter): compacte knoppen op één regel; past het niet naast elkaar, dan onder elkaar
         androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Btn(tr("bg_one_for_all"), small = true, modifier = Modifier.testTag("achtergrond-alle")) { target = 4; pick() }
-            if (anyBg) Btn(tr("bg_remove_all"), small = true, modifier = Modifier.testTag("achtergrond-alles-weg")) { for (k in 0..3) edit.bg[k] = null }
+            if (anyBg) Btn(tr("bg_remove_all"), small = true, modifier = Modifier.testTag("achtergrond-alles-weg")) {
+                for (k in 0..3) { edit.bg[k] = null; if (Backdrop.famousAt(person, k) != null) edit.hidden[k] = true } }
+            if (canRestore) Btn(tr("bg_restore_famous"), small = true, modifier = Modifier.testTag("achtergrond-terug")) {
+                for (k in 0..3) if (Backdrop.famousAt(person, k) != null) { edit.bg[k] = null; edit.hidden[k] = false } }
         }
     }
     } }

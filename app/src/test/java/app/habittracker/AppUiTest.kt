@@ -444,6 +444,31 @@ class AppUiTest {
         rule.onNodeWithTag("avatar-venster").assertExists(); rule.onNodeWithTag("tab-emoji").assertExists()
     }
 
+    /** 30 dec (Techpainter): bij een bekend persoon staan de meegeleverde achtergronden in de vakjes; weghalen ontkoppelt echt, terugzetten kan. */
+    @Test @Config(qualifiers = "w400dp-h860dp-xhdpi")
+    fun p514_achtergrondkiezer_bekendPersoon() {
+        val darwin = db.sortedPersons(db.persons.toList()).first()      // de bovenste kaart (een bekend persoon)
+        val n = FAMOUS_BG.getValue(darwin.key!!).size
+        assertEquals(n, Backdrop.rowFor(app, darwin).size)
+        show(); tab("Inspiratie")
+        fun edit() {
+            rule.onAllNodesWithTag("persoon-kop").onFirst().performTouchInput { swipeRight(startX = centerX, endX = centerX + 500f) }; rule.waitForIdle()
+            rule.onNodeWithTag("avatar-achtergrond-uitklap").performScrollTo().performClick(); rule.waitForIdle()
+        }
+        edit()
+        for (k in 0 until n) rule.onNodeWithTag("achtergrond-weg-$k", useUnmergedTree = true).assertExists()       // elk vakje met een foto heeft Weg
+        rule.onNodeWithTag("achtergrond-rij").performScrollTo(); shot("p514-achtergrondkiezer-bekend")
+        rule.onNodeWithTag("achtergrond-weg-0", useUnmergedTree = true).performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("achtergrond-weg-0", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag("persoon-bevestigen").performScrollTo().performClick(); rule.waitForIdle()
+        val row = Backdrop.rowFor(app, darwin)
+        assertEquals("een foto minder", n - 1, row.size); assertFalse("de eerste is echt weg", Backdrop.famousAt(darwin, 0) in row)
+        // terugzetten
+        edit(); rule.onNodeWithTag("achtergrond-terug").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("persoon-bevestigen").performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals(n, Backdrop.rowFor(app, darwin).size)
+    }
+
     /** 5.13 (wens van Techpainter): een lokale agenda als .ics-bestand (bijvoorbeeld Fossify) staat in Dag, ook zonder toegang tot de agenda van Android. */
     @Test fun p513_agenda_icsBestand_inDag() {
         val d = today.replace("-", "")

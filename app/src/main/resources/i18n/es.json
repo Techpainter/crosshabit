@@ -1173,5 +1173,6 @@
  "in_list": "Añadido",
  "already_present": "Añadido",
  "sticky_top": "Fijar pestañas y parte superior",
- "sticky_top_hint": "Activado: la fecha, la cita y las pestañas se quedan arriba al desplazarte. Desactivado: todo se desplaza y tienes más espacio."
+ "sticky_top_hint": "Activado: la fecha, la cita y las pestañas se quedan arriba al desplazarte. Desactivado: todo se desplaza y tienes más espacio.",
+ "bg_restore_famous": "Restaurar las fotos incluidas"
 }

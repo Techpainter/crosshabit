@@ -1173,5 +1173,6 @@
  "in_list": "Added",
  "already_present": "Added",
  "sticky_top": "Pin tabs and top bar",
- "sticky_top_hint": "On: the date, quote and tabs stay at the top while you scroll. Off: everything scrolls along, so you have more room."
+ "sticky_top_hint": "On: the date, quote and tabs stay at the top while you scroll. Off: everything scrolls along, so you have more room.",
+ "bg_restore_famous": "Restore included photos"
 }

@@ -1173,5 +1173,6 @@
  "in_list": "Hinzugefügt",
  "already_present": "Hinzugefügt",
  "sticky_top": "Tabs und Kopfzeile fixieren",
- "sticky_top_hint": "An: Datum, Zitat und Tabs bleiben beim Scrollen oben. Aus: alles scrollt mit, so hast du mehr Platz."
+ "sticky_top_hint": "An: Datum, Zitat und Tabs bleiben beim Scrollen oben. Aus: alles scrollt mit, so hast du mehr Platz.",
+ "bg_restore_famous": "Mitgelieferte Fotos wiederherstellen"
 }

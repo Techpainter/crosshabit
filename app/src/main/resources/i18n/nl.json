@@ -1173,5 +1173,6 @@
  "in_list": "Toegevoegd",
  "already_present": "Toegevoegd",
  "sticky_top": "Tabs en bovenkant vastzetten",
- "sticky_top_hint": "Aan: datum, quote en tabs blijven bovenaan als je scrolt. Uit: alles scrolt mee, zodat je meer ruimte hebt."
+ "sticky_top_hint": "Aan: datum, quote en tabs blijven bovenaan als je scrolt. Uit: alles scrolt mee, zodat je meer ruimte hebt.",
+ "bg_restore_famous": "Meegeleverde foto's terugzetten"
 }

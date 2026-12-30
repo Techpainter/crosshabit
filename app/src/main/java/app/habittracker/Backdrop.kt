@@ -112,14 +112,27 @@ object Backdrop {
     }
     fun removeOwn(ctx: Context, owner: String, slot: Int) { ownFile(ctx, owner, slot).delete(); Images.drop(ownFile(ctx, owner, slot).path); version++ }
     /** Opnieuw beginnen: alle eigen achtergronden weg. */
-    fun removeEverything(ctx: Context) { dir(ctx).listFiles()?.forEach { it.delete() }; Images.clear(); version++ }
+    fun removeEverything(ctx: Context) { dir(ctx).listFiles()?.forEach { it.delete() }; prefs(ctx).edit().remove(HIDDEN).apply(); Images.clear(); version++ }
     fun removeAllOwn(ctx: Context, owner: String) { for (k in 0..3) ownFile(ctx, owner, k).delete(); Images.clear(); version++ }
 
-    /** Beelden voor deze persoon (bekend: asset-paden; eigen: bestanden), in vaste volgorde. */
+    /* 30 dec (Techpainter: in Persoon bewerken ontbraken de foto's van een bekend persoon): bij een bekend persoon staan de meegeleverde
+       foto's in de vier vakjes. Een eigen foto in een vakje gaat voor; een meegeleverde foto weghalen bewaart dat op dit toestel. */
+    private const val HIDDEN = "bg-hidden"
+    private fun hidden(ctx: Context): Set<String> = prefs(ctx).getStringSet(HIDDEN, emptySet()) ?: emptySet()
+    fun isHidden(ctx: Context, key: String, slot: Int) = "$key:$slot" in hidden(ctx)
+    fun setHidden(ctx: Context, key: String, slot: Int, on: Boolean) {
+        val now = hidden(ctx).toMutableSet(); if (on) now += "$key:$slot" else now -= "$key:$slot"
+        prefs(ctx).edit().putStringSet(HIDDEN, now).apply(); version++
+    }
+    /** de meegeleverde foto voor vakje [slot] van een bekend persoon (ook als hij weggehaald is), of null */
+    fun famousAt(p: Person, slot: Int): String? = p.key?.let { FAMOUS_BG[it] }?.getOrNull(slot)?.let { "asset:backgrounds/$it" }
+    /** Beelden voor deze persoon in vaste volgorde: per vakje de eigen foto, anders (bij een bekend persoon) de meegeleverde, tenzij weggehaald. */
     fun rowFor(ctx: Context, p: Person): List<String> {
-        val fam = p.key?.let { FAMOUS_BG[it] }
-        if (fam != null) return fam.map { "asset:backgrounds/$it" }
-        return ownSlots(ctx, p.id).map { ownFile(ctx, p.id, it).path }
+        val own = ownSlots(ctx, p.id).toSet()
+        return (0..3).mapNotNull { k ->
+            if (hasOwn(ctx, p.id, k)) (if (k in own) ownFile(ctx, p.id, k).path else null)
+            else famousAt(p, k)?.takeIf { !isHidden(ctx, p.key!!, k) }
+        }
     }
     /** Het beeld nu: persoon die je vandaag bent, anders de app-achtergrond, anders null. */
     fun current(ctx: Context, minute: Int): String? {
