@@ -3,6 +3,7 @@ package app.habittracker
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -46,7 +47,7 @@ import androidx.compose.ui.unit.sp
     }
 }
 
-@Composable fun BottomSheet(tag: String, title: String, onDismiss: () -> Unit, locked: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+@Composable fun BottomSheet(tag: String, title: String, onDismiss: () -> Unit, locked: Boolean = false, compact: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPal.current; val reduced = rememberReducedMotion()
     val dismiss by rememberUpdatedState { if (!locked) onDismiss() }
     androidx.activity.compose.BackHandler { dismiss() }
@@ -61,9 +62,11 @@ import androidx.compose.ui.unit.sp
             .pointerInput(Unit) { detectTapGestures { } }               // tikken op het blad zelf sluit het niet
             .semantics { paneTitle = title }
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 16.dp).testTag(tag)) {
+            // 30 dec: past het blad toch niet boven het toetsenbord, dan kun je erin scrollen in plaats van dat de bovenkant wegvalt
+            .then(if (compact) Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier)
+            .padding(start = 20.dp, end = 20.dp, top = if (compact) 8.dp else 10.dp, bottom = if (compact) 12.dp else 16.dp).testTag(tag)) {
             Box(Modifier.align(Alignment.CenterHorizontally).size(40.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(p.line))
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
             content()
         }
     }

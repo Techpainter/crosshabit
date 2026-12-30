@@ -480,21 +480,22 @@ fun oldestLabel(date: String, now: String): String {
             Ui.fb = tr("reset_done")          // na de reset: in de (nieuwe) taal van de telefoon
         }
     }
-    BottomSheet("reset-vraag", tr("reset_title"), onClose) {
-        SheetTitle(tr("reset_title"), p.remove)
-        Muted(tr("reset_intro"), 15.sp, Modifier.padding(bottom = 6.dp))
+    // 30 dec (wens van Techpainter): compacter, zodat alles met de knop Wissen boven het toetsenbord past (zelfde opbouw en stijl)
+    BottomSheet("reset-vraag", tr("reset_title"), onClose, compact = true) {
+        SheetTitle(tr("reset_title"), p.remove, size = 18)
+        Muted(tr("reset_intro"), 14.sp, Modifier.padding(bottom = 4.dp))
         listOf("reset_list_1", "reset_list_2", "reset_list_3").forEach { k ->
-            Row(Modifier.padding(start = 4.dp, bottom = 2.dp)) { Body("•", 15.sp); Body(tr(k), 15.sp, modifier = Modifier.padding(start = 8.dp)) }
+            Row(Modifier.padding(start = 4.dp)) { Body("•", 14.sp); Body(tr(k), 14.sp, modifier = Modifier.padding(start = 8.dp)) }
         }
-        Body(tr("reset_type_label"), 14.sp, FontWeight.SemiBold, Modifier.padding(top = 10.dp, bottom = 6.dp))
+        Body(tr("reset_type_label"), 14.sp, FontWeight.SemiBold, Modifier.padding(top = 8.dp, bottom = 4.dp))
         OutlinedTextField(typed, { typed = it.take(20) }, Modifier.fillMaxWidth().focusRequester(focus).testTag("reset-invoer"), singleLine = true,
             placeholder = { Text("RESET") },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { go() }), shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc))
-        Text(tr("reset_warn"), color = p.remove, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp, bottom = 12.dp))
+        Text(tr("reset_warn"), color = p.remove, fontSize = 13.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp, bottom = 8.dp))
         WideBtn(tr("export_first"), Modifier.testTag("reset-exporteren")) { onClose(); DataFlow.startExport() }
-        SheetGap(8.dp)
+        SheetGap(6.dp)
         Row2 {
             Btn(tr("cancel_short"), modifier = Modifier.weight(1f)) { onClose() }
             WideBtn(tr("reset_button"), Modifier.weight(1f).testTag("reset-ja"), enabled = ok, fill = true) { go() }

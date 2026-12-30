@@ -126,4 +126,25 @@ class PlakTest {
         AppStore.resetAll()
         assertEquals("na Alles wissen", DayFonts.STANDARD, AppStore.dbRaw.settings.dayFont)
     }
+
+    /** 30 dec: Alles wissen past met de knop Wissen boven een geopend toetsenbord (hier: een scherm van 420 hoog). */
+    @Test @Config(qualifiers = "w390dp-h420dp-xhdpi")
+    fun allesWissen_pastBovenToetsenbord() {
+        SettingsGroups.allOpen = true
+        rule.setContent { AppTheme { HabitApp() } }; rule.waitForIdle()
+        rule.onAllNodesWithContentDescription("Settings").onFirst().performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("reset-knop").performScrollTo().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(400)
+        val h = rule.activity.window.decorView.height.toFloat()
+        // niet afgeknipt gemeten: de echte plek, ook als iets buiten het scherm valt
+        val sheetTop = rule.onNodeWithTag("reset-vraag").fetchSemanticsNode().positionInRoot.y
+        val ja = rule.onNodeWithTag("reset-ja").fetchSemanticsNode().let { it.positionInRoot.y + it.size.height }
+        assert(sheetTop > 0f) { "het blad past, met ruimte erboven: $sheetTop" }
+        val jaH = rule.onNodeWithTag("reset-ja").fetchSemanticsNode().size.height
+        assert(jaH >= with(rule.density) { 40.dp.toPx() }) { "knop Wissen op volle hoogte (niet platgedrukt): $jaH" }
+        assert(ja <= h + .5f) { "knop Wissen in beeld: $ja > $h" }
+        val sheetBottom = rule.onNodeWithTag("reset-vraag").fetchSemanticsNode().let { it.positionInRoot.y + it.size.height }
+        assert(ja <= sheetBottom + .5f) { "knop Wissen valt niet buiten het blad: $ja > $sheetBottom" }
+        val v = rule.activity.window.decorView; val bmp = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888); v.draw(android.graphics.Canvas(bmp))
+        java.io.File(System.getProperty("user.dir"), "build/parity/reset-420.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
 }
