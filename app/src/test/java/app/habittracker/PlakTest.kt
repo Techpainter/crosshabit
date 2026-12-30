@@ -8,6 +8,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -114,6 +116,17 @@ class PlakTest {
         rule.mainClock.autoAdvance = true
         assertEquals("niet meer geschoven", scroll0, Ui.scroll!!.value)
         assertEquals("kaart staat stil", t0, top(), .5f)
+    }
+
+    /** 30 dec (Techpainter): grijze tekst op de foto wordt al bij een middeldonkere foto wit. */
+    @Test fun middeldonkereFoto_tekstWordtWit() {
+        val img0 = Frost.img; val lum0 = Frost.lum; val pct0 = Frost.pct
+        try {
+            Frost.img = androidx.compose.ui.graphics.ImageBitmap(1, 1); Frost.pct = 1f; Frost.lum = .58f
+            assertTrue("middeldonker: wit", Frost.darkPage(LightPal))
+            Frost.lum = .75f
+            assertFalse("licht: gewoon donker", Frost.darkPage(LightPal))
+        } finally { Frost.img = img0; Frost.lum = lum0; Frost.pct = pct0 }
     }
 
     /** 30 dec (Techpainter): een nieuwe gebruiker en Alles wissen geven het handschrift; een bewaarde keuze blijft. */

@@ -252,7 +252,9 @@ object Frost {
      * 22 dec (wens van Techpainter): staat er in licht een foto die (met de gekozen zichtbaarheid) te donker is, dan komt tekst die los op
      * de pagina staat (To-do's, Gedaan, de uitleg onder de lijst) in wit, zodat hij leesbaar blijft.
      */
-    fun darkPage(p: Pal): Boolean = !p.dark && img != null && pct > 0f && (.9f + (lum - .9f) * pct) < .5f
+    // 30 dec (Techpainter): de grijze teksten op de foto worden eerder wit, al bij een middeldonkere foto (was onder .5)
+    fun darkPage(p: Pal): Boolean = !p.dark && img != null && pct > 0f && (.9f + (lum - .9f) * pct) < DARK_PAGE
+    val DARK_PAGE = .64f
     /** 30 dec (Techpainter): het omgekeerde in donker: een lichte foto, waarop lichte tekst slecht leesbaar is */
     fun lightPage(p: Pal): Boolean = p.dark && img != null && pct > 0f && (.15f + (lum - .15f) * pct) > .58f
     /** de foto botst met de tekstkleur van het thema (donkere foto in licht, lichte foto in donker) */

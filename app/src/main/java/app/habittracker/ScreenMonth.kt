@@ -78,8 +78,9 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
     }
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).onGloballyPositioned { header[0] = it }, verticalAlignment = Alignment.CenterVertically) {
         NavBtn("‹", tr("previous_month"), true) { off-- }
-        Text(first.format(DateTimeFormatter.ofPattern("MMMM yyyy", loc)).replaceFirstChar { it.titlecase(loc) }, color = p.ink, fontSize = 16.sp,
-            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+        // 30 dec (Techpainter): maand en jaar staan direct op de foto en worden wit als die te donker is
+        Text(first.format(DateTimeFormatter.ofPattern("MMMM yyyy", loc)).replaceFirstChar { it.titlecase(loc) }, color = photoText(p.ink, strong = true), fontSize = 16.sp,
+            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, style = photoShadow(), modifier = Modifier.weight(1f).testTag("maandtitel"))
         NavBtn("›", tr("next_month"), off < 0) { if (off < 0) off++ }
     }
     // 5.3: zoekbalk (zoals bij Inspiratie) met het filter ernaast. Bij zoeken schuift het veld omhoog, maar maand en jaar blijven in beeld.
