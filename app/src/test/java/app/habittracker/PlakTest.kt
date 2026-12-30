@@ -139,6 +139,18 @@ class PlakTest {
         assert(worst <= 2) { "geen stilstand halverwege: $s" }
     }
 
+    /** 30 dec (Techpainter): de zichtbaarheid van de foto aanpassen verandert het wazige glas achter de tabs meteen (niet een seconde later). */
+    @Test fun zichtbaarheidFoto_glasVolgtMeteen() {
+        val darwin = db.persons.first { it.key == "darwin" }
+        db.settings.bgImage = 100; db.startOverride(darwin.id, today()); AppStore.save()
+        rule.setContent { AppTheme { HabitApp() } }
+        rule.waitUntil(5000) { Frost.img != null }
+        rule.waitUntil(8000) { Frost.pct > .99f }
+        rule.runOnIdle { AppStore.db.settings.bgImage = 40; Ui.commit(app) }
+        rule.mainClock.advanceTimeBy(100); rule.waitForIdle()      // de oude overgang duurde 2,5 s
+        assertEquals("meteen mee", .4f, Frost.pct, .01f)
+    }
+
     /** 30 dec (Techpainter): grijze tekst op de foto wordt al bij een middeldonkere foto wit. */
     @Test fun middeldonkereFoto_tekstWordtWit() {
         val img0 = Frost.img; val lum0 = Frost.lum; val pct0 = Frost.pct

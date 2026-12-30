@@ -220,9 +220,11 @@ object Images {
         Frost.swap(Frost.make(b), Frost.make(b, cards = true))
         if (Frost.mix < 1f) androidx.compose.animation.core.Animatable(0f).animateTo(1f, tween(if (reduced) 150 else 2500)) { Frost.mix = value }
     }
-    val shown by androidx.compose.animation.core.animateFloatAsState(if (path != null && img != null) pct / 100f else 0f,
+    // 30 dec (Techpainter: de wazige foto achter de tabs liep een seconde achter op de schuifregelaar): alleen het verschijnen en verdwijnen
+    // van een foto vaagt rustig; de zichtbaarheid uit Instellingen volgt de regelaar meteen, net als de foto zelf
+    val present by androidx.compose.animation.core.animateFloatAsState(if (path != null && img != null) 1f else 0f,
         tween(if (reduced) 150 else 2500), label = "achtergrond-glas")
-    val nowPct = shown; androidx.compose.runtime.SideEffect { Frost.pct = nowPct }      // gelezen in de compositie, zodat elke stap van het vervagen doorkomt
+    val nowPct = present * pct / 100f; androidx.compose.runtime.SideEffect { Frost.pct = nowPct }      // gelezen in de compositie, zodat elke stap doorkomt
     Crossfade(img, animationSpec = tween(if (reduced) 150 else 2500), label = "achtergrond") { b ->
         if (b != null) Image(b, null, Modifier.fillMaxSize().alpha(pct / 100f).testTag("achtergrond"), contentScale = ContentScale.Crop)
         else Box(Modifier.fillMaxSize())
