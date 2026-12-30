@@ -388,7 +388,7 @@ const val PERSON_HABIT_SP = 14.5f
     LaunchedEffect(inLibrary) {
         if (inLibrary && !was && !reduce) {
             launch { badge.animateTo(1f, androidx.compose.animation.core.keyframes { durationMillis = LIB_ANIM_MS; 1.35f at (LIB_ANIM_MS * .35f).toInt(); .94f at (LIB_ANIM_MS * .7f).toInt() }) }
-            launch { rays.snapTo(0f); rays.animateTo(1f, androidx.compose.animation.core.tween(520)) }
+            launch { rays.snapTo(0f); rays.animateTo(1f, androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) }      // 30 dec (Techpainter): langer
             write.snapTo(0f); kotlinx.coroutines.delay(120); write.animateTo(1f, androidx.compose.animation.core.tween(520, easing = androidx.compose.animation.core.CubicBezierEasing(.45f, 0f, .25f, 1f)))
         } else write.snapTo(if (inLibrary) 1f else 0f)
         was = inLibrary
@@ -414,7 +414,7 @@ const val PERSON_HABIT_SP = 14.5f
             // 30 dec (wens van Techpainter): bij het toevoegen groene streepjes rond het rondje, net als bij afvinken in Dag
             val rs = rays.value
             if (rs < 1f) for (k in 0 until 8) {
-                val ang = Math.toRadians(k * 45.0 + 22.5); val r1 = 6.3f * u * 1.25f * (1.1f + .55f * rs); val r2 = r1 + 4.dp.toPx() * (1 - rs)
+                val ang = Math.toRadians(k * 45.0 + 22.5); val r1 = 6.3f * u * 1.25f * (1.1f + .9f * rs); val r2 = r1 + 6.dp.toPx() * (1 - rs)
                 drawLine(plan.copy(alpha = 1 - rs), c + androidx.compose.ui.geometry.Offset((kotlin.math.cos(ang) * r1).toFloat(), (kotlin.math.sin(ang) * r1).toFloat()),
                     c + androidx.compose.ui.geometry.Offset((kotlin.math.cos(ang) * r2).toFloat(), (kotlin.math.sin(ang) * r2).toFloat()), 2.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
             }
