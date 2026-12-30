@@ -431,7 +431,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                                         val t = Planner.shownTime(AppStore.rt, on, sl.habit.id, sl.time, db) ?: sl.time ?: ""
                                         add(TimedEntry.Hab(sl, t, minOf(t) - if (on < date) 1440 else 0))
                                     }
-                                    for (t in tasks) if (t.dueTime != null && Ui.taskEdit != t.id) add(TimedEntry.Todo(t, minOf(t.dueTime)))
+                                    for (t in tasks) if (t.dueTime != null) add(TimedEntry.Todo(t, minOf(t.dueTime)))      // 30 dec: ook tijdens bewerken op zijn plek
                                     for (a in timedAgenda) add(TimedEntry.Ag(a, minOf(a.start)))
                                 }.sortedBy { it.min }
                                 val nowMin = rememberMinute()

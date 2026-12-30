@@ -112,7 +112,8 @@ fun taskProblemText(problem: String?): String? = when (problem) {
         Box(Modifier.padding(end = 8.dp)) { AddTaskButton { if (!db.settings.tasksOpen) { db.settings.tasksOpen = true; Ui.commit(ctx) }; Ui.taskEdit = "new" } }
     }
     // 5.13 (gelijk aan web, 19 dec): to-do's met een tijd staan tussen de geplande habits; hier alleen die zonder tijd (en een to-do die je bewerkt)
-    if (open) tasks.filter { it.dueTime == null || Ui.taskEdit == it.id }.forEach { task ->
+    // 30 dec (wens van Techpainter): een to-do met een tijd bewerk je op zijn eigen plek tussen de geplande habits
+    if (open) tasks.filter { it.dueTime == null }.forEach { task ->
         val i = loose.indexOf(task)
         key(task.id) {
             if (Ui.taskEdit == task.id) TaskEditor(task, date)
@@ -302,10 +303,12 @@ val UNARCHIVE = listOf("M3.5 4.5h17v4.5h-17z", "M5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h1
         }
         Unit
     }
-    SwipeCard(null, { remove() }, Modifier.semantics { customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction(tr("delete_0", task.text)) { remove(); true }) }.testTag("geplande-taak-veeg"),
+    // 30 dec (wens van Techpainter): bewerken op de plek zelf (tik op de tekst of naar rechts vegen)
+    if (Ui.taskEdit == task.id) { Box(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) { TaskEditor(task, date) }; return }
+    SwipeCard({ Ui.taskEdit = task.id }, { remove() }, Modifier.semantics { customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction(tr("delete_0", task.text)) { remove(); true }) }.testTag("geplande-taak-veeg"),
         deleteLabel = tr("delete_0", task.text), deleteText = tr("delete"), radius = 0.dp, bottomGap = 0.dp) {
     CheckCard(task.text, task.done, canCheck = date == now, style = CardStyle.Plain, small = true      /* 22 dec (Techpainter): met hetzelfde verloop als de habits */, iconSlot = iconSlot      /* 22 dec: de naam op één lijn met de habits en afspraken */, modifier = Modifier.testTag("geplande-taak"),
-        onNameClick = { Ui.taskEdit = task.id; db.settings.tasksOpen = true; Ui.commit(ctx) }, nameLabel = tr("edit"),
+        onNameClick = { Ui.taskEdit = task.id; Ui.commit(ctx) }, nameLabel = tr("edit"),
         onToggle = { db.toggleTask(task.id, now) }, onToggled = { nowDone -> DoneMove.moved(scope, "$date|task:${task.id}", nowDone, reduced); Ui.commit(ctx) }) {
         TaskDeadline(task)
         RowChip(tr("chip_todo"))
