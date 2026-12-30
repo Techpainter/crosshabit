@@ -151,6 +151,20 @@ class PlakTest {
         assertEquals("meteen mee", .4f, Frost.pct, .01f)
     }
 
+    /** 31 dec (Techpainter): een groep in Dag verslepen begint al na kort vasthouden (niet pas na de lange systeemwachttijd). */
+    @Test fun groepVerslepen_kortVasthoudenIsGenoeg() {
+        rule.setContent { AppTheme { HabitApp() } }; rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        val kop = rule.onAllNodesWithText("To-do's").onFirst()
+        kop.performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(BLOCK_HOLD_MS + 50)
+        val started = Ui.dragTarget != null
+        kop.performTouchInput { up() }
+        rule.mainClock.autoAdvance = true; rule.waitForIdle()
+        assertTrue("slepen begonnen na ${BLOCK_HOLD_MS + 50} ms", started)
+        assertEquals("na loslaten niet meer aan het slepen", null, Ui.dragTarget)
+    }
+
     /** 30 dec (Techpainter): grijze tekst op de foto wordt al bij een middeldonkere foto wit. */
     @Test fun middeldonkereFoto_tekstWordtWit() {
         val img0 = Frost.img; val lum0 = Frost.lum; val pct0 = Frost.pct

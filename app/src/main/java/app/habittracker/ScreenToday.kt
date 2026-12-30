@@ -86,7 +86,7 @@ import kotlin.math.sin
  * Geeft de plek van de vinger in schermcoördinaten door (niet een verschuiving): die klopt ook als de lijst intussen meescrolt.
  * De terugroepfuncties zijn altijd de nieuwste (geen verouderde lijsten na een eerdere verplaatsing).
  */
-fun Modifier.liftDrag(key: Any?, onStart: (Float) -> Unit, onMove: (Float) -> Unit, onEnd: () -> Unit, onCancel: () -> Unit): Modifier = composed {
+fun Modifier.liftDrag(key: Any?, onStart: (Float) -> Unit, onMove: (Float) -> Unit, onEnd: () -> Unit, onCancel: () -> Unit, holdMs: Long? = null): Modifier = composed {
     val start by rememberUpdatedState(onStart); val move by rememberUpdatedState(onMove)
     val end by rememberUpdatedState(onEnd); val cancel by rememberUpdatedState(onCancel)
     val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
@@ -94,7 +94,22 @@ fun Modifier.liftDrag(key: Any?, onStart: (Float) -> Unit, onMove: (Float) -> Un
     onGloballyPositioned { coords[0] = it }.pointerInput(key) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            val lp = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+            val lp = if (holdMs == null) awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture else {
+                // 31 dec (Techpainter: een groep verslepen vroeg te lang indrukken): een kortere, vaste wachttijd, los van de systeeminstelling;
+                // bewegen (scrollen), loslaten of een ander gebaar dat de aanraking overneemt, breekt het af
+                var last = down
+                val early = withTimeoutOrNull(holdMs) {
+                    while (true) {
+                        val ev = awaitPointerEvent()
+                        val ch = ev.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull true
+                        if (!ch.pressed || ch.isConsumed || (ch.position - down.position).getDistance() > viewConfiguration.touchSlop) return@withTimeoutOrNull true
+                        last = ch
+                    }
+                    @Suppress("UNREACHABLE_CODE") true
+                }
+                if (early != null) return@awaitEachGesture
+                last
+            }
             start(rootY(lp.position))
             var ended = false
             try {
@@ -109,6 +124,9 @@ fun Modifier.liftDrag(key: Any?, onStart: (Float) -> Unit, onMove: (Float) -> Un
         }
     }
 }
+
+/** 31 dec (Techpainter): zo kort hoef je een groep in Dag vast te houden om hem te verslepen (het systeem wacht 400 tot 500 ms, of langer) */
+const val BLOCK_HOLD_MS = 250L
 
 /**
  * Volledige plek van een element op het scherm, ook het deel dat buiten beeld valt. (boundsInRoot() knipt af op het zichtbare deel:
@@ -320,11 +338,11 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     }
     fun move(y: Float) { fingerY = y; Ui.dragTarget = target?.invoke()?.first }
     /** Sleepgebaar: vinger volgen; bij loslaten neerzetten op precies de plek van het lijntje. */
-    fun dragOf(id: String, rect: () -> Rect?, calc: () -> Pair<Int, Float>?, drop: (Int) -> Unit) = Modifier.liftDrag(id,
+    fun dragOf(id: String, rect: () -> Rect?, calc: () -> Pair<Int, Float>?, holdMs: Long? = null, drop: (Int) -> Unit) = Modifier.liftDrag(id,
         onStart = { start(id, it, rect(), calc) }, onMove = { move(it) },
-        onEnd = { calc()?.let { (i, _) -> drop(i) }; reset() }, onCancel = { reset() })
-    /** Sleepgebaar voor een heel blok. */
-    fun blockDrag(b: String) = dragOf("block:$b", { blockRects[b] }, { dropBlock(b) }) { i -> if (i != visible.indexOf(b)) placeBlock(b, i) }
+        onEnd = { calc()?.let { (i, _) -> drop(i) }; reset() }, onCancel = { reset() }, holdMs = holdMs)
+    /** Sleepgebaar voor een heel blok. 31 dec (Techpainter): al na kort vasthouden ([BLOCK_HOLD_MS]). */
+    fun blockDrag(b: String) = dragOf("block:$b", { blockRects[b] }, { dropBlock(b) }, BLOCK_HOLD_MS) { i -> if (i != visible.indexOf(b)) placeBlock(b, i) }
     /** Toegankelijk alternatief voor blokslepen (TalkBack): blok omhoog of omlaag. */
     fun blockActions(b: String, name: String): List<CustomAccessibilityAction> {
         val i = visible.indexOf(b); val out = mutableListOf<CustomAccessibilityAction>()
