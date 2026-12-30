@@ -456,7 +456,9 @@ private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, wid
             leadingIcon = { FilterButton("month") },
             trailingIcon = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (query.isNotEmpty()) Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(role = Role.Button) { onQuery("") }
+                        // 30 dec (wens van Techpainter): het kruisje wist de tekst en sluit het zoeken meteen (geen toetsenbord, geen treffers)
+                        val fm = androidx.compose.ui.platform.LocalFocusManager.current; val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+                    if (query.isNotEmpty()) Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(role = Role.Button) { onQuery(""); fm.clearFocus(force = true); kb?.hide() }
                         .semantics { contentDescription = tr("clear_search") }, contentAlignment = Alignment.Center) { Text("✕", color = p.muted, fontSize = 15.sp) }
                     SpeechMic(query, 60, label) { onQuery(it) }
                 }

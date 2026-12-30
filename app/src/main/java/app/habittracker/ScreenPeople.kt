@@ -504,7 +504,9 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
             leadingIcon = { SvgPaths(SEARCH_ICON, 20.dp, LocalPal.current.muted) },
             trailingIcon = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (query.isNotEmpty()) Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button) { onQuery("") }
+                        // 30 dec (wens van Techpainter): het kruisje wist de tekst en sluit het zoeken meteen (geen toetsenbord, geen treffers)
+                        val fm = androidx.compose.ui.platform.LocalFocusManager.current; val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+                    if (query.isNotEmpty()) Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button) { onQuery(""); fm.clearFocus(force = true); kb?.hide() }
                         .semantics { contentDescription = tr("clear_search") }, contentAlignment = Alignment.Center) { Text("✕", color = LocalPal.current.muted, fontSize = 15.sp) }
                     // 5.13 (gelijk aan web): de microfoon alleen zolang het veld focus heeft of er tekst in staat
                     SpeechMic(query, 60, label) { onQuery(it) }          // 22 dec (wens van Techpainter): de microfoon staat er altijd

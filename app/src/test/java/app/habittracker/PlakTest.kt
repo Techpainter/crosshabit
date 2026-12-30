@@ -16,6 +16,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.getOrNull
 
 /** 22 dec (Techpainter): het vaste blok bovenaan en het springen naar een gevonden habit. */
 @RunWith(RobolectricTestRunner::class)
@@ -146,5 +147,19 @@ class PlakTest {
         assert(ja <= sheetBottom + .5f) { "knop Wissen valt niet buiten het blad: $ja > $sheetBottom" }
         val v = rule.activity.window.decorView; val bmp = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888); v.draw(android.graphics.Canvas(bmp))
         java.io.File(System.getProperty("user.dir"), "build/parity/reset-420.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** 30 dec (Techpainter): het kruisje wist de tekst en sluit het zoeken meteen, in Habits, Inspiratie en Voortgang. */
+    @Test fun kruisje_wistEnSluitZoeken() {
+        rule.setContent { AppTheme { HabitApp() } }; rule.waitForIdle()
+        for ((t, field) in listOf("Habits" to "habits-zoekveld", "Inspiration" to "personen-zoekveld")) {
+            tab(t)
+            rule.onNodeWithTag(field).performClick(); rule.onNodeWithTag(field).performTextInput("wa"); rule.waitForIdle(); rule.mainClock.advanceTimeBy(500)
+            rule.onNodeWithContentDescription("Clear search").performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(500)
+            val n = rule.onNodeWithTag(field).fetchSemanticsNode()
+            assertEquals("$t: leeg", "", n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.EditableText)?.text ?: "")
+            assert(n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Focused) != true) { "$t: niet meer actief" }
+            assert(!Sticky.searchHolds()) { "$t: de zoekrij scrolt weer mee" }
+        }
     }
 }

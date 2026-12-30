@@ -160,7 +160,9 @@ private fun habitCandidates(db: Db): List<PersonSearch.Candidate> {
                 leadingIcon = { FilterButton("insp") },
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (query.isNotEmpty()) Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) { setQuery("") }
+                        // 30 dec (wens van Techpainter): het kruisje wist de tekst en sluit het zoeken meteen (geen toetsenbord, geen treffers)
+                        val fm = androidx.compose.ui.platform.LocalFocusManager.current; val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+                        if (query.isNotEmpty()) Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) { setQuery(""); fm.clearFocus(force = true); kb?.hide() }
                             .semantics { contentDescription = tr("clear_search") }, contentAlignment = Alignment.Center) { Text("✕", color = LocalPal.current.muted, fontSize = 15.sp) }
                         // op een smal scherm alleen de microfoon zolang het veld focus heeft (web: max-width 430)
                         SpeechMic(query, 60, tr("search_or_add_habits")) { setQuery(it) }          // 22 dec (wens van Techpainter): de microfoon staat er altijd
