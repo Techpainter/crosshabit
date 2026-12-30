@@ -316,7 +316,7 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
             }
         }
         Expand(isOpen) { Column {
-            TimedDivider()       // 30 dec (wens van Techpainter): hetzelfde lijntje als tussen de geplande habits in Dag; alleen de kop is horizontaal veegbaar
+            Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))       // dun lijntje: alleen de kop is horizontaal veegbaar (30 dec: weer zoals eerst)
             OvSwitchRow(person)
             Expand(trying) { DayBgRow(person) }                                   // 5.13 (gelijk aan web): de beelden van deze persoon (alleen als Leef als aan staat)
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)) {

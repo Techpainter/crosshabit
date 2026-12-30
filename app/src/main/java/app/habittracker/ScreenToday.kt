@@ -705,7 +705,9 @@ enum class CardStyle { Plain, Framed, Task, Archived }
     val frame = when (style) {
         // 5.13 (gelijk aan web, 20-22 dec): in het kader met tijden heeft elke habit een eigen verloop van boven naar onder;
         // gekleurd over de mapkleur, zonder kleur een grijs verloop over de kaartkleur
-        CardStyle.Plain -> Modifier.background(tint ?: p.surface).background(Brush.verticalGradient(listOf(p.sheenHi, if (tint != null) p.sheenLo else plainLo(p))))
+        // 30 dec (Techpainter): op een foto is het blok zelf de enige laag (net als een kaart in Habits); een regel houdt alleen zijn eigen kleur
+        CardStyle.Plain -> if (p.surface.alpha < .999f) (if (tint != null) Modifier.background(tint) else Modifier)
+            else Modifier.background(tint ?: p.surface).background(Brush.verticalGradient(listOf(p.sheenHi, if (tint != null) p.sheenLo else plainLo(p))))
         CardStyle.Framed, CardStyle.Archived -> Modifier.padding(bottom = 6.dp).glassCard(p, shape, tint ?: p.surface)
         // 5.6.2: bij een taak staat de ruimte eronder buiten de veegkaart (Tasks.kt), zodat Bewerken/Verwijderen precies even hoog zijn als het blokje
         CardStyle.Task -> Modifier.glassCard(p, shape, tint ?: p.surface)
