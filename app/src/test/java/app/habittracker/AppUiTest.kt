@@ -393,6 +393,20 @@ class AppUiTest {
         rule.onNodeWithText("Fietsenmaker mailen").assertExists()
     }
 
+    /** 30 dec (Techpainter): Tijd, Dag en Deadline staan op één regel, ook op een smal scherm en met beide kruisjes erbij. */
+    @Test @Config(qualifiers = "w360dp-h2600dp-xhdpi")
+    fun p514_todoBewerken_tijdDagDeadline_eenRegel() {
+        db.addTask("Fietsenmaker bellen", today, "11:00")!!.deadline = java.time.LocalDate.parse(today).plusDays(3).toString(); AppStore.save()
+        show()
+        rule.onNodeWithText("Fietsenmaker bellen").performScrollTo().performClick(); rule.waitForIdle()
+        val tijd = rule.onNodeWithContentDescription("Tijd 11:00").fetchSemanticsNode().boundsInRoot
+        val dl = rule.onNodeWithTag("taak-deadline").fetchSemanticsNode().boundsInRoot
+        val wis = rule.onNodeWithContentDescription(trl("nl", "remove_deadline")).fetchSemanticsNode().boundsInRoot
+        assertEquals("op één regel", tijd.center.y, dl.center.y, 3f)
+        assertTrue("kruisje van de deadline in beeld: ${wis.right}", wis.right <= rule.activity.window.decorView.width + .5f)
+        shot("p514-todo-regel-smal")
+    }
+
     /** 5.13 (gelijk aan web): onder Leef als een regel met je eigen afspraken; tikken gaat (met de Apple TV-overgang) naar Jezelf. */
     @Test fun p513_leefAls_regelJezelf_tvOvergang() {
         val d = today.replace("-", "")

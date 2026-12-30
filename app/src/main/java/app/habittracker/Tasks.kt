@@ -197,27 +197,26 @@ fun taskProblemText(problem: String?): String? = when (problem) {
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc))
         error?.let { Text(it, color = p.remove, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp, start = 4.dp)) }
         // 5.8: tijd (met ×) en dag
-        // 30 dec (wens van Techpainter): Tijd, Dag en Deadline alle drie naast elkaar, ook bij een to-do tussen de geplande habits
-        FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            TimeField(tr("time"), time, clearable = true) { time = it }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // 30 dec (wens van Techpainter): Tijd, Dag en Deadline altijd alle drie op één regel, ook met de kruisjes erbij (compact; past het
+        // toch niet, dan wordt de regel als geheel iets kleiner)
+        FitRow(Modifier.padding(top = 6.dp).testTag("taak-regel"), gap = 8.dp) {
+            TimeField(tr("time"), time, clearable = true, compact = true) { time = it }
             if (task == null || task.active) Row(verticalAlignment = Alignment.CenterVertically) {
-                Body(tr("task_day"), 14.sp, modifier = Modifier.padding(end = 6.dp))
+                Body(tr("task_day"), 13.sp, modifier = Modifier.padding(end = 4.dp))
                 Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).background(p.bg).border(androidx.compose.foundation.BorderStroke(1.dp, p.line), RoundedCornerShape(8.dp))
                     .clickable(role = Role.Button) { pickDate(ctx, day, min = now) { k -> if (k < now) Ui.fb = tr("task_day_past") else day = k } }
                     .semantics { contentDescription = tr("task_day") + " " + Days.long(day, now, db.lang) }
-                    .padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) { Text(Days.label(day, now, db.lang), color = p.ink, fontSize = 15.sp) }
+                    .padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.Center) { Text(Days.label(day, now, db.lang), color = p.ink, fontSize = 15.sp, maxLines = 1) }
             }
             // deadline: klein vlaggetje naast de to-do; voorbij en nog niet af = rood
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Body(tr("task_deadline"), 14.sp, modifier = Modifier.padding(end = 6.dp))
+                Body(tr("task_deadline"), 13.sp, modifier = Modifier.padding(end = 4.dp))
                 Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).background(p.bg).border(androidx.compose.foundation.BorderStroke(1.dp, p.line), RoundedCornerShape(8.dp))
                     .clickable(role = Role.Button) { pickDate(ctx, deadline ?: day, min = now) { k -> deadline = k } }
                     .semantics { contentDescription = tr("task_deadline") + " " + (deadline?.let { Days.spoken(it, db.lang) } ?: tr("none")) }.testTag("taak-deadline")
-                    .padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) { Text(deadline?.let { Days.label(it, now, db.lang) } ?: "--", color = p.ink, fontSize = 15.sp) }
-                if (deadline != null) Box(Modifier.size(36.dp, 44.dp).clickable(role = Role.Button) { deadline = null }.semantics { contentDescription = tr("remove_deadline") },
+                    .padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.Center) { Text(deadline?.let { Days.label(it, now, db.lang) } ?: "--", color = p.ink, fontSize = 15.sp, maxLines = 1) }
+                if (deadline != null) Box(Modifier.size(28.dp, 44.dp).clickable(role = Role.Button) { deadline = null }.semantics { contentDescription = tr("remove_deadline") },
                     contentAlignment = Alignment.Center) { Text("✕", color = p.muted, fontSize = 13.sp) }
-            }
             }
         }
         // 5.13 (gelijk aan web): Annuleren links, Opslaan rechts

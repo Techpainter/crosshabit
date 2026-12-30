@@ -749,16 +749,30 @@ fun pickDate(ctx: Context, initial: String, min: String? = null, onPick: (String
     dlg.show()
 }
 
-@Composable fun TimeField(label: String, value: String?, clearable: Boolean = false, onPick: (String?) -> Unit) {
+@Composable fun TimeField(label: String, value: String?, clearable: Boolean = false, compact: Boolean = false, onPick: (String?) -> Unit) {
     val ctx = LocalContext.current; val p = LocalPal.current
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (label.isNotEmpty()) Body(label, 14.sp, modifier = Modifier.padding(end = 6.dp))
+        if (label.isNotEmpty()) Body(label, if (compact) 13.sp else 14.sp, modifier = Modifier.padding(end = if (compact) 4.dp else 6.dp))
         Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).background(p.bg).border(BorderStroke(1.dp, p.line), RoundedCornerShape(8.dp))
             .clickable(role = Role.Button) { pickTime(ctx, value) { onPick(it) } }
             .semantics { contentDescription = "$label ${value ?: tr("no_time")}" }
-            .padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) { Text(value ?: "--:--", color = p.ink, fontSize = 15.sp) }
-        if (clearable && value != null) Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) { onPick(null) }
+            .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) { Text(value ?: "--:--", color = p.ink, fontSize = 15.sp) }
+        if (clearable && value != null) Box(Modifier.size(if (compact) 28.dp else 40.dp, 40.dp).clip(CircleShape).clickable(role = Role.Button) { onPick(null) }
             .semantics { contentDescription = tr("clear_time") }, contentAlignment = Alignment.Center) { Text("×", color = p.muted, fontSize = 20.sp) }
+    }
+}
+
+/**
+ * 30 dec (Techpainter): alles op één regel. Past de rij niet (smal scherm, lange woorden), dan wordt hij als geheel iets kleiner getekend
+ * in plaats van af te breken; tikken werkt gewoon mee.
+ */
+@Composable fun FitRow(modifier: Modifier = Modifier, gap: androidx.compose.ui.unit.Dp = 8.dp, content: @Composable RowScope.() -> Unit) {
+    androidx.compose.ui.layout.Layout(content = { Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically, content = content) }, modifier) { ms, c ->
+        val pl = ms[0].measure(c.copy(minWidth = 0, maxWidth = androidx.compose.ui.unit.Constraints.Infinity))
+        val s = if (c.hasBoundedWidth && pl.width > c.maxWidth) c.maxWidth.toFloat() / pl.width else 1f
+        layout(kotlin.math.ceil(pl.width * s).toInt(), kotlin.math.ceil(pl.height * s).toInt()) {
+            pl.placeWithLayer(0, 0) { scaleX = s; scaleY = s; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) }
+        }
     }
 }
 
