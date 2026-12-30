@@ -287,6 +287,9 @@ fun fitDots(text: String, width: Float, measure: (String) -> Float): String {
  * Wat er gekozen is, staat als chip eronder ([FilterChip]). [key] = "today", "insp" of "month".
  */
 @Composable fun FilterButton(key: String) {
+    // 30 dec (Techpainter): in het zoekveld (Habits, Voortgang) de gewone donkergrijze kleur van het thema, ook op een donkere foto;
+    // in Dag staat de trechter direct op de foto en volgt hij die
+    val idle = if (key == "today") photoText(LocalPal.current.muted) else (if (LocalPal.current.dark) DarkPal else LightPal).muted
     val p = LocalPal.current; val db = AppStore.db; val density = LocalDensity.current; val view = LocalView.current
     var open by rememberSaveable { mutableStateOf(false) }
     var anchor by remember { mutableStateOf<Rect?>(null) }
@@ -300,7 +303,7 @@ fun fitDots(text: String, width: Float, measure: (String) -> Float): String {
     Box(Modifier.trackAnchor { anchor = it }) {
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.DropdownList) { open = true }
             .semantics { contentDescription = tr("filter"); stateDescription = if (count == 0) tr("all") else tr("filters_active_0", count.toString()) }
-            .testTag("filter-$key"), contentAlignment = Alignment.Center) { SvgPaths(FILTER, 22.dp, if (on) p.acc else photoText(p.muted), if (on) 2.4f else 1.8f) }
+            .testTag("filter-$key"), contentAlignment = Alignment.Center) { SvgPaths(FILTER, 22.dp, if (on) p.acc else idle, if (on) 2.4f else 1.8f) }
         if (open) MultiFilterPopup(fit, maxW, withStatus) { open = false }
     }
 }

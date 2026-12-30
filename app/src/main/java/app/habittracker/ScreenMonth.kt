@@ -110,7 +110,8 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
     var seenFilter by remember { mutableStateOf(filter) }
     LaunchedEffect(filter) { if (filter != seenFilter) { seenFilter = filter; toTop() } }
     Row(Modifier.stickyTop(searching = q.isNotEmpty() || focused).fillMaxWidth().padding(bottom = 8.dp).onGloballyPositioned { searchRow[0] = it }, verticalAlignment = Alignment.CenterVertically) {
-        MonthSearch(query, { focused = it; if (it) toTop() }, { toTop() }, Modifier.weight(1f)) { query = it }
+        // 30 dec (Techpainter): het zoekveld houdt de kleuren van het thema, ook op een donkere foto
+        androidx.compose.runtime.CompositionLocalProvider(LocalPal provides themeText()) { MonthSearch(query, { focused = it; if (it) toTop() }, { toTop() }, Modifier.weight(1f)) { query = it } }
         val anyOpen = shownIds.isNotEmpty() && shownIds.all { it in db.settings.monthOpen }
         FoldAllButton(anyOpen, enabled = q.isEmpty()) {
             // 22 dec (wens van Techpainter): in één keer, zonder in- of uitklapanimatie

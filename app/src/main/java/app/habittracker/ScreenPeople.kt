@@ -496,14 +496,16 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
     Column(modifier) {
         Row(Modifier.fillMaxWidth().stickyRow(), verticalAlignment = Alignment.Top) {
         // 5.10: bevat de tekst een regeleinde (geplakt), dan groeit het veld (tot 6 regels), geldt de limiet van 60 niet en importeert Enter
+        // 30 dec (Techpainter): het zoekveld is bijna dekkend: tekst en icoontjes erin houden de kleuren van het thema, ook op een donkere foto
+        androidx.compose.runtime.CompositionLocalProvider(LocalPal provides themeText()) {
         OutlinedTextField(query, { onQuery(if (it.trim().contains('\n')) it.take(ImportFlow.MAX_CHARS) else it.take(60)) },
             Modifier.weight(1f).scrollToTopOnFocus().onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) }.testTag("personen-zoekveld"), singleLine = false, maxLines = 6,
-            placeholder = { FitText(label, 14f, 11.5f, p.muted) },
-            leadingIcon = { SvgPaths(SEARCH_ICON, 20.dp, p.muted) },
+            placeholder = { FitText(label, 14f, 11.5f, LocalPal.current.muted) },
+            leadingIcon = { SvgPaths(SEARCH_ICON, 20.dp, LocalPal.current.muted) },
             trailingIcon = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (query.isNotEmpty()) Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button) { onQuery("") }
-                        .semantics { contentDescription = tr("clear_search") }, contentAlignment = Alignment.Center) { Text("✕", color = p.muted, fontSize = 15.sp) }
+                        .semantics { contentDescription = tr("clear_search") }, contentAlignment = Alignment.Center) { Text("✕", color = LocalPal.current.muted, fontSize = 15.sp) }
                     // 5.13 (gelijk aan web): de microfoon alleen zolang het veld focus heeft of er tekst in staat
                     SpeechMic(query, 60, label) { onQuery(it) }          // 22 dec (wens van Techpainter): de microfoon staat er altijd
                 }
@@ -517,6 +519,7 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
                 val first = res.hits.firstOrNull { !it.inList }
                 if (own != null) add(own) else if (first != null) add(first) else if (!res.exact) create() else keyboard?.hide()
             }), shape = RoundedCornerShape(SEARCH_R), colors = searchFieldColors(p))
+        }
             Row(Modifier.height(56.dp), verticalAlignment = Alignment.CenterVertically) { trailing() }
         }
         androidx.compose.animation.AnimatedVisibility(shown,

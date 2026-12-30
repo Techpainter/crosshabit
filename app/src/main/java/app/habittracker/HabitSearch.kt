@@ -150,22 +150,25 @@ private fun habitCandidates(db: Db): List<PersonSearch.Candidate> {
 
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().stickyRow(), verticalAlignment = Alignment.Top) {          // 22 dec: de knopjes blijven bovenaan, ook als het veld groeit
+            // 30 dec (Techpainter): het zoekveld is bijna dekkend: tekst en icoontjes erin houden de kleuren van het thema, ook op een donkere foto
+            androidx.compose.runtime.CompositionLocalProvider(LocalPal provides themeText()) {
             OutlinedTextField(query, { setQuery(if (it.trim().contains('\n')) it.take(ImportFlow.MAX_CHARS) else it.take(60)) },
                 Modifier.scrollToTopOnFocus().weight(1f).focusRequester(focus).onFocusChanged { focused = it.isFocused }
                     .semantics { stateDescription = if (open) trn("n_results", res.hits.size) else "" }.testTag("habits-zoekveld"),
                 singleLine = false, maxLines = if (multi) 6 else 1,
-                placeholder = { FitText(tr("search_or_add_habits"), 14f, 11.5f, p.muted) },      // 5.13 (gelijk aan web): 14, kleiner als het niet past
+                placeholder = { FitText(tr("search_or_add_habits"), 14f, 11.5f, LocalPal.current.muted) },      // 5.13 (gelijk aan web): 14, kleiner als het niet past
                 leadingIcon = { FilterButton("insp") },
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (query.isNotEmpty()) Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) { setQuery("") }
-                            .semantics { contentDescription = tr("clear_search") }, contentAlignment = Alignment.Center) { Text("✕", color = p.muted, fontSize = 15.sp) }
+                            .semantics { contentDescription = tr("clear_search") }, contentAlignment = Alignment.Center) { Text("✕", color = LocalPal.current.muted, fontSize = 15.sp) }
                         // op een smal scherm alleen de microfoon zolang het veld focus heeft (web: max-width 430)
                         SpeechMic(query, 60, tr("search_or_add_habits")) { setQuery(it) }          // 22 dec (wens van Techpainter): de microfoon staat er altijd
                     }
                 },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = false, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onDone() }), shape = RoundedCornerShape(SEARCH_R), colors = searchFieldColors(p))
+            }
             Row(Modifier.height(56.dp), verticalAlignment = Alignment.CenterVertically) { icons() }
         }
         AnimatedVisibility(shown,
