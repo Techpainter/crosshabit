@@ -197,10 +197,10 @@ fun taskProblemText(problem: String?): String? = when (problem) {
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line, focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.acc))
         error?.let { Text(it, color = p.remove, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp, start = 4.dp)) }
         // 5.8: tijd (met ×) en dag
-        FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // 30 dec (wens van Techpainter): Tijd, Dag en Deadline alle drie naast elkaar, ook bij een to-do tussen de geplande habits
+        FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             TimeField(tr("time"), time, clearable = true) { time = it }
-            // 30 dec (wens van Techpainter): Dag en Deadline samen op één regel, naast elkaar
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (task == null || task.active) Row(verticalAlignment = Alignment.CenterVertically) {
                 Body(tr("task_day"), 14.sp, modifier = Modifier.padding(end = 6.dp))
                 Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).background(p.bg).border(androidx.compose.foundation.BorderStroke(1.dp, p.line), RoundedCornerShape(8.dp))
@@ -307,7 +307,7 @@ val UNARCHIVE = listOf("M3.5 4.5h17v4.5h-17z", "M5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h1
         Unit
     }
     // 30 dec (wens van Techpainter): bewerken op de plek zelf (tik op de tekst of naar rechts vegen)
-    if (Ui.taskEdit == task.id) { Box(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) { TaskEditor(task, date) }; return }
+    if (Ui.taskEdit == task.id) { Box(Modifier.padding(horizontal = 2.dp, vertical = 6.dp)) { TaskEditor(task, date) }; return }
     SwipeCard({ Ui.taskEdit = task.id }, { remove() }, Modifier.semantics { customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction(tr("delete_0", task.text)) { remove(); true }) }.testTag("geplande-taak-veeg"),
         deleteLabel = tr("delete_0", task.text), deleteText = tr("delete"), radius = 0.dp, bottomGap = 0.dp) {
     CheckCard(task.text, task.done, canCheck = date == now, style = CardStyle.Plain, small = true      /* 22 dec (Techpainter): met hetzelfde verloop als de habits */, iconSlot = iconSlot      /* 22 dec: de naam op één lijn met de habits en afspraken */, modifier = Modifier.testTag("geplande-taak"),
