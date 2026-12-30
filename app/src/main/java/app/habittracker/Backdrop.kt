@@ -314,11 +314,12 @@ object Frost {
 }
 
 /**
- * Tekent het "glas": de achtergrondkleur, de geblurde foto op zijn schermplek en de lichte tint, van [top] tot [bottom] (lokaal),
+ * Tekent het "glas": de achtergrondkleur en de geblurde foto op zijn schermplek (30 dec, wens van Techpainter: zonder lichte of donkere
+ * tint, alleen wazig), van [top] tot [bottom] (lokaal),
  * met onderaan een uitloop van [fade] px. [origin] = schermplek van de linkerbovenhoek van dit element. Over de hele schermbreedte.
  */
 fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrost(p: Pal, origin: androidx.compose.ui.geometry.Offset, top: Float, bottom: Float,
-                                                              fade: Float = 0f, alpha: Float = 1f, tint: Boolean = true, fullWidth: Boolean = true, w: Float = -1f, card: Boolean = false) {
+                                                              fade: Float = 0f, alpha: Float = 1f, tint: Boolean = false, fullWidth: Boolean = true, w: Float = -1f, card: Boolean = false) {
     if (alpha <= 0f || bottom + fade <= top) return
     val left = if (fullWidth) -origin.x else 0f; val w = if (fullWidth && Frost.screenW > 0f) Frost.screenW else if (w > 0f) w else size.width
     val rect = androidx.compose.ui.geometry.Rect(left, top, left + w, bottom + fade)
@@ -343,10 +344,15 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrost(p: Pal, origin: a
         }
     }
     if (tint) drawRect(Frost.tint(p), rect.topLeft, rect.size)
-    if (fade > 0f) drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black, Color.Transparent), bottom, bottom + fade),
+    // 30 dec (Techpainter: een flinterdun lijntje waar het verloop ophield): geen rechte overgang maar een zachte S-curve, die aan beide
+    // kanten vlak in- en uitloopt, zodat er geen zichtbare knik (en dus geen lijntje) aan het eind van het verloop ontstaat
+    if (fade > 0f) drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(*FADE_STOPS, startY = bottom, endY = bottom + fade),
         rect.topLeft, rect.size, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
     if (layer) cv.restore()
 }
+
+/** stappen van de zachte S-curve (smoothstep) voor de uitloop onderaan het glas */
+private val FADE_STOPS: Array<Pair<Float, Color>> = Array(9) { i -> val x = i / 8f; val e = x * x * (3f - 2f * x); x to Color.Black.copy(alpha = 1f - e) }
 
 /**
  * Doorzichtige kaart op een foto: eerst de geblurde foto op de plek van de kaart, dan de kaartkleur erover.
