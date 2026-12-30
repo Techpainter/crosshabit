@@ -114,7 +114,7 @@ fun selectDay(key: String) { Ui.day = if (key == today()) null else key }
                                 CustomAccessibilityAction(tr("previous_day")) { go(Days.shift(sel, -1)); true },
                                 CustomAccessibilityAction(tr("next_day")) { go(Days.shift(sel, 1)); true })
                         }, contentAlignment = Alignment.Center) {
-                    FitText(Days.label(sel, now, lang), 20f, 13f, p.ink, weight = FontWeight.Bold,      // 5.5: lange woorden (Aujourd'hui) worden kleiner, niet afgekapt
+                    FitText(Days.label(sel, now, lang), 20f, 13f, photoText(p.ink, strong = true), weight = FontWeight.Bold,      // 5.5: lange woorden (Aujourd'hui) worden kleiner, niet afgekapt
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))      // 5.11 (gelijk aan web): geen vlak achter de datum
                 }
                 DayArrow("\u203A", tr("next_day")) { go(Days.shift(sel, 1)) }
@@ -159,7 +159,7 @@ fun selectDay(key: String) { Ui.day = if (key == today()) null else key }
         .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         // 22 dec (Techpainter): dezelfde kleur als de datum (Today)
-        Text(arrow, color = p.ink, fontSize = 30.sp, fontWeight = FontWeight.Light, fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+        Text(arrow, color = photoText(p.ink, strong = true), fontSize = 30.sp, fontWeight = FontWeight.Light, fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
             maxLines = 1, softWrap = false, style = androidx.compose.ui.text.TextStyle(lineHeight = 30.sp,
                 lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both),
                 platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)))

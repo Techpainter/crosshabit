@@ -298,7 +298,7 @@ fun fitDots(text: String, width: Float, measure: (String) -> Float): String {
     Box(Modifier.trackAnchor { anchor = it }) {
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.DropdownList) { open = true }
             .semantics { contentDescription = tr("filter"); stateDescription = if (count == 0) tr("all") else tr("filters_active_0", count.toString()) }
-            .testTag("filter-$key"), contentAlignment = Alignment.Center) { SvgPaths(FILTER, 22.dp, if (on) p.acc else p.muted, if (on) 2.4f else 1.8f) }
+            .testTag("filter-$key"), contentAlignment = Alignment.Center) { SvgPaths(FILTER, 22.dp, if (on) p.acc else photoText(p.muted), if (on) 2.4f else 1.8f) }
         if (open) MultiFilterPopup(fit, maxW, withStatus) { open = false }
     }
 }
@@ -399,7 +399,7 @@ fun sortLabel(k: String) = when (k) { "color" -> tr("by_colour"); "az" -> tr("na
     Box(Modifier.size(44.dp).trackAnchor { anchor = it }
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.DropdownList) { open = true }
         .semantics { contentDescription = tr("sort") + sortLabel(current) }, contentAlignment = Alignment.Center) {
-        SvgPaths(SORT, iconSize, p.ink)
+        SvgPaths(SORT, iconSize, photoText(p.ink, strong = true))
         if (current != default) Box(Modifier.align(Alignment.TopStart).offset(x = inset + iconSize - 4.dp, y = inset - 4.dp).size(8.dp).clip(CircleShape).background(p.acc).testTag("sorteer-stip"))
         if (open) MenuPopup(up = false, alignEnd = true, endInset = inset, onDismiss = { open = false }) {
             Column(Modifier.widthIn(min = 140.dp, max = 200.dp).width(IntrinsicSize.Max).heightIn(max = fit.height).menuBox(p).verticalScroll(rememberScrollState()).testTag("sorteermenu")) {

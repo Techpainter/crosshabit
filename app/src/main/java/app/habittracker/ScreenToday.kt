@@ -178,7 +178,7 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
         FilterButton("today")
         ProgressBar(done, total, Modifier.weight(1f).padding(horizontal = 6.dp))
         if (db.settings.paused) Muted(tr("paused_no_reminders"), 12.sp, Modifier.padding(end = 8.dp))
-        if (total > 0) Text("$done/$total", color = if (done == total) p.chipText else p.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        if (total > 0) Text("$done/$total", color = if (done == total) p.chipText else photoText(p.muted), style = photoShadow(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(end = 2.dp).semantics { contentDescription = if (date == now) tr("0_of_1_done_today", done, total) else tr("0_of_1_done", done, total) })
     }
     // 5.13 (gelijk aan web, 21 dec): de gekozen mappen als kleine chips onder de voortgangsbalk, zodat ze er nooit overheen vallen
@@ -206,19 +206,17 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     if (trying != null) {
         val appts = remember(date, Agenda.version, Agenda.on, Ui.clock) { Agenda.itemsOn(ctx, date).size }
         // 22 dec (Techpainter): leesbaar op een foto: wit op een te donkere foto, anders donkergroen; in donker met een donkere schaduw
-        val onDark = Frost.darkPage(p); val photoOn = Frost.img != null && Frost.pct > 0f
+        val onDark = Frost.clashes(p); val photoOn = Frost.img != null && Frost.pct > 0f
         if (appts > 0) Text(tr("myself_line_0", if (appts == 1) tr("myself_appt_1") else tr("myself_appts_0", appts)) + " ›",
-            color = if (onDark) Color.White else if (photoOn && !p.dark) TAB_DARK_GREEN else p.sage, fontSize = 13.sp,
-            style = if (photoOn) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(if (onDark || p.dark) Color(0x80000000) else Color(0x80FFFFFF), androidx.compose.ui.geometry.Offset(0f, 1.5f), 5f)) else androidx.compose.ui.text.TextStyle.Default,
+            color = if (onDark) photoText(p.sage, strong = true) else if (photoOn && !p.dark) TAB_DARK_GREEN else p.sage, fontSize = 13.sp,
+            style = if (onDark) photoShadow() else if (photoOn) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(if (p.dark) Color(0x80000000) else Color(0x80FFFFFF), androidx.compose.ui.geometry.Offset(0f, 1.5f), 5f)) else androidx.compose.ui.text.TextStyle.Default,
             fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { TvSwap.run(tvScope, tvReduced) { AppStore.dbRaw.endOverride(); Ui.commit(ctx) } }
                 .padding(8.dp).testTag("mezelf-regel"))
     }
     // 5.5: de uitleg staat er alleen tijdens de eerste 5 keer dat de app wordt geopend; wie 5.4 al had, ziet hem niet meer
     if (AppStore.introThisOpening) {      // 22 dec: gelijk met "Nog niets gedaan"; op een te donkere foto wit (Techpainter)
-        val onDark = Frost.darkPage(p)
-        Text(tr("day_hint_short"), color = if (onDark) Color.White.copy(alpha = .92f) else p.muted, fontSize = 11.sp, lineHeight = (11 * 1.35f).sp,
-            style = if (onDark) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0x66000000), androidx.compose.ui.geometry.Offset(0f, 1.5f), 4f)) else androidx.compose.ui.text.TextStyle.Default,
+        Text(tr("day_hint_short"), color = photoText(p.muted), fontSize = 11.sp, lineHeight = (11 * 1.35f).sp, style = photoShadow(),
             modifier = Modifier.padding(start = 26.dp, top = 6.dp))
     }
 }
@@ -487,9 +485,9 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
                                 badgeDesc = "${done.size + doneTasks.size}", day = true) { DoneMove.open = !dOpen }
                             if (dOpen && done.isEmpty() && doneTasks.isEmpty()) {
                                 // 22 dec (Techpainter): op een te donkere foto wit, anders met een foto de gewone tekstkleur (beter leesbaar dan grijs)
-                                val onDarkE = Frost.darkPage(p); val photoE = Frost.img != null && Frost.pct > 0f
-                                Text(tr(if (date == today()) "day_done_empty" else "day_done_empty_day"), color = if (onDarkE) Color.White else if (photoE) p.ink else p.muted, fontSize = 14.sp, lineHeight = 20.sp,
-                                    style = if (photoE) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(if (onDarkE || p.dark) Color(0x66000000) else Color(0x80FFFFFF), androidx.compose.ui.geometry.Offset(0f, 1.5f), 4f)) else androidx.compose.ui.text.TextStyle.Default,
+                                val onDarkE = Frost.clashes(p); val photoE = Frost.img != null && Frost.pct > 0f
+                                Text(tr(if (date == today()) "day_done_empty" else "day_done_empty_day"), color = if (onDarkE) photoText(p.ink, strong = true) else if (photoE) p.ink else p.muted, fontSize = 14.sp, lineHeight = 20.sp,
+                                    style = if (onDarkE) photoShadow() else if (photoE) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(if (p.dark) Color(0x66000000) else Color(0x80FFFFFF), androidx.compose.ui.geometry.Offset(0f, 1.5f), 4f)) else androidx.compose.ui.text.TextStyle.Default,
                                     modifier = Modifier.padding(start = 26.dp, end = 4.dp, top = 2.dp, bottom = 8.dp).testTag("gedaan-leeg")) }
                             if (dOpen) Column(Modifier.fillMaxWidth().semantics { contentDescription = tr("habits_done") }) {
                                 val slot = done.any { !it.habit.icon.isNullOrEmpty() }

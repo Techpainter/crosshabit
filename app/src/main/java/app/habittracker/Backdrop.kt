@@ -246,6 +246,10 @@ object Frost {
      * de pagina staat (To-do's, Gedaan, de uitleg onder de lijst) in wit, zodat hij leesbaar blijft.
      */
     fun darkPage(p: Pal): Boolean = !p.dark && img != null && pct > 0f && (.9f + (lum - .9f) * pct) < .5f
+    /** 30 dec (Techpainter): het omgekeerde in donker: een lichte foto, waarop lichte tekst slecht leesbaar is */
+    fun lightPage(p: Pal): Boolean = p.dark && img != null && pct > 0f && (.15f + (lum - .15f) * pct) > .58f
+    /** de foto botst met de tekstkleur van het thema (donkere foto in licht, lichte foto in donker) */
+    fun clashes(p: Pal): Boolean = darkPage(p) || lightPage(p)
     /** lichte tint over de blur: beige in licht, donker in donker */
     fun tint(p: Pal): Color = p.bg.copy(alpha = if (p.dark) .28f else .2f)      // 22 dec (Techpainter): minder dekkend
 
@@ -349,3 +353,20 @@ fun Modifier.frostBehind(p: Pal): Modifier = this.then(Modifier.composed {
             }
         }
 })
+
+/**
+ * 30 dec (wens van Techpainter): tekst en kleine icoontjes die direct op de achtergrondfoto staan, volgen de helderheid van de foto: wit op een
+ * donkere foto, bijna zwart op een lichte foto (met een zachte schaduw). Zonder botsing de gewone kleur [normal].
+ */
+@Composable fun photoText(normal: Color, strong: Boolean = false): Color {
+    val p = LocalPal.current
+    return when { Frost.darkPage(p) -> Color.White.copy(alpha = if (strong) 1f else .9f); Frost.lightPage(p) -> Color(0xFF1B1814).copy(alpha = if (strong) 1f else .86f); else -> normal }
+}
+@Composable fun photoShadow(): androidx.compose.ui.text.TextStyle {
+    val p = LocalPal.current
+    return when {
+        Frost.darkPage(p) -> androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0x66000000), androidx.compose.ui.geometry.Offset(0f, 1.5f), 4f))
+        Frost.lightPage(p) -> androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0x80FFFFFF), androidx.compose.ui.geometry.Offset(0f, 1.5f), 4f))
+        else -> androidx.compose.ui.text.TextStyle.Default
+    }
+}

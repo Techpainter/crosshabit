@@ -152,7 +152,11 @@ fun dayCheck(ctx: android.content.Context) {
     val minute = rememberMinute()
     val bgPath = androidx.compose.runtime.remember(minute, Backdrop.version, AppStore.version, Ui.clock) { Backdrop.current(ctx, minute) }
     val cardA = if (bgPath != null) 1f - AppStore.db.settings.bgCards / 100f else 1f
-    val pal = if (bgPath != null) p.copy(surface = p.surface.copy(alpha = cardA), dateBg = p.dateBg.copy(alpha = cardA), menuBg = p.menuBg) else p
+    // 30 dec (wens van Techpainter): zijn de kaarten grotendeels doorzichtig en botst de foto met de tekstkleur (een donkere foto in licht,
+    // een lichte foto in donker), dan volgen alle teksten en het glas de foto: de app tekent dan met de kleuren van het andere thema
+    val flip = bgPath != null && cardA < PHOTO_FLIP_CARDS && Frost.clashes(p)
+    val base = if (flip) (if (p.dark) LightPal else DarkPal) else p
+    val pal = if (bgPath != null) base.copy(surface = base.surface.copy(alpha = cardA), dateBg = base.dateBg.copy(alpha = cardA), menuBg = p.menuBg) else p
     Box(Modifier.fillMaxSize().background(p.bg).onSizeChanged { Frost.screenW = it.width.toFloat(); Frost.screenH = it.height.toFloat() }) { BgLayer(bgPath, AppStore.db.settings.bgImage) }
     androidx.compose.runtime.CompositionLocalProvider(LocalPal provides pal, LocalCardA provides cardA) {
     // 22 dec (Techpainter: alles voelde traag): het glas in een eigen laag naast de inhoud, zodat scrollen alleen het glas opnieuw tekent
@@ -165,8 +169,8 @@ fun dayCheck(ctx: android.content.Context) {
             // 22 dec (Techpainter): bovenaan even lang als bij scrollen: met een zoekrij (Habits, Inspiratie, Voortgang) tot onder die rij
             // en net als bij scrollen een zachte overgang die precies bij de onderkant van de zoekbalk of bij het lijntje ophoudt
             val soft = FROST_SOFT.toPx()
-            if (Sticky.searchOn > 0 && Sticky.searchBottom > tb) drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, Sticky.searchBottom + FROST_BELOW.toPx(), FROST_WIDE.toPx())
-            else drawFrost(p, androidx.compose.ui.geometry.Offset.Zero, 0f, tb - line + TABS_BELOW.toPx(), FROST_TABS.toPx())      // 22 dec (Techpainter): een zachte rand iets onder de tabbalk
+            if (Sticky.searchOn > 0 && Sticky.searchBottom > tb) drawFrost(base, androidx.compose.ui.geometry.Offset.Zero, 0f, Sticky.searchBottom + FROST_BELOW.toPx(), FROST_WIDE.toPx())
+            else drawFrost(base, androidx.compose.ui.geometry.Offset.Zero, 0f, tb - line + TABS_BELOW.toPx(), FROST_TABS.toPx())      // 22 dec (Techpainter): een zachte rand iets onder de tabbalk
         })
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val scroll = rememberScrollState(); Ui.scroll = scroll
@@ -247,10 +251,10 @@ fun dayCheck(ctx: android.content.Context) {
             val open = db.settings.quotes
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { db.settings.quotes = !open; Ui.commit(ctx) }
                 .semantics { contentDescription = tr("quotes"); stateDescription = if (open) tr("shown") else tr("hidden") },
-                contentAlignment = Alignment.Center) { QuoteIcon(if (open) p.sage else p.ink) }
+                contentAlignment = Alignment.Center) { QuoteIcon(if (open) p.sage else photoText(p.ink, strong = true)) }
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onSettings)
                 .semantics { contentDescription = tr("settings"); stateDescription = if (settingsOpen) tr("open") else "" },
-                contentAlignment = Alignment.Center) { SvgPaths(GEAR, 26.dp, if (settingsOpen) p.sage else p.ink, if (settingsOpen) 2.2f else 1.8f) }
+                contentAlignment = Alignment.Center) { SvgPaths(GEAR, 26.dp, if (settingsOpen) p.sage else photoText(p.ink, strong = true), if (settingsOpen) 2.2f else 1.8f) }
         }
     }
 }
@@ -441,6 +445,9 @@ fun dayCheck(ctx: android.content.Context) {
         }
     }
 }
+
+/** 30 dec: onder deze dekking van de kaarten (0..1) volgen teksten de foto */
+const val PHOTO_FLIP_CARDS = .5f
 
 /** 22 dec (Techpainter): ruimte tussen de rand van de tabbalk en het eerste en laatste tabblad */
 val TABS_SIDE = 0.dp

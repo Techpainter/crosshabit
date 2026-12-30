@@ -261,6 +261,25 @@ class ParityShots {
         tab("Progress"); rule.mainClock.advanceTimeBy(800); shot("t100-mon")
     }
 
+    /** 30 dec: teksten op een donkere foto (licht thema, kaarten helemaal doorzichtig of half). */
+    @Test fun donkerFoto() = fotoTekst("franklin", 3, "light", 100)
+    @Test fun donkerFotoHalf() = fotoTekst("franklin", 3, "light", 40)
+    @Test fun lichteFotoDonker() = fotoTekst("dali", 2, "dark", 100)
+    @Test fun lichteFotoDonkerHalf() = fotoTekst("dali", 2, "dark", 40)
+    private fun fotoTekst(who: String, idx: Int, theme: String, cards: Int) {
+        val fr = db.persons.first { it.key == who }
+        db.settings.bgImage = 100; db.settings.bgCards = cards; db.startOverride(fr.id, today()); db.settings.theme = theme
+        db.addTask("Bellen", today(), null)
+        val first = db.habits.first { db.inAgenda(it, today()) }; db.toggleCheck(first.id, today()); db.toggleCheck(first.id, LocalDate.now().minusDays(1).toString())
+        AppStore.save()
+        Backdrop.choice = Backdrop.makeChoice(who, idx, System.currentTimeMillis(), true)
+        show(); rule.waitUntil(5000) { Frost.img != null }; rule.mainClock.advanceTimeBy(3000); shot("donker$theme$cards-dag")
+        rule.runOnIdle { Ui.scroll?.dispatchRawDelta(500f) }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(500); shot("donker$theme$cards-dag2")
+        tab("Habits"); rule.mainClock.advanceTimeBy(800); shot("donker$theme$cards-hab")
+        tab("Progress"); rule.mainClock.advanceTimeBy(800); shot("donker$theme$cards-mon")
+        rule.runOnIdle { Ui.scroll?.dispatchRawDelta(3000f) }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(500); shot("donker$theme$cards-mon2")
+    }
+
     /** 22 dec: bestaande persoon zoeken en Enter. */
     @Test fun persoonEnter() {
         show(); tab("Inspiration"); rule.runOnIdle { Ui.scroll?.dispatchRawDelta(600f) }; rule.waitForIdle()

@@ -276,7 +276,7 @@ object InspoDrag {
             }, deleteLabel = tr("delete_folder_0", f.name(db.lang))) { header() }
         }
         Expand(expanded && !renaming) { Column(Modifier.padding(top = 6.dp, start = 10.dp)) {
-            if (habits.isEmpty()) Muted(if (Ui.habitStatus != "") tr("no_habits_with_this_filter") else tr("empty_drag_a_habit_here"), 13.sp, Modifier.padding(6.dp))
+            if (habits.isEmpty()) Text(if (Ui.habitStatus != "") tr("no_habits_with_this_filter") else tr("empty_drag_a_habit_here"), color = photoText(p.muted), style = photoShadow(), fontSize = 13.sp, modifier = Modifier.padding(6.dp))      // 30 dec: op de foto leesbaar
             HabitList(habits, searchLabel, dragAt, dropAt, scope, onEdit)
         } }
     }

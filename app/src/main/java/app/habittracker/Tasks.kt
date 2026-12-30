@@ -72,16 +72,17 @@ fun taskProblemText(problem: String?): String? = when (problem) {
         }
         .padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         // 22 dec (Techpainter): in Dag op een te donkere foto wit, met een lichte schaduw
-        val onDark = day && Frost.darkPage(p)
-        val shade = if (onDark) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0x66000000), androidx.compose.ui.geometry.Offset(0f, 1.5f), 4f)) else androidx.compose.ui.text.TextStyle.Default
-        Text(if (open) "▾" else "▸", color = if (onDark) Color.White.copy(alpha = .85f) else p.muted, fontSize = 16.sp, style = shade, modifier = Modifier.width(22.dp))
+        // 30 dec: ook bijna zwart op een lichte foto in donker
+        val onDark = day && Frost.clashes(p)
+        val shade = if (onDark) photoShadow() else androidx.compose.ui.text.TextStyle.Default
+        Text(if (open) "▾" else "▸", color = if (onDark) photoText(p.muted) else p.muted, fontSize = 16.sp, style = shade, modifier = Modifier.width(22.dp))
         // met icoon (Archief): alleen het icoon, de schermlezer zegt de naam
         if (icon != null) SvgPaths(icon, 24.dp, p.ink, 1.9f)
         else {
             // 5.13 (gelijk aan web): in Dag (To-do's, Gedaan) kleiner maar vet, of in het handschrift als dat gekozen is
             val head = DayTokens.of(AppStore.db.settings.dayView).headSp
             val hand = day && AppStore.db.settings.dayFont == DayFonts.HAND
-            Text(title, color = if (onDark) Color.White else p.ink, style = shade, fontSize = (if (hand) Math.round(head * 1.1f).toFloat() else if (day) Math.round(head * 0.82f).toFloat() else head).sp,
+            Text(title, color = if (onDark) photoText(p.ink, strong = true) else p.ink, style = shade, fontSize = (if (hand) Math.round(head * 1.1f).toFloat() else if (day) Math.round(head * 0.82f).toFloat() else head).sp,
                 fontFamily = if (hand) DayFonts.family(DayFonts.HAND) else null, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false))
         }

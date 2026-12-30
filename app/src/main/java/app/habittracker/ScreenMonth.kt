@@ -127,12 +127,13 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
     // zolang je zoekt, blijft de zoekbalk bovenaan staan: genoeg ruimte eronder, ook bij weinig of geen treffers
     // 5.6.2: ook als de gekozen categorie leeg is ("Nog niets om te tellen"): anders schoot de pagina terug en zakte de zoekbalk weg
     val searchRoom = @Composable { if (q.isNotEmpty() || focused) Spacer(Modifier.height(with(androidx.compose.ui.platform.LocalDensity.current) { (Ui.viewport?.height ?: 0f).toDp() })) }
-    if (all.isEmpty()) { Muted(tr("nothing_to_count_yet"), 15.sp, Modifier.padding(16.dp)); searchRoom(); return }
-    Muted((if (off == 0) tr("month_total_so_far", trn("n_times", total), trn("n_days", upto)) else tr("month_total", trn("n_times", total), trn("n_days", upto))),
-        13.sp, Modifier.padding(bottom = 2.dp))          // 22 dec (gelijk aan web .mlegend-head margin -6): het info-rondje dichter onder de zin
+    // 30 dec (Techpainter): teksten direct op de foto volgen de helderheid van de foto
+    if (all.isEmpty()) { Text(tr("nothing_to_count_yet"), color = photoText(p.muted), style = photoShadow(), fontSize = 15.sp, modifier = Modifier.padding(16.dp)); searchRoom(); return }
+    Text((if (off == 0) tr("month_total_so_far", trn("n_times", total), trn("n_days", upto)) else tr("month_total", trn("n_times", total), trn("n_days", upto))),
+        color = photoText(p.muted), style = photoShadow(), fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(bottom = 2.dp))          // 22 dec (gelijk aan web .mlegend-head margin -6): het info-rondje dichter onder de zin
     val rows = if (q.isEmpty()) visible else live.filter { monthMatches(it.name, q) }
     val goneRows = if (q.isEmpty()) gone else gone.filter { monthMatches(it.name, q) }
-    if (rows.isEmpty() && goneRows.isEmpty()) Muted(tr("no_habit_found_for_0", q), 14.sp, Modifier.padding(vertical = 8.dp, horizontal = 4.dp))
+    if (rows.isEmpty() && goneRows.isEmpty()) Text(tr("no_habit_found_for_0", q), color = photoText(p.muted), style = photoShadow(), fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp))
     val lead = (first.dayOfWeek.value - firstDay + 7) % 7
     val letters = dayLetters(db.lang)
     val heads = List(7) { i -> letters.getOrElse((firstDay - 1 + i) % 7) { "" }.replaceFirstChar { it.titlecase(loc) } }
@@ -208,11 +209,12 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
     val k by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f,
         if (reduce) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(dampingRatio = .7f, stiffness = 900f), label = "fold-all")
     val label = if (anyOpen) tr("collapse_all") else tr("expand_all")
+    val ink = photoText(p.ink, strong = true)      // 30 dec: naast de zoekbalk staat het icoon direct op de foto
     Box(modifier.alpha(if (enabled) 1f else .35f).clip(androidx.compose.foundation.shape.CircleShape)
         .then(if (enabled) Modifier.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button, onClick = tap) else Modifier)
         .semantics { contentDescription = label; if (!enabled) disabled() }.testTag(tag), contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
-            val w = size.width; val h = size.height; val sw = 2.2.dp.toPx(); val c = p.ink
+            val w = size.width; val h = size.height; val sw = 2.2.dp.toPx(); val c = ink
             // bovenste chevron: punt naar beneden (k=1) of naar boven (k=0); onderste andersom
             fun chev(yBase: Float, dir: Float) {
                 val tip = yBase + dir * h * .11f
@@ -486,6 +488,7 @@ private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, wid
 @Composable private fun MonthLegend(first: LocalDate) {
     val p = LocalPal.current; val db = AppStore.db
     var info by rememberSaveable { mutableStateOf(false) }
+    val iconOn = photoText(p.ink, strong = true); val iconOff = photoText(p.muted)      // 30 dec: het info-rondje staat direct op de foto
     Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).testTag("maand-legenda")) {
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
             // 5.12 (gelijk aan web, versie 25): geen rij Mappen meer; filteren gaat via het filtericoon, zoals in Habits
@@ -493,7 +496,7 @@ private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, wid
                 .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button) { info = !info }
                 .semantics { contentDescription = tr("month_legend_info"); stateDescription = if (info) tr("expanded") else tr("collapsed") }.testTag("maand-info"), contentAlignment = Alignment.Center) {
                 androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
-                    val c = if (info) p.ink else p.muted; val sw = 1.5.dp.toPx()
+                    val c = if (info) iconOn else iconOff; val sw = 1.5.dp.toPx()
                     drawCircle(c, radius = size.width * .42f, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
                     drawLine(c, androidx.compose.ui.geometry.Offset(size.width / 2, size.height * .44f), androidx.compose.ui.geometry.Offset(size.width / 2, size.height * .72f), sw * 1.1f, androidx.compose.ui.graphics.StrokeCap.Round)
                     drawCircle(c, radius = sw * .7f, center = androidx.compose.ui.geometry.Offset(size.width / 2, size.height * .3f))
