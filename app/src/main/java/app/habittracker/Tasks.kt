@@ -292,7 +292,18 @@ val UNARCHIVE = listOf("M3.5 4.5h17v4.5h-17z", "M5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h1
 /** 5.13 (gelijk aan web, 19 dec): een to-do met een tijd tussen de geplande habits: kleinere tekst, chip To-do en de tijd (tik = andere tijd). */
 @Composable fun TimedTask(task: Task, date: String, iconSlot: Boolean = false) {
     val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db; val now = today()
-    val scope = rememberCoroutineScope(); val reduced = rememberReducedMotion()
+    val scope = rememberCoroutineScope(); val reduced = rememberReducedMotion(); val view = androidx.compose.ui.platform.LocalView.current
+    // 30 dec (wens van Techpainter): ook een to-do met een tijd verwijder je met naar links vegen, met Ongedaan maken
+    val remove = {
+        val removed = AppStore.dbRaw.deleteTask(task.id)
+        if (removed != null) {
+            Ui.taskEdit = null; Ui.commit(ctx); Feedback.haptic(view)
+            (Ui.scope ?: scope).launch { if (Ui.toast(tr("0_deleted", task.text), tr("undo"), TODAY_TOAST_MS)) { AppStore.dbRaw.undoDeleteTask(removed); Ui.commit(ctx) } }
+        }
+        Unit
+    }
+    SwipeCard(null, { remove() }, Modifier.semantics { customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction(tr("delete_0", task.text)) { remove(); true }) }.testTag("geplande-taak-veeg"),
+        deleteLabel = tr("delete_0", task.text), deleteText = tr("delete"), radius = 0.dp, bottomGap = 0.dp) {
     CheckCard(task.text, task.done, canCheck = date == now, style = CardStyle.Plain, small = true      /* 22 dec (Techpainter): met hetzelfde verloop als de habits */, iconSlot = iconSlot      /* 22 dec: de naam op één lijn met de habits en afspraken */, modifier = Modifier.testTag("geplande-taak"),
         onNameClick = { Ui.taskEdit = task.id; db.settings.tasksOpen = true; Ui.commit(ctx) }, nameLabel = tr("edit"),
         onToggle = { db.toggleTask(task.id, now) }, onToggled = { nowDone -> DoneMove.moved(scope, "$date|task:${task.id}", nowDone, reduced); Ui.commit(ctx) }) {
@@ -304,6 +315,7 @@ val UNARCHIVE = listOf("M3.5 4.5h17v4.5h-17z", "M5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h1
             .semantics { contentDescription = tr("change_time_0", task.dueTime ?: "") }.padding(end = 4.dp), contentAlignment = Alignment.CenterEnd) {
             Text(task.dueTime ?: "", color = p.muted, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 1, softWrap = false)
         }
+    }
     }
 }
 

@@ -371,6 +371,17 @@ class AppUiTest {
         rule.onNodeWithText("Wandelen").assertExists(); assertFalse(today in db.habit(w.id)!!.skipDates)
     }
 
+    /** 30 dec (Techpainter): een to-do met een tijd in Dag verwijder je ook met naar links vegen, met Ongedaan maken. */
+    @Test fun p514_dag_geplandeTodo_vegenVerwijdert_ongedaan() {
+        db.addTask("Fietsenmaker bellen", today, "11:00"); AppStore.save()
+        show()
+        rule.onNodeWithText("Fietsenmaker bellen").performScrollTo().performTouchInput { swipeLeft(startX = centerX, endX = centerX - 500f) }; rule.waitForIdle()
+        rule.onNodeWithContentDescription(trl("nl", "delete_0").replace("{0}", "Fietsenmaker bellen")).performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Fietsenmaker bellen").assertDoesNotExist(); assertTrue(db.tasks.none { it.text == "Fietsenmaker bellen" })
+        rule.runOnIdle { Ui.snack.currentSnackbarData?.performAction() }; rule.waitForIdle()
+        assertTrue("terug na Ongedaan maken", db.tasks.any { it.text == "Fietsenmaker bellen" })
+    }
+
     /** 5.13 (gelijk aan web): onder Leef als een regel met je eigen afspraken; tikken gaat (met de Apple TV-overgang) naar Jezelf. */
     @Test fun p513_leefAls_regelJezelf_tvOvergang() {
         val d = today.replace("-", "")
