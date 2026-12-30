@@ -103,10 +103,12 @@ private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color.Wh
     var lum by remember(bgPath) { mutableStateOf<Float?>(null) }
     LaunchedEffect(bgPath) { lum = bgPath?.let { Images.topLuminance(ctx, it) } }
     val k = AppStore.db.settings.bgImage / 100f
+    // 30 dec: passen de teksten zich aan een donkere (of lichte) foto aan, dan ook de gloed en de naam hier
+    val lightText = if (LocalPal.current.ink != LocalThemePal.current.ink) !p.dark else p.dark
     val pageLum = if (p.dark) .12f else .9f
     val shown = lum?.let { pageLum + (it - pageLum) * k } ?: pageLum
     val barText = if (p.dark || shown < .5f) Color.White else BarTextLight
-    val btnText = if (p.dark) BarTextDark else Color.Black          // de knoppen hebben een eigen licht vlak; 22 dec (Techpainter): zwart in licht
+    val btnText = if (lightText) BarTextDark else Color.Black          // de knoppen hebben een eigen licht vlak; 22 dec (Techpainter): zwart in licht
     val shadowStyle = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(if (p.dark) Color(0x40FFFFFF) else Color(0x40000000), androidx.compose.ui.geometry.Offset(0f, 1.5f), 4f))
     val banner = if (p.dark) Color(0xE623272D) else Color(0xE6FFFCF6)
     Box(Modifier.fillMaxWidth().animateContentSize(if (reduced) tween(0) else tween(250)).semantics { liveRegion = LiveRegionMode.Polite }.testTag("leef-als-zone")) {
@@ -120,7 +122,7 @@ private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color.Wh
                 .then(if (bgPath != null) Modifier.drawBehind {
                     // 22 dec (Techpainter): een zachte gloed achter de avatar en "Leef als …", zichtbaar genoeg om het op een donkere foto te
                     // lezen, met een heel geleidelijke rand en zonder banding; binnen de balk, zodat er niets afgekapt wordt
-                    val col = if (p.dark) Color(0xFF16191D) else Color.White
+                    val col = if (lightText) Color(0xFF16191D) else Color.White
                     val a = .42f + .16f * AppStore.db.settings.bgImage / 100f      // 22 dec (Techpainter): niet te dekkend
                     // 22 dec (Techpainter): iets groter, maar helemaal binnen de balk (de zone eromheen knipt af): zo loopt hij overal zacht uit
                     val rx = minOf(size.width * .5f, 128.dp.toPx())
@@ -130,8 +132,8 @@ private val BarTextLight = Color(0xFF2F4A60); private val BarTextDark = Color.Wh
                 // 5.12 (gelijk aan web): avatar 72, alleen een schaduw aan de binnenkant (geen slagschaduw)
                 Box(Modifier.size(72.dp).innerShadowCircle(p.dark)) { PersonAvatar(t, lang, 72.dp) }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp).testTag("leef-als-tekst")) {
-                    Text(tr("ov_bar_line1"), color = if (!p.dark && bgPath != null) TAB_DARK_GREEN else p.sage,      /* 22 dec (Techpainter): hetzelfde groen als het gekozen tabblad */ fontSize = 15.sp, lineHeight = 20.sp, fontStyle = FontStyle.Italic, style = shadowStyle)
-                    Text(t.name(lang), color = if (p.dark) Color.White else Color.Black,      /* 22 dec (Techpainter): wit in donker, zwart in licht */ fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, style = shadowStyle)
+                    Text(tr("ov_bar_line1"), color = if (!lightText && bgPath != null) TAB_DARK_GREEN else p.sage,      /* 22 dec (Techpainter): hetzelfde groen als het gekozen tabblad */ fontSize = 15.sp, lineHeight = 20.sp, fontStyle = FontStyle.Italic, style = shadowStyle)
+                    Text(t.name(lang), color = if (lightText) Color.White else Color.Black,      /* 22 dec (Techpainter): wit in donker, zwart in licht */ fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, style = shadowStyle)
                 }
                 PersonaButton(tr("ov_me"), CHEVRON_R, tr("ov_me_description"), !busy, btnText, banner, "mezelf", onMe)
             } else Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.End) {
