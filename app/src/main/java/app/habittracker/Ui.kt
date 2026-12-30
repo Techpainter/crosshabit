@@ -1217,17 +1217,26 @@ object FoldAllNow {
 object JumpZ { var key by androidx.compose.runtime.mutableStateOf<Any?>(null) }
 suspend fun jumpToResult(cards: Array<androidx.compose.ui.layout.LayoutCoordinates?>, density: Float, grow: androidx.compose.animation.core.Animatable<Float, *>,
                          reduced: Boolean, key: Any? = null, ring: (Boolean) -> Unit) {
-    run { val t0 = androidx.compose.runtime.withFrameNanos { it }; var t = t0; var last = Float.NaN; var still = 0
-        while (still < 3 && t - t0 < 450_000_000L) {
-            t = androidx.compose.runtime.withFrameNanos { it }
-            val top = cards[0]?.takeIf { it.isAttached }?.localToRoot(Offset.Zero)?.y ?: continue
-            if (kotlin.math.abs(top - last) < .5f && Ui.scroll?.isScrollInProgress != true) still++ else still = 0; last = top
-        } }
-    val co = cards[0]?.takeIf { it.isAttached } ?: return; val sc = Ui.scroll ?: return
-    val delta = (co.localToRoot(Offset.Zero).y - jumpTarget(density)).coerceIn(-sc.value.toFloat(), (sc.maxValue - sc.value).toFloat())
-    if (kotlin.math.abs(delta) > 1f) {
-        val ms = (280 + kotlin.math.abs(delta) / density * 0.35f).toInt().coerceAtMost(620)      // verder weg iets langer, nooit traag
-        sc.animateScrollBy(delta, androidx.compose.animation.core.tween(ms, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    // 30 dec (Techpainter: het schuiven moet in één vloeiende beweging): niet eerst wachten tot alles stilstaat en dan schuiven, maar meteen
+    // één beweging langs een vaste curve. Elk beeld wordt gemeten waar de kaart echt staat en de scroll zo bijgestuurd dat hij precies op die
+    // curve ligt; schuift er intussen iets (het toetsenbord gaat dicht, een andere persoon klapt in, de lijst wordt weer volledig), dan wordt
+    // dat in dezelfde beweging opgevangen in plaats van een tweede beweging te geven. Daarna houdt hij de kaart nog even op zijn plek.
+    androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }
+    fun topNow(): Float? = cards[0]?.takeIf { it.isAttached }?.localToRoot(Offset.Zero)?.y
+    val sc = Ui.scroll ?: return; val y0 = topNow() ?: return
+    val dist = (y0 - jumpTarget(density)).coerceIn(-sc.value.toFloat(), (sc.maxValue - sc.value).toFloat())
+    val ms = if (kotlin.math.abs(dist) <= 1f) 0 else (300 + kotlin.math.abs(dist) / density * 0.3f).toInt().coerceAtMost(650)      // verder weg iets langer, nooit traag
+    val hold = 280L
+    val ease = androidx.compose.animation.core.FastOutSlowInEasing
+    val t0 = androidx.compose.runtime.withFrameNanos { it }; var t = t0
+    while (true) {
+        t = androidx.compose.runtime.withFrameNanos { it }
+        val el = (t - t0) / 1_000_000f; if (el > ms + hold) break
+        if (sc.isScrollInProgress) break      // de gebruiker veegt zelf: loslaten
+        val top = topNow() ?: break
+        val f = if (ms == 0) 1f else ease.transform((el / ms).coerceIn(0f, 1f))
+        val want = y0 - dist * f
+        val d = top - want; if (kotlin.math.abs(d) > .25f) sc.dispatchRawDelta(d)
     }
     if (reduced) { ring(true); kotlinx.coroutines.delay(900); ring(false); return }
     JumpZ.key = key

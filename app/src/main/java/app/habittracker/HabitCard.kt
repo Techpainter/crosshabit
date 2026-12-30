@@ -106,7 +106,7 @@ fun wkPickColor(p: Pal): Color = if (p.dark) Color(0xFF3A4652) else Color(0xFFDC
     LaunchedEffect(HabitJump.n) {
         if (HabitJump.id != h.id || HabitJump.n == 0) return@LaunchedEffect
         HabitJump.id = null
-        kotlinx.coroutines.delay(60)
+        androidx.compose.runtime.withFrameNanos { }      // de lijst staat weer volledig voordat de beweging begint
         jumpToResult(cardCoords, density.density, grow, reduced, key = h.id) { ring = it }
     }
     var picking by remember { mutableStateOf(false) }

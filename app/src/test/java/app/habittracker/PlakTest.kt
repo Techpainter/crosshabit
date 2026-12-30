@@ -118,6 +118,27 @@ class PlakTest {
         assertEquals("kaart staat stil", t0, top(), .5f)
     }
 
+    /** 30 dec (Techpainter): het schuiven naar een gevonden habit is één vloeiende beweging: één richting, zonder stilstand halverwege. */
+    @Test fun sprong_eenVloeiendeBeweging() {
+        manyHabits()
+        rule.setContent { AppTheme { HabitApp() } }; rule.waitForIdle()
+        tab("Habits")
+        rule.onNodeWithTag("habits-zoekveld").performTextInput("Zebra"); rule.waitForIdle(); rule.mainClock.advanceTimeBy(800)
+        rule.mainClock.autoAdvance = false
+        rule.onAllNodesWithTag("treffer").onFirst().performClick()
+        val s = ArrayList<Int>()
+        repeat(80) { rule.mainClock.advanceTimeByFrame(); s += Ui.scroll!!.value }
+        rule.mainClock.autoAdvance = true
+        val steps = s.zipWithNext { a, b -> b - a }
+        val moving = steps.withIndex().filter { it.value != 0 }
+        assert(moving.size >= 5) { "het schuift: $s" }
+        val sign = Integer.signum(moving.first().value)
+        assert(moving.all { Integer.signum(it.value) == sign }) { "één richting: $s" }
+        var run = 0; var worst = 0
+        for (i in moving.first().index..moving.last().index) { if (steps[i] == 0) { run++; worst = maxOf(worst, run) } else run = 0 }
+        assert(worst <= 2) { "geen stilstand halverwege: $s" }
+    }
+
     /** 30 dec (Techpainter): grijze tekst op de foto wordt al bij een middeldonkere foto wit. */
     @Test fun middeldonkereFoto_tekstWordtWit() {
         val img0 = Frost.img; val lum0 = Frost.lum; val pct0 = Frost.pct
