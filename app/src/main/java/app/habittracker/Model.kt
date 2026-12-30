@@ -1015,15 +1015,16 @@ class Db(
     /* ---------------- bibliotheek (Inspiratie), sorteren en categoriseren ---------------- */
 
     fun library() = habits.filter { it.inLibrary }
-    /** 4.9: personen in Inspiratie in de gekozen volgorde ([Settings.personSort]). Bekende personen hebben geen aanmaaktijd: hun volgorde blijft. */
+    /** 4.9: personen in Inspiratie in de gekozen volgorde ([Settings.personSort]). Bekende personen hebben geen aanmaaktijd: onderling op achternaam. */
     fun sortedPersons(list: List<Person> = persons): List<Person> {
         val coll = java.text.Collator.getInstance(I18n.locale(lang)).apply { strength = java.text.Collator.PRIMARY }
         return when (settings.personSort) {
             "az" -> list.sortedWith { a, b -> coll.compare(a.sortKey(lang), b.sortKey(lang)) }        // 5.4: op achternaam
             "za" -> list.sortedWith { a, b -> coll.compare(b.sortKey(lang), a.sortKey(lang)) }
-            "old" -> list.sortedBy { createdFromId(it.id) }
+            // 30 dec (Techpainter): bekende personen hebben geen aanmaaktijd; onderling staan ze op achternaam
+            "old" -> list.sortedWith(compareBy<Person> { createdFromId(it.id) }.thenComparator { a, b -> coll.compare(a.sortKey(lang), b.sortKey(lang)) })
             "manual" -> list                                                   // 5.2: eigen volgorde (zoals gesleept)
-            else -> list.sortedByDescending { createdFromId(it.id) }
+            else -> list.sortedWith(compareByDescending<Person> { createdFromId(it.id) }.thenComparator { a, b -> coll.compare(a.sortKey(lang), b.sortKey(lang)) })
         }
     }
     /** 5.4: sorteren in Maand. "color" = habits met dezelfde mapkleur bij elkaar; de andere keuzes zoals in Habits. Verwijderde habits: achteraan bij Handmatig. */

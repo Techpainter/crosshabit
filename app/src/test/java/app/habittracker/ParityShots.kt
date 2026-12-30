@@ -73,12 +73,12 @@ class ParityShots {
         rule.onAllNodesWithTag("hc-name").onFirst().performClick()
         rule.onAllNodes(androidx.compose.ui.test.hasTestTag("map-kop") and androidx.compose.ui.test.hasText("Kindness", substring = true)).onFirst().performClick(); rule.waitForIdle()
         tab("Inspiration"); shot("insp-light")
-        rule.onAllNodesWithText("Charles Darwin").onFirst().performClick(); rule.waitForIdle(); shot("insp2-light")
+        darwin(true); shot("insp2-light")
         // Leef als Darwin: kaart in Inspiratie en daarna Dag
-        rule.onAllNodesWithTag("leef-als").onFirst().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1500); shot("liveas-insp")
+        rule.onAllNodesWithTag("leef-als").onFirst().performScrollTo().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1500); shot("liveas-insp")
         tab("Day"); rule.mainClock.advanceTimeBy(1500); shot("liveas-day")
-        tab("Inspiration"); rule.onAllNodesWithTag("leef-als").onFirst().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1500)
-        rule.onAllNodesWithText("Charles Darwin").onFirst().performClick(); rule.waitForIdle()
+        tab("Inspiration"); rule.onAllNodesWithTag("leef-als").onFirst().performScrollTo().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1500)
+        darwin(false)
         tab("Progress"); shot("prog-light")
         rule.runOnIdle { db.settings.theme = "dark"; Ui.commit(app) }
         tab("Day"); shot("day-dark")
@@ -109,6 +109,9 @@ class ParityShots {
             println("POS $t ${it.boundsInRoot.left / rule.density.density} ${it.boundsInRoot.right / rule.density.density}") }
     }
 
+    /** 31 dec: Darwin open- of dichtklappen (hij staat niet meer bovenaan sinds de lijst op achternaam staat). */
+    private fun darwin(open: Boolean) { rule.runOnIdle { Ui.setPersonOpen(db.persons.first { it.key == "darwin" }.id, open) }; rule.waitForIdle() }
+
     /** Instellingen: elke groep open op een heel hoog scherm, zodat de hele groep in één beeld staat. */
     @Test @Config(qualifiers = "w390dp-h2000dp-xhdpi") fun instellingenGroepen() {
         show(); rule.onAllNodesWithContentDescription("Settings").onFirst().performClick(); rule.waitForIdle()
@@ -117,8 +120,8 @@ class ParityShots {
         }
         // met een foto: Leef als Darwin, kaarten 30 % doorzichtig
         rule.runOnIdle { SettingsGroups.open = null; db.settings.bgCards = 30; Ui.commit(app) }
-        tab("Inspiration"); rule.onAllNodesWithText("Charles Darwin").onFirst().performClick(); rule.waitForIdle()
-        rule.onAllNodesWithTag("leef-als").onFirst().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(3000)
+        tab("Inspiration"); darwin(true)
+        rule.onAllNodesWithTag("leef-als").onFirst().performScrollTo().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(3000)
         rule.onAllNodesWithContentDescription("Settings").onFirst().performClick(); rule.waitForIdle()
         rule.runOnIdle { SettingsGroups.open = "groep-achtergrond" }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(3000); shot("grpx-achtergrond-foto")
     }

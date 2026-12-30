@@ -483,7 +483,8 @@ class AppUiTest {
     /** 30 dec (Techpainter): bij een bekend persoon staan de meegeleverde achtergronden in de vakjes; weghalen ontkoppelt echt, terugzetten kan. */
     @Test @Config(qualifiers = "w400dp-h860dp-xhdpi")
     fun p514_achtergrondkiezer_bekendPersoon() {
-        val darwin = db.sortedPersons(db.persons.toList()).first()      // de bovenste kaart (een bekend persoon)
+        // 31 dec: Darwin bovenaan (eigen volgorde), zodat de bovenste kaart een bekend persoon met meegeleverde foto's is
+        val darwin = db.persons.first { it.key == "darwin" }; db.persons.remove(darwin); db.persons.add(0, darwin); db.settings.personSort = "manual"; AppStore.save()
         val n = FAMOUS_BG.getValue(darwin.key!!).size
         assertEquals(n, Backdrop.rowFor(app, darwin).size)
         show(); tab("Inspiratie")
@@ -1722,7 +1723,7 @@ class AppUiTest {
     @Test fun inspiratie_sorterenOp_personen() {
         val oma = db.addPerson("Aaltje", emptyList()); AppStore.save()
         show(); tab("Inspiratie")
-        fun top(n: String) = rule.onNodeWithText(n).fetchSemanticsNode().boundsInRoot.top
+        fun top(n: String) = rule.onNodeWithText(n).fetchSemanticsNode().positionInRoot.y      // 31 dec: niet afgeknipt (de lijst is langer dan het scherm)
         assertTrue("Nieuwste: eigen persoon bovenaan", top("Aaltje") < top("Benjamin Franklin"))
         rule.onNodeWithContentDescription("Sorteren: Nieuwste").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Naam (Z–A)").performClick(); rule.waitForIdle()
@@ -2612,7 +2613,8 @@ class AppUiTest {
         // personen A–Z op achternaam
         db.addPerson("Vincent Aaldering", emptyList()); db.addPerson("Zeger", emptyList()); db.settings.personSort = "az"; AppStore.save()
         val namen = db.sortedPersons().map { it.name("nl") }
-        assertEquals(namen.sortedWith(compareBy(java.text.Collator.getInstance(java.util.Locale("nl")).apply { strength = java.text.Collator.PRIMARY }) { surnameKey(it) }), namen)
+        // 31 dec: bekende personen met hun vaste sleutel (Cleopatra VII bij de C), eigen personen op achternaam
+        assertEquals(db.persons.sortedWith(compareBy(java.text.Collator.getInstance(java.util.Locale("nl")).apply { strength = java.text.Collator.PRIMARY }) { it.sortKey("nl") }).map { it.name("nl") }, namen)
         assertTrue(namen.indexOf("Vincent Aaldering") < namen.indexOf("Charles Darwin"))
         assertTrue("van Gogh op G", namen.indexOf("Vincent van Gogh") > namen.indexOf("Benjamin Franklin") && namen.indexOf("Vincent van Gogh") < namen.indexOf("Immanuel Kant"))
         show()
@@ -3398,7 +3400,8 @@ class AppUiTest {
         assertEquals("Isaac Newton", db.persons.first().name("nl")); assertEquals("Natuurkundige, 1643–1727", db.persons.first().about("nl"))
         // 5.11: iedereen uit de lijst heeft een avatar, Newton ook
         assertEquals("isaac-newton.webp", Avatars.fileFor("Isaac Newton"))
-        // een naam die al in je lijst staat: "al in je lijst", geen tweede
+        // een naam die al in je lijst staat: "al in je lijst", geen tweede (eerst terug naar boven: het zoekveld staat na de sprong onder de tabbalk)
+        rule.runOnIdle { Ui.scroll?.dispatchRawDelta(-10000f) }; rule.waitForIdle()
         rule.onNode(hasSetTextAction() and hasText("Zoek of voeg personen toe…")).performClick()
         rule.onNode(hasSetTextAction() and hasText("Zoek of voeg personen toe…")).performTextInput("isaac newton"); rule.waitForIdle()
         rule.onAllNodesWithText("Toegevoegd").onFirst().assertExists(); rule.onNodeWithTag("rolmodel-toevoegen-rij").assertDoesNotExist()

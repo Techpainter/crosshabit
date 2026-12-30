@@ -79,7 +79,8 @@ object RoleModels {
         val found = ArrayList<Pair<RoleHit, Int>>()
         for (p in own) { val at = wordStartAt(PersonSearch.norm(p.name), q); if (at != null) found += RoleHit(p.id, p.name, p.about, true, null) to (if (at == 0) 0 else 1) }
         for (m in list) {
-            if (PersonSearch.norm(m.n) in ownNames) continue
+            // 31 dec: ook als je eigen persoon een andere naam uit de lijst draagt (Cleopatra VII = Cleopatra), telt hij één keer
+            if (PersonSearch.norm(m.n) in ownNames || m.a.any { PersonSearch.norm(it) in ownNames }) continue
             val r = rank(m, q); if (r != null) found += RoleHit("rm:" + m.n, m.n, roleLine(m, lang), false, m) to (2 + r)
         }
         val sorted = found.sortedBy { it.second }          // stabiel: binnen een rang blijft de volgorde van de lijst
@@ -104,7 +105,11 @@ object Avatars {
     val names: Set<String> get() = byName.keys
 
     /** Bestandsnaam van de avatar voor een persoon met deze naam, of null. */
-    fun fileFor(name: String): String? = byName[PersonSearch.norm(name)]
+    fun fileFor(name: String): String? = PersonSearch.norm(name).let { n -> byName[n] ?: byAlias[n]?.let { byName[it] } }
+    /** 31 dec: een andere naam uit de lijst (alias, zoals "Cleopatra VII" voor Cleopatra) wijst naar de avatar van die persoon */
+    private val byAlias: Map<String, String> by lazy {
+        RoleModels.list.flatMap { m -> m.a.map { PersonSearch.norm(it) to PersonSearch.norm(m.n) } }.toMap()
+    }
 
     private val cache = HashMap<String, ImageBitmap?>()
     fun bitmap(ctx: android.content.Context, file: String): ImageBitmap? = synchronized(cache) {
