@@ -199,6 +199,8 @@ fun taskProblemText(problem: String?): String? = when (problem) {
         // 5.8: tijd (met ×) en dag
         FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             TimeField(tr("time"), time, clearable = true) { time = it }
+            // 30 dec (wens van Techpainter): Dag en Deadline samen op één regel, naast elkaar
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (task == null || task.active) Row(verticalAlignment = Alignment.CenterVertically) {
                 Body(tr("task_day"), 14.sp, modifier = Modifier.padding(end = 6.dp))
                 Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).background(p.bg).border(androidx.compose.foundation.BorderStroke(1.dp, p.line), RoundedCornerShape(8.dp))
@@ -215,6 +217,7 @@ fun taskProblemText(problem: String?): String? = when (problem) {
                     .padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) { Text(deadline?.let { Days.label(it, now, db.lang) } ?: "--", color = p.ink, fontSize = 15.sp) }
                 if (deadline != null) Box(Modifier.size(36.dp, 44.dp).clickable(role = Role.Button) { deadline = null }.semantics { contentDescription = tr("remove_deadline") },
                     contentAlignment = Alignment.Center) { Text("✕", color = p.muted, fontSize = 13.sp) }
+            }
             }
         }
         // 5.13 (gelijk aan web): Annuleren links, Opslaan rechts
