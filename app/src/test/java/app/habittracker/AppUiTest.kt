@@ -2732,9 +2732,9 @@ class AppUiTest {
             assertEquals(androidx.compose.ui.graphics.Color(0xFF2E7B46), pal.green)
         }
         assertEquals(androidx.compose.ui.graphics.Color(0xFF6A6052), LightPal.addPlus); assertEquals(androidx.compose.ui.graphics.Color.White, DarkPal.addPlus)
-        // 30 dec (Techpainter): nieuw logo (kader met vinkje en blad) als voorgrond in alle dichtheden, op donkergrijs
-        for (d in listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")) assertTrue("voorgrond $d", java.io.File("src/main/res/drawable-$d/ic_launcher_foreground.png").isFile)
-        assertTrue("achtergrond donkergrijs", "#383838" in java.io.File("src/main/res/values/ic_launcher_background.xml").readText())
+        val icon = java.io.File("src/main/res/drawable/ic_launcher_foreground.xml").readText()
+        // 22 dec (Techpainter): nieuw logo: "habit" in salie met een bruine penseelstreek erdoorheen
+        assertTrue("nieuw logo in het app-icoon: #86A48E en #442C22", "#86A48E" in icon && "#442C22" in icon && "#7895AC" !in icon)
     }
 
     @Test fun maand55_afvinkenInKalender_zoalsInDag_rijBlijftStaan() {
