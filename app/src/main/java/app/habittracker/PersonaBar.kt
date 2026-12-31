@@ -152,22 +152,24 @@ private val SWAP_ARROWS = "M280-160 80-360l200-200 56 57-103 103h287v80H233l103 
             androidx.compose.animation.fadeIn(tween(650, delayMillis = 150)),
         exit = if (reducedV) androidx.compose.animation.fadeOut(tween(80)) else androidx.compose.animation.fadeOut(tween(520)) +
             androidx.compose.animation.shrinkHorizontally(tween(380, delayMillis = 400, easing = androidx.compose.animation.core.FastOutSlowInEasing), shrinkTowards = Alignment.End)) {
-        kept?.let { MasksIcon(onDay, it) }
+        kept?.let { MasksIcon(onDay, it, frozen = cur == null) }
     }
 }
 
-@Composable private fun MasksIcon(onDay: Boolean, last: Person) {
+@Composable private fun MasksIcon(onDay: Boolean, last: Person, frozen: Boolean = false) {
     val p = LocalPal.current; val ctx = androidx.compose.ui.platform.LocalContext.current; val db = AppStore.db
     val now = today()
-    val on = db.overridePerson(now) != null
+    // 31 dec (Techpainter: bij uitzetten vanuit Inspiratie was het wisselrondje nog even te zien): vaagt de knop weg, dan blijft hij zoals hij was
+    val onNow = db.overridePerson(now) != null; val lastOn = remember { booleanArrayOf(onNow) }; if (!frozen) lastOn[0] = onNow
+    val on = if (frozen) lastOn[0] else onNow
     val otherDay = onDay && Ui.selDate() != now
     val reduced = rememberReducedMotion(); val scope = rememberCoroutineScope()
     val pop = remember { androidx.compose.animation.core.Animatable(1f) }
-    val green = androidx.compose.ui.graphics.lerp(Color(0xFF4F8A62), Color(0xFF7FCB95), if (p.dark) 1f else Frost.darkAnim)      // 31 dec: vaagt mee met de foto
+    val green = p.sage      // 31 dec (Techpainter): hetzelfde groen als de quoteknop als die aan staat
     val tint by androidx.compose.animation.animateColorAsState(if (on) green else photoText(p.ink, strong = true), tween(if (reduced) 0 else 450), label = "maskers")
     // 31 dec (Techpainter): het groene wisselrondje vaagt in en uit (met de uitsparing mee), tegelijk met de kleur van de maskers
     val badgeA by androidx.compose.animation.core.animateFloatAsState(if (on) 0f else 1f, tween(if (reduced) 0 else 450), label = "wisselrondje")
-    val badge = androidx.compose.ui.graphics.lerp(Color(0xFF4F8A62), Color(0xFF5FA076), if (p.dark) 1f else Frost.darkAnim)
+    val badge = p.sage      // ook het wisselrondje
     val name = last.name(db.lang)
     Box(Modifier.size(48.dp).clip(CircleShape)
         .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Switch,
