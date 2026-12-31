@@ -393,6 +393,21 @@ class AppUiTest {
         rule.onNodeWithText("Fietsenmaker mailen").assertExists()
     }
 
+    /** 31 dec (Techpainter): het theatericoon bij een persoon zet Leef als aan en uit (met Ongedaan maken) en klapt de kaart niet open. */
+    @Test fun theatericoon_zetLeefAlsAanEnUit_kaartBlijftDicht() {
+        val darwin = db.persons.first { it.key == "darwin" }; db.persons.remove(darwin); db.persons.add(0, darwin); db.settings.personSort = "manual"; AppStore.save()
+        show(); tab("Inspiratie")
+        val icoon = rule.onAllNodesWithTag("leef-als-status").onFirst()
+        icoon.performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals("aan", darwin.id, db.lastPerson()?.id)
+        assertFalse("kaart blijft dicht", darwin.id in Ui.openPersons)
+        icoon.assertContentDescriptionEquals("Je leeft vandaag als Charles Darwin")
+        icoon.performClick(); rule.waitForIdle()
+        assertNull("weer uit", db.lastPerson())
+        rule.onNodeWithText(trl("nl", "undo")).performClick(); rule.waitForIdle()
+        assertEquals("ongedaan: weer aan", darwin.id, db.lastPerson()?.id)
+    }
+
     /** 31 dec (Techpainter): Ongesorteerd veeg je naar rechts om alleen de kleur te kiezen; de naam ligt vast, verwijderen kan niet. */
     @Test fun ongesorteerd_veegRechts_alleenKleur() {
         show(); tab("Habits")

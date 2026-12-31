@@ -306,11 +306,20 @@ val CONFIRM_FOCUS_FG = androidx.compose.ui.graphics.Color(0xFF1B1814)
                     Body(person.name(db.lang), 17.sp, FontWeight.Bold)
                     person.about(db.lang).takeIf { it.isNotEmpty() }?.let { Muted(it, 13.sp) }
                 }
-                // het theatericoon is alleen een status (aan = groen, uit = grijs); bedienen gaat met de schakelaar
+                // 31 dec (Techpainter): het theatericoon is de knop voor Leef als (aan = groen, uit = grijs). Een tik zet het aan of uit, met
+                // Ongedaan maken, en klapt de kaart niet meer open; het icoon wordt bij de tik kort iets groter
                 val green = if (p.dark) Color(0xFF7FCB95) else p.add
                 val tint by androidx.compose.animation.animateColorAsState(if (trying) green else p.muted, tween(if (reduced) 0 else 400), label = "theater")
-                Box(Modifier.size(32.dp).semantics { contentDescription = tr(if (trying) "ov_status_on_0" else "ov_status_off_0", person.name(db.lang)) }.testTag("leef-als-status"),
-                    contentAlignment = Alignment.Center) { FilledIcon(THEATER, 22.dp, tint) }
+                val pop = remember { androidx.compose.animation.core.Animatable(1f) }; val popScope = rememberCoroutineScope()
+                Box(Modifier.size(40.dp).clip(CircleShape)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Switch,
+                        onClickLabel = tr(if (trying) "ov_me" else "ov_on_0", person.name(db.lang))) {
+                        if (!reduced) popScope.launch { pop.snapTo(1f); pop.animateTo(1.3f, tween(110)); pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .5f, stiffness = androidx.compose.animation.core.Spring.StiffnessMedium)) }
+                        flipLiveAs(ctx, person)
+                    }
+                    .semantics { contentDescription = tr(if (trying) "ov_status_on_0" else "ov_status_off_0", person.name(db.lang)); stateDescription = if (trying) tr("on") else tr("off") }
+                    .testTag("leef-als-status"),
+                    contentAlignment = Alignment.Center) { Box(Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value }) { FilledIcon(THEATER, 22.dp, tint) } }
                 val rot by androidx.compose.animation.core.animateFloatAsState(if (isOpen) 180f else 0f, if (reduced) tween(0) else androidx.compose.animation.core.spring(dampingRatio = .62f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow), label = "pchev")
                 Box(Modifier.size(36.dp).graphicsLayer { rotationZ = rot }, contentAlignment = Alignment.Center) { SvgPaths(listOf("M6 9l6 6 6-6"), 16.dp, p.ink, 2.2f) }
             }
@@ -855,17 +864,27 @@ val SEARCH_ICON = listOf("M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z", "M15.
  * van deze persoon in Dag (een andere actieve persoon gaat uit). Zonder habits staat de schakelaar uit, met de reden eronder.
  * Zet je hem uit, dan blijft de persoon bewaard voor de wisselknop in Dag, zodat je er met één tik naar terug kunt.
  */
+/**
+ * 31 dec (Techpainter): Leef als aan of uit voor [person], gedeeld door de schakelaar en het theatericoon. Allebei met Ongedaan maken
+ * (dat zet ook de wisselknop in Dag terug zoals hij was). Zonder habits gaat het niet aan; dan zegt een melding waarom.
+ */
+fun flipLiveAs(ctx: android.content.Context, person: Person) {
+    val d = AppStore.dbRaw; val lastBefore = d.lastPersonId
+    if (d.lastPerson()?.id == person.id) {
+        val prev = d.endOverride(clearLast = true); Ui.commit(ctx)
+        Ui.scope?.launch { if (Ui.toast(tr("ov_toast_off"), tr("undo"))) { AppStore.dbRaw.restoreOverride(prev); AppStore.dbRaw.lastPersonId = lastBefore; Ui.commit(ctx) } }
+        return
+    }
+    if (d.personHabits(person).isEmpty()) { Ui.fb = tr("ov_switch_no_habits_0", person.name(d.lang)); return }
+    val prev = d.startOverride(person.id, today()); Ui.commit(ctx)
+    Ui.scope?.launch { if (Ui.toast(tr("ov_toast_on_0", person.shortName(d.lang)), tr("undo"))) { AppStore.dbRaw.restoreOverride(prev); AppStore.dbRaw.lastPersonId = lastBefore; Ui.commit(ctx) } }
+}
+
 @Composable private fun OvSwitchRow(person: Person) {
     val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db; val now = today()
     val name = person.name(db.lang); val on = db.lastPerson()?.id == person.id;      // 22 dec (gelijk aan web livePerson): Jezelf in Dag laat de schakelaar aan; uitzetten haalt ook de knop in Dag weg
     val canTry = db.personHabits(person).isNotEmpty()
-    fun flip() {
-        val d = AppStore.dbRaw
-        if (on) { d.endOverride(clearLast = true); Ui.commit(ctx); Ui.scope?.launch { Ui.toast(tr("ov_toast_off")) }; return }
-        if (!canTry) return
-        val prev = d.startOverride(person.id, now); Ui.commit(ctx)
-        Ui.scope?.launch { if (Ui.toast(tr("ov_toast_on_0", person.shortName(d.lang)), tr("undo"))) { AppStore.dbRaw.restoreOverride(prev); Ui.commit(ctx) } }
-    }
+    fun flip() { if (canTry || on) flipLiveAs(ctx, person) }
     val sub = if (!canTry) tr("ov_switch_no_habits_0", name) else if (on) tr("ov_switch_on_0", name) else tr("ov_switch_off_0", name)
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
         .clickable(role = Role.Switch, interactionSource = remember { MutableInteractionSource() }, indication = null) { flip() }
