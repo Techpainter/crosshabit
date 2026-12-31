@@ -1259,8 +1259,9 @@ suspend fun jumpToResult(cards: Array<androidx.compose.ui.layout.LayoutCoordinat
 /** 30 dec (Techpainter): duidelijk groter (was 1,2 %) */
 const val JUMP_GROW = 1.04f
 /** 30 dec: waar een zoekrij komt als je erop tikt: net onder de vaste tabbalk (null als die niet vaststaat) */
-fun searchRowTarget(density: Float): Float? =
-    if (!Sticky.off && !Sticky.tabTop.isNaN() && Sticky.tabH > 0f) (Ui.viewport?.top ?: 0f) + Sticky.tabLimit + Sticky.tabH + (6f - TAB_PAD.value) * density else null
+// 31 dec (Techpainter: het zoekveld schoof bij aantikken een stukje omhoog): precies de plek waar het bovenaan de lijst al staat
+@Suppress("UNUSED_PARAMETER") fun searchRowTarget(density: Float): Float? =
+    if (!Sticky.off && !Sticky.tabTop.isNaN() && Sticky.tabH > 0f) (Ui.viewport?.top ?: 0f) + Sticky.tabLimit + Sticky.tabH else null
 /** waar de bovenkant van een gevonden resultaat moet komen: net onder het glas van de zoekbalk tijdens het zoeken, anders onder de tabs */
 fun jumpTarget(density: Float): Float {
     val vt = Ui.viewport?.top ?: 0f; val gap = JUMP_GAP.value * density

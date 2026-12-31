@@ -3550,4 +3550,12 @@ class AppUiTest {
         val top = heads[i].fetchSemanticsNode().boundsInRoot.top
         assertTrue("kop onder de zoekrij ($top, zoekrij ${Sticky.searchBottom})", top >= Sticky.searchBottom - 1f)
     }
+
+    /** 31 dec (Techpainter): het zoekveld in Habits blijft op zijn plek als je het aantikt om te typen. */
+    @Test fun habitsZoekveld_schuiftNietOmhoogBijAantikken() {
+        show(); tab("Habits")
+        val voor = rule.onNodeWithTag("habits-zoekveld").fetchSemanticsNode().boundsInRoot.top
+        rule.onNodeWithTag("habits-zoekveld").performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        assertEquals(voor, rule.onNodeWithTag("habits-zoekveld").fetchSemanticsNode().boundsInRoot.top, 1f)
+    }
 }
