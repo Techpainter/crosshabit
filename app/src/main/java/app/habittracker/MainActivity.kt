@@ -162,7 +162,10 @@ fun dayCheck(ctx: android.content.Context) {
     Box(Modifier.fillMaxSize().background(p.bg).onSizeChanged { Frost.screenW = it.width.toFloat(); Frost.screenH = it.height.toFloat() }) { BgLayer(bgPath, AppStore.db.settings.bgImage) }
     androidx.compose.runtime.CompositionLocalProvider(LocalPal provides pal, LocalCardA provides cardA, LocalThemePal provides p) {
     // 22 dec (Techpainter: alles voelde traag): het glas in een eigen laag naast de inhoud, zodat scrollen alleen het glas opnieuw tekent
-    if (bgPath != null) Box(Modifier.fillMaxSize().graphicsLayer().drawBehind {
+    // 31 dec (Techpainter: de blur onder de tabs verdween meteen terwijl de foto nog uitvaagde): het glas blijft staan zolang de foto nog
+    // (deels) te zien is en vaagt in hetzelfde tempo mee (Frost.pct loopt gelijk op met de foto)
+    val glassOn by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { Frost.pct > .002f } }
+    if (bgPath != null || glassOn) Box(Modifier.fillMaxSize().graphicsLayer().drawBehind {
             // 22 dec (wens van Techpainter): bovenaan wazig glas (geblurde foto met een lichte tint) achter datum en tabs, tot het lijntje
             // onder de tabs, met daar een korte, zachte overgang naar de scherpe foto; de tabbalk blijft bij scrollen staan, het glas dus ook
             val y = Sticky.tabTop - (Ui.scroll?.value ?: 0); val vt = Ui.viewport?.top ?: 0f
@@ -213,7 +216,6 @@ fun dayCheck(ctx: android.content.Context) {
         Ui.overlay?.let { layer -> androidx.compose.runtime.CompositionLocalProvider(LocalPal provides p, LocalCardA provides 1f) { Box(Modifier.fillMaxSize()) { layer() } } }
         // 5.4: een melding onderin mag een venster dat opengaat (toevoegen, bewerken) niet bedekken
         LaunchedEffect(Ui.overlay != null) { if (Ui.overlay != null) Ui.snack.currentSnackbarData?.dismiss() }
-        AvatarFlyLayer()      // 31 dec: de avatar die tussen de balk en de maskers vliegt
         Melding(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (Ui.bottomBar != null) 70.dp else 0.dp).padding(12.dp))
         SnackbarHost(Ui.snack, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (Ui.bottomBar != null) 70.dp else 0.dp).padding(12.dp)) {
             Snackbar(it, shape = RoundedCornerShape(16.dp), containerColor = p.ink, contentColor = p.bg, actionColor = p.acc)      // 5.6: rondere hoekjes
@@ -406,7 +408,11 @@ fun dayCheck(ctx: android.content.Context) {
                 val strip = if (dark) Color.Black.copy(alpha = .22f * spot).compositeOver(Color(0xFF30353C).copy(alpha = 1f - spot))
                     else Color.White.copy(alpha = .34f * spot).compositeOver(Color(0xFFE7E0D3).copy(alpha = 1f - spot))
                 drawRoundRect(strip, Offset(0f, e), Size(size.width, bh), r)
-                drawRoundRect(Color.White.copy(alpha = if (dark) .07f else .5f), Offset(sw / 2f, e + sw / 2f), Size(size.width - sw, bh - sw), r,
+                // 31 dec (Techpainter: een haarlijntje net onder de tabs): het lichte randje alleen bovenin; naar onderen loopt het weg, zodat
+                // er onder de balk geen witte lijn over de inhoud ligt
+                val rimA = if (dark) .07f else .5f
+                drawRoundRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.White.copy(alpha = rimA), .55f to Color.White.copy(alpha = rimA * .35f), .85f to Color.Transparent,
+                    startY = e, endY = e + bh), Offset(sw / 2f, e + sw / 2f), Size(size.width - sw, bh - sw), r,
                     style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
                 if (barX >= 0f && sel in tabs.indices && pillW > 0f) {      // geen knop zolang Instellingen open is
                     val inset = 4.dp.toPx() + e; val w = pillW - 2 * inset;      // 22 dec (Techpainter): rondom dezelfde ruimte tot de rand
