@@ -227,7 +227,7 @@ class AppUiTest {
         shot("p512-dag-nu-deadline")
         val darwin = db.persons.first { it.key == "darwin" }
         rule.runOnIdle { db.startOverride(darwin.id, today); Ui.commit(app) }; rule.waitForIdle()
-        rule.onNodeWithTag("leef-als-balk").assertExists(); rule.onNodeWithTag("mezelf").assertExists()
+        rule.onNodeWithTag("leef-als-balk").assertExists(); rule.onNodeWithTag("maskers").assertExists()
         rule.onNodeWithTag("agenda-afspraak").assertDoesNotExist()
         shot("p512-dag-leef-als")
     }
@@ -3487,24 +3487,42 @@ class AppUiTest {
         rule.onNode(hasTestTag("agenda-kaart") and hasAnyAncestor(hasTestTag("groep-agenda")), useUnmergedTree = true).assertExists()     // 22 dec: eigen groep Agenda
         rule.onNode(hasTestTag("exporteren") and hasAnyAncestor(hasTestTag("groep-gegevens")), useUnmergedTree = true).assertExists()
     }
-    @Test fun p510_leefVandaagAls_schakelaar_balk_mezelf_enWisselknop() {
+    /**
+     * 31 dec (Techpainter): de theatermaskers in de bovenbalk wisselen tussen Mezelf en de persoon. Nog nooit iemand gekozen: geen maskers.
+     * Uitzetten bij de persoon in Inspiratie haalt de maskers weg. De balk met avatar en Leef als staat er alleen als het aan staat.
+     */
+    @Test fun p510_leefVandaagAls_maskersWisselen_balkAlleenAlsAan() {
         val kant = db.persons.first { it.key == "kant" }
-        show(); rule.onNodeWithTag("leef-als-zone").assertExists(); rule.onNodeWithTag("mezelf").assertDoesNotExist(); rule.onNodeWithTag("leef-als-terug").assertDoesNotExist()   // nog nooit een persoon actief
+        show(); rule.onNodeWithTag("leef-als-zone").assertExists(); rule.onNodeWithTag("maskers").assertDoesNotExist()   // nog nooit een persoon actief
         tab("Inspiratie"); rule.onNodeWithText("Immanuel Kant").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("leef-als").performScrollTo().performClick(); rule.waitForIdle()
         assertEquals(kant.id, db.overridePerson(today)?.id)
+        rule.onNodeWithTag("maskers").assertExists()                                                            // ook in andere tabbladen
         tab("Dag"); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
-        rule.onNodeWithTag("leef-als-balk").assertExists(); rule.onNodeWithText("Leef als").assertExists(); rule.onNodeWithTag("mezelf").assertExists()
+        rule.onNodeWithTag("leef-als-balk").assertExists(); rule.onNodeWithText("Leef als").assertExists()
+        rule.onNodeWithTag("maskers").assertContentDescriptionEquals("Je leeft vandaag als Immanuel Kant")
+        rule.onNodeWithTag("mezelf").assertDoesNotExist(); rule.onNodeWithTag("leef-als-terug").assertDoesNotExist()   // de oude knoppen zijn weg
         shot("p511-dag-leef-als-avatar")
-        rule.onNodeWithTag("mezelf").performClick(); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
+        rule.onNodeWithTag("maskers").performClick(); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
         assertNull(db.overridePerson(today)); rule.onNodeWithTag("leef-als-balk").assertDoesNotExist()
-        rule.onNodeWithTag("leef-als-terug").assertExists()                                                      // wisselknop met de laatste persoon
-        rule.onNodeWithTag("leef-als-terug").performClick(); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
-        assertEquals(kant.id, db.overridePerson(today)?.id)
-        // 5.11: uitzetten bij de persoon haalt ook de wisselknop in Dag weg
+        rule.onNodeWithTag("maskers").assertExists().assertContentDescriptionEquals("Leef vandaag als Immanuel Kant staat uit")
+        shot("p531-dag-maskers-uit")
+        rule.onNodeWithTag("maskers").performClick(); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
+        assertEquals(kant.id, db.overridePerson(today)?.id); rule.onNodeWithTag("leef-als-balk").assertExists()
+        // in een ander tabblad: wisselen met een korte melding
+        tab("Habits"); rule.onNodeWithTag("maskers").performClick(); rule.waitForIdle()
+        assertNull(db.overridePerson(today)); assertEquals(trl("nl", "ov_toast_off"), Ui.fb)
+        rule.onNodeWithTag("maskers").performClick(); rule.waitForIdle(); assertEquals(kant.id, db.overridePerson(today)?.id)
+        // morgen bekijken: Leef als geldt alleen voor vandaag
+        tab("Dag"); rule.runOnIdle { Ui.day = java.time.LocalDate.parse(today).plusDays(1).toString() }; rule.waitForIdle()
+        rule.onNodeWithTag("maskers").performClick(); rule.waitForIdle()
+        assertEquals(trl("nl", "ov_today_only"), Ui.fb); assertEquals(kant.id, db.overridePerson(today)?.id)
+        rule.runOnIdle { Ui.day = null }; rule.waitForIdle()
+        // uitzetten bij de persoon haalt de maskers weg
         tab("Inspiratie"); rule.onNodeWithTag("leef-als").performScrollTo().performClick(); rule.waitForIdle()
         assertNull(db.overridePerson(today)); assertNull(db.lastPerson())
-        tab("Dag"); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle(); rule.onNodeWithTag("leef-als-terug").assertDoesNotExist()
+        rule.onNodeWithTag("maskers").assertDoesNotExist()
+        tab("Dag"); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle(); rule.onNodeWithTag("maskers").assertDoesNotExist()
     }
 
     /** 22 dec (wens van Techpainter): een persoon openen (de vorige gaat dicht) houdt "Leef als" van die persoon in beeld. */

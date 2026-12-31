@@ -176,10 +176,8 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     // 5.13 (gelijk aan web, 19 dec): wisselen tussen Jezelf en een persoon zoals het menu van Apple TV (zie [TvSwap])
     val tvScope = rememberCoroutineScope(); val tvReduced = rememberReducedMotion()
     Box(Modifier.tvBar()) {
-    PersonaBar(trying, if (date == now) db.lastPerson() else null, db.lang,
-        onMe = { TvSwap.run(tvScope, tvReduced) { AppStore.dbRaw.endOverride(); Ui.commit(ctx) } },
-        onBack = { val lp = AppStore.dbRaw.lastPerson() ?: return@PersonaBar; TvSwap.run(tvScope, tvReduced) { AppStore.dbRaw.startOverride(lp.id, now); Ui.commit(ctx) } },
-        onDismiss = { AppStore.dbRaw.endOverride(clearLast = true); Ui.commit(ctx); Ui.scope?.launch { Ui.toast(tr("ov_toast_off")) } })
+    // 31 dec (wens van Techpainter): alleen de balk; wisselen gaat met de theatermaskers in de bovenbalk (MasksButton)
+    PersonaBar(trying, db.lang)
     }
     // 5.10 (briefing 7): staan er habits van een gepauzeerde categorie gepland, dan één regel boven de voortgangsbalk; tikken opent Instellingen
     db.pausedToday(date)?.let { pz ->

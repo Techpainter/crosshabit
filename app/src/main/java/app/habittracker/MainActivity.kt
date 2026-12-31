@@ -194,7 +194,7 @@ fun dayCheck(ctx: android.content.Context) {
             val inSettings = tab == 4; TopPin.load(LocalContext.current); val pinned = TopPin.on      // 30 dec: of de gebruiker het blok wil vastzetten
             androidx.compose.runtime.SideEffect { Sticky.off = !pinned }      // 30 dec (Techpainter): ook in Instellingen volgens de keuze
             Box(Modifier.stickyTop(header = true).onSizeChanged { Sticky.headH = it.height.toFloat() }) {
-                Header(settingsOpen = tab == 4, onSettings = { if (tab == 4) SettingsGroups.pulse++; tab = 4; Ui.fb = ""; Ui.openSwipe = null }) { if (tab != 0) { tab = 0; Ui.openSwipe = null } } }
+                Header(onDay = tab == 0, settingsOpen = tab == 4, onSettings = { if (tab == 4) SettingsGroups.pulse++; tab = 4; Ui.fb = ""; Ui.openSwipe = null }) { if (tab != 0) { tab = 0; Ui.openSwipe = null } } }
             Box(Modifier.stickyTop(quote = true).onSizeChanged { Sticky.quoteH = it.height.toFloat() }) { Quote() }
             TabRow(tabs, tab, strong = bgPath != null && AppStore.db.settings.bgImage >= 80, photo = bgPath != null) { tab = it; Ui.fb = ""; Ui.openSwipe = null }
             when (tab) { 0 -> TodayScreen { confetti++ }; 1 -> NoTapAnimation { InspoScreen() }; 2 -> NoTapAnimation { PeopleScreen() }; 3 -> MonthScreen(); else -> androidx.compose.runtime.CompositionLocalProvider(LocalInSettings provides true) { SettingsScreen() } }
@@ -213,6 +213,7 @@ fun dayCheck(ctx: android.content.Context) {
         Ui.overlay?.let { layer -> androidx.compose.runtime.CompositionLocalProvider(LocalPal provides p, LocalCardA provides 1f) { Box(Modifier.fillMaxSize()) { layer() } } }
         // 5.4: een melding onderin mag een venster dat opengaat (toevoegen, bewerken) niet bedekken
         LaunchedEffect(Ui.overlay != null) { if (Ui.overlay != null) Ui.snack.currentSnackbarData?.dismiss() }
+        AvatarFlyLayer()      // 31 dec: de avatar die tussen de balk en de maskers vliegt
         Melding(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (Ui.bottomBar != null) 70.dp else 0.dp).padding(12.dp))
         SnackbarHost(Ui.snack, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (Ui.bottomBar != null) 70.dp else 0.dp).padding(12.dp)) {
             Snackbar(it, shape = RoundedCornerShape(16.dp), containerColor = p.ink, contentColor = p.bg, actionColor = p.acc)      // 5.6: rondere hoekjes
@@ -245,11 +246,13 @@ fun dayCheck(ctx: android.content.Context) {
     }
 }
 
-/** Bovenbalk: links de gekozen dag, rechts de quoteknop en het tandwiel naar Instellingen (beide 48dp). */
-@Composable private fun Header(settingsOpen: Boolean, onSettings: () -> Unit, onDateChange: () -> Unit) {
+/** Bovenbalk: links de gekozen dag, rechts de theatermaskers (als er een laatste persoon is), de quoteknop en het tandwiel naar Instellingen (alle 48dp). */
+@Composable private fun Header(onDay: Boolean, settingsOpen: Boolean, onSettings: () -> Unit, onDateChange: () -> Unit) {
     val p = LocalPal.current; val ctx = LocalContext.current; val db = AppStore.db
     DateBar(onChange = { Ui.fb = ""; onDateChange() }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            // 31 dec (wens van Techpainter): de theatermaskers wisselen tussen Mezelf en de laatste persoon (in elk tabblad)
+            MasksButton(onDay)
             val open = db.settings.quotes
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { db.settings.quotes = !open; Ui.commit(ctx) }
                 .semantics { contentDescription = tr("quotes"); stateDescription = if (open) tr("shown") else tr("hidden") },
