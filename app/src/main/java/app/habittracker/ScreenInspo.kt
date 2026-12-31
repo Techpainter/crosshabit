@@ -267,7 +267,7 @@ object InspoDrag {
                     // 31 dec (Techpainter): dezelfde uitstraling als de zoekbalk: hetzelfde bijna dekkende vlak (dus altijd leesbaar, ook op een
                     // donkere foto), dezelfde ronding en een blauw randje zolang je typt
                     shape = RoundedCornerShape(SEARCH_R), colors = searchFieldColors(p))
-                Btn("✓", primary = true, enabled = name.isNotBlank(), modifier = Modifier.padding(start = 2.dp).height(FIELD_H)) {
+                Btn("✓", primary = true, enabled = name.isNotBlank(), modifier = Modifier.padding(start = 6.dp).height(FIELD_H)) {      // 31 dec: dezelfde ruimte als tussen ✓ en Annuleren
                     if (f.system) { db.setFolderColor(f.id, color); setRenaming(false); Ui.commit(ctx) }
                     else if (db.renameFolder(f.id, name)) { db.setFolderColor(f.id, color); setRenaming(false); Ui.commit(ctx) } else Ui.fb = tr("that_name_already_exists")
                 }
