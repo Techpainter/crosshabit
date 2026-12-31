@@ -196,7 +196,10 @@ object InspoDrag {
         OutlinedTextField(name, { name = it.take(40) }, Modifier.aboveKeyboard().weight(1f).focusRequester(focus), singleLine = true, placeholder = { Text(tr("folder_name")) },
             trailingIcon = { SpeechMic(name, 40, tr("folder_name")) { name = it } },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            shape = RoundedCornerShape(10.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line))
+            // 31 dec (Techpainter): ook bij een nieuwe map wit op een te donkere foto
+            shape = RoundedCornerShape(10.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line,
+                focusedTextColor = photoText(p.ink, strong = true), unfocusedTextColor = photoText(p.ink, strong = true),
+                focusedPlaceholderColor = photoText(p.muted), unfocusedPlaceholderColor = photoText(p.muted)))
         Btn("✓", primary = true, enabled = name.isNotBlank(), modifier = Modifier.padding(start = 6.dp)) {
             val nf = db.addFolder(name)
             if (nf != null) { db.setFolderColor(nf.id, color); Ui.commit(ctx); InspoDrag.justAdded = nf.id; onDone() }                // naar de nieuwe map scrollen
@@ -260,10 +263,12 @@ object InspoDrag {
                 // 5.4: pastelkleur van de map (en haar habits, ook in Te doen) links van de naam, in dezelfde rij; wordt bewaard met ✓
                 PastelPicker(color) { color = it }
                 // 31 dec (Techpainter): bij Ongesorteerd kies je alleen de kleur; de naam ligt vast
-                if (f.system) Text(f.name(db.lang), color = p.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                if (f.system) Text(f.name(db.lang), color = photoText(p.ink, strong = true), fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(start = 8.dp)) else OutlinedTextField(name, { name = it.take(40) }, Modifier.aboveKeyboard().weight(1f), singleLine = true, label = { Text(tr("folder_name")) },
                     trailingIcon = { SpeechMic(name, 40, tr("folder_name")) { name = it } },
-                    shape = RoundedCornerShape(10.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line))
+                    // 31 dec (Techpainter): het woord "Mapnaam" en de naam zelf worden wit als de foto erachter te donker is; het blauwe label bij typen blijft
+                    shape = RoundedCornerShape(10.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line,
+                        focusedTextColor = photoText(p.ink, strong = true), unfocusedTextColor = photoText(p.ink, strong = true), unfocusedLabelColor = photoText(p.muted)))
                 Btn("✓", primary = true, enabled = name.isNotBlank(), modifier = Modifier.padding(start = 2.dp)) {
                     if (f.system) { db.setFolderColor(f.id, color); setRenaming(false); Ui.commit(ctx) }
                     else if (db.renameFolder(f.id, name)) { db.setFolderColor(f.id, color); setRenaming(false); Ui.commit(ctx) } else Ui.fb = tr("that_name_already_exists")
