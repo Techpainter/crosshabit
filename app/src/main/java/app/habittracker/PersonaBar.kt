@@ -101,22 +101,23 @@ fun backName(p: Person, lang: String): String { val full = p.name(lang); return 
     val shadowStyle = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(if (p.dark) Color(0x40FFFFFF) else Color(0x40000000), androidx.compose.ui.geometry.Offset(0f, 1.5f), 4f))
     // 31 dec (wens van Techpainter): geen vliegende avatar meer. De balk komt rustig op in de stijl van het Apple TV-menu (iets kleiner en
     // doorzichtig naar zijn plek, met een zachte doorschiet), terwijl de habits er met een ease-out plaats voor maken; weg gaat hij korter.
-    val enterMs = 650; val roomMs = 520
+    // 31 dec (Techpainter: alles ging te snel): rustiger opkomen en weggaan
+    val enterMs = 900; val roomMs = 760
     Box(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("leef-als-zone")) {
         androidx.compose.animation.AnimatedVisibility(person != null && !PersonaOut.hiding,
             enter = if (reduced) androidx.compose.animation.fadeIn(tween(80)) else
                 androidx.compose.animation.expandVertically(tween(roomMs, easing = androidx.compose.animation.core.LinearOutSlowInEasing), expandFrom = Alignment.Top) +
-                androidx.compose.animation.fadeIn(tween(enterMs, delayMillis = 60, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) +
-                androidx.compose.animation.scaleIn(tween(enterMs, delayMillis = 60, easing = TvSwap.IN_EASE), initialScale = .9f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.15f, .5f)),
+                androidx.compose.animation.fadeIn(tween(enterMs, delayMillis = 80, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) +
+                androidx.compose.animation.scaleIn(tween(enterMs, delayMillis = 80, easing = TvSwap.IN_EASE), initialScale = .9f),
             // 31 dec (Techpainter: weggaan was niet even mooi als opkomen): het spiegelbeeld van het opkomen, even rustig; begint meteen bij de
             // tik (samen met het uitvagen van de habits) en de habits schuiven daarna met een ease-out omhoog
             exit = if (reduced) androidx.compose.animation.fadeOut(tween(80)) else
-                androidx.compose.animation.fadeOut(tween(480, easing = androidx.compose.animation.core.FastOutLinearInEasing)) +
-                androidx.compose.animation.scaleOut(tween(520, easing = androidx.compose.animation.core.FastOutLinearInEasing), targetScale = .9f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.15f, .5f)) +
-                androidx.compose.animation.shrinkVertically(tween(roomMs, delayMillis = 160, easing = androidx.compose.animation.core.FastOutSlowInEasing), shrinkTowards = Alignment.Top)) {
+                androidx.compose.animation.fadeOut(tween(760, easing = androidx.compose.animation.core.FastOutLinearInEasing)) +
+                androidx.compose.animation.scaleOut(tween(820, easing = androidx.compose.animation.core.FastOutLinearInEasing), targetScale = .9f) +
+                androidx.compose.animation.shrinkVertically(tween(roomMs + 140, delayMillis = 320, easing = androidx.compose.animation.core.FastOutSlowInEasing), shrinkTowards = Alignment.Top)) {
             val t = person ?: shownFor.values.lastOrNull() ?: return@AnimatedVisibility
             // een andere persoon terwijl de balk er al staat: kort overvloeien
-            Crossfade(t.id, animationSpec = tween(if (reduced) 80 else 300), label = "persona") { id ->
+            Crossfade(t.id, animationSpec = tween(if (reduced) 80 else 500), label = "persona") { id ->
                 val who = shownFor[id] ?: t
                 Row(Modifier.fillMaxWidth()
                     // 22 dec (wens van Techpainter): met een achtergrondfoto een lange, zachte gloed achter de avatar en "Leef als …", zodat het
@@ -124,13 +125,15 @@ fun backName(p: Person, lang: String): String { val full = p.name(lang); return 
                     .then(if (bgPath != null) Modifier.drawBehind {
                         val col = if (lightText) Color(0xFF16191D) else Color.White
                         val a = .42f + .16f * AppStore.db.settings.bgImage / 100f      // 22 dec (Techpainter): niet te dekkend
-                        val rx = minOf(size.width * .5f, 128.dp.toPx())
-                        softGlow(androidx.compose.ui.geometry.Offset(rx, size.height * .5f), rx, size.height * .5f - 1f, col, a)
+                        // 31 dec: de gloed staat in het midden, achter de gecentreerde avatar en naam
+                        val rx = minOf(size.width * .5f, 170.dp.toPx())
+                        softGlow(androidx.compose.ui.geometry.Offset(size.width * .5f, size.height * .5f), rx, size.height * .5f - 1f, col, a)
                     } else Modifier)
-                    .padding(vertical = 16.dp).heightIn(min = 64.dp).testTag("leef-als-balk"), verticalAlignment = Alignment.CenterVertically) {
+                    // 31 dec (Techpainter): avatar en "Leef als …" samen in het midden
+                    .padding(vertical = 16.dp).heightIn(min = 64.dp).testTag("leef-als-balk"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     // 5.12 (gelijk aan web): avatar 72, alleen een schaduw aan de binnenkant (geen slagschaduw)
                     Box(Modifier.size(72.dp).innerShadowCircle(p.dark)) { PersonAvatar(who, lang, 72.dp) }
-                    Column(Modifier.weight(1f).padding(horizontal = 12.dp).testTag("leef-als-tekst")) {
+                    Column(Modifier.weight(1f, fill = false).padding(horizontal = 12.dp).testTag("leef-als-tekst")) {
                         Text(tr("ov_bar_line1"), color = if (!lightText && bgPath != null) TAB_DARK_GREEN else p.sage,      /* 22 dec (Techpainter): hetzelfde groen als het gekozen tabblad */ fontSize = 15.sp, lineHeight = 20.sp, fontStyle = FontStyle.Italic, style = shadowStyle)
                         Text(who.name(lang), color = if (lightText) Color.White else Color.Black,      /* 22 dec (Techpainter): wit in donker, zwart in licht */ fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, style = shadowStyle)
                     }
@@ -157,9 +160,9 @@ private val SWAP_ARROWS = "M280-160 80-360l200-200 56 57-103 103h287v80H233l103 
     val cur = db.lastPerson(); var kept by remember { mutableStateOf(cur) }; if (cur != null) kept = cur
     androidx.compose.animation.AnimatedVisibility(cur != null,
         enter = if (reducedV) androidx.compose.animation.fadeIn(tween(80)) else androidx.compose.animation.expandHorizontally(tween(300, easing = androidx.compose.animation.core.LinearOutSlowInEasing), expandFrom = Alignment.End) +
-            androidx.compose.animation.fadeIn(tween(450, delayMillis = 120)),
-        exit = if (reducedV) androidx.compose.animation.fadeOut(tween(80)) else androidx.compose.animation.fadeOut(tween(300)) +
-            androidx.compose.animation.shrinkHorizontally(tween(320, delayMillis = 220, easing = androidx.compose.animation.core.FastOutSlowInEasing), shrinkTowards = Alignment.End)) {
+            androidx.compose.animation.fadeIn(tween(650, delayMillis = 150)),
+        exit = if (reducedV) androidx.compose.animation.fadeOut(tween(80)) else androidx.compose.animation.fadeOut(tween(520)) +
+            androidx.compose.animation.shrinkHorizontally(tween(380, delayMillis = 400, easing = androidx.compose.animation.core.FastOutSlowInEasing), shrinkTowards = Alignment.End)) {
         kept?.let { MasksIcon(onDay, it) }
     }
 }

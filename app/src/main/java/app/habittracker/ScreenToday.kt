@@ -946,7 +946,8 @@ fun checkEmpty(p: Pal) = if (p.dark) Color(0xFF6B7480) else Color(0xFFA89F8F)
  * plek. De balk van Leef als schuift mee. Met "animaties beperken" meteen wisselen.
  */
 object TvSwap {
-    const val OUT = 420; const val OUT_STEP = 50; const val IN = 850; const val IN_STEP = 70; const val IN_WINDOW = 1400L
+    // 31 dec (Techpainter: de fade ging overal te snel): uitvagen 560 ms en binnenkomen 1050 ms (was 420 en 850)
+    const val OUT = 560; const val OUT_STEP = 60; const val IN = 1050; const val IN_STEP = 80; const val IN_WINDOW = 1700L
     var outSeq by mutableIntStateOf(0); var inSeq by mutableIntStateOf(0)
     /** Tot wanneer nieuw verschenen groepen nog binnenkomen (zodat een groep die later verschijnt dat niet opnieuw doet). */
     var freshUntil = 0L
