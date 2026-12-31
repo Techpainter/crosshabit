@@ -104,11 +104,11 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
         return out
     }
     // 31 dec (wens van Techpainter): een habit die nog nooit is afgevinkt (ook niet deels) staat niet in het overzicht, ook niet als hij gepland
-    // is; pas na de eerste afvinking wel. Onderaan staat hoeveel er verborgen zijn; "Tonen" laat ze alsnog zien. Tijdens zoeken, en als je
-    // hem hier net uitvinkte, blijft hij staan.
+    // is; pas na de eerste afvinking wel. Onderaan staat hoeveel er verborgen zijn; "Tonen" laat ze alsnog zien. Tijdens zoeken staat hij er wel.
+    // 31 dec (Techpainter): ook een habit die je net uitvinkte en daardoor geen enkele afvinking meer heeft, gaat meteen naar de verborgen habits
     var showEmpty by rememberSaveable { mutableStateOf(false) }
     val ever = db.everTicked()
-    val empty = live.filter { it.habitId !in ever && it.habitId !in MonthKeep }
+    val empty = live.filter { it.habitId !in ever }
     val visible = if (showEmpty) live else live.filter { it !in empty }
     // alleen zichtbare habits tellen mee; staat er één dicht, dan klapt één tik alles uit
     val shownIds = visible.map { it.habitId }
@@ -187,8 +187,9 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
         ReorderColumn(rows, { it.habitId }, { from, to -> db.moveInMonth(ids, from, to); Ui.commit(ctx) }) { r, _, handle -> card(r, handle) }
     } else for (r in rows) key(r.habitId) { card(r, Modifier) }
     if (q.isEmpty() && empty.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 8.dp).testTag("maand-verborgen"), verticalAlignment = Alignment.CenterVertically) {
-        Muted(trn("month_hidden_habits", empty.size) + "  \u00b7  ", 14.sp)
-        Text(tr(if (showEmpty) "month_hidden_hide" else "month_hidden_show"), color = p.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+        // 31 dec (Techpainter): staat direct op de foto, dus wit als die te donker is
+        Text(trn("month_hidden_habits", empty.size) + "  \u00b7  ", color = photoText(p.muted), style = photoShadow(), fontSize = 14.sp)
+        Text(tr(if (showEmpty) "month_hidden_hide" else "month_hidden_show"), color = photoText(p.ink, strong = true), style = photoShadow(), fontSize = 14.sp, fontWeight = FontWeight.Bold,
             textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
             modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).clickable(role = Role.Button, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { showEmpty = !showEmpty }
                 .semantics { stateDescription = if (showEmpty) tr("expanded") else tr("collapsed") }.testTag("maand-tonen"))

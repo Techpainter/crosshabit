@@ -2763,16 +2763,19 @@ class AppUiTest {
         rule.onNodeWithTag("maand-vandaag", useUnmergedTree = true).performClick(); rule.waitForIdle()
         assertTrue(db.isChecked(water.id, today))
         rule.onNodeWithTag("maand-dag-$d", useUnmergedTree = true).assert(hasContentDescription("afgevinkt", substring = true))
+        // een dag in de toekomst is niet aan te tikken
+        if (d < LocalDate.parse(today).lengthOfMonth()) rule.onNodeWithTag("maand-dag-${d + 1}", useUnmergedTree = true).assertDoesNotExist()
         tab("Dag"); rule.onNode(hasContentDescription("Water drinken") and hasClickAction()).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "gedaan"))
         tab("Voortgang"); rule.waitForIdle()
-        // alles uitvinken: de rij blijft tijdens deze sessie staan
+        // alles uitvinken
         if (gisteren.monthValue == LocalDate.parse(today).monthValue) {
             rule.onNodeWithTag("maand-dag-${gisteren.dayOfMonth}", useUnmergedTree = true).performClick(); rule.waitForIdle(); assertFalse(db.isChecked(water.id, gisteren.toString()))
         }
         rule.onNodeWithTag("maand-dag-$d", useUnmergedTree = true).performClick(); rule.waitForIdle()
-        assertFalse(db.isChecked(water.id, today)); rule.onNodeWithText("Water drinken").assertExists()
-        // een dag in de toekomst is niet aan te tikken
-        if (d < LocalDate.parse(today).lengthOfMonth()) rule.onNodeWithTag("maand-dag-${d + 1}", useUnmergedTree = true).assertDoesNotExist()
+        assertFalse(db.isChecked(water.id, today))
+        // 31 dec (Techpainter): geen enkele afvinking meer = de rij gaat naar de verborgen habits; was gisteren vorige maand, dan blijft hij staan
+        if (gisteren.monthValue == LocalDate.parse(today).monthValue) rule.onNodeWithText("Water drinken").assertDoesNotExist()
+        else rule.onNodeWithText("Water drinken").assertExists()
         shot("83-maand-afvinken")
     }
 
@@ -3564,4 +3567,19 @@ class AppUiTest {
         rule.onNodeWithTag("habits-zoekveld").performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
         assertEquals(voor, rule.onNodeWithTag("habits-zoekveld").fetchSemanticsNode().boundsInRoot.top, 1f)
     }
+
+    /** 31 dec (Techpainter): uitvinken tot er geen enkele afvinking meer is = meteen bij de verborgen habits; na een reset staat er niets meer. */
+    @Test fun maand_uitvinkenTotNul_gaatNaarVerborgen_enResetLeeg() {
+        val h = db.habits.first { it.customName == "Wandelen" }; db.toggleCheck(h.id, today); AppStore.save()
+        show(); tab("Voortgang"); rule.waitForIdle()
+        val row = rule.onNode(hasContentDescription("Wandelen:", substring = true) and hasClickAction())
+        row.assertExists().performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        rule.onNodeWithTag("maand-dag-${LocalDate.now(Reminders.zone).dayOfMonth}", useUnmergedTree = true).performClick(); rule.waitForIdle()
+        assertTrue(db.everTicked().isEmpty())
+        rule.onNode(hasContentDescription("Wandelen:", substring = true) and hasClickAction()).assertDoesNotExist()
+        rule.onNodeWithTag("maand-verborgen").assertExists()
+        rule.runOnIdle { AppStore.resetAll(); Ui.commit(app) }; rule.waitForIdle()
+        assertTrue(rule.onAllNodes(hasContentDescription(":", substring = true) and hasClickAction() and hasStateDescriptionAny()).fetchSemanticsNodes().isEmpty())
+    }
+    private fun hasStateDescriptionAny() = SemanticsMatcher("ingeklapt of uitgeklapt") { it.config.getOrNull(SemanticsProperties.StateDescription) in setOf("ingeklapt", "uitgeklapt") }
 }
