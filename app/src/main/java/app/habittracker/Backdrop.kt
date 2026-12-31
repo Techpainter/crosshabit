@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -209,27 +210,28 @@ object Images {
 /** De vaste laag achter alles; vervaagt rustig naar een volgend beeld (met animaties beperken: snel). */
 @Composable fun BgLayer(path: String?, pct: Int) {
     val ctx = LocalContext.current; val reduced = rememberReducedMotion()
-    val img by produceState<ImageBitmap?>(null, path, Backdrop.version) { value = path?.let { Images.load(ctx, it) } }
-    // 22 dec (wens van Techpainter): een eenmalig sterk geblurde kopie voor het laagje bovenin en de doorzichtige kaarten
-    // 22 dec (Techpainter): de achtergrond komt en gaat rustig; het glas en de doorzichtige kaarten vervagen mee (de geblurde kopie blijft
-    // tot het uitvagen klaar is)
-    // 22 dec (Techpainter: de wazige foto wisselde sneller dan de achtergrond zelf): de wazige kopieën vagen in dezelfde tijd over
-    LaunchedEffect(img, path) {
-        if (path == null) return@LaunchedEffect
-        val b = img ?: return@LaunchedEffect
-        Frost.swap(Frost.make(b), Frost.make(b, cards = true))
-        if (Frost.mix < 1f) androidx.compose.animation.core.Animatable(0f).animateTo(1f, tween(if (reduced) 150 else 2500)) { Frost.mix = value }
+    // 22 dec (wens van Techpainter): een eenmalig sterk geblurde kopie voor het laagje bovenin en de doorzichtige kaarten.
+    // 31 dec (Techpainter: het glas achter de tabs kwam later op dan de rest van de foto): de foto telt pas als ook de wazige kopieën klaar
+    // zijn, zodat de scherpe foto, het glas en de kaarten op precies hetzelfde moment beginnen met invagen
+    val img by produceState<ImageBitmap?>(null, path, Backdrop.version) {
+        value = path?.let { p -> Images.load(ctx, p)?.also { b -> Frost.swap(Frost.make(b), Frost.make(b, cards = true)) } }
     }
+    // 22 dec (Techpainter: de wazige foto wisselde sneller dan de achtergrond zelf): de wazige kopieën vagen in dezelfde tijd over
+    LaunchedEffect(img) { if (img != null && Frost.mix < 1f) androidx.compose.animation.core.Animatable(0f).animateTo(1f, tween(if (reduced) 150 else 2500)) { Frost.mix = value } }
     // 30 dec (Techpainter: de wazige foto achter de tabs liep een seconde achter op de schuifregelaar): alleen het verschijnen en verdwijnen
     // van een foto vaagt rustig; de zichtbaarheid uit Instellingen volgt de regelaar meteen, net als de foto zelf
     val present by androidx.compose.animation.core.animateFloatAsState(if (path != null && img != null) 1f else 0f,
         tween(if (reduced) 150 else 2500), label = "achtergrond-glas")
     val nowPct = present * pct / 100f; val isShown = path != null && img != null; val target = if (isShown) pct / 100f else 0f
     androidx.compose.runtime.SideEffect { Frost.pct = nowPct; Frost.setTarget(isShown, target) }      // gelezen in de compositie, zodat elke stap doorkomt
-    Crossfade(img, animationSpec = tween(if (reduced) 150 else 2500), label = "achtergrond") { b ->
-        if (b != null) Image(b, null, Modifier.fillMaxSize().alpha(pct / 100f).testTag("achtergrond"), contentScale = ContentScale.Crop)
-        else Box(Modifier.fillMaxSize())
-    }
+    // 31 dec (Techpainter: ook bij uitvagen liep het glas niet gelijk): de scherpe foto vaagt met dezelfde waarde als het glas (nowPct);
+    // verdwijnt hij, dan blijft de laatste foto staan tot hij helemaal weg is. Overvloeien gebeurt alleen nog tussen twee foto's.
+    val held = remember { arrayOfNulls<ImageBitmap>(1) }; if (img != null) held[0] = img else if (present <= .001f) held[0] = null
+    // is hij helemaal weg, dan valt de laag weg (geen extra overvloei naar leeg); een nieuwe foto komt dan vanzelf op met het glas mee
+    val shown = img ?: held[0]
+    if (shown != null) Crossfade(shown, animationSpec = tween(if (reduced) 150 else 2500), label = "achtergrond") { b ->
+        Image(b, null, Modifier.fillMaxSize().alpha(nowPct).testTag("achtergrond"), contentScale = ContentScale.Crop)
+    } else Box(Modifier.fillMaxSize())
 }
 
 /** Middernacht voorbij: een vastgezet beeld vervalt vanzelf (until); deze hulp is er voor tests. */
