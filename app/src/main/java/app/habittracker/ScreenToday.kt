@@ -207,8 +207,10 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
         val d = Days.long(date, now, db.lang)
         Body(if (past) tr("you_are_editing_0", d) else tr("you_are_looking_ahead_to_0", d), 13.sp)
     }
-    if (list.isEmpty()) Muted(if (db.habits.none { it.active }) tr("no_habits_planned_yet_pick_habits")
-        else if (date == now) tr("no_habits_planned_for_today") else tr("no_habits_planned_for_this_day"), 15.sp, Modifier.padding(vertical = 12.dp, horizontal = 4.dp))
+    // 31 dec (Techpainter): staat direct op de foto, dus wit als die te donker is
+    if (list.isEmpty()) Text(if (db.habits.none { it.active }) tr("no_habits_planned_yet_pick_habits")
+        else if (date == now) tr("no_habits_planned_for_today") else tr("no_habits_planned_for_this_day"), color = photoText(p.muted), style = photoShadow(), fontSize = 15.sp, lineHeight = 20.sp,
+        modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp).testTag("niets-gepland"))
     val toggled: (Slot, Boolean) -> Unit = { sl, nowDone ->
         if (nowDone && date == now && trying == null) Planner.dismiss(rt, sl.habit.id, sl.time)
         DoneMove.moved(scope, "$date|${sl.id}", nowDone, reduced)
