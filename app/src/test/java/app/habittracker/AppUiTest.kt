@@ -3613,4 +3613,19 @@ class AppUiTest {
         rule.runOnIdle { db.toggleCheck(mail.id, today); Ui.commit(app) }; rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
         assertTrue(mail.id in db.everTicked()); rule.onNodeWithText("Nog nooit afgevinkt").assertExists()
     }
+
+    /** 31 dec (Techpainter): uitvinken in Voortgang en daarna de app resetten: geen habit meer onder "Nog nooit afgevinkt". */
+    @Test fun maand_uitvinkenDanReset_geenHabitOnderNooitAfgevinkt() {
+        val lief = db.habits.first { it.key == "s11" }; db.toggleCheck(lief.id, today); AppStore.save()
+        show(); tab("Voortgang"); rule.waitForIdle()
+        rule.onNode(hasContentDescription("Stuur iemand een lief bericht:", substring = true) and hasClickAction()).performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        rule.onNodeWithTag("maand-dag-${LocalDate.now(Reminders.zone).dayOfMonth}", useUnmergedTree = true).performClick(); rule.waitForIdle()
+        assertFalse(lief.id in db.everTicked())
+        rule.onNodeWithTag("maand-tonen").performScrollTo().performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        rule.onNodeWithTag("maand-nooit").assertExists()
+        rule.runOnIdle { AppStore.resetAll(); Ui.commit(app) }; rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        assertNotNull(AppStore.db.habit(lief.id))                                                       // dezelfde standaardhabit bestaat weer
+        rule.onNode(hasContentDescription("Stuur iemand een lief bericht:", substring = true) and hasClickAction()).assertDoesNotExist()
+        rule.onNodeWithTag("maand-nooit").assertDoesNotExist()
+    }
 }

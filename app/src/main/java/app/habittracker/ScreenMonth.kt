@@ -93,10 +93,15 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
     // 5.6: alle habits in je planning staan in Maand (ook zonder afvinking), standaard ingeklapt; daarnaast habits met een afvinking deze maand
     // 5.6.1: verwijderde habits met geschiedenis staan apart onderaan in "Archief"; wat net definitief is verwijderd (melding loopt nog) is al weg
     // 5.13 (gelijk aan web, 19 dec): onder Alles ook Actief en Gepauzeerd (dezelfde keuze als in Habits)
+    // 31 dec (Techpainter: na een reset stond er nog een habit onder "Nog nooit afgevinkt"): wat in deze sessie werd onthouden, hoort bij de
+    // vorige gegevens; na een reset of import begint Voortgang weer leeg
+    if (MonthKeepOf[0] !== db) { MonthKeepOf[0] = db; MonthKeep.clear() }
     val all = db.sortMonth(db.month(first, filter, MonthKeep)).filter { it.habitId !in MonthPurging }
         .filter { r -> status == "" || (if (r.archived) null else db.habit(r.habitId))?.let { db.statusPass(it, status) } == true }
     // 5.13 (gelijk aan web): de mappen komen uit het filter (gedeeld met Dag en Habits)
-    val live = all.filter { !it.archived }; val gone = all.filter { it.archived }
+    // 31 dec: een habit die niet in je planning staat en nog nooit is afgevinkt, hoort nergens in Voortgang (ook niet bij de verborgen habits)
+    val everAll = db.everTicked()
+    val live = all.filter { !it.archived && (db.habit(it.habitId)?.active == true || it.habitId in everAll) }; val gone = all.filter { it.archived }
     // geplande dagen van de hele maand (ook komende) per habit, voor de holle en gestippelde cellen en het percentage
     fun plannedOf(r: Db.MonthRow): Set<Int> {
         val out = HashSet<Int>()
@@ -107,8 +112,8 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
     // 31 dec (wens van Techpainter): een habit die nog nooit is afgevinkt (ook niet deels) staat niet in het overzicht, ook niet als hij gepland
     // is; pas na de eerste afvinking wel. Onderaan staat hoeveel er verborgen zijn; "Tonen" laat ze alsnog zien. Tijdens zoeken staat hij er wel.
     // 31 dec (Techpainter): ook een habit die je net uitvinkte en daardoor geen enkele afvinking meer heeft, gaat meteen naar de verborgen habits
-    var showEmpty by rememberSaveable { mutableStateOf(false) }
-    val ever = db.everTicked()
+    var showEmpty by rememberSaveable(db) { mutableStateOf(false) }      // na een reset weer verborgen
+    val ever = everAll
     val empty = live.filter { it.habitId !in ever }
     val visible = if (showEmpty) live else live.filter { it !in empty }
     // alleen zichtbare habits tellen mee; staat er één dicht, dan klapt één tik alles uit
@@ -335,6 +340,7 @@ private fun purgeWithUndo(ctx: android.content.Context, id: String, name: String
 
 /** 5.5: habits die in deze sessie vanuit Maand zijn af- of uitgevinkt: die blijven zichtbaar, ook zonder afvinking. */
 private val MonthKeep = mutableStateListOf<String>()
+private val MonthKeepOf = arrayOfNulls<Db>(1)
 
 /** Zoekt in de naam van de habit, zonder op hoofdletters of accenten te letten. */
 fun monthMatches(name: String, q: String): Boolean {
