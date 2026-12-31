@@ -70,8 +70,9 @@ val SEARCH_R = 18.dp
     val bg = if (p.dark) Color(0xE0353A41) else Color(0xE0FCFAF6)
     val t = if (p.dark) DarkPal else LightPal      // 30 dec: het veld is bijna dekkend, dus de tekst volgt het thema en niet de foto
     val line = if (p.dark) Color.White.copy(alpha = .09f) else Color(0xFF281E0F).copy(alpha = .08f)
-    // 22 dec (Techpainter): de zoekbalk houdt tijdens het typen dezelfde vorm: geen dikke gekleurde rand bij focus
-    return OutlinedTextFieldDefaults.colors(focusedBorderColor = line, unfocusedBorderColor = line, focusedContainerColor = bg, unfocusedContainerColor = bg,
+    // 22 dec (Techpainter): de zoekbalk houdt tijdens het typen dezelfde vorm: geen gloed of schaduw bij focus.
+    // 31 dec (Techpainter): wel een blauw randje zolang het veld actief is, net als bij het wijzigen van een mapnaam
+    return OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = line, focusedContainerColor = bg, unfocusedContainerColor = bg,
         focusedTextColor = t.ink, unfocusedTextColor = t.ink, cursorColor = p.acc, focusedPlaceholderColor = t.muted, unfocusedPlaceholderColor = t.muted)
 }
 
