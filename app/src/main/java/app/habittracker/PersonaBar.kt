@@ -87,13 +87,11 @@ fun backName(p: Person, lang: String): String { val full = p.name(lang); return 
 /**
  * 5.10 (gelijk aan web 14 dec): balk "Leef vandaag als" bovenaan Dag.
  * 31 dec (wens van Techpainter): alleen nog de balk (avatar, "Leef vandaag als" en de naam) zolang je vandaag als iemand leeft. De knoppen
- * "Mezelf" en "Leef als [naam]" zijn vervangen door de theatermaskers in de bovenbalk ([MasksButton]). Bij het wisselen vliegt de avatar
- * naar de maskers of komt eruit ([AvatarFly]). Met "animaties uit" alleen een korte fade.
+ * "Mezelf" en "Leef als [naam]" zijn vervangen door de theatermaskers in de bovenbalk ([MasksButton]). Met "animaties uit" alleen een korte fade.
  */
 @Composable fun PersonaBar(person: Person?, lang: String) {
     val p = LocalPal.current; val reduced = rememberReducedMotion()
-    val key = person?.id ?: "none"
-    val shownFor = remember { mutableMapOf<String, Person>() }; if (person != null) shownFor[key] = person       // de oude inhoud blijft tijdens het uitfaden zoals hij was
+    val shownFor = remember { linkedMapOf<String, Person>() }; if (person != null) { shownFor.remove(person.id); shownFor[person.id] = person }      // de oude inhoud blijft tijdens het uitfaden zoals hij was
     // 22 dec (wens van Techpainter): "Leef als …" is wit als de achtergrond daar donker is (ook in licht), anders de donkere kleur;
     // in donker een subtiele lichte schaduw, in licht een subtiele donkere
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -101,70 +99,43 @@ fun backName(p: Person, lang: String): String { val full = p.name(lang); return 
     // 30 dec: passen de teksten zich aan een donkere (of lichte) foto aan, dan ook de gloed en de naam hier
     val lightText = if (LocalPal.current.ink != LocalThemePal.current.ink) !p.dark else p.dark
     val shadowStyle = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(if (p.dark) Color(0x40FFFFFF) else Color(0x40000000), androidx.compose.ui.geometry.Offset(0f, 1.5f), 4f))
-    Box(Modifier.fillMaxWidth().animateContentSize(if (reduced) tween(0) else tween(250)).semantics { liveRegion = LiveRegionMode.Polite }.testTag("leef-als-zone")) {
-        Crossfade(key, animationSpec = tween(if (reduced) 80 else PERSONA_FADE_MS), label = "persona") { k ->
-            // de inhoud die bij deze sleutel hoort (de oude blijft tijdens het uitfaden staan)
-            val t = shownFor[k]
-            if (k == "none" || t == null) Spacer(Modifier.height(0.dp))
-            else Row(Modifier.fillMaxWidth()
-                // 22 dec (wens van Techpainter): met een achtergrondfoto een lange, zachte gloed achter de avatar en "Leef als …", zodat het
-                // leesbaar blijft: wit in licht, donker in donker, in het midden ruim half dekkend en naar de randen helemaal weg
-                .then(if (bgPath != null) Modifier.drawBehind {
-                    val col = if (lightText) Color(0xFF16191D) else Color.White
-                    val a = .42f + .16f * AppStore.db.settings.bgImage / 100f      // 22 dec (Techpainter): niet te dekkend
-                    val rx = minOf(size.width * .5f, 128.dp.toPx())
-                    softGlow(androidx.compose.ui.geometry.Offset(rx, size.height * .5f), rx, size.height * .5f - 1f, col, a)
-                } else Modifier)
-                .padding(vertical = 16.dp).heightIn(min = 64.dp).testTag("leef-als-balk"), verticalAlignment = Alignment.CenterVertically) {
-                // 5.12 (gelijk aan web): avatar 72, alleen een schaduw aan de binnenkant (geen slagschaduw).
-                // 31 dec: zijn plek is het begin- of eindpunt van de vlucht naar de maskers; tijdens de vlucht is hij hier onzichtbaar
-                Box(Modifier.size(72.dp).onGloballyPositioned { AvatarFly.bar = it.boundsInRoot() }
-                    .graphicsLayer { alpha = if (AvatarFly.hideBar) 0f else 1f }.innerShadowCircle(p.dark)) { PersonAvatar(t, lang, 72.dp) }
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp).testTag("leef-als-tekst")) {
-                    Text(tr("ov_bar_line1"), color = if (!lightText && bgPath != null) TAB_DARK_GREEN else p.sage,      /* 22 dec (Techpainter): hetzelfde groen als het gekozen tabblad */ fontSize = 15.sp, lineHeight = 20.sp, fontStyle = FontStyle.Italic, style = shadowStyle)
-                    Text(t.name(lang), color = if (lightText) Color.White else Color.Black,      /* 22 dec (Techpainter): wit in donker, zwart in licht */ fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, style = shadowStyle)
+    // 31 dec (wens van Techpainter): geen vliegende avatar meer. De balk komt rustig op in de stijl van het Apple TV-menu (iets kleiner en
+    // doorzichtig naar zijn plek, met een zachte doorschiet), terwijl de habits er met een ease-out plaats voor maken; weg gaat hij korter.
+    val enterMs = 650; val roomMs = 520
+    Box(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("leef-als-zone")) {
+        androidx.compose.animation.AnimatedVisibility(person != null,
+            enter = if (reduced) androidx.compose.animation.fadeIn(tween(80)) else
+                androidx.compose.animation.expandVertically(tween(roomMs, easing = androidx.compose.animation.core.LinearOutSlowInEasing), expandFrom = Alignment.Top) +
+                androidx.compose.animation.fadeIn(tween(enterMs, delayMillis = 60, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) +
+                androidx.compose.animation.scaleIn(tween(enterMs, delayMillis = 60, easing = TvSwap.IN_EASE), initialScale = .9f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.15f, .5f)),
+            exit = if (reduced) androidx.compose.animation.fadeOut(tween(80)) else
+                androidx.compose.animation.fadeOut(tween(220, easing = TvSwap.OUT_EASE)) +
+                androidx.compose.animation.scaleOut(tween(260, easing = TvSwap.OUT_EASE), targetScale = .94f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.15f, .5f)) +
+                androidx.compose.animation.shrinkVertically(tween(380, delayMillis = 80, easing = androidx.compose.animation.core.FastOutSlowInEasing), shrinkTowards = Alignment.Top)) {
+            val t = person ?: shownFor.values.lastOrNull() ?: return@AnimatedVisibility
+            // een andere persoon terwijl de balk er al staat: kort overvloeien
+            Crossfade(t.id, animationSpec = tween(if (reduced) 80 else 300), label = "persona") { id ->
+                val who = shownFor[id] ?: t
+                Row(Modifier.fillMaxWidth()
+                    // 22 dec (wens van Techpainter): met een achtergrondfoto een lange, zachte gloed achter de avatar en "Leef als …", zodat het
+                    // leesbaar blijft: wit in licht, donker in donker, in het midden ruim half dekkend en naar de randen helemaal weg
+                    .then(if (bgPath != null) Modifier.drawBehind {
+                        val col = if (lightText) Color(0xFF16191D) else Color.White
+                        val a = .42f + .16f * AppStore.db.settings.bgImage / 100f      // 22 dec (Techpainter): niet te dekkend
+                        val rx = minOf(size.width * .5f, 128.dp.toPx())
+                        softGlow(androidx.compose.ui.geometry.Offset(rx, size.height * .5f), rx, size.height * .5f - 1f, col, a)
+                    } else Modifier)
+                    .padding(vertical = 16.dp).heightIn(min = 64.dp).testTag("leef-als-balk"), verticalAlignment = Alignment.CenterVertically) {
+                    // 5.12 (gelijk aan web): avatar 72, alleen een schaduw aan de binnenkant (geen slagschaduw)
+                    Box(Modifier.size(72.dp).innerShadowCircle(p.dark)) { PersonAvatar(who, lang, 72.dp) }
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp).testTag("leef-als-tekst")) {
+                        Text(tr("ov_bar_line1"), color = if (!lightText && bgPath != null) TAB_DARK_GREEN else p.sage,      /* 22 dec (Techpainter): hetzelfde groen als het gekozen tabblad */ fontSize = 15.sp, lineHeight = 20.sp, fontStyle = FontStyle.Italic, style = shadowStyle)
+                        Text(who.name(lang), color = if (lightText) Color.White else Color.Black,      /* 22 dec (Techpainter): wit in donker, zwart in licht */ fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, style = shadowStyle)
+                    }
                 }
             }
         }
     }
-}
-
-/**
- * 31 dec (wens van Techpainter): de avatar vliegt bij het wisselen tussen de balk en de maskers. [bar] en [mask] zijn de plekken op het
- * scherm (wortelcoördinaten); [run] start een vlucht (0 = bij de balk, 1 = bij de maskers). De laag zelf staat in MainActivity ([AvatarFlyLayer]).
- */
-object AvatarFly {
-    var bar: androidx.compose.ui.geometry.Rect? = null
-    var mask: androidx.compose.ui.geometry.Rect? = null
-    var person by mutableStateOf<Person?>(null)
-    var toMask by mutableStateOf(true)
-    var hideBar by mutableStateOf(false)
-    val t = androidx.compose.animation.core.Animatable(0f)
-    const val MS = 420
-    /** Naar de maskers (uitzetten): de avatar vertrekt van de balk. */
-    suspend fun out(p: Person) { if (bar == null || mask == null) return; person = p; toMask = true; hideBar = true; t.snapTo(0f); t.animateTo(1f, tween(MS, easing = androidx.compose.animation.core.FastOutSlowInEasing)); person = null; hideBar = false }
-    /** Uit de maskers (aanzetten): de avatar landt op zijn plek in de balk, die intussen verschijnt. */
-    suspend fun back(p: Person) {
-        if (mask == null) return; person = p; toMask = false; hideBar = true; t.snapTo(1f)
-        kotlinx.coroutines.delay(60)      // de balk staat er dan, zodat zijn plek bekend is
-        if (bar == null) { person = null; hideBar = false; return }
-        t.animateTo(0f, tween(MS + 80, easing = androidx.compose.animation.core.FastOutSlowInEasing)); person = null; hideBar = false
-    }
-}
-
-/** De vliegende avatar, boven alles; van 72 dp bij de balk naar een klein rondje op de maskers. */
-@Composable fun AvatarFlyLayer() {
-    val who = AvatarFly.person ?: return; val a = AvatarFly.bar ?: return; val b = AvatarFly.mask ?: return
-    val lang = AppStore.db.lang; val density = androidx.compose.ui.platform.LocalDensity.current
-    val f = AvatarFly.t.value
-    val small = with(density) { 18.dp.toPx() }
-    val size = androidx.compose.ui.util.lerp(a.width, small, f)
-    // een lichte boog: halverwege iets hoger dan de rechte lijn
-    val cx = androidx.compose.ui.util.lerp(a.center.x, b.center.x, f)
-    val cy = androidx.compose.ui.util.lerp(a.center.y, b.center.y, f) - with(density) { 24.dp.toPx() } * 4f * f * (1f - f)
-    val sizeDp = with(density) { size.toDp() }
-    Box(Modifier.offset { androidx.compose.ui.unit.IntOffset((cx - size / 2f).toInt(), (cy - size / 2f).toInt()) }.size(sizeDp)
-        .graphicsLayer { alpha = 1f - .5f * f }.testTag("avatar-vlucht")) { PersonAvatar(who, lang, sizeDp) }
 }
 
 private val SWAP_ARROWS = "M280-160 80-360l200-200 56 57-103 103h287v80H233l103 103-56 57Zm400-240-56-57 103-103H440v-80h287L624-743l56-57 200 200-200 200Z"
@@ -176,8 +147,21 @@ private val SWAP_ARROWS = "M280-160 80-360l200-200 56 57-103 103h287v80H233l103 
  * kort iets groter. Op een andere dag dan vandaag in Dag: lichter, en een tik zegt dat Leef als alleen voor vandaag geldt.
  */
 @Composable fun MasksButton(onDay: Boolean) {
+    // 31 dec (Techpainter): de knop vaagt in en uit (aan- of uitzetten bij de persoon in Inspiratie); de quote en het tandwiel schuiven zacht mee
+    val reducedV = rememberReducedMotion(); val db = AppStore.db
+    val cur = db.lastPerson(); var kept by remember { mutableStateOf(cur) }; if (cur != null) kept = cur
+    androidx.compose.animation.AnimatedVisibility(cur != null,
+        enter = if (reducedV) androidx.compose.animation.fadeIn(tween(80)) else androidx.compose.animation.expandHorizontally(tween(300, easing = androidx.compose.animation.core.LinearOutSlowInEasing), expandFrom = Alignment.End) +
+            androidx.compose.animation.fadeIn(tween(450, delayMillis = 120)),
+        exit = if (reducedV) androidx.compose.animation.fadeOut(tween(80)) else androidx.compose.animation.fadeOut(tween(300)) +
+            androidx.compose.animation.shrinkHorizontally(tween(320, delayMillis = 220, easing = androidx.compose.animation.core.FastOutSlowInEasing), shrinkTowards = Alignment.End)) {
+        kept?.let { MasksIcon(onDay, it) }
+    }
+}
+
+@Composable private fun MasksIcon(onDay: Boolean, last: Person) {
     val p = LocalPal.current; val ctx = androidx.compose.ui.platform.LocalContext.current; val db = AppStore.db
-    val now = today(); val last = db.lastPerson() ?: return
+    val now = today()
     val on = db.overridePerson(now) != null
     val otherDay = onDay && Ui.selDate() != now
     val reduced = rememberReducedMotion(); val scope = rememberCoroutineScope()
@@ -186,7 +170,7 @@ private val SWAP_ARROWS = "M280-160 80-360l200-200 56 57-103 103h287v80H233l103 
     val tint by androidx.compose.animation.animateColorAsState(if (on) green else photoText(p.ink, strong = true), tween(if (reduced) 0 else 300), label = "maskers")
     val badge = if (p.dark || Frost.darkPage(p)) Color(0xFF5FA076) else Color(0xFF4F8A62)
     val name = last.name(db.lang)
-    Box(Modifier.size(48.dp).clip(CircleShape).onGloballyPositioned { AvatarFly.mask = it.boundsInRoot() }
+    Box(Modifier.size(48.dp).clip(CircleShape)
         .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Switch,
             onClickLabel = tr(if (on) "ov_me" else "ov_on_0", last.shortName(db.lang))) {
             if (!reduced) scope.launch { pop.snapTo(1f); pop.animateTo(1.3f, tween(110)); pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .5f, stiffness = androidx.compose.animation.core.Spring.StiffnessMedium)) }
@@ -194,9 +178,8 @@ private val SWAP_ARROWS = "M280-160 80-360l200-200 56 57-103 103h287v80H233l103 
             if (TvSwap.busy) return@clickable
             val d = AppStore.dbRaw
             if (onDay) {
-                val who = d.overridePerson(now) ?: last
-                if (on) { if (!reduced) scope.launch { AvatarFly.out(who) }; TvSwap.run(scope, reduced) { d.endOverride(); Ui.commit(ctx) } }
-                else TvSwap.run(scope, reduced) { d.startOverride(last.id, now); Ui.commit(ctx); if (!reduced) scope.launch { AvatarFly.back(last) } }
+                if (on) TvSwap.run(scope, reduced) { d.endOverride(); Ui.commit(ctx) }
+                else TvSwap.run(scope, reduced) { d.startOverride(last.id, now); Ui.commit(ctx) }
             } else {
                 // in een ander tabblad zie je je dag niet: een korte melding zegt wat er gebeurde
                 if (on) { d.endOverride(); Ui.fb = tr("ov_toast_off") } else { d.startOverride(last.id, now); Ui.fb = tr("ov_toast_on_0", last.shortName(d.lang)) }
