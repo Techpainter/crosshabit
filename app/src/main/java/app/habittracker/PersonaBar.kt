@@ -103,15 +103,17 @@ fun backName(p: Person, lang: String): String { val full = p.name(lang); return 
     // doorzichtig naar zijn plek, met een zachte doorschiet), terwijl de habits er met een ease-out plaats voor maken; weg gaat hij korter.
     val enterMs = 650; val roomMs = 520
     Box(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("leef-als-zone")) {
-        androidx.compose.animation.AnimatedVisibility(person != null,
+        androidx.compose.animation.AnimatedVisibility(person != null && !PersonaOut.hiding,
             enter = if (reduced) androidx.compose.animation.fadeIn(tween(80)) else
                 androidx.compose.animation.expandVertically(tween(roomMs, easing = androidx.compose.animation.core.LinearOutSlowInEasing), expandFrom = Alignment.Top) +
                 androidx.compose.animation.fadeIn(tween(enterMs, delayMillis = 60, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) +
                 androidx.compose.animation.scaleIn(tween(enterMs, delayMillis = 60, easing = TvSwap.IN_EASE), initialScale = .9f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.15f, .5f)),
+            // 31 dec (Techpainter: weggaan was niet even mooi als opkomen): het spiegelbeeld van het opkomen, even rustig; begint meteen bij de
+            // tik (samen met het uitvagen van de habits) en de habits schuiven daarna met een ease-out omhoog
             exit = if (reduced) androidx.compose.animation.fadeOut(tween(80)) else
-                androidx.compose.animation.fadeOut(tween(220, easing = TvSwap.OUT_EASE)) +
-                androidx.compose.animation.scaleOut(tween(260, easing = TvSwap.OUT_EASE), targetScale = .94f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.15f, .5f)) +
-                androidx.compose.animation.shrinkVertically(tween(380, delayMillis = 80, easing = androidx.compose.animation.core.FastOutSlowInEasing), shrinkTowards = Alignment.Top)) {
+                androidx.compose.animation.fadeOut(tween(480, easing = androidx.compose.animation.core.FastOutLinearInEasing)) +
+                androidx.compose.animation.scaleOut(tween(520, easing = androidx.compose.animation.core.FastOutLinearInEasing), targetScale = .9f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.15f, .5f)) +
+                androidx.compose.animation.shrinkVertically(tween(roomMs, delayMillis = 160, easing = androidx.compose.animation.core.FastOutSlowInEasing), shrinkTowards = Alignment.Top)) {
             val t = person ?: shownFor.values.lastOrNull() ?: return@AnimatedVisibility
             // een andere persoon terwijl de balk er al staat: kort overvloeien
             Crossfade(t.id, animationSpec = tween(if (reduced) 80 else 300), label = "persona") { id ->
@@ -137,6 +139,9 @@ fun backName(p: Person, lang: String): String { val full = p.name(lang); return 
         }
     }
 }
+
+/** 31 dec: de balk gaat al weg bij de tik op de maskers, niet pas na het uitvagen van de habits (dan is het weggaan het spiegelbeeld van het opkomen) */
+object PersonaOut { var hiding by mutableStateOf(false) }
 
 private val SWAP_ARROWS = "M280-160 80-360l200-200 56 57-103 103h287v80H233l103 103-56 57Zm400-240-56-57 103-103H440v-80h287L624-743l56-57 200 200-200 200Z"
 
@@ -178,7 +183,7 @@ private val SWAP_ARROWS = "M280-160 80-360l200-200 56 57-103 103h287v80H233l103 
             if (TvSwap.busy) return@clickable
             val d = AppStore.dbRaw
             if (onDay) {
-                if (on) TvSwap.run(scope, reduced) { d.endOverride(); Ui.commit(ctx) }
+                if (on) { PersonaOut.hiding = !reduced; TvSwap.run(scope, reduced) { d.endOverride(); Ui.commit(ctx); PersonaOut.hiding = false } }
                 else TvSwap.run(scope, reduced) { d.startOverride(last.id, now); Ui.commit(ctx) }
             } else {
                 // in een ander tabblad zie je je dag niet: een korte melding zegt wat er gebeurde

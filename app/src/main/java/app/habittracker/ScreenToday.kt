@@ -175,10 +175,8 @@ fun edgeScrollSpeed(fingerY: Float, density: Float): Float {
     val trying = if (date == now) db.overridePerson(now) else null
     // 5.13 (gelijk aan web, 19 dec): wisselen tussen Jezelf en een persoon zoals het menu van Apple TV (zie [TvSwap])
     val tvScope = rememberCoroutineScope(); val tvReduced = rememberReducedMotion()
-    Box(Modifier.tvBar()) {
-    // 31 dec (wens van Techpainter): alleen de balk; wisselen gaat met de theatermaskers in de bovenbalk (MasksButton)
+    // 31 dec (wens van Techpainter): alleen de balk, met zijn eigen opkomen en weggaan; wisselen gaat met de theatermaskers in de bovenbalk
     PersonaBar(trying, db.lang)
-    }
     // 5.10 (briefing 7): staan er habits van een gepauzeerde categorie gepland, dan één regel boven de voortgangsbalk; tikken opent Instellingen
     db.pausedToday(date)?.let { pz ->
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(p.chipBg)
@@ -989,12 +987,3 @@ object TvSwap {
     }
 }
 
-/** De balk van Leef als schuift bij het wisselen van links binnen. */
-@Composable fun Modifier.tvBar(): Modifier {
-    val p = remember { Animatable(1f) }; val density = androidx.compose.ui.platform.LocalDensity.current
-    LaunchedEffect(TvSwap.inSeq) { if (TvSwap.fresh()) { p.snapTo(0f); p.animateTo(1f, tween(800, easing = TvSwap.IN_EASE)) } }
-    return graphicsLayer {
-        val v = p.value; alpha = v.coerceIn(0f, 1f)
-        translationX = with(density) { (-14).dp.toPx() } * (1f - v); val sc = .97f + .03f * v; scaleX = sc; scaleY = sc
-    }
-}
