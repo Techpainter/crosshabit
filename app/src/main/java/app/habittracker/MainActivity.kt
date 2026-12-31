@@ -151,11 +151,15 @@ fun dayCheck(ctx: android.content.Context) {
     // 5.13 (gelijk aan web): achtergrondfoto achter alles; zolang er een is, worden kaarten en balkjes doorzichtig volgens de schuif
     val minute = rememberMinute()
     val bgPath = androidx.compose.runtime.remember(minute, Backdrop.version, AppStore.version, Ui.clock) { Backdrop.current(ctx, minute) }
-    val cardA = if (bgPath != null) 1f - AppStore.db.settings.bgCards / 100f else 1f
+    // 31 dec (Techpainter: terug naar jezelf moest de fade achter de kaarten even snel gaan als naar een persoon): de kaarten blijven
+    // doorzichtig zolang de foto nog (deels) te zien is, zodat de wazige foto erachter even rustig uitvaagt als hij bij aanzetten invaagt
+    val glassOn by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { Frost.pct > .002f } }
+    val cardTarget = if (bgPath != null || glassOn) 1f - AppStore.db.settings.bgCards / 100f else 1f
+    val cardA = cardTarget
     // 30 dec (wens van Techpainter): zijn de kaarten grotendeels doorzichtig en botst de foto met de tekstkleur (een donkere foto in licht,
     // een lichte foto in donker), dan passen alleen de teksten zich aan de foto aan; kaarten, glas en knoppen houden de kleuren van het thema
     // 30 dec (Techpainter: op 55 % werd een groot deel donker): alleen als de kaart zelf, met de foto erdoor, echt donker (of in donker licht) oogt
-    val flip = bgPath != null && Frost.cardsClash(p, cardA)
+    val flip = bgPath != null && Frost.cardsClash(p, cardTarget)
     val other = if (p.dark) LightPal else DarkPal
     // 31 dec (Techpainter: teksten en knopjes werden in één klap wit bij Leef als): de omslag van de tekstkleuren vaagt kort over,
     // net als de teksten die direct op de foto staan (Frost.darkAnim en Frost.lightAnim, gelezen door photoText)
@@ -165,7 +169,7 @@ fun dayCheck(ctx: android.content.Context) {
     val flipT by androidx.compose.animation.core.animateFloatAsState(if (flip) 1f else 0f, androidx.compose.animation.core.tween(if (fadeReduced) 0 else 450), label = "tekst-omslag")
     fun mix(a: Color, b: Color) = androidx.compose.ui.graphics.lerp(a, b, flipT)
     val base = if (flipT > 0f) p.copy(ink = mix(p.ink, other.ink), muted = mix(p.muted, other.muted), softText = mix(p.softText, other.softText), tabText = mix(p.tabText, other.tabText), addPlus = mix(p.addPlus, other.addPlus)) else p
-    val pal = if (bgPath != null) base.copy(surface = base.surface.copy(alpha = cardA), dateBg = base.dateBg.copy(alpha = cardA), menuBg = p.menuBg) else base
+    val pal = if (bgPath != null || glassOn) base.copy(surface = base.surface.copy(alpha = cardA), dateBg = base.dateBg.copy(alpha = cardA), menuBg = p.menuBg) else base
     val darkNow by androidx.compose.runtime.remember(p.dark) { androidx.compose.runtime.derivedStateOf { Frost.darkTarget(p) } }
     val lightNow by androidx.compose.runtime.remember(p.dark) { androidx.compose.runtime.derivedStateOf { Frost.lightTarget(p) } }
     val darkT by androidx.compose.animation.core.animateFloatAsState(if (darkNow) 1f else 0f, androidx.compose.animation.core.tween(if (fadeReduced) 0 else 450), label = "foto-donker")
@@ -177,7 +181,6 @@ fun dayCheck(ctx: android.content.Context) {
     // 22 dec (Techpainter: alles voelde traag): het glas in een eigen laag naast de inhoud, zodat scrollen alleen het glas opnieuw tekent
     // 31 dec (Techpainter: de blur onder de tabs verdween meteen terwijl de foto nog uitvaagde): het glas blijft staan zolang de foto nog
     // (deels) te zien is en vaagt in hetzelfde tempo mee (Frost.pct loopt gelijk op met de foto)
-    val glassOn by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { Frost.pct > .002f } }
     if (bgPath != null || glassOn) Box(Modifier.fillMaxSize().graphicsLayer().drawBehind {
             // 22 dec (wens van Techpainter): bovenaan wazig glas (geblurde foto met een lichte tint) achter datum en tabs, tot het lijntje
             // onder de tabs, met daar een korte, zachte overgang naar de scherpe foto; de tabbalk blijft bij scrollen staan, het glas dus ook
