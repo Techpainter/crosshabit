@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -74,6 +75,33 @@ val SEARCH_R = 18.dp
     // 31 dec (Techpainter): wel een blauw randje zolang het veld actief is, net als bij het wijzigen van een mapnaam
     return OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = line, focusedContainerColor = bg, unfocusedContainerColor = bg,
         focusedTextColor = t.ink, unfocusedTextColor = t.ink, cursorColor = p.acc, focusedPlaceholderColor = t.muted, unfocusedPlaceholderColor = t.muted)
+}
+
+/** 31 dec (Techpainter): hoogte van de zoekbalken en het mapnaamveld, gelijk aan de knoppen ernaast (✓ en Annuleren) */
+val FIELD_H = 48.dp
+
+/**
+ * 31 dec (wens van Techpainter): één lage invoerbalk voor alle zoekbalken en de mapnaam: [FIELD_H] hoog (zo hoog als de knoppen ernaast),
+ * hetzelfde bijna dekkende vlak, en een blauw randje bij typen dat even dik blijft als het gewone randje (de balk houdt zijn vorm).
+ * Groeit mee als er meer regels zijn ([maxLines]).
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable fun CompactField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, singleLine: Boolean = true, maxLines: Int = 1,
+                             placeholder: (@Composable () -> Unit)? = null, leadingIcon: (@Composable () -> Unit)? = null, trailingIcon: (@Composable () -> Unit)? = null,
+                             keyboardOptions: KeyboardOptions = KeyboardOptions.Default, keyboardActions: KeyboardActions = KeyboardActions.Default,
+                             shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(SEARCH_R), colors: TextFieldColors) {
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val focused by src.collectIsFocusedAsState()
+    androidx.compose.foundation.text.BasicTextField(value, onValueChange, modifier.heightIn(min = FIELD_H), singleLine = singleLine, maxLines = if (singleLine) 1 else maxLines,
+        interactionSource = src, textStyle = androidx.compose.ui.text.TextStyle(color = if (focused) colors.focusedTextColor else colors.unfocusedTextColor, fontSize = 16.sp),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.cursorColor), keyboardOptions = keyboardOptions, keyboardActions = keyboardActions) { inner ->
+        OutlinedTextFieldDefaults.DecorationBox(value = value, innerTextField = inner, enabled = true, singleLine = singleLine,
+            visualTransformation = androidx.compose.ui.text.input.VisualTransformation.None, interactionSource = src,
+            placeholder = placeholder, leadingIcon = leadingIcon, trailingIcon = trailingIcon, colors = colors,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = if (leadingIcon == null) 14.dp else 0.dp, end = if (trailingIcon == null) 14.dp else 0.dp, top = 8.dp, bottom = 8.dp),
+            container = { OutlinedTextFieldDefaults.Container(enabled = true, isError = false, interactionSource = src, colors = colors, shape = shape,
+                focusedBorderThickness = 1.dp, unfocusedBorderThickness = 1.dp) })
+    }
 }
 
 /** Naar een habit springen: Habits klapt de map open, de kaart schuift in beeld en wordt even iets groter. */
@@ -153,7 +181,7 @@ private fun habitCandidates(db: Db): List<PersonSearch.Candidate> {
         Row(Modifier.fillMaxWidth().stickyRow(), verticalAlignment = Alignment.Top) {          // 22 dec: de knopjes blijven bovenaan, ook als het veld groeit
             // 30 dec (Techpainter): het zoekveld is bijna dekkend: tekst en icoontjes erin houden de kleuren van het thema, ook op een donkere foto
             androidx.compose.runtime.CompositionLocalProvider(LocalPal provides themeText()) {
-            OutlinedTextField(query, { setQuery(if (it.trim().contains('\n')) it.take(ImportFlow.MAX_CHARS) else it.take(60)) },
+            CompactField(query, { setQuery(if (it.trim().contains('\n')) it.take(ImportFlow.MAX_CHARS) else it.take(60)) },
                 Modifier.scrollToTopOnFocus().weight(1f).focusRequester(focus).onFocusChanged { focused = it.isFocused }
                     .semantics { stateDescription = if (open) trn("n_results", res.hits.size) else "" }.testTag("habits-zoekveld"),
                 singleLine = false, maxLines = if (multi) 6 else 1,
@@ -172,7 +200,7 @@ private fun habitCandidates(db: Db): List<PersonSearch.Candidate> {
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = false, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onDone() }), shape = RoundedCornerShape(SEARCH_R), colors = searchFieldColors(p))
             }
-            Row(Modifier.height(56.dp), verticalAlignment = Alignment.CenterVertically) { icons() }
+            Row(Modifier.height(FIELD_H), verticalAlignment = Alignment.CenterVertically) { icons() }
         }
         AnimatedVisibility(shown,
             enter = if (reduced) fadeIn(tween(100)) else expandVertically(tween(MS, easing = PanelEasing), expandFrom = Alignment.Top) + fadeIn(tween(MS)),

@@ -211,7 +211,7 @@ private fun candidates(db: Db, person: Person): List<PersonSearch.Candidate> {
     LaunchedEffect(focused, blockH, Ui.viewport?.height) { if (focused) { delay(if (reduced) 0 else 40); bring.bringIntoView() } }
 
     Column(Modifier.fillMaxWidth().padding(top = 2.dp).bringIntoViewRequester(bring).onSizeChanged { blockH = it.height }.testTag("persoon-zoekbalk")) {
-        OutlinedTextField(v, { v = it.take(60) }, Modifier.fillMaxWidth().focusRequester(focus)
+        CompactField(v, { v = it.take(60) }, Modifier.fillMaxWidth().focusRequester(focus)
             .onFocusChanged { f -> if (f.isFocused) { focused = true; PersonBar.active = person.id } else focused = false }
             .semantics { stateDescription = if (open) trn("n_results", res.hits.size) else "" }
             .testTag("persoon-zoekveld"), singleLine = true,

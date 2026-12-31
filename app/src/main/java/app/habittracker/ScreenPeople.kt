@@ -507,7 +507,7 @@ fun personMatches(pr: Person, q: String, lang: String): Boolean {
         // 5.10: bevat de tekst een regeleinde (geplakt), dan groeit het veld (tot 6 regels), geldt de limiet van 60 niet en importeert Enter
         // 30 dec (Techpainter): het zoekveld is bijna dekkend: tekst en icoontjes erin houden de kleuren van het thema, ook op een donkere foto
         androidx.compose.runtime.CompositionLocalProvider(LocalPal provides themeText()) {
-        OutlinedTextField(query, { onQuery(if (it.trim().contains('\n')) it.take(ImportFlow.MAX_CHARS) else it.take(60)) },
+        CompactField(query, { onQuery(if (it.trim().contains('\n')) it.take(ImportFlow.MAX_CHARS) else it.take(60)) },
             Modifier.weight(1f).scrollToTopOnFocus().onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) }.testTag("personen-zoekveld"), singleLine = false, maxLines = 6,
             placeholder = { FitText(label, 14f, 11.5f, LocalPal.current.muted) },
             leadingIcon = { SvgPaths(SEARCH_ICON, 20.dp, LocalPal.current.muted) },

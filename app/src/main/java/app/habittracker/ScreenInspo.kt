@@ -193,17 +193,17 @@ object InspoDrag {
     LaunchedEffect(Unit) { focus.requestFocus() }
     Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         PastelPicker(color) { color = it }          // 5.4: kleur links van de mapnaam, ook bij een nieuwe map
-        OutlinedTextField(name, { name = it.take(40) }, Modifier.aboveKeyboard().weight(1f).focusRequester(focus), singleLine = true, placeholder = { Text(tr("folder_name")) },
+        CompactField(name, { name = it.take(40) }, Modifier.aboveKeyboard().weight(1f).focusRequester(focus), singleLine = true, placeholder = { Text(tr("folder_name")) },
             trailingIcon = { SpeechMic(name, 40, tr("folder_name")) { name = it } },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             // 31 dec (Techpainter): dezelfde uitstraling als de zoekbalk
             shape = RoundedCornerShape(SEARCH_R), colors = searchFieldColors(p))
-        Btn("✓", primary = true, enabled = name.isNotBlank(), modifier = Modifier.padding(start = 6.dp)) {
+        Btn("✓", primary = true, enabled = name.isNotBlank(), modifier = Modifier.padding(start = 6.dp).height(FIELD_H)) {
             val nf = db.addFolder(name)
             if (nf != null) { db.setFolderColor(nf.id, color); Ui.commit(ctx); InspoDrag.justAdded = nf.id; onDone() }                // naar de nieuwe map scrollen
             else Ui.fb = tr("that_folder_already_exists_or_is")
         }
-        Btn(tr("cancel"), modifier = Modifier.padding(start = 6.dp), onClick = onDone)
+        Btn(tr("cancel"), modifier = Modifier.padding(start = 6.dp).height(FIELD_H), onClick = onDone)
     }
 }
 
@@ -262,16 +262,16 @@ object InspoDrag {
                 PastelPicker(color) { color = it }
                 // 31 dec (Techpainter): bij Ongesorteerd kies je alleen de kleur; de naam ligt vast
                 if (f.system) Text(f.name(db.lang), color = photoText(p.ink, strong = true), fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(start = 8.dp)) else OutlinedTextField(name, { name = it.take(40) }, Modifier.aboveKeyboard().weight(1f).semantics { contentDescription = tr("folder_name") }, singleLine = true, placeholder = { Text(tr("folder_name")) },
+                    modifier = Modifier.weight(1f).padding(start = 8.dp)) else CompactField(name, { name = it.take(40) }, Modifier.aboveKeyboard().weight(1f).semantics { contentDescription = tr("folder_name") }, singleLine = true, placeholder = { Text(tr("folder_name")) },
                     trailingIcon = { SpeechMic(name, 40, tr("folder_name")) { name = it } },
                     // 31 dec (Techpainter): dezelfde uitstraling als de zoekbalk: hetzelfde bijna dekkende vlak (dus altijd leesbaar, ook op een
                     // donkere foto), dezelfde ronding en een blauw randje zolang je typt
                     shape = RoundedCornerShape(SEARCH_R), colors = searchFieldColors(p))
-                Btn("✓", primary = true, enabled = name.isNotBlank(), modifier = Modifier.padding(start = 2.dp)) {
+                Btn("✓", primary = true, enabled = name.isNotBlank(), modifier = Modifier.padding(start = 2.dp).height(FIELD_H)) {
                     if (f.system) { db.setFolderColor(f.id, color); setRenaming(false); Ui.commit(ctx) }
                     else if (db.renameFolder(f.id, name)) { db.setFolderColor(f.id, color); setRenaming(false); Ui.commit(ctx) } else Ui.fb = tr("that_name_already_exists")
                 }
-                Btn(tr("cancel"), modifier = Modifier.padding(start = 6.dp)) { setRenaming(false) }
+                Btn(tr("cancel"), modifier = Modifier.padding(start = 6.dp).height(FIELD_H)) { setRenaming(false) }
             }
         } else {
             val header = @Composable { SectionHeader(f.name(db.lang), habits.size, expanded, highlighted, true, handle, tr("folder_0_2", f.name(db.lang)), f.color, f.system,
