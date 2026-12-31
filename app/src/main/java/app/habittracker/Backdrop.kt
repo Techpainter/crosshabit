@@ -224,7 +224,8 @@ object Images {
     // van een foto vaagt rustig; de zichtbaarheid uit Instellingen volgt de regelaar meteen, net als de foto zelf
     val present by androidx.compose.animation.core.animateFloatAsState(if (path != null && img != null) 1f else 0f,
         tween(if (reduced) 150 else 2500), label = "achtergrond-glas")
-    val nowPct = present * pct / 100f; androidx.compose.runtime.SideEffect { Frost.pct = nowPct }      // gelezen in de compositie, zodat elke stap doorkomt
+    val nowPct = present * pct / 100f; val isShown = path != null && img != null; val target = if (isShown) pct / 100f else 0f
+    androidx.compose.runtime.SideEffect { Frost.pct = nowPct; Frost.setTarget(isShown, target) }      // gelezen in de compositie, zodat elke stap doorkomt
     Crossfade(img, animationSpec = tween(if (reduced) 150 else 2500), label = "achtergrond") { b ->
         if (b != null) Image(b, null, Modifier.fillMaxSize().alpha(pct / 100f).testTag("achtergrond"), contentScale = ContentScale.Crop)
         else Box(Modifier.fillMaxSize())
@@ -249,6 +250,18 @@ object Frost {
     /** 31 dec: hoe ver de teksten op de foto al omgeslagen zijn naar wit (donkere foto) of bijna zwart (lichte foto); vaagt in 0,9 s mee (MainActivity) */
     var darkAnim by androidx.compose.runtime.mutableFloatStateOf(0f)
     var lightAnim by androidx.compose.runtime.mutableFloatStateOf(0f)
+    /**
+     * 31 dec (Techpainter: wit worden en terugkeren ging niet snel genoeg): de zichtbaarheid waar de foto naartoe gaat (0 als hij verdwijnt).
+     * De teksten kiezen hun kleur hierop, dus meteen bij het begin van het wisselen en niet pas halverwege het invagen van de foto.
+     */
+    var tpct by androidx.compose.runtime.mutableFloatStateOf(0f)
+    /** wanneer een foto voor het laatst verscheen of verdween (ms); kort daarna vagen de teksten mee, bij de schuifregelaar slaan ze meteen om */
+    var shownAt = 0L
+    private var shown = false
+    fun setTarget(isShown: Boolean, target: Float) { if (isShown != shown) { shown = isShown; shownAt = System.currentTimeMillis() }; if (tpct != target) tpct = target }
+    /** zoals [darkPage] en [lightPage], maar voor de foto zoals hij straks staat */
+    fun darkTarget(p: Pal): Boolean = !p.dark && img != null && tpct > 0f && (.9f + (lum - .9f) * tpct) < DARK_PAGE
+    fun lightTarget(p: Pal): Boolean = p.dark && img != null && tpct > 0f && (.15f + (lum - .15f) * tpct) > .58f
     /** schermmaat (px), voor dezelfde uitsnede als de foto zelf (ContentScale.Crop, midden) */
     var screenW = 0f; var screenH = 0f
     /** gemiddelde helderheid (0..1) van de huidige foto */
@@ -263,14 +276,14 @@ object Frost {
     /** 30 dec (Techpainter): het omgekeerde in donker: een lichte foto, waarop lichte tekst slecht leesbaar is */
     fun lightPage(p: Pal): Boolean = p.dark && img != null && pct > 0f && (.15f + (lum - .15f) * pct) > .58f
     /** de foto botst met de tekstkleur van het thema (donkere foto in licht, lichte foto in donker) */
-    fun clashes(p: Pal): Boolean = darkPage(p) || lightPage(p)
+    fun clashes(p: Pal): Boolean = darkTarget(p) || lightTarget(p)      // 31 dec: net als de tekstkleur op de foto zoals hij straks staat
     /**
      * 30 dec (Techpainter): hoe licht een kaart oogt met [cardA] dekking: de kaartkleur gemengd met de foto die erdoor schijnt. Botst dat met de
      * tekstkleur van het thema (een donkere kaart in licht, een lichte kaart in donker), dan passen de teksten zich aan.
      */
     fun cardsClash(p: Pal, cardA: Float): Boolean {
-        if (img == null || pct <= 0f) return false
-        val base = if (p.dark) .15f else .9f; val photo = base + (lum - base) * pct
+        if (img == null || tpct <= 0f) return false      // 31 dec: op de foto zoals hij straks staat (meteen omslaan bij het wisselen)
+        val base = if (p.dark) .15f else .9f; val photo = base + (lum - base) * tpct
         val surf = if (p.dark) .14f else .96f
         val eff = cardA * surf + (1f - cardA) * photo
         return if (p.dark) eff > .55f else eff < .5f
@@ -331,6 +344,7 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrost(p: Pal, origin: a
     val layer = alpha < 1f || fade > 0f
     val cv = drawContext.canvas
     if (layer) cv.saveLayer(rect, androidx.compose.ui.graphics.Paint().also { it.alpha = alpha })
+    // 22 dec (Techpainter: soms bleef een kaart dicht): bij kaarten geen dichte ondergrond; lukt de wazige foto even niet, dan blijft de kaart doorzichtig
     // 22 dec (Techpainter: soms bleef een kaart dicht): bij kaarten geen dichte ondergrond; lukt de wazige foto even niet, dan blijft de kaart doorzichtig
     if (!card) drawRect(p.bg.copy(alpha = 1f), rect.topLeft, rect.size)
     val cur = if (card) Frost.cardImg ?: Frost.img else Frost.img; val prev = if (card) Frost.prevCard ?: Frost.prevImg else Frost.prevImg

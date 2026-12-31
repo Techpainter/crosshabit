@@ -165,6 +165,36 @@ class PlakTest {
         assertEquals("na loslaten niet meer aan het slepen", null, Ui.dragTarget)
     }
 
+    /** 31 dec (Techpainter): bij het schuiven met de zichtbaarheid slaan de teksten meteen om, zonder tussenkleur (anders verdwenen ze even). */
+    @Test fun zichtbaarheidSchuiven_tekstSlaatMeteenOm() {
+        val darwin = db.persons.first { it.key == "darwin" }
+        db.settings.bgImage = 100; db.startOverride(darwin.id, today()); AppStore.save()
+        rule.setContent { AppTheme { HabitApp() } }
+        rule.waitUntil(8000) { Frost.img != null }
+        repeat(5) { Thread.sleep(300); rule.mainClock.advanceTimeBy(700); rule.waitForIdle() }
+        assertEquals(1f, Frost.darkAnim, .001f)
+        Thread.sleep(1600)      // de foto staat er al even: alleen de schuifregelaar verandert
+        rule.runOnIdle { AppStore.dbRaw.settings.bgImage = 10; Ui.commit(app) }
+        rule.mainClock.advanceTimeBy(64); rule.waitForIdle()
+        assertEquals("meteen terug naar de gewone kleur", 0f, Frost.darkAnim, .001f)
+    }
+
+    /** 31 dec (Techpainter): Leef als aan of uit: de teksten worden meteen (met een korte fade) wit of weer gewoon, niet pas als de foto halverwege is. */
+    @Test fun leefAls_tekstWordtMeteenWitEnTerug() {
+        val darwin = db.persons.first { it.key == "darwin" }
+        db.settings.bgImage = 80; db.startOverride(darwin.id, today()); AppStore.save()
+        rule.setContent { AppTheme { HabitApp() } }
+        rule.waitUntil(8000) { Frost.img != null }
+        repeat(5) { Thread.sleep(300); rule.mainClock.advanceTimeBy(700); rule.waitForIdle() }
+        assertEquals(1f, Frost.darkAnim, .001f)
+        rule.runOnIdle { AppStore.dbRaw.endOverride(); Ui.commit(app) }
+        rule.mainClock.advanceTimeBy(600); rule.waitForIdle()
+        assertEquals("tekst al terug", 0f, Frost.darkAnim, .001f)
+        rule.runOnIdle { AppStore.dbRaw.startOverride(darwin.id, today()); Ui.commit(app) }
+        rule.mainClock.advanceTimeBy(600); rule.waitForIdle()
+        assertEquals("tekst al wit", 1f, Frost.darkAnim, .001f)
+    }
+
     /** 30 dec (Techpainter): grijze tekst op de foto wordt al bij een middeldonkere foto wit. */
     @Test fun middeldonkereFoto_tekstWordtWit() {
         val img0 = Frost.img; val lum0 = Frost.lum; val pct0 = Frost.pct
