@@ -505,8 +505,12 @@ val FROST_SOFT = 22.dp
 /** 22 dec (Techpainter): het glas loopt zoveel voorbij de onderkant van de zoekbalk door, en vervaagt daarna over een brede rand */
 val FROST_BELOW = 2.dp
 val FROST_WIDE = 10.dp      // 22 dec (Techpainter): kort onder de zoekbalk, zodat de treffers geen verloop over zich krijgen      // 22 dec (Techpainter): de rand stopt eerder onder de zoekbalk
-/** zachte overgang die bij het lijntje onder de tabs eindigt (zonder zoekbalk); 31 dec (Techpainter, voorstel 1): wijder, minder abrupt */
-val FROST_TABS = 14.dp
+/**
+ * zachte overgang die bij het lijntje onder de tabs eindigt (zonder zoekbalk); 31 dec (Techpainter, voorstel 1): wijder, minder abrupt.
+ * 31 dec (Techpainter: het verloop mag net onder de tabs stoppen, zonder haarstreepje): even lang als [TABS_END], zodat het glas tot de
+ * onderkant van de tabbalk dicht is (de balk ligt helemaal op glas, niet deels op de scherpe foto) en daarna in 6 dp zacht uitloopt.
+ */
+val FROST_TABS = 6.dp
 /**
  * 30 dec (Techpainter): zonder zoekbalk houdt het glas (met zijn zachte rand) zoveel onder de tabbalk op: net eronder.
  * 31 dec (Techpainter: een dun haarlijntje net onder de tabs zodra je scrolt): de zachte rand begon 7 dp boven de onderkant van de
