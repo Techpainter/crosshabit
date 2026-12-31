@@ -299,14 +299,16 @@ object Frost {
     /** Nieuwe foto: de huidige wordt de vorige, en de overgang begint opnieuw. */
     fun swap(top: ImageBitmap, card: ImageBitmap) { prevImg = img; prevCard = cardImg; img = top; cardImg = card; mix = if (prevImg == null) 1f else 0f }
 
-    suspend fun make(src: ImageBitmap, cards: Boolean = false): ImageBitmap = withContext(Dispatchers.Default) {
+    suspend fun make(src: ImageBitmap, @Suppress("UNUSED_PARAMETER") cards: Boolean = false): ImageBitmap = withContext(Dispatchers.Default) {
         var b = src.asAndroidBitmap()
         if (b.config == Bitmap.Config.HARDWARE || b.config == null) b = b.copy(Bitmap.Config.ARGB_8888, false)
-        // 22 dec (Techpainter): minder zware blur, de foto blijft beter herkenbaar
-        val w = if (cards) 200 else 120; val h = maxOf(1, Math.round(b.height * w.toFloat() / b.width))
+        // 22 dec (Techpainter): minder zware blur, de foto blijft beter herkenbaar.
+        // 31 dec (Techpainter: liever iets meer blurry dan dat details van de foto leesbaar zijn, maar niet al te blurry): kaarten en pil
+        // even wazig als het glas onder de tabs
+        val w = 120; val h = maxOf(1, Math.round(b.height * w.toFloat() / b.width))
         val mid = Bitmap.createScaledBitmap(b, w * 3, h * 3, true); val small = Bitmap.createScaledBitmap(mid, w, h, true)
         val px = IntArray(w * h); small.getPixels(px, 0, w, 0, 0, w, h)
-        repeat(if (cards) 1 else 2) { boxBlur(px, w, h, 2) }
+        repeat(2) { boxBlur(px, w, h, 2) }
         // 22 dec: gemiddelde helderheid van de foto, voor witte tekst op een donkere achtergrond
         var sum = 0.0; for (c in px) sum += (.2126 * ((c shr 16) and 255) + .7152 * ((c shr 8) and 255) + .0722 * (c and 255)) / 255.0
         lum = (sum / px.size).toFloat()
@@ -345,9 +347,10 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrost(p: Pal, origin: a
     val cv = drawContext.canvas
     if (layer) cv.saveLayer(rect, androidx.compose.ui.graphics.Paint().also { it.alpha = alpha })
     // 22 dec (Techpainter: soms bleef een kaart dicht): bij kaarten geen dichte ondergrond; lukt de wazige foto even niet, dan blijft de kaart doorzichtig
-    // 22 dec (Techpainter: soms bleef een kaart dicht): bij kaarten geen dichte ondergrond; lukt de wazige foto even niet, dan blijft de kaart doorzichtig
-    if (!card) drawRect(p.bg.copy(alpha = 1f), rect.topLeft, rect.size)
     val cur = if (card) Frost.cardImg ?: Frost.img else Frost.img; val prev = if (card) Frost.prevCard ?: Frost.prevImg else Frost.prevImg
+    // 31 dec (Techpainter: de blur moet bij 50 % hetzelfde zijn als bij 100 %): ook onder kaarten een dichte ondergrond in de achtergrondkleur,
+    // zodra de wazige foto getekend kan worden; anders scheen bij een lagere zichtbaarheid de scherpe foto door de kaart heen
+    if (!card || (cur != null && Frost.pct > 0f && Frost.screenW > 0f)) drawRect(p.bg.copy(alpha = 1f), rect.topLeft, rect.size)
     if (cur != null && Frost.pct > 0f && Frost.screenW > 0f) {
         clipRect(rect.left, rect.top, rect.right, rect.bottom) {
             // 22 dec (Techpainter: dunne lijntjes bij scrollen): op de subpixel nauwkeurig, zodat de delen naadloos op elkaar aansluiten
