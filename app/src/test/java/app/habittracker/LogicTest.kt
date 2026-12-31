@@ -764,11 +764,14 @@ class LogicTest {
 
     /* ---------- 4.3 ---------- */
 
-    @Test fun mapkleur_alleenPastel_bewaard_habitVolgtMap_ongesorteerdNooit() {
+    @Test fun mapkleur_alleenPastel_bewaard_habitVolgtMap_ookOngesorteerd() {
         val d = db(); val f = d.addFolder("Ochtend")!!; val h = d.createHabit("Lezen", null, ALL_DAYS, null); d.setHabitFolder(h.id, f.id)
         d.setFolderColor(f.id, "d3ecd9"); assertEquals("D3ECD9", f.color); assertEquals("D3ECD9", d.habitColor(h))
         d.setFolderColor(f.id, "FF0000"); assertNull("geen felle kleur", f.color)
-        d.setFolderColor(NEW_FOLDER, PASTELS[0]); assertNull(d.folder(NEW_FOLDER)!!.color)
+        // 31 dec (Techpainter): ook Ongesorteerd heeft een kleur (bewaard, en de habits erin volgen hem); daarna weer zonder
+        d.setFolderColor(NEW_FOLDER, PASTELS[0]); assertEquals(PASTELS[0], d.folder(NEW_FOLDER)!!.color)
+        assertEquals(PASTELS[0], Json.readV2(Json.writeV2(d))!!.folder(NEW_FOLDER)!!.color)
+        d.setFolderColor(NEW_FOLDER, null); assertNull(d.folder(NEW_FOLDER)!!.color)
         d.setFolderColor(f.id, PASTELS[2]); val back = Json.readV2(Json.writeV2(d))!!
         assertEquals(PASTELS[2], back.folder(f.id)!!.color); assertEquals(PASTELS[2], back.habitColor(back.habit(h.id)!!))
         d.setHabitFolder(h.id, null); assertNull("uit de map = geen kleur", d.habitColor(h))

@@ -393,6 +393,22 @@ class AppUiTest {
         rule.onNodeWithText("Fietsenmaker mailen").assertExists()
     }
 
+    /** 31 dec (Techpainter): Ongesorteerd veeg je naar rechts om alleen de kleur te kiezen; de naam ligt vast, verwijderen kan niet. */
+    @Test fun ongesorteerd_veegRechts_alleenKleur() {
+        show(); tab("Habits")
+        val kop = rule.onAllNodes(hasText("Ongesorteerd") and hasAnyAncestor(hasTestTag("map-kop")), useUnmergedTree = true).onFirst()
+        kop.performScrollTo().performTouchInput { down(androidx.compose.ui.geometry.Offset(20f, centerY)); repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(50f, 0f), 16) }; up() }; rule.waitForIdle()
+        rule.onAllNodesWithText("✓").onFirst().assertExists()
+        rule.onAllNodes(hasSetTextAction() and hasText("Ongesorteerd")).assertCountEquals(0)      // geen naamveld
+        rule.onAllNodesWithContentDescription(trl("nl", "folder_colour"), substring = true).onFirst().performClick(); rule.waitForIdle()
+        rule.onAllNodesWithContentDescription(pastelName(PASTELS[1])).onFirst().performClick(); rule.waitForIdle()
+        rule.onAllNodesWithText("✓").onFirst().performClick(); rule.waitForIdle()
+        val h = db.habits.first { it.customName == "Wandelen" }
+        assertEquals("habits in Ongesorteerd krijgen de kleur", PASTELS[1], db.habitColor(h))
+        kop.performTouchInput { swipeLeft(startX = centerX, endX = centerX - 500f) }; rule.waitForIdle()
+        assertTrue("Ongesorteerd blijft", db.folders.any { it.system })
+    }
+
     /** 30 dec (Techpainter): Tijd, Dag en Deadline staan op één regel, ook op een smal scherm en met beide kruisjes erbij. */
     @Test @Config(qualifiers = "w360dp-h2600dp-xhdpi")
     fun p514_todoBewerken_tijdDagDeadline_eenRegel() {

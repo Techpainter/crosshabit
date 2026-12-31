@@ -1134,8 +1134,9 @@ class Db(
         return I18n.LANGS.keys.any { l -> std.name.of(l).trim().lowercase() == n }
     }
     /** Pastelkleur van een map (null = geen). Alleen kleuren uit [PASTELS]; "Ongesorteerd" krijgt geen kleur. */
+    /** 31 dec (Techpainter): ook Ongesorteerd krijgt een kleur (alleen de naam ligt vast). */
     fun setFolderColor(id: String, color: String?) {
-        val f = folder(id) ?: return; if (f.system) return
+        val f = folder(id) ?: return
         f.color = color?.uppercase()?.takeIf { validPastel(it) }
     }
     /** Kleur van een habit = kleur van zijn map. */

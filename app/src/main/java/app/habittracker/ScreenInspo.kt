@@ -136,7 +136,7 @@ object InspoDrag {
         // "Ongesorteerd" staat altijd bovenaan; de eigen mappen daaronder herorden je door lang indrukken op de naam
         val unsorted = db.folders.first { it.system }
         if (showFolder(NEW_FOLDER)) FolderSection(unsorted, inFolder(NEW_FOLDER), unsorted.expanded, { unsorted.expanded = !unsorted.expanded; Ui.commit(ctx) }, null, filter, dragAt, dropAt, scope, null,
-            false, {}, onEdit)
+            renaming == unsorted.id, { renaming = if (it) unsorted.id else null }, onEdit)      // 31 dec: ook Ongesorteerd te bewerken (alleen de kleur)
         val mine = db.userFolders().filter { showFolder(it.id) }
         ReorderColumn(mine, { it.id }, { from, to -> val all = db.userFolders(); db.moveFolder(all.indexOf(mine[from]), all.indexOf(mine[to])); Ui.commit(ctx) }) { f, _, handle ->
             FolderSection(f, inFolder(f.id), f.expanded, { f.expanded = !f.expanded; Ui.commit(ctx) }, null, filter, dragAt, dropAt, scope, handle,
@@ -215,13 +215,14 @@ object InspoDrag {
     val p = LocalPal.current; val reduced = rememberReducedMotion()
     val rot by animateFloatAsState(if (expanded) 90f else 0f, if (reduced) snap() else tween(220), label = "map-pijl")
     Row(Modifier.fillMaxWidth().then(handle ?: Modifier)
-        // mapbalk met verloop en korte schaduw, zonder rand; "Ongesorteerd" (niet te verslepen) heeft de kleur van een map zonder kleur, flink doorzichtiger
-        .glassCard(p, RoundedCornerShape(12.dp), if (highlighted) p.acc.copy(alpha = .22f) else if (fixed) p.surface.copy(alpha = p.surface.alpha * .4f) else pastel(color, p)?.let { colorFill(it) } ?: p.surface.copy(alpha = p.surface.alpha * .85f),
+        // mapbalk met verloop en korte schaduw, zonder rand. 31 dec (Techpainter): "Ongesorteerd" is niet meer half doorzichtig maar even dekkend
+        // als een habit, en heeft net als de andere mappen een eigen kleur (veeg naar rechts), zodat te zien is dat mappen te bewerken zijn
+        .glassCard(p, RoundedCornerShape(12.dp), if (highlighted) p.acc.copy(alpha = .22f) else pastel(color, p)?.let { colorFill(it) } ?: if (fixed) p.surface else p.surface.copy(alpha = p.surface.alpha * .85f),
             if (highlighted) androidx.compose.foundation.BorderStroke(2.dp, p.acc) else null)          // 22 dec (gelijk aan web): ook Ongesorteerd met het schaduwrandje
         .clickable(role = Role.Button, onClick = onToggle)
         .semantics { contentDescription = description; stateDescription = if (expanded) tr("expanded") else tr("collapsed") }
         .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp).heightIn(min = 44.dp).testTag("map-kop"), verticalAlignment = Alignment.CenterVertically) {      // 5.13 (gelijk aan web): 52 hoog
-        val dim = if (fixed && !highlighted) .5f else 1f
+        val dim = 1f      // 31 dec: Ongesorteerd niet meer gedimd; tekst en pijl volgen dezelfde regels als bij de habits
         val tint = if (highlighted) p.acc else p.muted
         val fade = if (paused) .45f else 1f
         Box(Modifier.size(36.dp, 44.dp).alpha(dim * fade), contentAlignment = Alignment.Center) {
@@ -258,18 +259,22 @@ object InspoDrag {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // 5.4: pastelkleur van de map (en haar habits, ook in Te doen) links van de naam, in dezelfde rij; wordt bewaard met ✓
                 PastelPicker(color) { color = it }
-                OutlinedTextField(name, { name = it.take(40) }, Modifier.aboveKeyboard().weight(1f), singleLine = true, label = { Text(tr("folder_name")) },
+                // 31 dec (Techpainter): bij Ongesorteerd kies je alleen de kleur; de naam ligt vast
+                if (f.system) Text(f.name(db.lang), color = p.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 8.dp)) else OutlinedTextField(name, { name = it.take(40) }, Modifier.aboveKeyboard().weight(1f), singleLine = true, label = { Text(tr("folder_name")) },
                     trailingIcon = { SpeechMic(name, 40, tr("folder_name")) { name = it } },
                     shape = RoundedCornerShape(10.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.acc, unfocusedBorderColor = p.line))
                 Btn("✓", primary = true, enabled = name.isNotBlank(), modifier = Modifier.padding(start = 2.dp)) {
-                    if (db.renameFolder(f.id, name)) { db.setFolderColor(f.id, color); setRenaming(false); Ui.commit(ctx) } else Ui.fb = tr("that_name_already_exists")
+                    if (f.system) { db.setFolderColor(f.id, color); setRenaming(false); Ui.commit(ctx) }
+                    else if (db.renameFolder(f.id, name)) { db.setFolderColor(f.id, color); setRenaming(false); Ui.commit(ctx) } else Ui.fb = tr("that_name_already_exists")
                 }
                 Btn(tr("cancel"), modifier = Modifier.padding(start = 6.dp)) { setRenaming(false) }
             }
         } else {
             val header = @Composable { SectionHeader(f.name(db.lang), habits.size, expanded, highlighted, true, handle, tr("folder_0_2", f.name(db.lang)), f.color, f.system,
                 f.paused, { AppStore.dbRaw.setFolderPaused(f.id, !f.paused); Ui.commit(ctx) }, onToggle) }
-            if (f.system) header()
+            // 31 dec: Ongesorteerd veeg je naar rechts om de kleur te kiezen; verwijderen kan niet
+            if (f.system) SwipeCard(onEdit = { setRenaming(true) }, onDelete = null) { header() }
             else SwipeCard(onEdit = { setRenaming(true) }, onDelete = {
                 val name = f.name(db.lang); db.deleteFolder(f.id); Ui.dropFolderFilter(f.id); Ui.commit(ctx)
                 Ui.fb = tr("folder_0_deleted_its_habits_are", name)
