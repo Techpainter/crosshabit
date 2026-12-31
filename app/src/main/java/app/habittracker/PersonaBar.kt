@@ -174,9 +174,9 @@ private val SWAP_ARROWS = "M280-160 80-360l200-200 56 57-103 103h287v80H233l103 
     val otherDay = onDay && Ui.selDate() != now
     val reduced = rememberReducedMotion(); val scope = rememberCoroutineScope()
     val pop = remember { androidx.compose.animation.core.Animatable(1f) }
-    val green = if (p.dark || Frost.darkPage(p)) Color(0xFF7FCB95) else Color(0xFF4F8A62)
+    val green = androidx.compose.ui.graphics.lerp(Color(0xFF4F8A62), Color(0xFF7FCB95), if (p.dark) 1f else Frost.darkAnim)      // 31 dec: vaagt mee met de foto
     val tint by androidx.compose.animation.animateColorAsState(if (on) green else photoText(p.ink, strong = true), tween(if (reduced) 0 else 300), label = "maskers")
-    val badge = if (p.dark || Frost.darkPage(p)) Color(0xFF5FA076) else Color(0xFF4F8A62)
+    val badge = androidx.compose.ui.graphics.lerp(Color(0xFF4F8A62), Color(0xFF5FA076), if (p.dark) 1f else Frost.darkAnim)
     val name = last.name(db.lang)
     Box(Modifier.size(48.dp).clip(CircleShape)
         .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Switch,

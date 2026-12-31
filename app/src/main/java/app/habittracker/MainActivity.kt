@@ -157,8 +157,18 @@ fun dayCheck(ctx: android.content.Context) {
     // 30 dec (Techpainter: op 55 % werd een groot deel donker): alleen als de kaart zelf, met de foto erdoor, echt donker (of in donker licht) oogt
     val flip = bgPath != null && Frost.cardsClash(p, cardA)
     val other = if (p.dark) LightPal else DarkPal
-    val base = if (flip) p.copy(ink = other.ink, muted = other.muted, softText = other.softText, tabText = other.tabText, addPlus = other.addPlus) else p
-    val pal = if (bgPath != null) base.copy(surface = base.surface.copy(alpha = cardA), dateBg = base.dateBg.copy(alpha = cardA), menuBg = p.menuBg) else p
+    // 31 dec (Techpainter: teksten en knopjes werden in één klap wit bij Leef als): de omslag van de tekstkleuren vaagt over in 0,9 s,
+    // net als de teksten die direct op de foto staan (Frost.darkAnim en Frost.lightAnim, gelezen door photoText)
+    val fadeReduced = rememberReducedMotion()
+    val flipT by androidx.compose.animation.core.animateFloatAsState(if (flip) 1f else 0f, androidx.compose.animation.core.tween(if (fadeReduced) 0 else 900), label = "tekst-omslag")
+    fun mix(a: Color, b: Color) = androidx.compose.ui.graphics.lerp(a, b, flipT)
+    val base = if (flipT > 0f) p.copy(ink = mix(p.ink, other.ink), muted = mix(p.muted, other.muted), softText = mix(p.softText, other.softText), tabText = mix(p.tabText, other.tabText), addPlus = mix(p.addPlus, other.addPlus)) else p
+    val pal = if (bgPath != null) base.copy(surface = base.surface.copy(alpha = cardA), dateBg = base.dateBg.copy(alpha = cardA), menuBg = p.menuBg) else base
+    val darkNow by androidx.compose.runtime.remember(p.dark) { androidx.compose.runtime.derivedStateOf { Frost.darkPage(p) } }
+    val lightNow by androidx.compose.runtime.remember(p.dark) { androidx.compose.runtime.derivedStateOf { Frost.lightPage(p) } }
+    val darkT by androidx.compose.animation.core.animateFloatAsState(if (darkNow) 1f else 0f, androidx.compose.animation.core.tween(if (fadeReduced) 0 else 900), label = "foto-donker")
+    val lightT by androidx.compose.animation.core.animateFloatAsState(if (lightNow) 1f else 0f, androidx.compose.animation.core.tween(if (fadeReduced) 0 else 900), label = "foto-licht")
+    androidx.compose.runtime.SideEffect { Frost.darkAnim = darkT; Frost.lightAnim = lightT }
     Box(Modifier.fillMaxSize().background(p.bg).onSizeChanged { Frost.screenW = it.width.toFloat(); Frost.screenH = it.height.toFloat() }) { BgLayer(bgPath, AppStore.db.settings.bgImage) }
     androidx.compose.runtime.CompositionLocalProvider(LocalPal provides pal, LocalCardA provides cardA, LocalThemePal provides p) {
     // 22 dec (Techpainter: alles voelde traag): het glas in een eigen laag naast de inhoud, zodat scrollen alleen het glas opnieuw tekent

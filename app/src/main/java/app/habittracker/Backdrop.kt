@@ -246,6 +246,9 @@ object Frost {
     var img by mutableStateOf<ImageBitmap?>(null)
     /** zichtbaarheid van de foto (0..1), zoals in Instellingen */
     var pct by androidx.compose.runtime.mutableFloatStateOf(0f)
+    /** 31 dec: hoe ver de teksten op de foto al omgeslagen zijn naar wit (donkere foto) of bijna zwart (lichte foto); vaagt in 0,9 s mee (MainActivity) */
+    var darkAnim by androidx.compose.runtime.mutableFloatStateOf(0f)
+    var lightAnim by androidx.compose.runtime.mutableFloatStateOf(0f)
     /** schermmaat (px), voor dezelfde uitsnede als de foto zelf (ContentScale.Crop, midden) */
     var screenW = 0f; var screenH = 0f
     /** gemiddelde helderheid (0..1) van de huidige foto */
@@ -387,14 +390,18 @@ fun Modifier.frostBehind(p: Pal): Modifier = this.then(Modifier.composed {
  * donkere foto, bijna zwart op een lichte foto (met een zachte schaduw). Zonder botsing de gewone kleur [normal].
  */
 @Composable fun photoText(normal: Color, strong: Boolean = false): Color {
-    val p = LocalPal.current
-    return when { Frost.darkPage(p) -> Color.White.copy(alpha = if (strong) 1f else .9f); Frost.lightPage(p) -> Color(0xFF1B1814).copy(alpha = if (strong) 1f else .86f); else -> normal }
+    // 31 dec (Techpainter: in één klap wit bij Leef als): vloeiend van de gewone kleur naar wit of bijna zwart
+    val p = LocalPal.current; val d = if (p.dark) 0f else Frost.darkAnim; val l = if (p.dark) Frost.lightAnim else 0f
+    var c = normal
+    if (l > 0f) c = androidx.compose.ui.graphics.lerp(c, Color(0xFF1B1814).copy(alpha = if (strong) 1f else .86f), l)
+    if (d > 0f) c = androidx.compose.ui.graphics.lerp(c, Color.White.copy(alpha = if (strong) 1f else .9f), d)
+    return c
 }
 @Composable fun photoShadow(): androidx.compose.ui.text.TextStyle {
-    val p = LocalPal.current
+    val p = LocalPal.current; val d = if (p.dark) 0f else Frost.darkAnim; val l = if (p.dark) Frost.lightAnim else 0f
     return when {
-        Frost.darkPage(p) -> androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0x66000000), androidx.compose.ui.geometry.Offset(0f, 1.5f), 4f))
-        Frost.lightPage(p) -> androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0x80FFFFFF), androidx.compose.ui.geometry.Offset(0f, 1.5f), 4f))
+        d > 0f -> androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0x66000000).copy(alpha = .4f * d), androidx.compose.ui.geometry.Offset(0f, 1.5f), 4f))
+        l > 0f -> androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0x80FFFFFF).copy(alpha = .5f * l), androidx.compose.ui.geometry.Offset(0f, 1.5f), 4f))
         else -> androidx.compose.ui.text.TextStyle.Default
     }
 }
