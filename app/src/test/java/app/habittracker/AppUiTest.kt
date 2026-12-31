@@ -2292,7 +2292,9 @@ class AppUiTest {
         db.setHabitFolder(hs[0].id, f.id); db.setHabitFolder(hs[2].id, f.id)                           // Mail en Water: zelfde kleur
         hs.take(3).forEach { db.toggleCheck(it.id, today) }; AppStore.save()                              // "Stuur iemand…" niet afgevinkt
         show(); tab("Voortgang"); rule.waitForIdle()
-        // 5.6: ook zonder afvinking staat een habit uit je planning in Maand, ingeklapt
+        // 31 dec (wens van Techpainter): nog nooit afgevinkt staat er pas na "Tonen", ingeklapt
+        rule.onNode(hasContentDescription("Stuur iemand een lief bericht:", substring = true) and hasClickAction()).assertDoesNotExist()
+        rule.onNodeWithTag("maand-tonen").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNode(hasContentDescription("Stuur iemand een lief bericht:", substring = true) and hasClickAction()).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "ingeklapt"))
         fun top(n: String) = rule.onNodeWithText(n).fetchSemanticsNode().boundsInRoot.top
         val order = names.take(3).sortedBy { top(it) }
@@ -2791,6 +2793,7 @@ class AppUiTest {
     @Test fun maand56_ingeklapt_allesKnop_zoekenTijdelijk_eigenStandBewaard_bovenaan_icoon() {
         val water = db.habits.first { it.customName == "Water drinken" }; db.setHabitIcon(water.id, "💧"); AppStore.save()
         show(); tab("Voortgang"); rule.waitForIdle()
+        rule.onNodeWithTag("maand-tonen").performScrollTo().performClick(); rule.waitForIdle()      // 31 dec: nog nooit afgevinkt = verborgen tot "Tonen"
         fun row(n: String) = rule.onNode(hasContentDescription("$n:", substring = true) and hasClickAction())
         fun st(n: String) = row(n).fetchSemanticsNode().config[SemanticsProperties.StateDescription]
         // eerste gebruik, niets afgevinkt: de habits uit je planning staan er, ingeklapt
@@ -3060,7 +3063,7 @@ class AppUiTest {
 
     @Test fun archief561_actieveHabitInMaand_rechtsAlleenNaam_linksNiets() {
         val m = db.habits.first { it.customName == "Mail opruimen" }; val times = m.times; val days = m.days
-        show(); tab("Voortgang")
+        show(); tab("Voortgang"); rule.waitForIdle(); rule.onNodeWithTag("maand-tonen").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Mail opruimen").performScrollTo().performTouchInput { swipeLeft(startX = centerX + 200f, endX = centerX - 300f) }; rule.waitForIdle()
         rule.onNodeWithContentDescription("Verwijder Mail opruimen").assertDoesNotExist(); assertNotNull(db.habit(m.id))
         rule.onNodeWithText("Mail opruimen").performTouchInput { swipeRight(startX = centerX - 200f, endX = centerX + 300f) }; rule.waitForIdle()
@@ -3177,7 +3180,7 @@ class AppUiTest {
     /** 5.6.2 punt 3 (Maand): één besluit voor de hele lijst; dynamisch. */
     @Test fun p562_icoonvak_maand_heleLijst_dynamisch() {
         val lief = db.habits.first { it.key == "s11" }; assertNotNull(lief.icon)
-        show(); tab("Voortgang"); rule.waitForIdle()
+        show(); tab("Voortgang"); rule.waitForIdle(); rule.onNodeWithTag("maand-tonen").performScrollTo().performClick(); rule.waitForIdle()
         val names = listOf("Mail opruimen", "Wandelen", "Water drinken", "Stuur iemand een lief bericht")
         val withIcon = names.map { leftOf(it) }
         withIcon.forEach { assertEquals("alle namen op één x: $withIcon", withIcon[0], it, 1f) }
@@ -3471,12 +3474,15 @@ class AppUiTest {
         rule.onNodeWithTag("maand-dag-$upto", useUnmergedTree = true).assert(hasContentDescription("afgevinkt", substring = true))
     }
 
+    /** 31 dec (wens van Techpainter): ook een geplande habit staat pas in Voortgang als hij ooit is afgevinkt; "Tonen" laat hem alsnog zien. */
     @Test fun p510_maand_lege_habitsVerborgen_enTonen() {
-        val h = db.habits.first { it.customName == "Wandelen" }
-        h.days = emptySet(); h.onceDates = emptyList(); AppStore.save()               // geen geplande dagen en geen afvinking: verborgen
+        val h = db.habits.first { it.customName == "Wandelen" }; assertTrue(h.days.isNotEmpty())      // gepland, nog nooit afgevinkt: verborgen
+        val mail = db.habits.first { it.customName == "Mail opruimen" }
+        db.toggleCheck(mail.id, java.time.LocalDate.parse(today).minusMonths(1).toString()); AppStore.save()   // vorige maand afgevinkt: staat er wel
         show(); tab("Voortgang"); rule.waitForIdle()
         rule.onNode(hasContentDescription("Wandelen:", substring = true)).assertDoesNotExist()
-        rule.onNodeWithTag("maand-verborgen").assertExists()
+        rule.onNode(hasContentDescription("Mail opruimen:", substring = true) and hasClickAction()).assertExists()
+        rule.onNodeWithTag("maand-verborgen").assertExists(); rule.onNodeWithText("nog nooit afgevinkt", substring = true).assertExists()
         rule.onNodeWithTag("maand-tonen").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNode(hasContentDescription("Wandelen:", substring = true) and hasClickAction()).assertExists()
     }

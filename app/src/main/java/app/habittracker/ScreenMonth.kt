@@ -103,9 +103,12 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
         for (d in 1..n) { val date = first.withDayOfMonth(d); if (if (r.archived) date.dayOfWeek.value in h.days else db.scheduledOn(h, date.toString())) out += d }
         return out
     }
-    // zonder afvinking (ook geen deel) en zonder geplande dagen deze maand verborgen, behalve tijdens zoeken, na "Tonen" of als je hem hier net uitvinkte
+    // 31 dec (wens van Techpainter): een habit die nog nooit is afgevinkt (ook niet deels) staat niet in het overzicht, ook niet als hij gepland
+    // is; pas na de eerste afvinking wel. Onderaan staat hoeveel er verborgen zijn; "Tonen" laat ze alsnog zien. Tijdens zoeken, en als je
+    // hem hier net uitvinkte, blijft hij staan.
     var showEmpty by rememberSaveable { mutableStateOf(false) }
-    val empty = live.filter { it.days.isEmpty() && it.partial.isEmpty() && it.habitId !in MonthKeep && plannedOf(it).isEmpty() }
+    val ever = db.everTicked()
+    val empty = live.filter { it.habitId !in ever && it.habitId !in MonthKeep }
     val visible = if (showEmpty) live else live.filter { it !in empty }
     // alleen zichtbare habits tellen mee; staat er één dicht, dan klapt één tik alles uit
     val shownIds = visible.map { it.habitId }

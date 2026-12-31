@@ -1433,6 +1433,8 @@ class Db(
     /** [checks] = aantal keer afgevinkt (elk tijdstip telt); [credit] = per dag het deel dat af is (1 = alle tijdstippen van die dag). Web 22 dec. */
     class MonthRow(val habitId: String, val name: String, val days: Set<Int>, val partial: Set<Int> = emptySet(), val archived: Boolean = false,
                    val checks: Int = days.size, val credit: Map<Int, Double> = days.associateWith { 1.0 })
+    /** 31 dec: de habits die ooit (ook deels) zijn afgevinkt, voor Voortgang */
+    fun everTicked(): Set<String> = checks.values.mapTo(HashSet()) { it.habitId }
     /** Per habit de afgevinkte dagen in deze maand. Gebaseerd op de afvinkingen (historie), dus ook voor verwijderde habits. */
     fun month(first: LocalDate, filter: Any = ALL, keep: Collection<String> = emptyList()): List<MonthRow> {
         val prefix = first.toString().substring(0, 8)          // "2026-12-"
