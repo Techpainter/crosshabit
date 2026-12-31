@@ -980,6 +980,9 @@ fun planSummary(days: Set<Int>, times: List<String>, lang: String): String {
  * 5.6.1: [onEdit] of [onDelete] null = die veegrichting doet niets. Met [editButton] toont vegen naar rechts eerst een knop met die tekst
  * (bijv. "Herstellen" in het Archief van Maand); pas een tik erop voert [onEdit] uit. Zonder [editButton] opent vegen naar rechts meteen het bewerken.
  */
+/** 31 dec (Techpainter: er zat een kier tussen de rode knop en de kaart): de knop is precies zo breed als de kaart opzij schuift */
+val SWIPE_REVEAL = 116.dp
+
 @Composable fun SwipeCard(onEdit: (() -> Unit)?, onDelete: (() -> Unit)?, modifier: Modifier = Modifier, deleteLabel: String? = null,
                           editButton: String? = null, editLabel: String? = null, deleteText: String? = null, radius: Dp = 12.dp, bottomGap: Dp = 0.dp,
                           content: @Composable () -> Unit) {
@@ -987,7 +990,7 @@ fun planSummary(days: Set<Int>, times: List<String>, lang: String): String {
     val me = remember { newId("sw") }
     val offset = remember { Animatable(0f) }
     var width by remember { mutableIntStateOf(1) }
-    val reveal = with(density) { 116.dp.toPx() }
+    val reveal = with(density) { SWIPE_REVEAL.toPx() }
     val slop = LocalViewConfiguration.current.touchSlop
     val onEditNow by rememberUpdatedState(onEdit); val onDeleteNow by rememberUpdatedState(onDelete)
     // sluiten bij scrollen of als een andere kaart opengaat
@@ -1022,7 +1025,7 @@ fun planSummary(days: Set<Int>, times: List<String>, lang: String): String {
         }
     }) {
         if (offset.value > 0f && editButton != null) Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterStart) {
-            Box(Modifier.fillMaxHeight().width(108.dp).clip(RoundedCornerShape(12.dp)).background(p.accBtn)
+            Box(Modifier.fillMaxHeight().width(SWIPE_REVEAL).clip(RoundedCornerShape(12.dp)).background(p.accBtn)
                 .clickable(role = Role.Button) { scope.launch { offset.snapTo(0f) }; Ui.openSwipe = null; onEditNow?.invoke() }
                 .semantics { contentDescription = editLabel ?: editButton }, contentAlignment = Alignment.Center) {
                 Text(editButton, color = p.onBtn, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -1032,7 +1035,7 @@ fun planSummary(days: Set<Int>, times: List<String>, lang: String): String {
         }
         // 5.13: [deleteText] = andere tekst op de rode knop (Dag: "Weghalen"), [radius] = hoeken, [bottomGap] = ruimte onder de kaart die niet rood wordt
         if (offset.value < 0f) Box(Modifier.matchParentSize().padding(bottom = bottomGap), contentAlignment = Alignment.CenterEnd) {
-            Box(Modifier.fillMaxHeight().width(108.dp).clip(RoundedCornerShape(radius)).background(p.remove)
+            Box(Modifier.fillMaxHeight().width(SWIPE_REVEAL).clip(RoundedCornerShape(radius)).background(p.remove)
                 .clickable(role = Role.Button) { scope.launch { offset.snapTo(0f) }; Ui.openSwipe = null; onDeleteNow?.invoke() }
                 .semantics { contentDescription = deleteLabel ?: tr("delete") }, contentAlignment = Alignment.Center) {
                 Text(deleteText ?: tr("delete"), color = p.onRemove, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
