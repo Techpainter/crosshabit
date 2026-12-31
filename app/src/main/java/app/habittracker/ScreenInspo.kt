@@ -177,10 +177,10 @@ object InspoDrag {
             val all = HabitCardState.all
             Box(narrow.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { HabitCardState.toggleAll(ctx) }
                 .semantics { contentDescription = tr(if (all) "days_hide_all" else "days_show_all"); stateDescription = if (all) tr("expanded") else tr("collapsed") }
-                .testTag("dagen-alle"), contentAlignment = Alignment.Center) { SvgPaths(CAL_DAYS, 24.dp, if (all) p.sage else p.ink) }
+                .testTag("dagen-alle"), contentAlignment = Alignment.Center) { SvgPaths(CAL_DAYS, 24.dp, if (all) p.sage else photoText(p.ink, strong = true)) }      // 31 dec: wit op een donkere foto
             Box(narrow, contentAlignment = Alignment.Center) { SortIcon(db.settings.sort, 24.dp) { db.setHabitSort(it) } }
             Box(narrow.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onNewFolder)
-                .semantics { contentDescription = tr("new_folder") }.testTag("nieuwe-map"), contentAlignment = Alignment.Center) { SvgPaths(FOLDER_PLUS, 24.dp, p.ink) }
+                .semantics { contentDescription = tr("new_folder") }.testTag("nieuwe-map"), contentAlignment = Alignment.Center) { SvgPaths(FOLDER_PLUS, 24.dp, photoText(p.ink, strong = true)) }      // 31 dec: wit op een donkere foto
         }
     }
     FilterChip("insp")
