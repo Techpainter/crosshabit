@@ -192,7 +192,7 @@ class ParityShots {
             }
             rule.mainClock.autoAdvance = true; rule.waitForIdle()
         }
-        File(out.toString().let { File("/home/claude/work/job/out/sprong.txt").also { f -> f.writeText(it) } }.path)
+        File(out.toString().let { File(System.getProperty("user.dir"), "build/parity/sprong.txt").also { f -> f.writeText(it) } }.path)
     }
 
     /** 22 dec: mockup van de wijzigingen (licht met foto): quote open terwijl gescrold, personen gescrold, zoektreffers. */
@@ -221,7 +221,7 @@ class ParityShots {
         tab("Inspiration"); rule.runOnIdle { Ui.scroll?.dispatchRawDelta(600f) }; rule.waitForIdle(); rule.mainClock.advanceTimeBy(500); shot("start-1")
         t.emulateSavedInstanceStateRestore(); rule.waitForIdle(); shot("start-2")
         val n = rule.onAllNodesWithText("Today").fetchSemanticsNodes().map { it.boundsInRoot }
-        File("/home/claude/work/job/out/dbg.txt").writeText("today=$n scroll=${Ui.scroll?.value} headH=${Sticky.headH} tabH=${Sticky.tabH} tabTop=${Sticky.tabTop} vp=${Ui.viewport} content=${Ui.content?.isAttached}")
+        File(System.getProperty("user.dir"), "build/parity/dbg.txt").writeText("today=$n scroll=${Ui.scroll?.value} headH=${Sticky.headH} tabH=${Sticky.tabH} tabTop=${Sticky.tabTop} vp=${Ui.viewport} content=${Ui.content?.isAttached}")
         rule.mainClock.advanceTimeBy(500); rule.waitForIdle(); shot("start-3")
     }
 
@@ -314,7 +314,7 @@ class ParityShots {
         show(); tab("Inspiration"); rule.runOnIdle { Ui.scroll?.dispatchRawDelta(600f) }; rule.waitForIdle()
         val veld = rule.onNodeWithTag("personen-zoekveld"); veld.performTextInput("Claude Monet"); rule.waitForIdle(); shot("enter-0")
         veld.performImeAction(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle(); shot("enter-1")
-        File("/home/claude/work/job/out/dbg3.txt").writeText("scroll=${Ui.scroll?.value} max=${Ui.scroll?.maxValue} sb=${Sticky.searchBottom}")
+        File(System.getProperty("user.dir"), "build/parity/dbg3.txt").writeText("scroll=${Ui.scroll?.value} max=${Ui.scroll?.maxValue} sb=${Sticky.searchBottom}")
     }
 
     /** Meting: tijd voor tabwissels (met foto en doorzichtige kaarten). */
@@ -327,7 +327,7 @@ class ParityShots {
         val out = StringBuilder()
         for (n in names) { val t = System.nanoTime(); repeat(5) { tab(n); tab("Day") }; out.append("$n ${(System.nanoTime() - t) / 10_000_000} ms per wissel\n") }
         val t2 = System.nanoTime(); tab("Habits"); repeat(5) { rule.runOnIdle { Ui.scroll?.dispatchRawDelta(40f) }; rule.waitForIdle() }; out.append("scroll ${(System.nanoTime() - t2) / 5_000_000} ms\n")
-        File("/home/claude/work/job/out/meting.txt").writeText(out.toString())
+        File(System.getProperty("user.dir"), "build/parity/meting.txt").writeText(out.toString())
     }
 
     /** 22 dec: quote in- en uitklappen terwijl gescrold (beeld voor beeld). */
