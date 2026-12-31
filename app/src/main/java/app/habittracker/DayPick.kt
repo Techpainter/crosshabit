@@ -115,7 +115,7 @@ fun selectDay(key: String) { Ui.day = if (key == today()) null else key }
                                 CustomAccessibilityAction(tr("next_day")) { go(Days.shift(sel, 1)); true })
                         }, contentAlignment = Alignment.Center) {
                     FitText(Days.label(sel, now, lang), 20f, 13f, photoText(p.ink, strong = true), weight = FontWeight.Bold,      // 5.5: lange woorden (Aujourd'hui) worden kleiner, niet afgekapt
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))      // 5.11 (gelijk aan web): geen vlak achter de datum
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))      // 5.11 (gelijk aan web): geen vlak achter de datum; 31 dec: pijltjes dichter op de datum
                 }
                 DayArrow("\u203A", tr("next_day")) { go(Days.shift(sel, 1)) }
             }
@@ -127,7 +127,8 @@ fun selectDay(key: String) { Ui.day = if (key == today()) null else key }
         val sm = ms[2].measure(Constraints())
         val chip = ms[1].measure(Constraints())
         val dateFull = ms[0].maxIntrinsicWidth(sm.height)
-        val oneRow = dateFull + chip.width + sm.width <= w
+        // 31 dec (Techpainter): "terug naar vandaag" blijft op dezelfde regel zolang de datum (die zo nodig kleiner wordt) nog redelijk past
+        val oneRow = dateFull + chip.width + sm.width <= w || w - chip.width - sm.width >= 168.dp.roundToPx()
         val date = ms[0].measure(Constraints(maxWidth = maxOf(0, w - sm.width - if (oneRow) chip.width else 0)))
         val rowH = maxOf(date.height, chip.height, sm.height)
         val h = if (oneRow || chip.width == 0) rowH else rowH + chip.height
@@ -155,7 +156,8 @@ fun selectDay(key: String) { Ui.day = if (key == today()) null else key }
  */
 @Composable private fun DayArrow(arrow: String, label: String, onClick: () -> Unit) {
     val p = LocalPal.current
-    Box(Modifier.size(width = 44.dp, height = 48.dp)
+    // 31 dec (Techpainter): smaller (36 breed, 48 hoog), zodat de pijltjes dichter op de datum staan en "terug naar vandaag" op dezelfde regel past
+    Box(Modifier.size(width = 36.dp, height = 48.dp)
         .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         // 22 dec (Techpainter): dezelfde kleur als de datum (Today)

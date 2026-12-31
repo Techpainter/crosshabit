@@ -393,6 +393,19 @@ class AppUiTest {
         rule.onNodeWithText("Fietsenmaker mailen").assertExists()
     }
 
+    /** 31 dec (Techpainter): met de maskers in de bovenbalk past "terug naar vandaag" nog op dezelfde regel als de datum en de pijltjes. */
+    @Test fun terugNaarVandaag_opDezelfdeRegel_metMaskers() {
+        val kant = db.persons.first { it.key == "kant" }; db.startOverride(kant.id, today); db.endOverride(); AppStore.save()
+        show(); rule.onNodeWithTag("maskers").assertExists()
+        for (d in 1..9) {
+            rule.runOnIdle { Ui.day = java.time.LocalDate.parse(today).plusDays(d.toLong()).toString() }; rule.waitForIdle()
+            val terug = rule.onNodeWithContentDescription(trl("nl", "back_to_today")).fetchSemanticsNode().boundsInRoot
+            val volgende = rule.onNodeWithContentDescription(trl("nl", "next_day")).fetchSemanticsNode().boundsInRoot
+            assertEquals("dag +$d op één regel", volgende.center.y, terug.center.y, 4f)
+        }
+        shot("p531-datum-terug-naar-vandaag")
+    }
+
     /** 31 dec (Techpainter): het theatericoon bij een persoon zet Leef als aan en uit (met Ongedaan maken) en klapt de kaart niet open. */
     @Test fun theatericoon_zetLeefAlsAanEnUit_kaartBlijftDicht() {
         val darwin = db.persons.first { it.key == "darwin" }; db.persons.remove(darwin); db.persons.add(0, darwin); db.settings.personSort = "manual"; AppStore.save()
