@@ -92,13 +92,6 @@ fun backName(p: Person, lang: String): String { val full = p.name(lang); return 
 @Composable fun PersonaBar(person: Person?, lang: String) {
     val p = LocalPal.current; val reduced = rememberReducedMotion()
     val shownFor = remember { linkedMapOf<String, Person>() }; if (person != null) { shownFor.remove(person.id); shownFor[person.id] = person }      // de oude inhoud blijft tijdens het uitfaden zoals hij was
-    // 22 dec (wens van Techpainter): "Leef als …" is wit als de achtergrond daar donker is (ook in licht), anders de donkere kleur;
-    // in donker een subtiele lichte schaduw, in licht een subtiele donkere
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val bgPath = Backdrop.current(ctx, rememberMinute())
-    // 30 dec: passen de teksten zich aan een donkere (of lichte) foto aan, dan ook de gloed en de naam hier
-    val lightText = if (LocalPal.current.ink != LocalThemePal.current.ink) !p.dark else p.dark
-    val shadowStyle = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(if (p.dark) Color(0x40FFFFFF) else Color(0x40000000), androidx.compose.ui.geometry.Offset(0f, 1.5f), 4f))
     // 31 dec (wens van Techpainter): geen vliegende avatar meer. De balk komt rustig op in de stijl van het Apple TV-menu (iets kleiner en
     // doorzichtig naar zijn plek, met een zachte doorschiet), terwijl de habits er met een ease-out plaats voor maken; weg gaat hij korter.
     // 31 dec (Techpainter: alles ging te snel): rustiger opkomen en weggaan
@@ -119,23 +112,22 @@ fun backName(p: Person, lang: String): String { val full = p.name(lang); return 
             // een andere persoon terwijl de balk er al staat: kort overvloeien
             Crossfade(t.id, animationSpec = tween(if (reduced) 80 else 500), label = "persona") { id ->
                 val who = shownFor[id] ?: t
-                Row(Modifier.fillMaxWidth()
-                    // 22 dec (wens van Techpainter): met een achtergrondfoto een lange, zachte gloed achter de avatar en "Leef als …", zodat het
-                    // leesbaar blijft: wit in licht, donker in donker, in het midden ruim half dekkend en naar de randen helemaal weg
-                    .then(if (bgPath != null) Modifier.drawBehind {
-                        val col = if (lightText) Color(0xFF16191D) else Color.White
-                        val a = .42f + .16f * AppStore.db.settings.bgImage / 100f      // 22 dec (Techpainter): niet te dekkend
-                        // 31 dec: de gloed staat in het midden, achter de gecentreerde avatar en naam
-                        val rx = minOf(size.width * .5f, 170.dp.toPx())
-                        softGlow(androidx.compose.ui.geometry.Offset(size.width * .5f, size.height * .5f), rx, size.height * .5f - 1f, col, a)
-                    } else Modifier)
-                    // 31 dec (Techpainter): avatar en "Leef als …" samen in het midden
-                    .padding(vertical = 16.dp).heightIn(min = 64.dp).testTag("leef-als-balk"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    // 5.12 (gelijk aan web): avatar 72, alleen een schaduw aan de binnenkant (geen slagschaduw)
-                    Box(Modifier.size(72.dp).innerShadowCircle(p.dark)) { PersonAvatar(who, lang, 72.dp) }
-                    Column(Modifier.weight(1f, fill = false).padding(horizontal = 12.dp).testTag("leef-als-tekst")) {
-                        Text(tr("ov_bar_line1"), color = if (!lightText && bgPath != null) TAB_DARK_GREEN else p.sage,      /* 22 dec (Techpainter): hetzelfde groen als het gekozen tabblad */ fontSize = 15.sp, lineHeight = 20.sp, fontStyle = FontStyle.Italic, style = shadowStyle)
-                        Text(who.name(lang), color = if (lightText) Color.White else Color.Black,      /* 22 dec (Techpainter): wit in donker, zwart in licht */ fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, style = shadowStyle)
+                // 31 dec (wens van Techpainter, voorstel B): avatar en "Leef als …" in een lichte matglazen pil in het midden, in dezelfde
+                // glastaal als de tabbalk: de wazige foto erachter (de harde lijnen van de foto verdwijnen), in licht een dichte warme mist
+                // (50 %) met bijna zwarte tekst, in donker een donkere rookmist met lichte tekst; een fijn randje en geen gloed
+                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp).testTag("leef-als-balk"), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    val pill = androidx.compose.foundation.shape.RoundedCornerShape(percent = 50)
+                    val fill = if (p.dark) Color(0x47121614) else Color(0xFFF5F2EC).copy(alpha = .5f)
+                    val rim = if (p.dark) Color(0x24FFFFFF) else Color(0x73FFFFFF)
+                    val line1 = if (p.dark) Color(0xFFDCE3DC).copy(alpha = .75f) else Color(0xFF2E3A32).copy(alpha = .9f)
+                    val line2 = if (p.dark) Color(0xFFF4F6F2) else Color(0xFF141A16)
+                    Row(Modifier.weight(1f, fill = false).clip(pill).graphicsLayer().frostBehind(p).graphicsLayer().background(fill).border(1.dp, rim, pill)
+                        .padding(start = 6.dp, end = 22.dp, top = 6.dp, bottom = 6.dp).testTag("leef-als-pil"), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(64.dp).innerShadowCircle(p.dark)) { PersonAvatar(who, lang, 64.dp) }
+                        Column(Modifier.weight(1f, fill = false).padding(start = 12.dp).testTag("leef-als-tekst")) {
+                            Text(tr("ov_bar_line1"), color = line1, fontSize = 15.sp, lineHeight = 20.sp, fontStyle = FontStyle.Italic)
+                            Text(who.name(lang), color = line2, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }
