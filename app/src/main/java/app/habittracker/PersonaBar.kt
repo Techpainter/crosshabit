@@ -101,12 +101,12 @@ fun backName(p: Person, lang: String): String { val full = p.name(lang); return 
             enter = if (reduced) androidx.compose.animation.fadeIn(tween(80)) else
                 androidx.compose.animation.expandVertically(tween(roomMs, easing = androidx.compose.animation.core.LinearOutSlowInEasing), expandFrom = Alignment.Top) +
                 androidx.compose.animation.fadeIn(tween(enterMs, delayMillis = 80, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) +
-                androidx.compose.animation.scaleIn(tween(enterMs, delayMillis = 80, easing = TvSwap.IN_EASE), initialScale = .9f),
+                androidx.compose.animation.scaleIn(tween(enterMs, delayMillis = 80, easing = TvSwap.IN_EASE), initialScale = .8f),      // 31 dec (Techpainter): de pil groeit van klein naar zijn maat terwijl hij invaagt, met een zachte doorschiet
             // 31 dec (Techpainter: weggaan was niet even mooi als opkomen): het spiegelbeeld van het opkomen, even rustig; begint meteen bij de
             // tik (samen met het uitvagen van de habits) en de habits schuiven daarna met een ease-out omhoog
             exit = if (reduced) androidx.compose.animation.fadeOut(tween(80)) else
                 androidx.compose.animation.fadeOut(tween(760, easing = androidx.compose.animation.core.FastOutLinearInEasing)) +
-                androidx.compose.animation.scaleOut(tween(820, easing = androidx.compose.animation.core.FastOutLinearInEasing), targetScale = .9f) +
+                androidx.compose.animation.scaleOut(tween(820, easing = androidx.compose.animation.core.FastOutLinearInEasing), targetScale = .85f) +
                 androidx.compose.animation.shrinkVertically(tween(roomMs + 140, delayMillis = 320, easing = androidx.compose.animation.core.FastOutSlowInEasing), shrinkTowards = Alignment.Top)) {
             val t = person ?: shownFor.values.lastOrNull() ?: return@AnimatedVisibility
             // een andere persoon terwijl de balk er al staat: kort overvloeien
