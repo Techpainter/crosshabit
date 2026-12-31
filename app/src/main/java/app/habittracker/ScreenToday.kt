@@ -953,16 +953,18 @@ object TvSwap {
     var freshUntil = 0L
     var blocks = 1
     var busy by mutableStateOf(false)
+    /**
+     * 31 dec (Techpainter: de fades moeten overal op hetzelfde moment beginnen als je op de maskers tikt): niet eerst de oude groepen laten
+     * wegzakken en pas daarna wisselen, maar meteen wisselen; de nieuwe groepen komen binnen terwijl de foto, de teksten en de pil
+     * tegelijk in- of uitvagen. Kort daarna (0,4 s) telt een tweede tik pas weer.
+     */
     fun run(scope: kotlinx.coroutines.CoroutineScope, reduced: Boolean, change: () -> Unit) {
         if (reduced) { change(); return }
         if (busy) return
         busy = true
-        scope.launch {
-            outSeq++
-            kotlinx.coroutines.delay((OUT + OUT_STEP * (blocks - 1).coerceAtLeast(0)).toLong())
-            freshUntil = System.currentTimeMillis() + IN_WINDOW
-            change(); inSeq++; busy = false
-        }
+        freshUntil = System.currentTimeMillis() + IN_WINDOW
+        change(); inSeq++
+        scope.launch { kotlinx.coroutines.delay(400); busy = false }
     }
     fun fresh() = System.currentTimeMillis() < freshUntil
     val OUT_EASE = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, 1f, 1f)
@@ -972,7 +974,6 @@ object TvSwap {
 @Composable fun Modifier.tvBlock(i: Int): Modifier {
     val out = remember { Animatable(0f) }; val inn = remember { Animatable(if (TvSwap.fresh()) 0f else 1f) }
     val density = androidx.compose.ui.platform.LocalDensity.current
-    LaunchedEffect(TvSwap.outSeq) { if (TvSwap.busy) { kotlinx.coroutines.delay(i * TvSwap.OUT_STEP.toLong()); out.animateTo(1f, tween(TvSwap.OUT, easing = TvSwap.OUT_EASE)) } }
     LaunchedEffect(TvSwap.inSeq) {
         if (!TvSwap.fresh()) { out.snapTo(0f); inn.snapTo(1f); return@LaunchedEffect }
         inn.snapTo(0f); out.snapTo(0f); kotlinx.coroutines.delay(i * TvSwap.IN_STEP.toLong()); inn.animateTo(1f, tween(TvSwap.IN, easing = TvSwap.IN_EASE))

@@ -97,7 +97,7 @@ fun backName(p: Person, lang: String): String { val full = p.name(lang); return 
     // 31 dec (Techpainter: alles ging te snel): rustiger opkomen en weggaan
     val enterMs = 900; val roomMs = 760
     Box(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("leef-als-zone")) {
-        androidx.compose.animation.AnimatedVisibility(person != null && !PersonaOut.hiding,
+        androidx.compose.animation.AnimatedVisibility(person != null,
             enter = if (reduced) androidx.compose.animation.fadeIn(tween(80)) else
                 androidx.compose.animation.expandVertically(tween(roomMs, easing = androidx.compose.animation.core.LinearOutSlowInEasing), expandFrom = Alignment.Top) +
                 androidx.compose.animation.fadeIn(tween(enterMs, delayMillis = 80, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) +
@@ -135,9 +135,6 @@ fun backName(p: Person, lang: String): String { val full = p.name(lang); return 
     }
 }
 
-/** 31 dec: de balk gaat al weg bij de tik op de maskers, niet pas na het uitvagen van de habits (dan is het weggaan het spiegelbeeld van het opkomen) */
-object PersonaOut { var hiding by mutableStateOf(false) }
-
 private val SWAP_ARROWS = "M280-160 80-360l200-200 56 57-103 103h287v80H233l103 103-56 57Zm400-240-56-57 103-103H440v-80h287L624-743l56-57 200 200-200 200Z"
 
 /**
@@ -167,7 +164,9 @@ private val SWAP_ARROWS = "M280-160 80-360l200-200 56 57-103 103h287v80H233l103 
     val reduced = rememberReducedMotion(); val scope = rememberCoroutineScope()
     val pop = remember { androidx.compose.animation.core.Animatable(1f) }
     val green = androidx.compose.ui.graphics.lerp(Color(0xFF4F8A62), Color(0xFF7FCB95), if (p.dark) 1f else Frost.darkAnim)      // 31 dec: vaagt mee met de foto
-    val tint by androidx.compose.animation.animateColorAsState(if (on) green else photoText(p.ink, strong = true), tween(if (reduced) 0 else 300), label = "maskers")
+    val tint by androidx.compose.animation.animateColorAsState(if (on) green else photoText(p.ink, strong = true), tween(if (reduced) 0 else 450), label = "maskers")
+    // 31 dec (Techpainter): het groene wisselrondje vaagt in en uit (met de uitsparing mee), tegelijk met de kleur van de maskers
+    val badgeA by androidx.compose.animation.core.animateFloatAsState(if (on) 0f else 1f, tween(if (reduced) 0 else 450), label = "wisselrondje")
     val badge = androidx.compose.ui.graphics.lerp(Color(0xFF4F8A62), Color(0xFF5FA076), if (p.dark) 1f else Frost.darkAnim)
     val name = last.name(db.lang)
     Box(Modifier.size(48.dp).clip(CircleShape)
@@ -178,7 +177,7 @@ private val SWAP_ARROWS = "M280-160 80-360l200-200 56 57-103 103h287v80H233l103 
             if (TvSwap.busy) return@clickable
             val d = AppStore.dbRaw
             if (onDay) {
-                if (on) { PersonaOut.hiding = !reduced; TvSwap.run(scope, reduced) { d.endOverride(); Ui.commit(ctx); PersonaOut.hiding = false } }
+                if (on) TvSwap.run(scope, reduced) { d.endOverride(); Ui.commit(ctx) }
                 else TvSwap.run(scope, reduced) { d.startOverride(last.id, now); Ui.commit(ctx) }
             } else {
                 // in een ander tabblad zie je je dag niet: een korte melding zegt wat er gebeurde
@@ -194,16 +193,19 @@ private val SWAP_ARROWS = "M280-160 80-360l200-200 56 57-103 103h287v80H233l103 
             val arrows = androidx.compose.ui.graphics.vector.PathParser().parsePathString(SWAP_ARROWS).toPath()
             val cx = 19.2f * u; val cy = 19.2f * u
             fun drawMasks() = scale(24f / 960f * u, androidx.compose.ui.geometry.Offset.Zero) { translate(0f, 960f) { drawPath(masks, tint) } }
-            if (on) drawMasks()
+            if (badgeA <= 0f) drawMasks()
             else {
-                // uitsparing rechtsonder voor het rondje, zodat het ook op een drukke foto los van de maskers staat
+                // uitsparing rechtsonder voor het rondje, zodat het ook op een drukke foto los van de maskers staat; groeit mee met het rondje
                 drawContext.canvas.saveLayer(androidx.compose.ui.geometry.Rect(-2f * u, -2f * u, 28f * u, 28f * u), androidx.compose.ui.graphics.Paint())
                 drawMasks()
-                drawCircle(Color.Black, 7.6f * u, androidx.compose.ui.geometry.Offset(cx, cy), blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
+                drawCircle(Color.Black, 7.6f * u * badgeA, androidx.compose.ui.geometry.Offset(cx, cy), blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
                 drawContext.canvas.restore()
-                drawCircle(badge, 6.4f * u, androidx.compose.ui.geometry.Offset(cx, cy))
-                val g = 9.6f * u
-                translate(cx - g / 2f, cy + g / 2f) { scale(g / 960f, androidx.compose.ui.geometry.Offset.Zero) { drawPath(arrows, Color.White) } }
+                val k = .6f + .4f * badgeA      // het rondje wordt bij het invagen ook iets groter
+                scale(k, androidx.compose.ui.geometry.Offset(cx, cy)) {
+                    drawCircle(badge.copy(alpha = badgeA), 6.4f * u, androidx.compose.ui.geometry.Offset(cx, cy))
+                    val g = 9.6f * u
+                    translate(cx - g / 2f, cy + g / 2f) { scale(g / 960f, androidx.compose.ui.geometry.Offset.Zero) { drawPath(arrows, Color.White.copy(alpha = badgeA)) } }
+                }
             }
         }
     }

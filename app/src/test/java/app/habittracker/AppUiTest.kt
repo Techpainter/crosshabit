@@ -463,9 +463,10 @@ class AppUiTest {
         shot("p513-regel-jezelf")
         rule.mainClock.autoAdvance = false
         rule.onNodeWithTag("mezelf-regel").performClick()
-        rule.mainClock.advanceTimeBy(200); assertNotNull("eerst zakken de groepen weg", db.overridePerson(today))
+        // 31 dec (Techpainter): alles begint tegelijk bij de tik: meteen Jezelf, en de groepen komen binnen terwijl foto en teksten vagen
+        rule.mainClock.advanceTimeBy(200); assertNull("meteen Jezelf", db.overridePerson(today))
         rule.mainClock.advanceTimeBy(1500); rule.mainClock.autoAdvance = true; rule.waitForIdle()
-        assertNull("daarna Jezelf", db.overridePerson(today)); rule.onNodeWithText("Tandarts").assertExists()
+        rule.onNodeWithText("Tandarts").assertExists()
     }
 
     /** 5.13 (gelijk aan web): de agendaschakelaar en een getypte habit geven een melding met Ongedaan. */
@@ -3516,7 +3517,7 @@ class AppUiTest {
         rule.onNodeWithTag("maskers").assertContentDescriptionEquals("Je leeft vandaag als Immanuel Kant")
         rule.onNodeWithTag("mezelf").assertDoesNotExist(); rule.onNodeWithTag("leef-als-terug").assertDoesNotExist()   // de oude knoppen zijn weg
         shot("p511-dag-leef-als-avatar")
-        rule.onNodeWithTag("maskers").performClick(); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
+        rule.onNodeWithTag("maskers").performClick(); repeat(15) { rule.mainClock.advanceTimeBy(100) }; rule.waitForIdle()
         assertNull(db.overridePerson(today)); rule.onNodeWithTag("leef-als-balk").assertDoesNotExist()
         rule.onNodeWithTag("maskers").assertExists().assertContentDescriptionEquals("Leef vandaag als Immanuel Kant staat uit")
         shot("p531-dag-maskers-uit")
