@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -138,11 +139,18 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
     val searchRoom = @Composable { if (q.isNotEmpty() || focused) Spacer(Modifier.height(with(androidx.compose.ui.platform.LocalDensity.current) { (Ui.viewport?.height ?: 0f).toDp() })) }
     // 30 dec (Techpainter): teksten direct op de foto volgen de helderheid van de foto
     if (all.isEmpty()) { Text(tr("nothing_to_count_yet"), color = photoText(p.muted), style = photoShadow(), fontSize = 15.sp, modifier = Modifier.padding(16.dp)); searchRoom(); return }
-    Text((if (off == 0) tr("month_total_so_far", trn("n_times", total), trn("n_days", upto)) else tr("month_total", trn("n_times", total), trn("n_days", upto))),
+    // 31 dec (wens van Techpainter, variant B): staat er nog niets in het overzicht (alles nog nooit afgevinkt), dan één kaart met uitleg en
+    // een knop om de habits alsnog te tonen; de totaalzin, het info-rondje en "geen habit gevonden" horen daar niet bij
+    val main = live.filter { it !in empty }
+    val emptyView = q.isEmpty() && main.isEmpty() && empty.isNotEmpty() && !showEmpty
+    val fade = if (rememberReducedMotion()) 0 else 320
+    if (!emptyView) Text((if (off == 0) tr("month_total_so_far", trn("n_times", total), trn("n_days", upto)) else tr("month_total", trn("n_times", total), trn("n_days", upto))),
         color = photoText(p.muted), style = photoShadow(), fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(bottom = 2.dp))          // 22 dec (gelijk aan web .mlegend-head margin -6): het info-rondje dichter onder de zin
-    val rows = if (q.isEmpty()) visible else live.filter { monthMatches(it.name, q) }
+    val rows = if (q.isEmpty()) main else live.filter { monthMatches(it.name, q) }
+    // na "Tonen" staan de nog nooit afgevinkte habits apart onder hun eigen kopje
+    val hiddenRows = if (q.isEmpty() && showEmpty) empty else emptyList()
     val goneRows = if (q.isEmpty()) gone else gone.filter { monthMatches(it.name, q) }
-    if (rows.isEmpty() && goneRows.isEmpty()) Text(tr("no_habit_found_for_0", q), color = photoText(p.muted), style = photoShadow(), fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp))
+    if (q.isNotEmpty() && rows.isEmpty() && goneRows.isEmpty()) Text(tr("no_habit_found_for_0", q), color = photoText(p.muted), style = photoShadow(), fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp))
     val lead = (first.dayOfWeek.value - firstDay + 7) % 7
     val letters = dayLetters(db.lang)
     val heads = List(7) { i -> letters.getOrElse((firstDay - 1 + i) % 7) { "" }.replaceFirstChar { it.titlecase(loc) } }
@@ -152,11 +160,14 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
         // een deels afgevinkte dag telt naar verhouding mee (1 van 2 tijdstippen = een halve dag)
         return formatPercent(if (plan.isEmpty()) null else plan.sumOf { r.credit[it] ?: 0.0 } / plan.size, loc, tr("month_percent_none"))
     }
-    MonthLegend(first)
-    if (q.isEmpty() && live.isNotEmpty() && visible.isEmpty()) Muted(tr("month_empty_state"), 15.sp, Modifier.padding(horizontal = 4.dp, vertical = 8.dp).testTag("maand-leeg"))
+    if (!emptyView) MonthLegend(first)
+    androidx.compose.animation.AnimatedVisibility(emptyView, enter = androidx.compose.animation.fadeIn(tween(fade)),
+        exit = androidx.compose.animation.fadeOut(tween(fade)) + androidx.compose.animation.shrinkVertically(tween(fade))) {
+        MonthEmptyCard(empty.size) { showEmpty = true }
+    }
     var renaming by remember { mutableStateOf<String?>(null) }; var renameText by remember { mutableStateOf("") }
     // 5.6.2: icoonvak per lijst (actieve habits en Archief apart): heeft er minstens één een icoon, dan beginnen alle namen op dezelfde x
-    val liveSlot = rows.any { !db.habit(it.habitId)?.icon.isNullOrEmpty() }
+    val liveSlot = (rows + hiddenRows).any { !db.habit(it.habitId)?.icon.isNullOrEmpty() }      // 31 dec: ook de habits onder "Nog nooit afgevinkt"
     val goneSlot = goneRows.any { !db.archived(it.habitId)?.habit?.icon.isNullOrEmpty() }
     @Composable fun card(r: Db.MonthRow, handle: Modifier) {
         // 5.6: eigen stand (bewaard), behalve tijdens zoeken: dan zijn de gevonden habits uitgeklapt
@@ -186,13 +197,27 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
         val ids = rows.map { it.habitId }
         ReorderColumn(rows, { it.habitId }, { from, to -> db.moveInMonth(ids, from, to); Ui.commit(ctx) }) { r, _, handle -> card(r, handle) }
     } else for (r in rows) key(r.habitId) { card(r, Modifier) }
-    if (q.isEmpty() && empty.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 8.dp).testTag("maand-verborgen"), verticalAlignment = Alignment.CenterVertically) {
-        // 31 dec (Techpainter): staat direct op de foto, dus wit als die te donker is
-        Text(trn("month_hidden_habits", empty.size) + "  \u00b7  ", color = photoText(p.muted), style = photoShadow(), fontSize = 14.sp)
-        Text(tr(if (showEmpty) "month_hidden_hide" else "month_hidden_show"), color = photoText(p.ink, strong = true), style = photoShadow(), fontSize = 14.sp, fontWeight = FontWeight.Bold,
-            textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
-            modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).clickable(role = Role.Button, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { showEmpty = !showEmpty }
-                .semantics { stateDescription = if (showEmpty) tr("expanded") else tr("collapsed") }.testTag("maand-tonen"))
+    // 31 dec (wens van Techpainter, variant B): onder je habits een rustige regel met de knop Tonen
+    if (q.isEmpty() && empty.isNotEmpty() && !showEmpty && !emptyView) Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp, bottom = 8.dp).testTag("maand-verborgen"),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(trn("month_hidden_habits", empty.size), color = photoText(p.muted), style = photoShadow(), fontSize = 14.sp, modifier = Modifier.weight(1f))
+        MonthPill(tr("month_hidden_show"), Modifier.semantics { stateDescription = tr("collapsed") }.testTag("maand-tonen")) { showEmpty = true }
+    }
+    // na Tonen: onder "Nog nooit afgevinkt", iets gedimd; vink je er een af, dan gaat hij vanzelf naar je andere habits
+    val keptHidden = remember { arrayOf(emptyList<Db.MonthRow>()) }; if (hiddenRows.isNotEmpty()) keptHidden[0] = hiddenRows
+    androidx.compose.animation.AnimatedVisibility(hiddenRows.isNotEmpty(),
+        enter = androidx.compose.animation.fadeIn(tween(fade)) + androidx.compose.animation.expandVertically(tween(fade)),
+        exit = androidx.compose.animation.fadeOut(tween(fade)) + androidx.compose.animation.shrinkVertically(tween(fade))) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = if (main.isEmpty()) 4.dp else 10.dp, bottom = 8.dp).testTag("maand-nooit"), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("month_never_head"), color = photoText(p.muted), style = photoShadow(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Box(Modifier.padding(start = 10.dp).weight(1f).height(1.dp).background(photoText(p.muted).copy(alpha = .35f)))
+            }
+            for (r in keptHidden[0]) key("nooit:" + r.habitId) { Box(Modifier.alpha(.82f)) { card(r, Modifier) } }
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp), horizontalArrangement = Arrangement.End) {
+                MonthPill(tr("month_hidden_hide"), Modifier.semantics { stateDescription = tr("expanded") }.testTag("maand-tonen")) { showEmpty = false }
+            }
+        }
     }
     // 5.6.1: Archief: verwijderde habits met geschiedenis, onderaan, standaard dicht. Geen lege groep.
     if (goneRows.isNotEmpty()) {
@@ -201,6 +226,34 @@ private val CELL_TEXT = TextStyle(lineHeight = 14.sp, lineHeightStyle = LineHeig
         if (aOpen) for (r in goneRows) key("archief:" + r.habitId) { card(r, Modifier) }
     }
     searchRoom()
+}
+
+/** 31 dec (wens van Techpainter, variant B): omrande knop in Voortgang (Tonen, Verbergen, "5 habits tonen"); leesbaar op een foto */
+@Composable private fun MonthPill(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val p = LocalPal.current; val shape = RoundedCornerShape(20.dp)
+    Box(modifier.heightIn(min = 48.dp).clickable(role = Role.Button, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center) {
+        Text(text, color = p.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(shape).background(p.surface.copy(alpha = .92f)).border(1.dp, p.sage, shape).padding(horizontal = 18.dp, vertical = 9.dp))
+    }
+}
+
+/** 31 dec (wens van Techpainter, variant B): nog niets in het overzicht: wat je moet doen, en de verborgen habits alsnog tonen */
+@Composable private fun MonthEmptyCard(n: Int, onShow: () -> Unit) {
+    val p = LocalPal.current
+    Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp).glassCard(p, RoundedCornerShape(18.dp), p.surface)
+        .padding(horizontal = 22.dp, vertical = 24.dp).testTag("maand-verborgen"), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(46.dp).clip(androidx.compose.foundation.shape.CircleShape).background(p.sage.copy(alpha = .16f)), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Canvas(Modifier.size(24.dp)) {
+                val u = size.width / 24f
+                val path = androidx.compose.ui.graphics.Path().apply { moveTo(5f * u, 12.5f * u); lineTo(9.5f * u, 17f * u); lineTo(19f * u, 7.5f * u) }
+                drawPath(path, p.sage, style = androidx.compose.ui.graphics.drawscope.Stroke(2.2f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            }
+        }
+        Text(tr("month_empty_title"), color = p.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
+        Text(tr("month_empty_hint"), color = p.muted, fontSize = 14.5.sp, lineHeight = 21.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp))
+        MonthPill(trn("month_show_n", n), Modifier.testTag("maand-tonen"), onShow)
+    }
 }
 
 /**

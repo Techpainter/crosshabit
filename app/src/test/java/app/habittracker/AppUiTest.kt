@@ -3582,4 +3582,35 @@ class AppUiTest {
         assertTrue(rule.onAllNodes(hasContentDescription(":", substring = true) and hasClickAction() and hasStateDescriptionAny()).fetchSemanticsNodes().isEmpty())
     }
     private fun hasStateDescriptionAny() = SemanticsMatcher("ingeklapt of uitgeklapt") { it.config.getOrNull(SemanticsProperties.StateDescription) in setOf("ingeklapt", "uitgeklapt") }
+
+    /** 31 dec (wens van Techpainter, variant B): niets in het overzicht = één kaart; "habits tonen" zet ze onder "Nog nooit afgevinkt". */
+    @Test fun maandB_legeKaart_tonen_enVerbergen() {
+        db.settings.theme = "dark"; AppStore.save()
+        show(); tab("Voortgang"); rule.waitForIdle()
+        rule.onNodeWithText("Nog niets afgevinkt").assertExists(); rule.onNodeWithText("Vink een habit af in Dag, dan staat hij hier.").assertExists()
+        rule.onNodeWithText("Geen habit gevonden", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("keer afgevinkt tot nu toe", substring = true).assertDoesNotExist(); rule.onNodeWithTag("maand-info").assertDoesNotExist()
+        shot("b1-maand-leeg")
+        rule.onNodeWithTag("maand-tonen").performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        rule.onNodeWithText("Nog niets afgevinkt").assertDoesNotExist(); rule.onNodeWithTag("maand-nooit").assertExists()
+        rule.onNodeWithTag("maand-info").assertExists()
+        shot("b3-maand-leeg-getoond")
+        rule.onNodeWithText("Verbergen").performScrollTo().performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        rule.onNodeWithText("Nog niets afgevinkt").assertExists(); rule.onNodeWithTag("maand-nooit").assertDoesNotExist()
+    }
+
+    @Test fun maandB_metHabits_regelOnderaan_enKopjeNaTonen() {
+        db.settings.theme = "dark"
+        listOf("Wandelen", "Water drinken").forEach { n -> db.toggleCheck(db.habits.first { it.customName == n }.id, today) }; AppStore.save()
+        show(); tab("Voortgang"); rule.waitForIdle()
+        rule.onNodeWithText("Nog niets afgevinkt").assertDoesNotExist()
+        rule.onNodeWithText("habits nog nooit afgevinkt", substring = true).assertExists(); shot("b4-maand-met-habits")
+        rule.onNodeWithTag("maand-tonen").performScrollTo().performClick(); rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        rule.onNodeWithText("Nog nooit afgevinkt").assertExists(); rule.onNodeWithText("habits nog nooit afgevinkt", substring = true).assertDoesNotExist()
+        shot("b5-maand-na-tonen")
+        // afvinken onder het kopje: hij gaat naar je andere habits
+        val mail = db.habits.first { it.customName == "Mail opruimen" }
+        rule.runOnIdle { db.toggleCheck(mail.id, today); Ui.commit(app) }; rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+        assertTrue(mail.id in db.everTicked()); rule.onNodeWithText("Nog nooit afgevinkt").assertExists()
+    }
 }
