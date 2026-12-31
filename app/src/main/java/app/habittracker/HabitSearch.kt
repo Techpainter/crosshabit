@@ -82,7 +82,7 @@ val FIELD_H = 48.dp
 
 /**
  * 31 dec (wens van Techpainter): één lage invoerbalk voor alle zoekbalken en de mapnaam: [FIELD_H] hoog (zo hoog als de knoppen ernaast),
- * hetzelfde bijna dekkende vlak, en een blauw randje bij typen dat even dik blijft als het gewone randje (de balk houdt zijn vorm).
+ * hetzelfde bijna dekkende vlak, en een blauw randje bij typen (2 dp; de rand ligt binnen het veld, dus de balk houdt zijn maat).
  * Groeit mee als er meer regels zijn ([maxLines]).
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -100,7 +100,7 @@ val FIELD_H = 48.dp
             placeholder = placeholder, leadingIcon = leadingIcon, trailingIcon = trailingIcon, colors = colors,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(start = if (leadingIcon == null) 14.dp else 0.dp, end = if (trailingIcon == null) 14.dp else 0.dp, top = 8.dp, bottom = 8.dp),
             container = { OutlinedTextFieldDefaults.Container(enabled = true, isError = false, interactionSource = src, colors = colors, shape = shape,
-                focusedBorderThickness = 1.dp, unfocusedBorderThickness = 1.dp) })
+                focusedBorderThickness = 2.dp, unfocusedBorderThickness = 1.dp) })      // 31 dec (Techpainter): het blauwe randje iets dikker; het veld blijft even groot
     }
 }
 

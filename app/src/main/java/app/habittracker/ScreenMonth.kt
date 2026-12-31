@@ -469,7 +469,7 @@ private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, wid
                 }
             },
             colors = colors, contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 6.dp),
-            container = { androidx.compose.material3.OutlinedTextFieldDefaults.Container(enabled = true, isError = false, interactionSource = src, colors = colors, shape = RoundedCornerShape(SEARCH_R)) })
+            container = { androidx.compose.material3.OutlinedTextFieldDefaults.Container(enabled = true, isError = false, interactionSource = src, colors = colors, shape = RoundedCornerShape(SEARCH_R), focusedBorderThickness = 2.dp, unfocusedBorderThickness = 1.dp) })
     }
 }
 
