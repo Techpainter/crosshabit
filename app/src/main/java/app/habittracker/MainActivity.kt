@@ -155,7 +155,13 @@ fun dayCheck(ctx: android.content.Context) {
     // doorzichtig zolang de foto nog (deels) te zien is, zodat de wazige foto erachter even rustig uitvaagt als hij bij aanzetten invaagt
     val glassOn by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { Frost.pct > .002f } }
     val cardTarget = if (bgPath != null || glassOn) 1f - AppStore.db.settings.bgCards / 100f else 1f
-    val cardA = cardTarget
+    // 31 dec (Techpainter: het laatste stukje van de fade bij terug naar jezelf was te abrupt): de kaarten worden niet aan het eind in één
+    // keer dicht, maar gaan gelijk op met de foto (hoe ver de foto in- of uitgevaagd is); in stapjes van 5 %, zodat niet elk beeld alles
+    // opnieuw opbouwt. Bij de schuifregelaar blijft de verhouding gelijk, dus daar verandert niets.
+    val shownR by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf {
+        val full = AppStore.db.settings.bgImage / 100f
+        if (full <= 0f) 0f else Math.round((Frost.pct / full).coerceIn(0f, 1f) * 20f) / 20f } }
+    val cardA = 1f - (1f - cardTarget) * shownR
     // 30 dec (wens van Techpainter): zijn de kaarten grotendeels doorzichtig en botst de foto met de tekstkleur (een donkere foto in licht,
     // een lichte foto in donker), dan passen alleen de teksten zich aan de foto aan; kaarten, glas en knoppen houden de kleuren van het thema
     // 30 dec (Techpainter: op 55 % werd een groot deel donker): alleen als de kaart zelf, met de foto erdoor, echt donker (of in donker licht) oogt
