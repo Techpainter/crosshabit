@@ -1533,6 +1533,13 @@ class AppUiTest {
     /* ---------- 3.9 ---------- */
 
     @Test fun teDoen_uitstellenViaMelding_tijdVerschuift_wekkerGezet() {
+        // 31 dec (Techpainter): de test speelt altijd rond het middaguur. Tussen 23 en 24 uur viel "over een uur" op de volgende dag
+        // (dat doet de app terecht) en stond de nieuwe tijd dus niet in de lijst van vandaag, zodat de test alleen toen faalde.
+        val tz0 = java.util.TimeZone.getDefault()
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(java.time.ZoneOffset.ofHours(12 - java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC).hour)))
+        try { uitstellenViaMelding() } finally { java.util.TimeZone.setDefault(tz0) }
+    }
+    private fun uitstellenViaMelding() {
         val mail = db.habits.first { it.customName == "Mail opruimen" }
         show()
         rule.onNodeWithContentDescription("Dag").assertExists()
