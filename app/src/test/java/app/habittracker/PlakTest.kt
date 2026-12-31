@@ -191,6 +191,8 @@ class PlakTest {
         rule.mainClock.advanceTimeBy(600); rule.waitForIdle()
         assertEquals("tekst al terug", 0f, Frost.darkAnim, .001f)
         rule.runOnIdle { AppStore.dbRaw.startOverride(darwin.id, today()); Ui.commit(app) }
+        // 31 dec: de foto telt pas als ook de wazige kopieën klaar zijn (dat kost echte tijd); vanaf dat moment is de tekst binnen 0,6 s wit
+        rule.waitUntil(8000) { rule.mainClock.advanceTimeBy(16); Frost.tpct > 0f }
         rule.mainClock.advanceTimeBy(600); rule.waitForIdle()
         assertEquals("tekst al wit", 1f, Frost.darkAnim, .001f)
     }

@@ -139,6 +139,8 @@ object OwnAvatars {
 /** Knopje in een rij: een kleine voorvertoning met daarnaast kiezen, wijzigen of verwijderen. */
 @Composable fun PhotoThumb(path: String?, round: Boolean, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current; val p = LocalPal.current
+    // lint ziet de toewijzing aan value hieronder niet (vals alarm)
+    @Suppress("ProduceStateDoesNotAssignValue")
     val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, path, Backdrop.version, OwnAvatars.version) { value = path?.let { Images.load(ctx, it, 300) } }
     val shape = if (round) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(8.dp)
     Box(modifier.size(size).graphicsLayer { this.shape = shape; clip = true }.background(p.chipBg), contentAlignment = Alignment.Center) {

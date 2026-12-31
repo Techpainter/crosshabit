@@ -213,8 +213,12 @@ object Images {
     // 22 dec (wens van Techpainter): een eenmalig sterk geblurde kopie voor het laagje bovenin en de doorzichtige kaarten.
     // 31 dec (Techpainter: het glas achter de tabs kwam later op dan de rest van de foto): de foto telt pas als ook de wazige kopieën klaar
     // zijn, zodat de scherpe foto, het glas en de kaarten op precies hetzelfde moment beginnen met invagen
+    // lint ziet de toewijzing aan value hieronder niet (vals alarm)
+    @Suppress("ProduceStateDoesNotAssignValue")
     val img by produceState<ImageBitmap?>(null, path, Backdrop.version) {
-        value = path?.let { p -> Images.load(ctx, p)?.also { b -> Frost.swap(Frost.make(b), Frost.make(b, cards = true)) } }
+        val b = path?.let { Images.load(ctx, it) }
+        if (b != null) Frost.swap(Frost.make(b), Frost.make(b, cards = true))
+        value = b
     }
     // 22 dec (Techpainter: de wazige foto wisselde sneller dan de achtergrond zelf): de wazige kopieën vagen in dezelfde tijd over
     LaunchedEffect(img) { if (img != null && Frost.mix < 1f) androidx.compose.animation.core.Animatable(0f).animateTo(1f, tween(if (reduced) 150 else 2500)) { Frost.mix = value } }
